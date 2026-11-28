@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using SqlPlanVisualizer.Desktop.ViewModels;
+using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Desktop.Views
 {
@@ -92,6 +93,16 @@ namespace SqlPlanVisualizer.Desktop.Views
                 Validation.GetHasError(PortTextBox))
             {
                 return;
+            }
+
+            if (DatabaseConnectionSecurity.NeedsTlsWarning(_viewModel.Options))
+            {
+                var answer = MessageBox.Show(this,
+                    "A kiválasztott kapcsolat nem helyi címre mutat, és a TLS titkosítás ki van kapcsolva. " +
+                    "Az SQL, az eredmények és a kapcsolati forgalom ezen a kapcsolaton nincs TLS-sel védve. " +
+                    "Használj teljes tanúsítvány-ellenőrzést, vagy ellenőrzött védett hálózati csatornát. Folytatod?",
+                    "Titkosítás nélküli kapcsolat", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+                if (answer != MessageBoxResult.Yes) return;
             }
 
             using var cancellation = new CancellationTokenSource();

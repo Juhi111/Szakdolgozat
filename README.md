@@ -1,4 +1,21 @@
-# Szakdolgozat
+# SqlPlanVisualizer – PostgreSQL lekérdezéselemző
+
+WPF asztali alkalmazás SQL-antiminták és PostgreSQL EXPLAIN-tervek vizsgálatához. SQL- és JSON-fájlokat elemez, vagy megadott adatbázisból kér tervet. A támogatott SQL-átírások külön kipróbálhatók és összehasonlíthatók; az összegzés PDF-be menthető.
+
+## Indítás
+
+- Windows és .NET 8 SDK; Visual Studióban a .NET asztali fejlesztési komponens szükséges.
+- Nyisd meg a `SqlPlanVisualizer/SqlPlanVisualizer.sln` megoldást, és a `SqlPlanVisualizer.Desktop` legyen az induló projekt.
+- Parancssorból: `dotnet run --project SqlPlanVisualizer/SqlPlanVisualizer.Desktop`.
+- Az első buildhez internet szükséges a NuGet-csomagok letöltéséhez.
+- Adatbázis-kapcsolat nélkül is használható az SQL/EXPLAIN-fájlok elemzése. Élő tervlekéréshez elérhető PostgreSQL és megfelelő jogosultság kell.
+
+A Core tartalmazza a modelleket és szabályokat, az Infrastructure az adatbázis-, fájl- és PDF-műveleteket, a Desktop a WPF-felületet. A platformfüggetlen tesztek Linuxon is futnak; a WPF-alkalmazás Windowsra készült.
+
+[Adatbázis-hozzáférés és működési korlátok](docs/database-access.md) · [Automatikus tesztelés](docs/continuous-integration.md) · [Technikai hibanapló](docs/diagnostic-logging.md)
+
+## Funkciók és fejlesztési részletek
+
 SZTE Szakdolgozat
 
 
