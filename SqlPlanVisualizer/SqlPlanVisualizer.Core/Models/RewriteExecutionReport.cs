@@ -4,8 +4,13 @@ public enum ResultCheckStatus { NotChecked, MatchingRows, Different, Inconclusiv
 
 public sealed record QueryResultCheck(ResultCheckStatus Status, string Message, long? OriginalRows = null, long? SuggestedRows = null)
 {
-    public string Description => Message + (OriginalRows is not null ? $" Eredeti: {OriginalRows:N0} sor; javasolt: {SuggestedRows:N0} sor." : "") +
-        " Az ellenőrzés az adott adatpillanatra és a PostgreSQL egyenlőségfogalmára vonatkozik; a sorrendet nem igazolja. LIMIT és változó eredményű függvények befolyásolhatják az eredményt.";
+    public bool BothEmpty => OriginalRows == 0 && SuggestedRows == 0;
+    public string Description => (BothEmpty
+        ? "Mindkét lekérdezés üres eredményt adott. Teszteld olyan feltételekkel is, amelyek találatot adnak."
+        : Message + (OriginalRows is not null ? $" Eredeti: {OriginalRows:N0} sor; javasolt: {SuggestedRows:N0} sor." : "")) +
+        " Az ellenőrzés a mostani adatokra vonatkozik, a sorok sorrendjét nem vizsgálja. " +
+        "Véletlen vagy változó értékek (például random()), illetve nem egyértelmű sorrenddel használt LIMIT esetén két helyes futtatás eredménye is eltérhet; ez önmagában nem bizonyít hibás átírást.";
+
 }
 
 public sealed record BenchmarkSample(int Round, bool OriginalFirst, double OriginalMilliseconds, double SuggestedMilliseconds);
@@ -26,17 +31,18 @@ public sealed class QueryBenchmark
         (OriginalMedian > 0 && SuggestedMedian > 0 ? $"Eredeti / javasolt arány: {OriginalMedian / SuggestedMedian:N2}×." : "Nulla közeli mérésből nem számítunk arányt.");
     public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
     {
-        string correctness = check.Status == ResultCheckStatus.Different ? "Az eredmények eltértek; az átírás használata nem javasolt. "
+        string correctness = check.BothEmpty ? "Üres eredmények alapján az átírás érdemi helyessége nem ítélhető meg. "
+            : check.Status == ResultCheckStatus.Different ? "Az eredmények eltértek. Az eltérés okának tisztázásáig az átírás használata nem javasolt; változó eredményű lekérdezésnél az eltérés önmagában nem bizonyít hibát. "
             : check.Status != ResultCheckStatus.MatchingRows ? "Az eredményegyezés nincs igazolva; az átírás helyességéről nem dönthetünk. " : "";
         if (OriginalMedian <= 0 || SuggestedMedian <= 0) return correctness + "A nulla közeli időkből nem adunk teljesítményjavaslatot.";
         double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
         if (!double.IsFinite(percent)) return correctness + "A futásidők aránya nem értékelhető.";
-        string change = percent == 0 ? "A két változat medián futásideje azonos volt. " : $"A javasolt változat ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "lassabb" : "gyorsabb")} volt. ";
+        string change = Math.Round(Math.Abs(percent), 1) == 0 ? "A két változat mért teljesítménye lényegében azonos. " : $"A javasolt változat ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "lassabb" : "gyorsabb")} volt. ";
         bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
             Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
         if (Math.Abs(percent) < 5 || overlap)
             return correctness + change + "A különbség kicsi vagy a mérési tartományok átfednek; nincs egyértelmű teljesítményelőny. Érdemes újramérni.";
-        if (check.Status != ResultCheckStatus.MatchingRows) return correctness + change;
+        if (check.Status != ResultCheckStatus.MatchingRows || check.BothEmpty) return correctness + change;
         return change + (percent > 0 ? $"Teljesítmény alapján az {baselineName} megtartása javasolt."
             : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");
     }
