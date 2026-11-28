@@ -38,6 +38,8 @@ public sealed class QueryBenchmark
         double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
         if (!double.IsFinite(percent)) return correctness + "A futásidők aránya nem értékelhető.";
         string change = Math.Round(Math.Abs(percent), 1) == 0 ? "A két változat mért teljesítménye lényegében azonos. " : $"A javasolt változat ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "lassabb" : "gyorsabb")} volt. ";
+        change += $"Medián futásidő: {OriginalMedian:N3} → {SuggestedMedian:N3} ms; különbség: {Math.Abs(SuggestedMedian - OriginalMedian):N3} ms. ";
+        if (Math.Max(OriginalMedian, SuggestedMedian) < 1) change += "Mindkét futás egy ezredmásodpercnél rövidebb; a százalékos eltérés gyakorlati jelentősége a használattól függ. ";
         bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
             Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
         if (Math.Abs(percent) < 5 || overlap)

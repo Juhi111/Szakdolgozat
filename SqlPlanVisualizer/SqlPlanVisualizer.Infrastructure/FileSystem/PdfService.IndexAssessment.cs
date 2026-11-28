@@ -22,7 +22,21 @@ public partial class PdfService
         {
             column.Item().PageBreak();
             column.Item().PaddingTop(8).Text("Felhasznált adatbázisadatok – részletes melléklet").SemiBold();
-            foreach (var evidence in snapshot.Evidence) column.Item().Text(evidence).FontSize(8);
+            column.Item().Table(table =>
+            {
+                table.ColumnsDefinition(columns => { columns.RelativeColumn(); columns.RelativeColumn(3); });
+                table.Header(header =>
+                {
+                    header.Cell().Padding(5).Text("Tábla / beállítás").SemiBold();
+                    header.Cell().Padding(5).Text("Adatok és magyarázat").SemiBold();
+                });
+                foreach (var evidence in snapshot.Evidence)
+                {
+                    int separator = evidence.IndexOf(": ", StringComparison.Ordinal);
+                    table.Cell().Padding(5).Text(separator < 0 ? "Egyéb adat" : evidence[..separator]).FontSize(8);
+                    table.Cell().Padding(5).Text(separator < 0 ? evidence : evidence[(separator + 2)..]).FontSize(8);
+                }
+            });
         }
     }
 }

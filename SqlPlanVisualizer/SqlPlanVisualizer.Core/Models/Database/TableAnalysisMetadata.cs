@@ -14,7 +14,14 @@ public sealed class ColumnAnalysisMetadata
     public int? StatisticsTarget { get; init; }
     public string Description => $"{Name}: {DisplayType}; NULL: {(IsNullable is null ? "ismeretlen" : IsNullable.Value ? "megengedett" : "tiltott")}; kolláció: {Collation ?? "nincs"}";
 }
-public sealed record ColumnStatisticsMetadata(string Column, bool Inherited, double? NullFraction, double? DistinctEstimate, int? AverageWidth, double? Correlation);
+public sealed record ColumnStatisticsMetadata(string Column, bool Inherited, double? NullFraction, double? DistinctEstimate, int? AverageWidth, double? Correlation)
+{
+    private static string Number(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", System.Globalization.CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
+    public string Description => $"Oszlop: {Column}; örökölt sorokkal: {(Inherited ? "igen" : "nem")}; NULL-arány: {Number(NullFraction * 100)}%; " +
+        $"eltérő értékek becslése: {(DistinctEstimate < 0 ? Number(-DistinctEstimate * 100) + "% a sorok számához képest" : Number(DistinctEstimate))}; " +
+        $"átlagos szélesség: {(AverageWidth is int width ? width.ToString() + " bájt" : "nincs adat")}; fizikai sorrenddel való korreláció: {Number(Correlation)}.";
+    public override string ToString() => Description;
+}
 public sealed class TableStatisticsMetadata
 {
     public double? EstimatedRows { get; init; }

@@ -14,6 +14,6 @@ public sealed record RewriteMetadataCheck(MetadataCheckStatus Status, string Mes
 {
     public bool BlocksExecution => Status == MetadataCheckStatus.Failed;
     public string Description => Message + (Column is null ? "" : $" Oszlop: {Column.Schema}.{Column.Table}.{Column.Column}; típus: {Column.TypeSchema}.{Column.TypeName} ({Column.DisplayType}); NULL: {(Column.IsNullable is null ? "ismeretlen" : Column.IsNullable.Value ? "megengedett" : "nem megengedett") }.") +
-        (CheckedAt is null ? "" : $" Ellenőrizve: {CheckedAt:O}; forrás: {Source}.") + " Az eredményazonosság nincs igazolva.";
+        (CheckedAt is null ? "" : $" Ellenőrizve: {CheckedAt:O}; forrás: {Source}.") + " A metaadat-ellenőrzés a szerkezeti feltételekre vonatkozik; az eredményegyezést külön vizsgáljuk.";
     public static RewriteMetadataCheck NotChecked(string reason = "A metaadatokat még nem ellenőriztük.") => new(MetadataCheckStatus.Unknown, reason);
 }

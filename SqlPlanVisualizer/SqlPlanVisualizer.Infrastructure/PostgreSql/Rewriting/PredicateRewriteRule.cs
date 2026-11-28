@@ -41,8 +41,8 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
                 {
                     MetadataRequirement = requirement, RuleId = RuleId, Title = Title, OriginalSql = sql, SuggestedSql = deparsed.Value,
                     Explanation = Explanation + " Ez a lépés egy feltételt módosít. Az AST-ből generált SQL formázása változhat, megjegyzései kimaradnak.",
-                    Preconditions = Preconditions + " A beépített típusokat és operátorokat feltételezzük; a metaadatokat nem ellenőriztük. " +
-                        "Az eredményazonosság és a gyorsulás nincs igazolva. Teszteld az eredményt és a tervet."
+                    Preconditions = Preconditions + " A beépített típusokat és operátorokat feltételezzük. " +
+                        "Az alkalmazási feltételek önmagukban nem bizonyítanak eredményegyezést vagy gyorsulást; ezekről a külön ellenőrzés és mérés ad visszajelzést."
                 });
             }
         }

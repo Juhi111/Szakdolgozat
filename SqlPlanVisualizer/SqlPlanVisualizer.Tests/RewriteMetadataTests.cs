@@ -24,7 +24,7 @@ public class RewriteMetadataTests
         var result = RewriteMetadataEvaluator.Evaluate(requirement, Column(type));
         Assert.Equal(expected, result.Status);
         Assert.Equal(expected == MetadataCheckStatus.Failed, result.BlocksExecution);
-        Assert.Contains("eredményazonosság nincs igazolva", result.Description);
+        Assert.Contains("az eredményegyezést külön vizsgáljuk", result.Description);
     }
 
     [Fact]

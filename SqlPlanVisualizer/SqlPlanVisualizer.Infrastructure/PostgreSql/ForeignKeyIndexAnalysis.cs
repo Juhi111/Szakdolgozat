@@ -22,7 +22,8 @@ public static class ForeignKeyIndexAnalysis
                 n.ActualLoops is double loops && double.IsFinite(loops) && loops >= 100);
             string columns = string.Join(", ", key.Columns.Select(Quote));
             string ddl = $"CREATE INDEX ON {Quote(table.Schema)}.{Quote(table.Table)} ({columns});";
-            yield return new IndexObservation("Az idegen kulcshoz érdemes megvizsgálni egy támogató indexet",
+            yield return new IndexObservation("Általános adatbázis-javaslat: idegen kulcsot támogató index",
+                "Ez a tábla szerkezetére vonatkozó javaslat; a mostani SQL gyorsulását ettől nem igazoltuk. " +
                 $"A(z) {key.Name} idegen kulcs oszlopaihoz ({string.Join(", ", key.Columns)}) nem találtunk érvényes, teljes, alapértelmezett operátorosztályú B-tree indexet megfelelő kezdő kulcsokkal. " +
                 (repeated ? "A terv ugyanennél a táblánál sokszor ismételt teljes bejárást is mutat. Azt nem igazoltuk, hogy ennek oka éppen ez az idegen kulcs. " : "Ez önmagában nem bizonyít teljesítményproblémát. ") +
                 "A részleges, kifejezéses és más típusú indexek alkalmazhatóságát külön kell ellenőrizni. Gyakori kapcsolásnál és a hivatkozott sorok módosításánál lehet hasznos; kis táblán felesleges is lehet. " +
