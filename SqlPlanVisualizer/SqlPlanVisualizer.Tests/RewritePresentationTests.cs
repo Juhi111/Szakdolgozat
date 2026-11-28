@@ -25,8 +25,8 @@ public class RewritePresentationTests
     public void Format_InvalidInputIsReturnedUnchanged() => Assert.Equal("SELECT FROM", SqlDisplayFormatter.Format("SELECT FROM"));
 
     [Theory]
-    [InlineData(171.462, 211.099, "lassabb", "eredeti változat megtartása")]
-    [InlineData(200, 100, "gyorsabb", "kedvezőbbnek")]
+    [InlineData(171.462, 211.099, "nőtt", "eredeti változat megtartása")]
+    [InlineData(200, 100, "csökkent", "kedvezőbbnek")]
     public void Assessment_ExplainsDirectionAndRecommendation(double before, double after, string direction, string recommendation)
     {
         var benchmark = new QueryBenchmark([new(1, true, before, after), new(2, false, before, after), new(3, true, before, after)]);

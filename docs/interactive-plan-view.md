@@ -29,3 +29,9 @@ A mentési ablak fájltípus mezőjében **Rövid elemzési riport** az alapért
 ## Kézi próba
 
 Windows alatt elemezd a `examples/evidence-rules/03-correlated-subquery` SQL/JSON párt. Erősítsd meg a fájlok párosítását, majd válts a Végrehajtási terv fülre. Válaszd az Aggregate, majd az events Seq Scan műveletet. Próbáld ki az összecsukást, nagyítást és egy ANALYZE-adatok nélküli tervet. Adatbázisos átírásnál indíts ismételt és lépésenkénti mérést, majd exportálj rövid és részletes PDF-et is.
+
+### Műveletenkénti összehasonlító kártyák
+
+A teljes futásidő értékelése egyszer jelenik meg, százalékos futásidő-csökkenéssel vagy növekedéssel. Alatta a műveletcsoportok eredeti és javasolt csomópontjai külön sávot kapnak, tervpozícióval, átlagos idővel, végrehajtásszámmal és sorszámmal. Az elhagyott és új csoportok elöl szerepelnek. Minden sáv közös skálán mutatja az egy végrehajtásra jutó, gyermekeket is tartalmazó időt. Hiányzó időadat nem nulla; nem készül kitalált pár az eltűnt csomópontnak. A sávok nem összegezhetők és nem bizonyítanak okozati időnyereséget. A külön átírásmérés továbbra is a teljes lekérdezés változását méri lépésenként.
+
+Az azonos részfák technikai összehasonlítása a „Mérési körülmények és futtatások” alá került. Kézi ellenőrzéshez próbálj rendezést eltávolító, több azonos műveletet tartalmazó, illetve csak becsült tervet is.
