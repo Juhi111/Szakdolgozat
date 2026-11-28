@@ -121,3 +121,7 @@ Az összegzésből nyitható külön ablakban megtekinthetők a terv tábláinak
 ## Automatikus elemzési folyamat
 
 A főablakban választható fájlos, becsült adatbázisos vagy mért adatbázisos elemzés. Az **Elemzés indítása** automatikusan összefogja a tervlekérést, a metaadatokat és az összegzést. [Működés, metaadatok és tesztelés](docs/automatic-analysis.md).
+
+## Automatikus build és tesztek
+
+A GitHub Actions Linuxon a Core/Infrastructure tesztjeit, Windowson a Desktop buildjét és tesztjeit futtatja push és pull request után. [Használat és korlátok](docs/continuous-integration.md).
