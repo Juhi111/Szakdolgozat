@@ -23,6 +23,9 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         {
             ArgumentNullException.ThrowIfNull(result);
             Result = result;
+            var statement = result.Pair.Statement;
+            AnalyzedStatementSql = analyzedSql is not null && statement.TextStart is int start && start >= 0 && statement.TextLength > 0 && start <= analyzedSql.Length - statement.TextLength
+                ? analyzedSql.Substring(start, statement.TextLength) : null;
             IndexMetadata = new IndexMetadataViewModel(result, session);
             IndexMetadata.PropertyChanged += (_, e) =>
             {
@@ -60,6 +63,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public string IndexAssessmentStatus => IndexAssessment is null ? SqlPlanVisualizer.Core.Models.Database.IndexAssessmentSnapshot.NotChecked : IndexAssessment.Guidance;
         public IndexMetadataViewModel IndexMetadata { get; }
         public RewriteComparisonViewModel? RewriteComparison { get; }
+        public string? AnalyzedStatementSql { get; }
         public CombinedAnalysisResult Result { get; }
         public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions { get; } = Array.Empty<SqlRewriteSuggestion>();
         public string RewriteStatus { get; } = "Ehhez az utasításhoz jelenleg nincs támogatott átírási javaslat.";
