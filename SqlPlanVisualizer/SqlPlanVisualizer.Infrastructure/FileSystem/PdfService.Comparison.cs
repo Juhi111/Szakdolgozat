@@ -56,7 +56,9 @@ public partial class PdfService
             Row("SQL-találatok száma", result.Original.SqlFindings.Count.ToString(), result.SqlFindings.Count.ToString());
             Row("Tervtalálatok száma", result.ComparisonOriginalFindings.Count.ToString(), result.PlanFindings.Count.ToString());
         });
-        column.Item().Text("A költség nem időérték. A mérések eltérő időpontban készültek; az adatok, terhelés és gyorsítótár változhattak.").FontSize(9);
+        column.Item().Text(result.Execution is null
+            ? "A költség nem időérték. A mérések eltérő időpontban készültek; az adatok, terhelés és gyorsítótár változhattak."
+            : "A költség nem időérték. A mérési sorozat közös adatpillanatot használ; a terhelés és a gyorsítótár futtatásonként változhat.").FontSize(9);
         if (result.Execution is { } report)
         {
             SectionTitle(column, "Mérési minták (a bemelegítés nélkül)");
