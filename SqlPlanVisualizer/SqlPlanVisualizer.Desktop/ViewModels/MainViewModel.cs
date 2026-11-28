@@ -1,10 +1,9 @@
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
-using Npgsql;
+using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Desktop.Commands;
 using SqlPlanVisualizer.Desktop.Services;
-using SqlPlanVisualizer.Infrastructure.FileSystem;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using System.Collections.ObjectModel;
 using System.IO;
@@ -12,7 +11,6 @@ using System.Text.Json;
 using System.Windows.Input;
 using SqlPlanVisualizer.Desktop.Configuration;
 using SqlPlanVisualizer.Core.Interfaces;
-using System.Windows;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels
 {
@@ -28,32 +26,26 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private readonly DatabaseSession _databaseSession;
         private readonly IDatabaseExplainService _databaseExplainService;
         private bool _isFetchingExplain;
-        private readonly UserSettingsService _userSettingsService = new();
-        private readonly AnalysisHistoryMapper _historyMapper = new();
-        private readonly AnalysisHistoryService _historyService = new();
+        private readonly IAnalysisHistoryRecorder _historyRecorder;
+        private readonly IAnalysisWorkflowService _workflow;
+        private readonly Func<IDatabaseExplainService, CombinedAnalysisResult, SqlRewriteComparisonService> _createComparison;
 
         private string? _analyzedSqlText;
         private string? _loadedExplainJson;
         private List<ExecutionPlan> _loadedPlans = new();
         private int _planDocumentVersion;
 
-        private readonly AnalysisSummaryWindowService _summaryWindowService = new();
-        private readonly CombinedAnalysisService _combinedAnalysisService = AnalysisServiceFactory.CreateCombinedAnalysisService();
+        private readonly IAnalysisSummaryWindowService _summaryWindowService;
         private SqlStatementSummary? _selectedSummaryStatement;
         private ExecutionPlan? _selectedSummaryPlan;
         private StatementPlanPair? _summaryPair;
-        public bool CanAnalyze => AnalysisMode == 0 || SelectedSummaryStatement is not null;
+        public bool CanAnalyze => CanChooseAnalysisMode && (AnalysisMode == 0 || SelectedSummaryStatement is not null);
 
         /// <summary>
         /// Az SQL-dokumentum verziója, amellyel kiszűrhetők
         /// a fájlcsere vagy felületürítés előtt indított elemzések eredményei.
         /// </summary>
         private int _sqlDocumentVersion;
-
-        /// <summary>
-        /// Az SQL-szövegből előállítja az utasítások elemzéshez szükséges összefoglalóit.
-        /// </summary>
-        private readonly PostgreSqlQueryService _queryService = new();        
 
         /// <summary>
         /// A megjelenített végrehajtási tervek gyökércsomópontjait tárolja.
@@ -67,24 +59,18 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// <summary>
         /// Az SQL- és JSON-fájlok kiválasztására szolgáló ablakokat nyitja meg.
         /// </summary>
-        private readonly FileDialogService _fileDialogService = new();
-
-        /// <summary>
-        /// Az EXPLAIN JSON tartalmából előállítja a megjeleníthető tervmodelleket.
-        /// </summary>
-        private readonly PostgreSqlPlanService _planService = new();
+        private readonly IInputFileDialogService _fileDialogService;
 
         /// <summary>
         /// Aszinkron módon beolvassa a kiválasztott fájl szövegét.
         /// </summary>
-        private readonly TextFileReader _textFileReader = new();
+        private readonly ITextFileReader _textFileReader;
 
         /// <summary>
         /// A végrehajtási terv fájában kijelölt csomópontot tárolja.
         /// </summary>
         private PlanNode? _selectedNode;
         private readonly SqlAnalysisService _analysisService;
-        private readonly PlanAnalysisService _planAnalysisService;
 
         #endregion
 
@@ -214,22 +200,25 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         #region constructors
         /// <summary>
-        /// Létrehozza a főablak parancsait, és hozzárendeli a végrehajtandó műveleteket.
-        /// </summary>
-        /// <summary>
         /// Létrehozza az elemző szolgáltatásokat és a főablak parancsait.
         /// </summary>
         public MainViewModel(AppSettings settings, DatabaseSession databaseSession, IDatabaseExplainService databaseExplainService)
-        {  
-            ArgumentNullException.ThrowIfNull(settings);
+            : this(databaseSession, databaseExplainService, MainViewModelDependencies.Create(settings)) { }
+
+        public MainViewModel(DatabaseSession databaseSession, IDatabaseExplainService databaseExplainService, MainViewModelDependencies dependencies)
+        {
             ArgumentNullException.ThrowIfNull(databaseSession);
             ArgumentNullException.ThrowIfNull(databaseExplainService);
-
+            ArgumentNullException.ThrowIfNull(dependencies);
             _databaseSession = databaseSession;
-            _databaseExplainService = databaseExplainService;
-
-            _analysisService = AnalysisServiceFactory.CreateSqlAnalysisService(settings);
-            _planAnalysisService = AnalysisServiceFactory.CreatePlanAnalysisService(settings);
+            _databaseExplainService = DatabaseServiceBoundary.ForExplain(databaseExplainService);
+            _workflow = dependencies.Workflow;
+            _historyRecorder = dependencies.History;
+            _textFileReader = dependencies.TextReader;
+            _fileDialogService = dependencies.FileDialogs;
+            _summaryWindowService = dependencies.SummaryWindows;
+            _analysisService = dependencies.SqlAnalysis;
+            _createComparison = dependencies.CreateComparison;
 
             PlansForSummary.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(ShowPlanSelector)); OnPropertyChanged(nameof(PlanSelectionText)); };
             OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
@@ -376,14 +365,14 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             _summaryPair = new StatementPlanPair(SelectedSummaryStatement, SelectedSummaryPlan);
 
             var result = _preparedResults.TryGetValue(SelectedSummaryPlan, out var prepared) && ReferenceEquals(prepared.Pair.Statement, SelectedSummaryStatement)
-                ? prepared : _combinedAnalysisService.Analyze(_summaryPair, Suggestions, PlanSuggestions);
+                ? prepared : _workflow.Combine(_summaryPair, Suggestions, PlanSuggestions);
 
             string? sqlSnapshot = _analyzedSqlText;
             string? jsonSnapshot = _loadedExplainJson;
 
             OnPropertyChanged(nameof(SummaryStatus));
 
-            _summaryWindowService.Show(result, sqlSnapshot, _databaseSession, new SqlRewriteComparisonService(_databaseExplainService, _analysisService, _planAnalysisService, CreateMetadataReader(result)), _analysisService);
+            _summaryWindowService.Show(result, sqlSnapshot, _databaseSession, _createComparison(_databaseExplainService, result), _analysisService);
 
             await SaveHistoryAsync(result, sqlSnapshot, jsonSnapshot);
         }
@@ -441,23 +430,18 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             if (string.IsNullOrWhiteSpace(sql)) return;
             try
             {
-                var result = await Task.Run(() =>
-                {
-                    var summary = _queryService.ParseSummary(sql);
-                    var findings = summary.IsSuccess ? _analysisService.Analyze(summary.Statements) : new List<SqlAnalysisFinding>();
-                    return (summary, findings);
-                });
+                var result = await _workflow.AnalyzeSqlAsync(sql);
                 if (version != _sqlDocumentVersion) return;
-                if (!result.summary.IsSuccess)
+                if (!result.Summary.IsSuccess)
                 {
-                    ReportMessage($"Hiba az SQL feldolgozásakor: {result.summary.ErrorMessage}");
+                    ReportMessage($"Hiba az SQL feldolgozásakor: {result.Summary.ErrorMessage}");
                     return;
                 }
                 _analyzedSqlText = sql;
-                foreach (var statement in result.summary.Statements)
+                foreach (var statement in result.Summary.Statements)
                     if (statement.StatementType == "SELECT") StatementsForSummary.Add(statement);
                     else ReportMessage($"A(z) {statement.StatementIndex}. utasítás kimaradt ({statement.StatementType}). Csak SELECT utasításokat elemzünk.");
-                foreach (var finding in result.findings) Suggestions.Add(finding);
+                foreach (var finding in result.Findings) Suggestions.Add(finding);
                 SelectedSummaryStatement = StatementsForSummary.FirstOrDefault(s => s.StatementIndex == selectedIndex)
                     ?? (StatementsForSummary.Count == 1 ? StatementsForSummary[0] : null);
                 ReportMessage($"SQL-elemzés elkészült. Utasítások: {StatementsForSummary.Count}. Találatok: {Suggestions.Count}.");
@@ -479,7 +463,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             PlansForSummary.Clear();
             SelectedSummaryPlan = null;
             if (plans.Length == 0) return;
-            var findings = await Task.Run(() => _planAnalysisService.Analyze(plans.Select(plan => plan.Root)));
+            var findings = await _workflow.AnalyzePlansAsync(plans);
             if (planVersion != _planDocumentVersion) return;
             foreach (var plan in plans) PlansForSummary.Add(plan);
             foreach (var finding in findings) PlanSuggestions.Add(finding);
@@ -595,16 +579,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         {
             try
             {
-                var settings = await _userSettingsService.LoadAsync();
-
-                if (!settings.SaveAnalysisHistory)
-                    return;
-
-                var entry = _historyMapper.Map(result, settings.IncludeSourceFiles, sqlText, explainJson);
-
-                await _historyService.SaveAsync(entry, settings.HistoryDirectory);
-
-                ReportMessage("Az elemzési összegzés bekerült az előzményekbe.");
+                if (await _historyRecorder.SaveAsync(result, sqlText, explainJson))
+                    ReportMessage("Az elemzési összegzés bekerült az előzményekbe.");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
             {
@@ -619,7 +595,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private void LoadExplainJson(string json, string sourceName, PlanOrigin? origin = null)
         {
-            var plans = _planService.ParsePlans(json, origin);
+            var plans = _workflow.ParsePlans(json, origin);
             var roots = plans.Select(plan => plan.Root).ToList();
 
             _loadedExplainJson = json;
@@ -645,7 +621,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             if (string.IsNullOrWhiteSpace(SqlText))
                 throw new InvalidOperationException("Először tölts be egy SQL-fájlt.");
 
-            var summary = _queryService.ParseSummary(SqlText);
+            var summary = _workflow.ParseSql(SqlText);
 
             if (!summary.IsSuccess)
                 throw new InvalidOperationException($"Az SQL nem dolgozható fel: {summary.ErrorMessage}");
@@ -726,20 +702,10 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 LoadExplainJson(json, $"adatbázis: {connection.Options.Database} – {planType}", origin);
                 return true;
             }
-            catch (PostgresException ex)
+            catch (DatabaseOperationException ex)
             {
-                DiagnosticLog.Default.Write("MainViewModel", ex);
-                ReportMessage($"PostgreSQL-hiba ({ex.SqlState}): {ex.MessageText}");
-            }
-            catch (NpgsqlException ex) when (ex.InnerException is TimeoutException)
-            {
-                DiagnosticLog.Default.Write("MainViewModel", ex);
-                ReportMessage("A tervlekérés túllépte az időkorlátot. A korábban betöltött terv megmaradt.");
-            }
-            catch (NpgsqlException ex)
-            {
-                DiagnosticLog.Default.Write("MainViewModel", ex);
-                ReportMessage("Adatbázis-kapcsolati hiba. Ellenőrizd a szerver elérhetőségét és a kapcsolat beállításait.");
+                DiagnosticLog.Default.Write("PlanFetch", ex);
+                ReportMessage(ex.Message);
             }
             catch (ArgumentException ex)
             {

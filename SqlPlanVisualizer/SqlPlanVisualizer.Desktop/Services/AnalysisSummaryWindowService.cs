@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Desktop.Services
     /// <summary>
     /// Külön ablakban megjeleníti az elkészült elemzési összegzést.
     /// </summary>
-    public class AnalysisSummaryWindowService
+    public class AnalysisSummaryWindowService : IAnalysisSummaryWindowService
     {
         public void Show(CombinedAnalysisResult result, string? analyzedSql = null, DatabaseSession? session = null, SqlRewriteComparisonService? comparisonService = null, SqlPlanVisualizer.Core.Analysis.SqlAnalysisService? sqlAnalysis = null)
         {

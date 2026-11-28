@@ -145,7 +145,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             ArgumentNullException.ThrowIfNull(databaseConnectionService);
             ArgumentNullException.ThrowIfNull(databaseSession);
 
-            _databaseConnectionService = databaseConnectionService;
+            _databaseConnectionService = SqlPlanVisualizer.Infrastructure.PostgreSql.DatabaseServiceBoundary.ForConnection(databaseConnectionService);
             _databaseSession = databaseSession;
             ArgumentNullException.ThrowIfNull(profileService);
             _profileService = profileService;
@@ -229,6 +229,11 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 when (cancellationToken.IsCancellationRequested)
             {
                 StatusMessage = "A kapcsolatteszt megszakítva.";
+            }
+            catch (SqlPlanVisualizer.Core.Models.Database.DatabaseOperationException ex)
+            {
+                DiagnosticLog.Default.Write("ConnectionTest", ex);
+                StatusMessage = ex.Message;
             }
             catch (ArgumentException ex)
             {

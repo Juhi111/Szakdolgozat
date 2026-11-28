@@ -56,7 +56,7 @@ public sealed class ExplainCommandTests
         await completion;
         Assert.Same(original, Assert.Single(vm.PlanRoots));
         Assert.Contains("42P01", vm.StatusMessage);
-        Assert.Contains("relation does not exist", vm.StatusMessage);
+        Assert.DoesNotContain("relation does not exist", vm.StatusMessage);
         Assert.True(vm.CanFetchExplain);
     }
 
@@ -221,6 +221,41 @@ public sealed class ExplainCommandTests
         vm.PlansForSummary.Clear();
         vm.PlansForSummary.Add(new(1, root) { Origin = new() { Source = SqlPlanVisualizer.Core.Models.PlanSourceKind.Database } });
         Assert.False(vm.ShowPlanSelector);
+    }
+
+    [Fact]
+    public async Task FileAnalysis_WorksWithoutConfiguredConnection()
+    {
+        var service = new FakeExplainService();
+        var vm = new MainViewModel(AppSettingsLoader.Load(), new DatabaseSession(), service) { SqlText = "SELECT 1; SELECT 2;" };
+        await ExecuteAsync(vm.AnalyzeCommand);
+        Assert.Equal(2, vm.StatementsForSummary.Count);
+        Assert.Equal(0, service.Calls);
+        Assert.False(vm.IsAnalyzing);
+    }
+
+    [Fact]
+    public async Task SqlFileLoading_UsesInjectedReaderAndPreparesStatements()
+    {
+        var reader = new MemoryReader();
+        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with { TextReader = reader, FileDialogs = new MemoryDialogs() };
+        var vm = new MainViewModel(new DatabaseSession(), new FakeExplainService(), dependencies);
+        await ExecuteAsync(vm.OpenSqlCommand);
+        Assert.Equal("memory.sql", reader.Path);
+        Assert.Equal(2, vm.StatementsForSummary.Count);
+        Assert.Contains("SELECT 2", vm.SqlText);
+    }
+
+    private sealed class MemoryReader : ITextFileReader
+    {
+        public string? Path { get; private set; }
+        public Task<string> ReadAsync(string path) { Path = path; return Task.FromResult("SELECT 1; SELECT 2;"); }
+    }
+
+    private sealed class MemoryDialogs : IInputFileDialogService
+    {
+        public string? SelectSqlFile() => "memory.sql";
+        public string? SelectJsonFile() => null;
     }
 
     private static MainViewModel Create(FakeExplainService service)

@@ -1,6 +1,6 @@
 ﻿namespace SqlPlanVisualizer.Desktop.Services
 {
-    internal class FileDialogService
+    public class FileDialogService : IInputFileDialogService
     {
         /// <summary>
         /// Fájlválasztó ablakot nyit egy SQL-fájl kiválasztásához.

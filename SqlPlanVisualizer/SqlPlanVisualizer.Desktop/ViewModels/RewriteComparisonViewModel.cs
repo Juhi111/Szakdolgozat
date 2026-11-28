@@ -155,6 +155,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             Status = "Az összehasonlítás elkészült.";
         }
         catch (OperationCanceledException) { Status = "A tervlekérést megszakítottuk."; }
+        catch (SqlPlanVisualizer.Core.Models.Database.DatabaseOperationException ex) { Status = ex.Message; }
         catch (RewriteMetadataException ex)
             {
                 DiagnosticLog.Default.Write("RewriteComparisonViewModel", ex); MetadataCheck = ex.Check; Status = string.Empty; }

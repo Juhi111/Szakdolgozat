@@ -23,7 +23,7 @@ namespace SqlPlanVisualizer.Desktop
             try
             {
                 var settings = AppSettingsLoader.Load();
-                DataContext = new MainViewModel(settings, _databaseSession, new PostgreSqlExplainService());
+                DataContext = new MainViewModel(_databaseSession, new PostgreSqlExplainService(), MainViewModelDependencies.Create(settings));
             }
             catch (Exception ex) when (
                 ex is IOException ||

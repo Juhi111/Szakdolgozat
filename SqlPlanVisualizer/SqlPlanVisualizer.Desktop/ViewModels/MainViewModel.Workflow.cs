@@ -1,11 +1,7 @@
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
-using System.Windows;
 using System.Windows.Input;
-using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.Commands;
-using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
@@ -22,14 +18,14 @@ public partial class MainViewModel
 
     private async Task AnalyzeAsync()
     {
-        if(!_databaseSession.HasConfiguration)
+        if (AnalysisMode is 1 or 2 && !_databaseSession.HasConfiguration)
         {
-            MessageBox.Show("Válassz adatbázis-kapcsolatot, majd kérd le a tervet.", "Elemzés", MessageBoxButton.OK, MessageBoxImage.Information);            
+            ReportMessage("Válassz adatbázis-kapcsolatot, majd kérd le a tervet.");
             return;
         }
         if (AnalysisMode is 1 or 2 && SelectedSummaryStatement is null)
         {
-            MessageBox.Show("Válassz ki egy SQL-utasítást, majd indítsd el az Elemzést.", "Elemzés", MessageBoxButton.OK, MessageBoxImage.Information);
+            ReportMessage("Válassz ki egy SQL-utasítást, majd indítsd el az Elemzést.");
             return;
         }
         if (IsAnalyzing || IsFetchingExplain)
@@ -52,22 +48,12 @@ public partial class MainViewModel
                 cancellation.Token.ThrowIfCancellationRequested();
                 var statement = StatementsForSummary.FirstOrDefault(s => MatchesCurrentSource(s, plan));
                 if (statement is null) continue; // A fájlból betöltött terv adatbázisa nem igazolt.
-                var result = _combinedAnalysisService.Analyze(new(statement, plan), Suggestions, PlanSuggestions);
+                var result = _workflow.Combine(new(statement, plan), Suggestions, PlanSuggestions);
                 if (_databaseSession.HasConfiguration)
                 {
                     StatusMessage = "Az adatbázis adataival pontosítjuk a javaslatokat…";
                     var connection = _databaseSession.GetConnectionDetails();
-                    try
-                    {
-                        var report = await new IndexMetadataAnalysisService(new PostgreSqlIndexMetadataService()).LoadAsync(result, connection.Options, connection.Password, cancellation.Token);
-                        result.SetDatabaseMetadata(report);
-                    }
-                    catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
-            {
-                DiagnosticLog.Default.Write("MainViewModel.Workflow", ex);
-                        result.SetDatabaseMetadata(new(DateTimeOffset.Now, "Sikertelen metaadat-lekérés", [],
-                            ["Az adatbázis kiegészítő adatait nem sikerült lekérni. Az SQL és a terv elemzése elkészült; az adatbázisfüggő feltételek ellenőrizetlenek maradtak."]));
-                    }
+                    await _workflow.EnrichAsync(result, connection.Options, connection.Password, cancellation.Token);
                 }
                 if (sqlVersion != _sqlDocumentVersion || planVersion != _planDocumentVersion) return;
                 _preparedResults[plan] = result;
@@ -90,17 +76,4 @@ public partial class MainViewModel
         finally { _workflowCancellation = null; IsAnalyzing = false; }
     }
 
-    private IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result)
-    {
-        if (result.DatabaseMetadata is null) return new PostgreSqlMetadataService();
-        var origin = result.Pair.Plan.Origin!;
-        var source = new DatabaseConnectionOptions { Host = origin.Host!, Port = origin.Port!.Value, Database = origin.Database!, Schema = origin.Schema!, Username = origin.Username! };
-        var data = result.DatabaseMetadata.Tables.ToDictionary(t => new DatabaseTableReference(t.Metadata.Schema, t.Metadata.Table), t => (DatabaseTableMetadata?)t.Metadata);
-        foreach (var group in result.DatabaseMetadata.Tables.GroupBy(t => t.Metadata.Table))
-        {
-            var resolved = group.FirstOrDefault(t => t.Metadata.Schema == "pg_catalog") ?? group.FirstOrDefault(t => t.Metadata.Schema == source.Schema);
-            if (resolved is not null) data[new(null, group.Key)] = resolved.Metadata;
-        }
-        return new AnalysisMetadataSnapshotReader(source, data, capturedAt: result.DatabaseMetadata.CapturedAt);
-    }
 }

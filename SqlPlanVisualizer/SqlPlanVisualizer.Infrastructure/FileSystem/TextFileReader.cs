@@ -3,7 +3,7 @@
     /// <summary>
     /// Szöveges fájlok tartalmának aszinkron beolvasását végzi.
     /// </summary>
-    public class TextFileReader
+    public class TextFileReader : SqlPlanVisualizer.Core.Interfaces.ITextFileReader
     {
         /// <summary>
         /// Aszinkron módon beolvassa a megadott fájl teljes szövegét.
