@@ -28,6 +28,8 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '8.0.x'
+      - name: Select .NET 8 SDK
+        run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature --force
       - name: Restore
         run: dotnet restore SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj
       - name: Build
@@ -54,6 +56,8 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: '8.0.x'
+      - name: Select .NET 8 SDK
+        run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature --force
       - name: Restore
         run: dotnet restore SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj
       - name: Build Desktop and tests

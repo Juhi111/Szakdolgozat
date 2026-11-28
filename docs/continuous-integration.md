@@ -7,7 +7,7 @@ A `.github/workflows/build-and-test.yml` push és pull request esetén elindítj
 | Linux - Core and Infrastructure | Ubuntu 24.04, .NET 8 SDK | SqlPlanVisualizer.Tests fordítása és tesztelése, a Core és Infrastructure függőségekkel |
 | Windows - Desktop | Windows Server 2022, .NET 8 SDK | WPF alkalmazás és SqlPlanVisualizer.Desktop.Tests fordítása, Desktop-tesztek futtatása |
 
-Mindkét job Release konfigurációt használ. A projektfájlok jelenlegi célkeretrendszere .NET 8; a külön ConnectionTest konzolos próbaprojekt nem része ennek az ellenőrzésnek. A jobok egymástól függetlenek, egyik hibája nem szakítja meg a másikat. Ugyanarra az ágra érkező újabb push leállítja az előző, még futó ellenőrzést.
+Mindkét job Release konfigurációt használ. A futtatókörnyezetben létrejövő global.json a .NET 8 SDK-t választja ki akkor is, ha a gépen újabb SDK is telepítve van; ez a fájl nem kerül a repóba. A projektfájlok jelenlegi célkeretrendszere .NET 8; a külön ConnectionTest konzolos próbaprojekt nem része ennek az ellenőrzésnek. A jobok egymástól függetlenek, egyik hibája nem szakítja meg a másikat. Ugyanarra az ágra érkező újabb push leállítja az előző, még futó ellenőrzést.
 
 ## Eredmény megtekintése
 
