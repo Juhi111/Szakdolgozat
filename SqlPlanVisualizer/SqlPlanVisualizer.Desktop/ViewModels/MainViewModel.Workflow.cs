@@ -11,8 +11,9 @@ public partial class MainViewModel
     private CancellationTokenSource? _workflowCancellation;
     private bool _isAnalyzing;
     private int _analysisMode;
-    public int AnalysisMode { get => _analysisMode; set { if (_isAnalyzing) return; _analysisMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanAnalyze)); } }
+    public int AnalysisMode { get => _analysisMode; set { if (_isAnalyzing) return; _analysisMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(ShowSummaryButton)); OnPropertyChanged(nameof(PairingInstruction)); OnPropertyChanged(nameof(SummaryStatus)); } }
     public bool IsAnalyzing { get => _isAnalyzing; private set { _isAnalyzing = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanChooseAnalysisMode)); OnPropertyChanged(nameof(CanFetchExplain)); OnPropertyChanged(nameof(CanAnalyze)); } }
+    public bool ShowSummaryButton => AnalysisMode == 0;
     public bool CanChooseAnalysisMode => !IsAnalyzing && !IsFetchingExplain;
     public ICommand CancelAnalysisCommand => new AsyncRelayCommand(() => { _workflowCancellation?.Cancel(); return Task.CompletedTask; });
 

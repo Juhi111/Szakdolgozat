@@ -31,3 +31,13 @@ A mérés bemelegített környezetet mutat. Nem üríti a szerver gyorsítótár
 A `RewriteExecutionTests` külön vizsgálja a mediánt és a hiányos minták elutasítását. A `SQLPLAN_METADATA_TEST_CONNECTION` megadásával élő PostgreSQL-en futnak a duplikált/NULL/üres eredmények, eltérő tartalom és típus, nem támogatott JSON-egyenlőség, CTE, azonos oszlopnevek, READ ONLY / REPEATABLE READ és megszakítás tesztjei. A Desktop-tesztek ellenőrzik a friss alapvonal és az eredményállapot megjelenítését, a PDF-tesztek az új mezőket tartalmazó export elkészítését.
 
 PostgreSQL háttér: https://www.postgresql.org/docs/18/queries-union.html és https://www.postgresql.org/docs/18/transaction-iso.html
+
+## Mérési következtetés és lépésenkénti vizsgálat
+
+A jelentés százalékban, szövegesen is megnevezi a gyorsulást vagy lassulást. A százalék alapja az eredeti medián: `(javasolt / eredeti - 1) × 100`. Egyező eredménysorok és egyértelmű lassulás esetén az eredeti változat megtartását javasolja. Eltérő vagy ellenőrizetlen eredménynél nem ajánlja automatikusan a gyorsabb változatot sem. 5% alatti eltérés vagy egymást átfedő minimum–maximum tartományok esetén újramérést javasol; ez egyszerű óvatossági szabály, nem statisztikai szignifikanciateszt.
+
+A teljes javaslat sikeres mérése után az összevont javaslatnál elérhető a **Módosítások külön mérése** gomb. Megerősítés után minden lépés saját előtte/utána SQL-párjára lefut az eredményellenőrzés és az öt mérési pár. Például a harmadik lépés a második lépés eredményéhez képest mér, nem az eredeti SQL-től függetlenül. Emiatt az eredmény függ a lépések sorrendjétől és kölcsönhatásától; nem keressük végig az összes lehetséges részhalmazt.
+
+A lépések külön tranzakciókban futnak, ezért közöttük az adatok is változhatnak. Egy lépés két változata továbbra is közös adatpillanatot használ. A teljes lépésenkénti vizsgálat időkerete 10 perc; minden lépés megtartja a korábbi rövidebb korlátokat. Megszakításkor nincs részleges lépéslista, a teljes javaslat korábbi összehasonlítása megmarad. A lépések értékelése, mintái és módosított SQL-je a PDF-be is bekerülnek.
+
+A megjelenített javasolt SQL tördelést és behúzást kap; a futtatott SQL és a forrásazonosítók változatlanok. A formázott változatot újra feldolgozzuk és a parser által előállított alakot összevetjük az eredetivel. Hiba esetén az eredeti szöveget mutatjuk. Adatbázisos elemzési módokban a külön összegzés gomb rejtett, mert az összegzés automatikusan megnyílik. Fájlos módban a kézi SQL–terv párosításhoz megmarad.

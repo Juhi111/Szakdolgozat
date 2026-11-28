@@ -297,7 +297,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         }
 
         public string SelectedPlanOriginText => SelectedSummaryPlan?.Origin?.Description ?? "A terv eredete nem ismert.";
-        public string PairingInstruction => SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
+        public string PairingInstruction => AnalysisMode is 1 or 2 ? "Az elemzés végén az összegzés automatikusan megnyílik; külön párosítás nem szükséges." : SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
             ? "Az adatbázisból lekért tervet csak az eredeti SQL-utasításával lehet összesíteni. A párosítás automatikus."
             : "Az összegzés készítésével megerősíted, hogy a kiválasztott terv a kiválasztott SQL-utasításhoz tartozik.";
 
@@ -305,7 +305,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             ? $"{(_summaryPair.Plan.Origin?.Source == PlanSourceKind.Database ? "Automatikusan párosítva" : "Párosítva")}: {_summaryPair.Statement.StatementIndex}. SQL-utasítás és {_summaryPair.Plan.PlanIndex}. terv."
             : SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
                 ? "A tervhez tartozó eredeti SQL nincs kiválasztva vagy megváltozott. Töltsd vissza és elemezd az eredeti dokumentumot, vagy kérj új tervet."
-                : "Válassz SQL-utasítást és tervet, majd erősítsd meg a párosítást.";
+                : AnalysisMode is 1 or 2 ? "Válassz SQL-utasítást, majd indítsd el az elemzést." : "Válassz SQL-utasítást és tervet, majd erősítsd meg a párosítást.";
 
         private bool MatchesCurrentSource(SqlStatementSummary statement, ExecutionPlan plan) =>
             _analyzedSqlText == SqlText && StatementsForSummary.Contains(statement) && PlansForSummary.Contains(plan) &&

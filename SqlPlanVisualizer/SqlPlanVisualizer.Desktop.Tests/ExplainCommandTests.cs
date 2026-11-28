@@ -258,6 +258,23 @@ public sealed class ExplainCommandTests
         public string? SelectJsonFile() => null;
     }
 
+    [Fact]
+    public void SummaryButton_IsAvailableOnlyForFileMode_AndNotifiesOnModeChanges()
+    {
+        var vm = Create(new FakeExplainService());
+        var changes = new List<string?>();
+        vm.PropertyChanged += (_, e) => changes.Add(e.PropertyName);
+        Assert.True(vm.ShowSummaryButton);
+        vm.AnalysisMode = 1;
+        Assert.False(vm.ShowSummaryButton);
+        Assert.Contains(nameof(vm.ShowSummaryButton), changes);
+        Assert.Contains("automatikusan", vm.PairingInstruction);
+        vm.AnalysisMode = 2;
+        Assert.False(vm.ShowSummaryButton);
+        vm.AnalysisMode = 0;
+        Assert.True(vm.ShowSummaryButton);
+    }
+
     private static MainViewModel Create(FakeExplainService service)
     {
         var session = new DatabaseSession();

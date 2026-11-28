@@ -98,6 +98,31 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         }
     }
 
+    public async Task<IReadOnlyList<RewriteStepMeasurement>> MeasureStepsAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
+        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(suggestion);
+        if (executionService is null) throw new InvalidOperationException("A lépésenkénti mérési szolgáltatás nem érhető el.");
+        if (suggestion.AppliedSteps.Count < 2) throw new InvalidOperationException("Ehhez legalább két lépésből álló összevont javaslat szükséges.");
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        deadline.CancelAfter(TimeSpan.FromMinutes(10));
+        var token = deadline.Token;
+        var snapshot = options.Copy();
+        var check = await CheckMetadataAsync(original, suggestion, snapshot, password, token);
+        if (check.BlocksExecution) throw new RewriteMetadataException(check);
+        var results = new List<RewriteStepMeasurement>();
+        foreach (var step in suggestion.AppliedSteps)
+        {
+            token.ThrowIfCancellationRequested();
+            var execution = await executionService.RunAsync(snapshot, password, step.OriginalSql, step.SuggestedSql, token);
+            token.ThrowIfCancellationRequested();
+            results.Add(new(results.Count + 1, step.Title, step.OriginalSql, step.SuggestedSql, execution));
+        }
+        return results.AsReadOnly();
+    }
+
     public async Task<SqlRewriteComparison> CompareAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
         DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default)
     {

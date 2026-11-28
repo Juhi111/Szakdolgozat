@@ -24,6 +24,22 @@ public sealed class QueryBenchmark
     public double SuggestedMedian => Median(Samples.Select(s => s.SuggestedMilliseconds));
     public string Summary => $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +
         (OriginalMedian > 0 && SuggestedMedian > 0 ? $"Eredeti / javasolt arány: {OriginalMedian / SuggestedMedian:N2}×." : "Nulla közeli mérésből nem számítunk arányt.");
+    public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
+    {
+        string correctness = check.Status == ResultCheckStatus.Different ? "Az eredmények eltértek; az átírás használata nem javasolt. "
+            : check.Status != ResultCheckStatus.MatchingRows ? "Az eredményegyezés nincs igazolva; az átírás helyességéről nem dönthetünk. " : "";
+        if (OriginalMedian <= 0 || SuggestedMedian <= 0) return correctness + "A nulla közeli időkből nem adunk teljesítményjavaslatot.";
+        double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
+        if (!double.IsFinite(percent)) return correctness + "A futásidők aránya nem értékelhető.";
+        string change = percent == 0 ? "A két változat medián futásideje azonos volt. " : $"A javasolt változat ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "lassabb" : "gyorsabb")} volt. ";
+        bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
+            Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
+        if (Math.Abs(percent) < 5 || overlap)
+            return correctness + change + "A különbség kicsi vagy a mérési tartományok átfednek; nincs egyértelmű teljesítményelőny. Érdemes újramérni.";
+        if (check.Status != ResultCheckStatus.MatchingRows) return correctness + change;
+        return change + (percent > 0 ? $"Teljesítmény alapján az {baselineName} megtartása javasolt."
+            : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");
+    }
     public string Method => "Egy bemelegítő pár után, váltogatott sorrendben futtatott EXPLAIN ANALYZE mérések, egy kapcsolaton és közös REPEATABLE READ adatpillanatban. A bemelegítés nincs a statisztikában. A terhelés és a gyorsítótár továbbra is befolyásolhatja az időket; ez nem tartós gyorsulási garancia.";
     private static double Median(IEnumerable<double> values)
     {
@@ -35,3 +51,13 @@ public sealed class QueryBenchmark
 
 public sealed record RewriteExecutionReport(QueryResultCheck ResultCheck, QueryBenchmark Benchmark,
     string OriginalPlanJson, string SuggestedPlanJson, DateTimeOffset CapturedAt);
+
+/// <summary>Egy lépés hozzáadásának mért hatása az előző, már átírt változathoz képest.</summary>
+public sealed record RewriteStepMeasurement(int Index, string Title, string BeforeSql, string AfterSql, RewriteExecutionReport Execution)
+{
+    public double BeforeMedian => Execution.Benchmark.OriginalMedian;
+    public double AfterMedian => Execution.Benchmark.SuggestedMedian;
+    public string Assessment => Execution.Benchmark.Assess(Execution.ResultCheck, "előző változat");
+    public string DisplayTitle => $"{Index}. {Title}";
+    public string ResultStatus => Execution.ResultCheck.Description;
+}

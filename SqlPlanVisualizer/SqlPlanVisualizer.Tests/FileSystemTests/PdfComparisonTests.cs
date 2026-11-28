@@ -23,6 +23,10 @@ public class PdfComparisonTests
                 Execution = new(new(ResultCheckStatus.MatchingRows, "A sorok és ismétlődéseik megegyeztek.", 5, 5),
                     new QueryBenchmark([new(1, true, 20, 1), new(2, false, 30, 2), new(3, true, 100, 3)]), "", "", DateTimeOffset.UtcNow)
             };
+            if (comparison.Execution is { } execution) comparison = comparison with
+            {
+                StepMeasurements = [new(1, "Próbalépés – szűrés átírása", comparison.Suggestion.OriginalSql, comparison.Suggestion.SuggestedSql, execution)]
+            };
             string path = Path.Combine(directory, "comparison.pdf");
             new PdfService().SaveResultToPdf(comparison.Original, path, comparison);
             var bytes = File.ReadAllBytes(path);

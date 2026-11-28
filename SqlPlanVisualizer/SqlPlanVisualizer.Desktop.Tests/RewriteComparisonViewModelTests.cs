@@ -105,6 +105,32 @@ public class RewriteComparisonViewModelTests
         Assert.Empty(vm.Metrics);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StepMeasurement_RequiresConfirmationAndKeepsWholeComparison(bool confirmed)
+    {
+        var suggestion = new SqlRewriteService(SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting.SqlRewriteRuleFactory.CreateDefault())
+            .SuggestCombined("SELECT x FROM lab.t WHERE x IN (1, 1) AND y IN (2)")!;
+        var options = new DatabaseConnectionOptions { Host = "localhost", Database = "test", Schema = "lab", Username = "reader" };
+        var session = new DatabaseSession(); session.Set(options, "");
+        var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, new())
+        { Origin = new() { Source = PlanSourceKind.Database, SqlText = suggestion.OriginalSql, StatementIndex = 1, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username } }), [], []);
+        var vm = new RewriteComparisonViewModel(original, [suggestion], session,
+            new SqlRewriteComparisonService(new FakeExplain(), new([]), new([]), executionService: new FakeExecution()), () => true, _ => confirmed);
+        Assert.False(vm.CanMeasureSteps);
+        await vm.FetchAsync(true);
+        Assert.True(vm.CanMeasureSteps);
+        var whole = vm.Comparison!.Execution;
+        await vm.MeasureStepsAsync();
+        Assert.Same(whole, vm.Comparison!.Execution);
+        Assert.Equal(confirmed ? suggestion.AppliedSteps.Count : 0, vm.Comparison.StepMeasurements.Count);
+        Assert.True(vm.CanExport);
+        vm.SelectedSuggestion = null;
+        Assert.False(vm.CanMeasureSteps);
+        Assert.Null(vm.Comparison);
+    }
+
     private sealed class FakeExecution : IRewriteExecutionService
     {
         public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)

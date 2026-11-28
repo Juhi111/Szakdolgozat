@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using SqlPlanVisualizer.Core.Models;
@@ -11,6 +12,7 @@ public partial class PdfService
         column.Item().Text("SQL-javaslat és tervösszehasonlítás").FontSize(22).SemiBold().FontColor(Colors.Blue.Darken3);
         column.Item().Text(result.Suggestion.Title).FontSize(14).SemiBold();
         column.Item().Background(Colors.Amber.Lighten4).Padding(10).Text(result.EquivalenceStatus);
+        Field(column, "Mérési következtetés", result.PerformanceAssessment);
         Field(column, "Értékelés", result.TimingAssessment);
         if (result.Suggestion.HasRemainingAnalysis) Field(column, "A javaslat formai elemzése", result.Suggestion.RemainingFindingsText);
         if (result.Suggestion.AppliedSteps.Count > 0) Field(column, "Elvégzett módosítások", result.Suggestion.AppliedChanges);
@@ -21,7 +23,7 @@ public partial class PdfService
         SectionTitle(column, "Eredeti SQL");
         column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(result.Suggestion.OriginalSql).FontSize(9);
         SectionTitle(column, "Javasolt SQL");
-        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(result.Suggestion.SuggestedSql).FontSize(9);
+        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SqlDisplayFormatter.Format(result.Suggestion.SuggestedSql)).FontSize(9);
         Field(column, "Eredeti terv eredete", result.ComparisonOriginalPlan.Origin?.Description);
         Field(column, "Javasolt terv eredete", result.SuggestedPlan.Origin?.Description);
         SectionTitle(column, "Eredeti és javasolt terv adatai");
@@ -65,6 +67,21 @@ public partial class PdfService
             foreach (var sample in report.Benchmark.Samples)
                 column.Item().Text($"{sample.Round}. kör – {(sample.OriginalFirst ? "eredeti → javasolt" : "javasolt → eredeti")}: {sample.OriginalMilliseconds:N3} ms / {sample.SuggestedMilliseconds:N3} ms");
             column.Item().Text("A következő fák a mediánhoz legközelebbi ténylegesen mért terveket mutatják.").FontSize(9);
+        }
+        if (result.StepMeasurements.Count > 0)
+        {
+            SectionTitle(column, "Módosítások külön mérése");
+            column.Item().Text("Minden lépést az előző változathoz hasonlítottunk, külön mérési sorozatban. A hatás függ a korábbi módosításoktól; nem az összes lehetséges kombinációt vizsgáltuk.");
+            foreach (var step in result.StepMeasurements)
+            {
+                SectionTitle(column, $"{step.Index}. {step.Title}");
+                Field(column, "Értékelés", step.Assessment);
+                Field(column, "Eredményellenőrzés", step.ResultStatus);
+                Field(column, "Mérési adatok", step.Execution.Benchmark.Summary);
+                foreach (var sample in step.Execution.Benchmark.Samples)
+                    column.Item().Text($"{sample.Round}. kör: előtte {sample.OriginalMilliseconds:N3} ms, utána {sample.SuggestedMilliseconds:N3} ms; {(sample.OriginalFirst ? "előző változat" : "módosított változat")} futott előbb.");
+                column.Item().Background(Colors.Grey.Lighten4).Padding(8).Text(SqlDisplayFormatter.Format(step.AfterSql)).FontSize(9);
+            }
         }
         PlanOutline(column, "Eredeti terv műveletei", before.Root);
         PlanOutline(column, "Javasolt terv műveletei", after.Root);
