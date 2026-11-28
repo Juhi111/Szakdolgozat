@@ -46,6 +46,13 @@ public class PlanVisualizationWindowTests
                 chart.Benchmark = null;
                 Assert.Empty(plot.Children);
                 window.Close();
+                var summary = new AnalysisSummaryWindow(new SqlPlanVisualizer.Desktop.ViewModels.AnalysisSummaryViewModel(result));
+                summary.Measure(new Size(1250, 850)); summary.Arrange(new Rect(0, 0, 1250, 850));
+                var tabs = (TabControl)summary.FindName("ResultTabs");
+                Assert.Equal(2, tabs.Items.Count);
+                tabs.SelectedIndex = 1;
+                summary.UpdateLayout();
+                summary.Close();
             }
             catch (Exception ex) { error = ex; }
         });

@@ -65,6 +65,10 @@ public partial class MainViewModel
             {
                 await CreateSummaryAsync(true);
             }
+            else if (AnalysisMode == 0 && SelectedSummaryStatement is not null && SelectedSummaryPlan is not null)
+            {
+                await CreateSummaryAsync(true);
+            }
             else if (PlansForSummary.Count == 0) ReportMessage("Az SQL elemzése elkészült. A javaslatokat a Javaslatok fülön találod; tervhez válassz adatbázisos módot vagy tölts be EXPLAIN fájlt.");
             else ReportMessage(SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
                 ? "Az elemzés elkészült. Az Összegzés készítése gombbal megnyithatod a javaslatokat."

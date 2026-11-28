@@ -169,24 +169,26 @@
                                 </StackPanel>
                             </Expander>
                         </StackPanel>
-                        <ItemsControl ItemsSource="{Binding Comparison.StepMeasurements}" Margin="0,8,0,12">
-                            <ItemsControl.ItemTemplate><DataTemplate>
-                                <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" Padding="12" Margin="0,0,0,8">
-                                    <StackPanel>
-                                        <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                        <TextBlock Text="{Binding Assessment}" TextWrapping="Wrap" Margin="0,6"/>
-                                        <controls:BenchmarkChart Benchmark="{Binding Execution.Benchmark}" BeforeLabel="Előző változat" Margin="0,8"/>
-                                        <TextBlock Text="{Binding BeforeMedian, StringFormat='Előző változat mediánja: {0:N3} ms'}"/>
-                                        <TextBlock Text="{Binding AfterMedian, StringFormat='Módosítás után: {0:N3} ms'}"/>
-                                        <Expander Header="A lépés SQL-je és ellenőrzése" Margin="0,6,0,0"><StackPanel>
-                                            <TextBlock Text="{Binding ResultStatus}" TextWrapping="Wrap" Margin="0,6"/>
-                                            <TextBlock Text="Az adott lépés előtti változathoz viszonyítunk. A lépések külön mérési sorozatban futnak; a hatás függ az előző módosításoktól." TextWrapping="Wrap" Margin="0,6"/>
-                                            <TextBox Text="{Binding AfterSql, Converter={StaticResource SqlFormatter}, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Padding="8"/>
-                                        </StackPanel></Expander>
-                                    </StackPanel>
-                                </Border>
-                            </DataTemplate></ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                        <TextBlock Text="Melyik átírás segített a legtöbbet?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
+                        <TextBlock Text="Türkiz: mért időcsökkenés • Narancs: növekedés • Közös skála; kattints a lépésre az SQL-ért és az ellenőrzésért." TextWrapping="Wrap" Margin="0,4"/>
+                        <TextBlock Text="{Binding Comparison.StepImpactSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                        <ItemsControl ItemsSource="{Binding Comparison.RankedSteps}"><ItemsControl.ItemTemplate><DataTemplate>
+                          <Expander Margin="0,0,0,10" IsExpanded="False">
+                           <Expander.Header><StackPanel>
+                            <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal" Margin="0,4">
+                             <Border Width="{Binding BarWidth}" Height="10" HorizontalAlignment="Left"><Border.Style><Style TargetType="Border"><Setter Property="Background" Value="Teal"/><Style.Triggers><DataTrigger Binding="{Binding IsReduction}" Value="False"><Setter Property="Background" Value="DarkOrange"/></DataTrigger></Style.Triggers></Style></Border.Style></Border>
+                             <TextBlock Text="{Binding ChangeLabel}" Margin="8,0"/>
+                            </StackPanel>
+                           </StackPanel></Expander.Header>
+                           <StackPanel Margin="12,6">
+                            <TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
+                            <controls:BenchmarkChart Benchmark="{Binding Step.Execution.Benchmark}" BeforeLabel="Előző változat" Margin="0,8"/>
+                            <TextBox Text="{Binding Step.AfterSql, Converter={StaticResource SqlFormatter}, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" MaxHeight="240" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                           </StackPanel>
+                          </Expander>
+                        </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                        <Expander Header="Hol változott a végrehajtott munka?" Margin="0,8,0,12"><TextBlock Text="{Binding Comparison.WorkChanges}" TextWrapping="Wrap" Margin="12"/></Expander>
                         <DataGrid ItemsSource="{Binding Metrics}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,12">
                             <DataGrid.Columns>
                                 <DataGridTextColumn Header="Adat" Binding="{Binding Name}" Width="2*"/>
@@ -220,7 +222,7 @@
             </TabItem>
         </TabControl>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Teljes összehasonlítás mentése PDF-be" Command="{Binding RewriteComparison.ExportCommand}" IsEnabled="{Binding RewriteComparison.CanExport}" Padding="12,8" Margin="0,0,12,0"/>
+            <Button Content="Összehasonlítás mentése PDF-be" Command="{Binding RewriteComparison.ExportCommand}" IsEnabled="{Binding RewriteComparison.CanExport}" Padding="12,8" Margin="0,0,12,0"/>
             <Button Content="Bezárás" Click="CloseButton_Click" Padding="12,8"/>
         </StackPanel>
     </Grid>

@@ -22,12 +22,12 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         /// Először ideiglenes fájlba generál, és csak siker esetén cseréli a célfájlt.
         /// A mentési és dokumentumgenerálási hibákat a hívó kezeli.
         /// </summary>
-        public void SaveHistoryToPdf(AnalysisHistoryEntry result, string path)
+        public void SaveHistoryToPdf(AnalysisHistoryEntry result, string path, bool includeTechnicalDetails = false)
         {
             ArgumentNullException.ThrowIfNull(result);
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-            SaveDocument(CreateDocument(result), path);
+            SaveDocument(CreateDocument(result, includeTechnicalDetails: includeTechnicalDetails), path);
         }
 
         private static void SaveDocument(IDocument document, string path)
@@ -55,7 +55,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         }
 
         /// <summary>A friss elemzés eredményét PDF-be menti.</summary>
-        public void SaveResultToPdf(CombinedAnalysisResult result, string path, SqlRewriteComparison? comparison = null)
+        public void SaveResultToPdf(CombinedAnalysisResult result, string path, SqlRewriteComparison? comparison = null, bool includeTechnicalDetails = false)
         {
             ArgumentNullException.ThrowIfNull(result);
 
@@ -67,10 +67,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
 
             if (comparison is not null && !ReferenceEquals(comparison.Original, result))
                 throw new ArgumentException("Az összehasonlítás másik eredeti elemzéshez tartozik.", nameof(comparison));
-            SaveDocument(CreateDocument(entry, comparison), path);
+            SaveDocument(CreateDocument(entry, comparison, includeTechnicalDetails), path);
         }
 
-        private static IDocument CreateDocument(AnalysisHistoryEntry result, SqlRewriteComparison? comparison = null)
+        private static IDocument CreateDocument(AnalysisHistoryEntry result, SqlRewriteComparison? comparison = null, bool includeTechnicalDetails = false)
         {
             return Document.Create(document => document.Page(page =>
             {
@@ -100,20 +100,24 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                         {
                             Field(body, "Röviden", item.Brief);
                             Field(body, "Következő lépés", item.NextStep);
-                            foreach (var evidence in item.Evidence)
+                            if (includeTechnicalDetails) foreach (var evidence in item.Evidence)
                             {
                                 Field(body, evidence.Label, evidence.Description);
                             }
-                            foreach (var recommendation in item.DetailRecommendations)
+                            if (includeTechnicalDetails) foreach (var recommendation in item.DetailRecommendations)
                                 Field(body, "Részletes javaslat és feltételek", recommendation);
                         });
-                    ComposeIndexAssessment(column, result.IndexAssessment);
-
-                    ComposeMetadataEvidence(column, result.IndexAssessment);
+                    if (includeTechnicalDetails)
+                    {
+                        ComposeIndexAssessment(column, result.IndexAssessment);
+                        ComposeMetadataEvidence(column, result.IndexAssessment);
+                    }
+                    else column.Item().Text("Rövid riport. A teljes megfigyelések és adatbázisadatok a részletes technikai exportban érhetők el.").FontSize(9);
                     if (comparison is not null)
                     {
                         column.Item().PageBreak();
-                        ComposeComparison(column, comparison);
+                        if (includeTechnicalDetails) ComposeComparison(column, comparison);
+                        else ComposeCompactComparison(column, comparison);
                     }
                 });
                 page.Footer().PaddingTop(12).AlignRight().Text(text =>

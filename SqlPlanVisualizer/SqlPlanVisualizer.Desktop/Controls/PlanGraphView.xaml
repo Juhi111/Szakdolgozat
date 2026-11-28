@@ -23,7 +23,7 @@
   </Grid>
   <StackPanel Grid.Row="2" Margin="0,6,0,0">
    <TextBlock Text="↑ Sorok a szülő felé • Narancs: elemzési találat" TextWrapping="Wrap" Foreground="#526078"/>
-   <TextBlock x:Name="SelectionCaption" TextWrapping="Wrap" MaxHeight="55" Foreground="#163047"/>
+   <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SelectionCaption" TextWrapping="Wrap" Foreground="#163047" Margin="0,5"/></ScrollViewer>
   </StackPanel>
  </Grid>
 </UserControl>

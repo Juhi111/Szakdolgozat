@@ -9,9 +9,11 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests;
 public class PdfComparisonTests
 {
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ExportComparison_SupportsMissingTimesAndLongMultiPageContent(bool measured)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ExportComparison_SupportsMissingTimesAndLongMultiPageContent(bool measured, bool detailed)
     {
         string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -28,7 +30,7 @@ public class PdfComparisonTests
                 StepMeasurements = [new(1, "Próbalépés – szűrés átírása", comparison.Suggestion.OriginalSql, comparison.Suggestion.SuggestedSql, execution)]
             };
             string path = Path.Combine(directory, "comparison.pdf");
-            new PdfService().SaveResultToPdf(comparison.Original, path, comparison);
+            new PdfService().SaveResultToPdf(comparison.Original, path, comparison, detailed);
             var bytes = File.ReadAllBytes(path);
             Assert.Equal("%PDF-", Encoding.ASCII.GetString(bytes, 0, 5));
             Assert.Contains("%%EOF", Encoding.ASCII.GetString(bytes[^32..]));
@@ -37,7 +39,7 @@ public class PdfComparisonTests
             if (Environment.GetEnvironmentVariable("SQLPLAN_PDF_REVIEW_DIR") is string reviewDirectory)
             {
                 Directory.CreateDirectory(reviewDirectory);
-                File.Copy(path, Path.Combine(reviewDirectory, measured ? "measured.pdf" : "estimated.pdf"), true);
+                File.Copy(path, Path.Combine(reviewDirectory, (measured ? "measured" : "estimated") + (detailed ? "-detailed.pdf" : ".pdf")), true);
             }
         }
         finally { Directory.Delete(directory, true); }

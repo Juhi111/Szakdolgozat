@@ -16,7 +16,7 @@ namespace SqlPlanVisualizer.Desktop.Services
         {
             ArgumentNullException.ThrowIfNull(result);
 
-            return ExportAsync(path => pdfService.SaveResultToPdf(result, path, comparison));
+            return ExportAsync((path, detailed) => pdfService.SaveResultToPdf(result, path, comparison, detailed));
         }
 
         public Task ExportComparisonToPdfAsync(SqlRewriteComparison comparison)
@@ -29,10 +29,10 @@ namespace SqlPlanVisualizer.Desktop.Services
         {
             ArgumentNullException.ThrowIfNull(entry);
 
-            return ExportAsync(path => pdfService.SaveHistoryToPdf(entry, path));
+            return ExportAsync((path, detailed) => pdfService.SaveHistoryToPdf(entry, path, detailed));
         }
 
-        private async Task ExportAsync(Action<string> save)
+        private async Task ExportAsync(Action<string, bool> save)
         {
             try
             {
@@ -44,7 +44,8 @@ namespace SqlPlanVisualizer.Desktop.Services
                 var dialog = new SaveFileDialog
                 {
                     Title = "Elemzési összegzés mentése",
-                    Filter = "PDF-fájlok (*.pdf)|*.pdf",
+                    Filter = "Rövid elemzési riport (*.pdf)|*.pdf|Részletes technikai riport (*.pdf)|*.pdf",
+                    FilterIndex = 1,
                     DefaultExt = ".pdf",
                     AddExtension = true,
                     OverwritePrompt = true,
@@ -56,7 +57,8 @@ namespace SqlPlanVisualizer.Desktop.Services
 
                 string path = dialog.FileName;
 
-                await Task.Run(() => save(path));
+                bool detailed = dialog.FilterIndex == 2;
+                await Task.Run(() => save(path, detailed));
 
                 MessageBox.Show(
                     "Az elemzési összegzés PDF-mentése elkészült.",

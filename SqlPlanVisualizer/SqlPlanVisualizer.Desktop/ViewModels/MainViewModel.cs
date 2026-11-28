@@ -366,6 +366,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 return;
             }
 
+            if (fromWorkflow && SelectedSummaryPlan.Origin?.Source != PlanSourceKind.Database &&
+                !ReferenceEquals(_summaryPair?.Plan, SelectedSummaryPlan))
+            {
+                if (!_summaryWindowService.ConfirmFilePair(SelectedSummaryStatement.StatementIndex, SelectedSummaryPlan.PlanIndex))
+                { ReportMessage("Válaszd ki az összetartozó SQL-t és tervet az Összegzés fülön."); return; }
+            }
             _summaryPair = new StatementPlanPair(SelectedSummaryStatement, SelectedSummaryPlan);
 
             var result = _preparedResults.TryGetValue(SelectedSummaryPlan, out var prepared) && ReferenceEquals(prepared.Pair.Statement, SelectedSummaryStatement)

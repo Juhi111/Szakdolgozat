@@ -103,7 +103,7 @@ public partial class PlanGraphView : UserControl
     {
         _selected = node;
         SetCurrentValue(SelectedNodeProperty, node);
-        SelectionCaption.Text = node.NodeType + " • " + PlanOperatorGuide.Describe(node.NodeType);
+        SelectionCaption.Text = node.NodeType + " • " + PlanNodeNarrative.Describe(node);
         var changed = CounterpartRoot is null ? new HashSet<string>() : PlanStructureComparison.ChangedKeys(_result.Pair.Plan.Root, CounterpartRoot);
         foreach (var pair in _cards) pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         Details.Children.Clear();

@@ -1,23 +1,31 @@
-# Interaktív terv – első kipróbálható változat
+# Eredményablak és vizuális összehasonlítás
 
-Az Elemzési összegzés ablakban az **Interaktív terv…** gomb nyitja meg. Fájlból betöltött és adatbázisból lekért tervvel is használható; nem indít új lekérdezést.
+A főablak a bemenetek és a futtatás helye. Az elemzés után megnyíló eredményablak két füle: **Összegzés** és **Végrehajtási terv**. Nincs második tervmegjelenítő a főablakban, és nincs külön Interaktív terv gomb.
 
-- Bal oldalon a kiválasztott SQL-utasítás eredeti szövege látszik, ha a forrás és a szövegtartomány rendelkezésre áll.
-- Középen a tényleges tervfa szerepel. A nyilak a gyermekből a szülő felé továbbított sorokat jelölik, nem időbeli végrehajtási sorrendet.
-- Kattintásra magyar műveletmagyarázat, becsült/mért adatok, tervtalálatok és meglévő SQL–terv összerendelések jelennek meg.
-- A +/- és az ablakhoz igazítás a nagyítást kezeli, a görgetősávokkal bejárható a nagy terv. A panelek szélessége húzással módosítható.
-- Az ágak összecsukhatók és újranyithatók; ez nem módosítja a tervet.
+Fájlos elemzés után a kiválasztott SQL/terv párosítását jóvá kell hagyni, mert a fájlok eredete nem igazolja az összetartozást; ezután ugyanaz az eredményablak nyílik meg, mint adatbázisos elemzésnél. Ha hiányzik valamelyik bemenet, a főablak jelzi a következő lépést.
 
-Az idő per végrehajtás átlag, a gyermekeket is tartalmazza. Nem számítunk kizárólagos időt vagy szülő–gyerek összeadást; a párhuzamos munkavégzéshez sem gyártunk falióra-részesedést. A hiányzó adatok „nincs adat” feliratot kapnak, a nulla ismétlés külön jelzés.
+## Terv megértése
 
-Ez az első nézet még nem tartalmaz SQL-részlet automatikus kiemelést, képexportot vagy egérrel húzható vásznat. A már összerendelt SQL-megfigyelést a részleteknél mutatja. A hagyományos nézet és PDF-export változatlanul elérhető.
+A grafikus fa a tényleges EXPLAIN-kapcsolatokat mutatja. A nyilak a gyermekből a szülő felé továbbított sorokat jelölik, nem időbeli végrehajtási sorrendet. A kártyák kijelölhetők, a fa nagyítható és görgethető, az ágak összecsukhatók. Ezek nem indítanak adatbázis-lekérdezést.
 
-Kézi próba Windows alatt: nyisd meg a `examples/evidence-rules/03-correlated-subquery` SQL/JSON párt, készíts elemzést, nyisd meg az interaktív tervet. Válaszd az Aggregate, majd az events Seq Scan műveletet; ellenőrizd a magyarázatot és a kapcsolódó találatokat. Próbáld ki az össze- és kinyitást, nagyítást, keskeny ablakot, valamint egy ANALYZE-adatok nélküli tervet is.
+A kijelölt művelet magyarázata kiegészül a konkrét sor-, ismétlés-, idő- és eldobási adatokkal. A részleteknél láthatók a tervtalálatok és az elemzés által azonosított SQL-kapcsolatok. Hiányzó adat nem nulla. Nulla ismétlésnél jelezzük, hogy a művelet nem futott le.
 
-## Beépített főablak és vizuális összehasonlítás
+Az idő per végrehajtás átlag, a gyermekeket is tartalmazza. Nem számítunk kizárólagos időt vagy szülő–gyerek összeadást. A pontos SQL-részlet automatikus kiemelése, a képexport és az egérrel húzható vászon még nem része a nézetnek.
 
-A főablak TreeView-ja helyett most ugyanaz az újrafelhasználható grafikus vezérlő látható. Párosítás előtt csak a terv saját találatait mutatja, SQL-kapcsolatot nem feltételez. A külön nagy ablak továbbra is megnyitható az összegzésből.
+## Összehasonlítás
 
-A Futtatás és összehasonlítás nézetben két grafikus terv szerepel. Lila keret jelöli azokat a művelet/tábla/index csoportokat, amelyek darabszáma változott; ez nem egyedi csomópontok automatikus párosítása. A kijelölés türkiz keretű.
+Az eredeti és javasolt grafikus terv egymás mellett látható. A lila keret az eltérő darabszámú művelet/tábla/index csoportokat jelöli; ez nem egyedi csomópontok párosítása. A szöveges értékelés elmagyarázza a megjelent, eltűnt vagy megváltozott darabszámú műveletek szerepét.
 
-Ismételt mérés után közös skálán jelenik meg az eredeti és a javasolt medián; pontok mutatják az egyes futásokat. A skála a két adatsor közös maximuma, a nulla idejű futás nulla hosszú sáv. A költségből nem képzünk futásidőábrát. Az egyes átírási lépések saját mérési sorozata külön ábrát kap, az előző változathoz viszonyítva.
+Ismételt mérés után közös skálán jelenik meg az eredeti és a javasolt medián; pontok mutatják az egyes futásokat. A skála a két adatsor közös maximuma. A költségből nem képzünk futásidőábrát.
+
+Az átírási rangsor a külön mért lépéseket sorolja a mediánkülönbség szerint. A sávok közös skálán mutatják az abszolút eltérést; a türkiz csökkenés, a narancs növekedés. A legnagyobb csökkenés kiemeléséhez egyező, nem üres eredmény is szükséges. A kinyitható sorban megtekinthető az SQL, az ellenőrzés és a mérés. A külön mért lépések idejét nem adjuk össze.
+
+A műveletszintű megfigyelés csak egyedi, azonos feltételű és szerkezetű részfákat vet össze. Nem állít okozati kapcsolatot, nem használja a fa pozícióját azonosságként, párhuzamos tervnél nem számít időnyereség-rangsort. Ha nincs megbízható pár, ezt kiírja.
+
+## PDF
+
+A mentési ablak fájltípus mezőjében **Rövid elemzési riport** az alapértelmezés. A **Részletes technikai riport** tartalmazza a teljes bizonyítékokat, metaadatokat és futási mintákat. A rövid riportban a fő megállapítások, a javasolt SQL, eredményellenőrzés, medián futásidőábra és a megmaradt javaslatok szerepelnek. Hossza a találatok és az SQL hosszától függ.
+
+## Kézi próba
+
+Windows alatt elemezd a `examples/evidence-rules/03-correlated-subquery` SQL/JSON párt. Erősítsd meg a fájlok párosítását, majd válts a Végrehajtási terv fülre. Válaszd az Aggregate, majd az events Seq Scan műveletet. Próbáld ki az összecsukást, nagyítást és egy ANALYZE-adatok nélküli tervet. Adatbázisos átírásnál indíts ismételt és lépésenkénti mérést, majd exportálj rövid és részletes PDF-et is.

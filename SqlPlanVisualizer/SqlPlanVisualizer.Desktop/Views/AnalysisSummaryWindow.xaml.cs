@@ -5,7 +5,6 @@ namespace SqlPlanVisualizer.Desktop.Views
 {
     public partial class AnalysisSummaryWindow : Window
     {
-        private PlanVisualizationWindow? _visualizationWindow;
         private SqlRewriteWindow? _rewriteWindow;
         private IndexMetadataWindow? _indexWindow;
 
@@ -16,15 +15,6 @@ namespace SqlPlanVisualizer.Desktop.Views
             InitializeComponent();
             DataContext = viewModel;
             Closed += (_, _) => viewModel.RewriteComparison?.Cancel();
-        }
-
-        private void OpenVisualization_Click(object sender, RoutedEventArgs e)
-        {
-            if (_visualizationWindow is not null) { _visualizationWindow.Activate(); return; }
-            var viewModel = (AnalysisSummaryViewModel)DataContext;
-            _visualizationWindow = new PlanVisualizationWindow(viewModel.Result, viewModel.AnalyzedStatementSql) { Owner = this };
-            _visualizationWindow.Closed += (_, _) => _visualizationWindow = null;
-            _visualizationWindow.Show();
         }
 
         private void OpenRewrites_Click(object sender, RoutedEventArgs e)

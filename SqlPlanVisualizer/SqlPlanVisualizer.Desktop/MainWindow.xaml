@@ -73,14 +73,6 @@
 
             <Grid Grid.Row="1" Margin="12,0,12,8" Grid.ColumnSpan="2">
 
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3*" MinWidth="180"/>
-                    <ColumnDefinition Width="5"/>
-                    <ColumnDefinition Width="4*" MinWidth="220"/>
-                    <ColumnDefinition Width="5"/>
-                    <ColumnDefinition Width="3*" MinWidth="180"/>
-                </Grid.ColumnDefinitions>
-
                 <Border Grid.Column="0"
                      Background="White"
                      BorderBrush="#D1D5DB"
@@ -121,13 +113,6 @@
                             HorizontalScrollBarVisibility="Auto"/>
                     </Grid>
                 </Border>
-                <GridSplitter Grid.Column="1"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Stretch"
-                          ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext"
-                          Background="#D1D5DB"/>
-                <controls:PlanGraphView Grid.Column="2" Grid.ColumnSpan="3" Result="{Binding VisualizationResult}" SelectedNode="{Binding SelectedNode, Mode=TwoWay}"/>
             </Grid>
             <TabControl Grid.Row="2" Margin="12,0,12,8" Grid.ColumnSpan="2">
                 <TabItem Header="Javaslatok">

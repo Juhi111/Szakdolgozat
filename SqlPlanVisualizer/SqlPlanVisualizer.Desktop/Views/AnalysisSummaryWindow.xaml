@@ -1,9 +1,10 @@
 <Window x:Class="SqlPlanVisualizer.Desktop.Views.AnalysisSummaryWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Elemzési összegzés"
-        Width="1000"
-        Height="750"
+        Width="1250"
+        Height="850"
         MinWidth="700"
         MinHeight="500"
         WindowStartupLocation="CenterOwner"
@@ -90,7 +91,8 @@
             </StackPanel>
         </Border>
 
-        <ScrollViewer Grid.Row="1"
+        <TabControl Grid.Row="1" x:Name="ResultTabs"><TabItem Header="Összegzés">
+        <ScrollViewer
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="0,0,8,0">
@@ -122,12 +124,17 @@
                 <ItemsControl ItemsSource="{Binding Overview}" ItemTemplate="{StaticResource FindingTemplate}"/>
             </StackPanel>
         </ScrollViewer>
+        </TabItem><TabItem Header="Végrehajtási terv">
+          <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="260"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <TextBox Text="{Binding AnalyzedStatementSql, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="8"/>
+            <controls:PlanGraphView Grid.Column="1" Result="{Binding Result}"/>
+          </Grid>
+        </TabItem></TabControl>
 
         <WrapPanel Grid.Row="2"
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,16,0,0">
-            <Button Content="Interaktív terv…" Click="OpenVisualization_Click" Padding="12,8" Margin="0,0,12,0"/>
             <Button Content="SQL-javaslatok és összehasonlítás…" Click="OpenRewrites_Click" Padding="12,8" Margin="0,0,12,0"/>
             <Button Content="Mentés PDF-be"
                     MinWidth="130"

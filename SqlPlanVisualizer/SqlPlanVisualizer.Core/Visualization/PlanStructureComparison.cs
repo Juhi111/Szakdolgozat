@@ -25,6 +25,14 @@ public static class PlanStructureComparison
     {
         var a = Counts(before); var b = Counts(after); var changed = ChangedKeys(before, after);
         if (changed.Count == 0) return "A művelettípusok, táblák és megnevezett indexek darabszáma nem változott. A feltételek, kapcsolatok és futásidők ettől még eltérhetnek.";
-        return "Eltérő darabszámú műveletek (eredeti → javasolt):\n" + string.Join("\n", changed.Order().Select(key => $"{key}: {a.GetValueOrDefault(key)} → {b.GetValueOrDefault(key)}")) + "\nA lila keret ezeket a műveletcsoportokat jelöli, nem egyedi csomópontok párosítását.";
+        var descriptions = changed.Order().Select(key =>
+        {
+            int oldCount = a.GetValueOrDefault(key), newCount = b.GetValueOrDefault(key);
+            string type = key.Split(" • ")[0];
+            string change = oldCount == 0 ? "Újonnan jelent meg a javasolt tervben." : newCount == 0 ? "A javasolt tervben már nem szerepel." : newCount < oldCount ? "Kevesebb ilyen művelet szerepel a javasolt tervben." : "Több ilyen művelet szerepel a javasolt tervben.";
+            return $"{key}: {oldCount} → {newCount}. {change} {PlanOperatorGuide.Describe(type)}";
+        });
+        return "Hogyan változott a végrehajtás?\n\n" + string.Join("\n\n", descriptions) +
+            "\n\nA darabszám változása nem azonos a feldolgozott munka vagy a futásidő változásával. A gyorsulást a teljes lekérdezés méréséből értékeljük; nem egyetlen új vagy eltűnt műveletnek tulajdonítjuk. A lila keret műveletcsoportokat jelöl, nem egyedi csomópontok párosítását.";
     }
 }

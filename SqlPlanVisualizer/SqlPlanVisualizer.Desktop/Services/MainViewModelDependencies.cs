@@ -15,6 +15,7 @@ public interface IInputFileDialogService
 
 public interface IAnalysisSummaryWindowService
 {
+    bool ConfirmFilePair(int statementIndex, int planIndex) => false;
     void Show(CombinedAnalysisResult result, string? analyzedSql = null, DatabaseSession? session = null,
         SqlRewriteComparisonService? comparisonService = null, SqlAnalysisService? sqlAnalysis = null);
 }
