@@ -1,0 +1,92 @@
+using Npgsql;
+using SqlPlanVisualizer.Core.Enums;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using Xunit;
+
+namespace SqlPlanVisualizer.Tests;
+
+public sealed class RewriteExecutionTests
+{
+    [Fact]
+    public void Benchmark_UsesMedianInsteadOfOutlierAndKeepsImmutableSamples()
+    {
+        var samples = new List<BenchmarkSample> { new(1, true, 10, 5), new(2, false, 1000, 6), new(3, true, 12, 7) };
+        var benchmark = new QueryBenchmark(samples);
+        samples.Clear();
+        Assert.Equal(12, benchmark.OriginalMedian);
+        Assert.Equal(6, benchmark.SuggestedMedian);
+        Assert.Equal(3, benchmark.Samples.Count);
+        Assert.Contains("medián", benchmark.Summary);
+    }
+
+    [Fact]
+    public void Benchmark_RejectsPartialAndInvalidMeasurements()
+    {
+        Assert.Throws<ArgumentException>(() => new QueryBenchmark([new(1, true, 1, 1)]));
+        Assert.Throws<ArgumentException>(() => new QueryBenchmark([new(1, true, 1, 1), new(2, false, double.NaN, 1), new(3, true, 1, 1)]));
+        var benchmark = new QueryBenchmark([new(1, true, 0, 0), new(2, false, 0, 0), new(3, true, 0, 0)]);
+        Assert.DoesNotContain("NaN", benchmark.Summary);
+        Assert.DoesNotContain("Infinity", benchmark.Summary);
+    }
+
+    [Fact]
+    public async Task InvalidOrMultipleStatements_AreRejectedBeforeConnecting()
+    {
+        var service = new PostgreSqlRewriteExecutionService();
+        var options = new DatabaseConnectionOptions { Host = "invalid.invalid" };
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "DELETE FROM t", "SELECT 1"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1; SELECT 2", "SELECT 1"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1", "SELECT 1 INTO t"));
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveVerification_DetectsValuesDuplicatesNullsAndUnsupportedTypes()
+    {
+        var (options, password) = Connection();
+        var service = new PostgreSqlRewriteExecutionService();
+        async Task Check(string a, string b, ResultCheckStatus status, long? count = null)
+        {
+            var report = await service.RunAsync(options, password, a, b);
+            Assert.Equal(status, report.ResultCheck.Status);
+            if (count is not null) Assert.Equal(count, report.ResultCheck.OriginalRows);
+            Assert.Equal(5, report.Benchmark.Samples.Count);
+            Assert.Equal(new[] { true, false, true, false, true }, report.Benchmark.Samples.Select(s => s.OriginalFirst));
+            Assert.Single(new PostgreSqlPlanService().ParsePlans(report.OriginalPlanJson));
+            Assert.Single(new PostgreSqlPlanService().ParsePlans(report.SuggestedPlanJson));
+        }
+        await Check("SELECT x FROM (VALUES (1),(1),(NULL::int)) t(x); -- záró megjegyzés", "SELECT x FROM (VALUES (NULL::int),(1),(1)) t(x)", ResultCheckStatus.MatchingRows, 3);
+        await Check("SELECT x FROM (VALUES (1),(1),(2)) t(x)", "SELECT x FROM (VALUES (1),(2),(2)) t(x)", ResultCheckStatus.Different, 3);
+        await Check("SELECT 1 AS x", "SELECT 2 AS x", ResultCheckStatus.Different, 1);
+        await Check("SELECT NULL::int AS x", "SELECT 1 AS x", ResultCheckStatus.Different, 1);
+        await Check("SELECT 1 AS x WHERE false", "SELECT 2 AS x WHERE false", ResultCheckStatus.MatchingRows, 0);
+        await Check("SELECT 1::int AS x", "SELECT 1::bigint AS x", ResultCheckStatus.Different);
+        await Check("SELECT '{}'::json AS x", "SELECT '{}'::json AS x", ResultCheckStatus.Inconclusive);
+        // Ismétlődő oszlopneveknél sem szabad JSON-objektummá alakítva elveszteni az első oszlopot.
+        await Check("SELECT 1 AS x, 2 AS x", "SELECT 3 AS x, 2 AS x", ResultCheckStatus.Different, 1);
+        await Check("WITH t AS (SELECT 1 AS x) SELECT x FROM t", "SELECT 1 AS x", ResultCheckStatus.MatchingRows, 1);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveExecution_UsesReadOnlyRepeatableReadAndSupportsCancellation()
+    {
+        var (options, password) = Connection();
+        var service = new PostgreSqlRewriteExecutionService();
+        var result = await service.RunAsync(options, password,
+            "SELECT current_setting('transaction_read_only') = 'on' AND current_setting('transaction_isolation') = 'repeatable read' AS safe",
+            "SELECT true AS safe");
+        Assert.Equal(ResultCheckStatus.MatchingRows, result.ResultCheck.Status);
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.RunAsync(options, password, "SELECT pg_sleep(5)", "SELECT pg_sleep(5)", cancellation.Token));
+        // A megszakított kapcsolat nem akadályozza a következő kérést.
+        var next = await service.RunAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x");
+        Assert.Equal(ResultCheckStatus.MatchingRows, next.ResultCheck.Status);
+    }
+
+    private static (DatabaseConnectionOptions Options, string Password) Connection()
+    {
+        var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!);
+        return (new() { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = "public", TlsMode = DatabaseTlsMode.Disable }, builder.Password ?? "");
+    }
+}

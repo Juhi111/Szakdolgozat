@@ -32,6 +32,6 @@ public sealed record MainViewModelDependencies(IAnalysisWorkflowService Workflow
         var workflow = new AnalysisWorkflowService(sql, plans, AnalysisServiceFactory.CreateCombinedAnalysisService(), new PostgreSqlIndexMetadataService());
         return new(workflow, new AnalysisHistoryRecorder(new UserSettingsService(), new AnalysisHistoryService(), new AnalysisHistoryMapper()),
             new TextFileReader(), new FileDialogService(), new AnalysisSummaryWindowService(), sql,
-            (explain, result) => new SqlRewriteComparisonService(explain, sql, plans, workflow.CreateMetadataReader(result)));
+            (explain, result) => new SqlRewriteComparisonService(explain, sql, plans, workflow.CreateMetadataReader(result), executionService: new PostgreSqlRewriteExecutionService()));
     }
 }

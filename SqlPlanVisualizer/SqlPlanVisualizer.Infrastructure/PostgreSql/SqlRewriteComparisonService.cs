@@ -6,7 +6,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 /// <summary>A javaslatot az eredeti tervhez tartozó kapcsolaton kéri le; az eredeti elemzést nem módosítja.</summary>
-public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainService, SqlAnalysisService sqlAnalysis, PlanAnalysisService planAnalysis, IDatabaseMetadataService? metadataService = null, IDatabaseIndexMetadataService? relationalMetadataService = null)
+public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainService, SqlAnalysisService sqlAnalysis, PlanAnalysisService planAnalysis, IDatabaseMetadataService? metadataService = null, IDatabaseIndexMetadataService? relationalMetadataService = null, IRewriteExecutionService? executionService = null)
 {
     public static void ValidateSource(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options)
     {
@@ -118,16 +118,33 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             DocumentHash = PlanOriginMatcher.HashDocument(suggestion.SuggestedSql), StatementIndex = 1,
             Host = snapshot.Host, Port = snapshot.Port, Database = snapshot.Database, Schema = snapshot.Schema, Username = snapshot.Username
         };
-        string json = analyze
-            ? await explainService.GetActualPlanAsync(snapshot, password, suggestion.SuggestedSql, cancellationToken)
-            : await explainService.GetEstimatedPlanAsync(snapshot, password, suggestion.SuggestedSql, cancellationToken);
+        RewriteExecutionReport? execution = null;
+        string json;
+        if (analyze && executionService is not null)
+        {
+            execution = await executionService.RunAsync(snapshot, password, suggestion.OriginalSql, suggestion.SuggestedSql, cancellationToken);
+            json = execution.SuggestedPlanJson;
+        }
+        else
+        {
+            json = analyze
+                ? await explainService.GetActualPlanAsync(snapshot, password, suggestion.SuggestedSql, cancellationToken)
+                : await explainService.GetEstimatedPlanAsync(snapshot, password, suggestion.SuggestedSql, cancellationToken);
+        }
         cancellationToken.ThrowIfCancellationRequested();
+        if (execution is not null) origin = origin with { CapturedAt = execution.CapturedAt };
         var plans = new PostgreSqlPlanService().ParsePlans(json, origin);
         if (plans.Count != 1)
             throw new InvalidOperationException("A javaslat lekérése nem pontosan egy tervet adott vissza.");
         var sqlFindings = sqlAnalysis.Analyze(summary.Statements);
         var planFindings = planAnalysis.Analyze(new[] { plans[0].Root });
-        return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings) { MetadataCheck = metadataCheck };
+        ExecutionPlan? measuredOriginal = execution is null ? null : new PostgreSqlPlanService().ParsePlans(execution.OriginalPlanJson,
+            original.Pair.Plan.Origin! with { Mode = PlanCaptureMode.Actual, CapturedAt = execution.CapturedAt }).Single();
+        return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings)
+        {
+            MetadataCheck = metadataCheck, Execution = execution, MeasuredOriginalPlan = measuredOriginal,
+            MeasuredOriginalFindings = measuredOriginal is null ? null : planAnalysis.Analyze([measuredOriginal.Root])
+        };
     }
 }
 

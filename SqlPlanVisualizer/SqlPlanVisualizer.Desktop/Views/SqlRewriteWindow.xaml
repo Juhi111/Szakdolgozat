@@ -123,7 +123,7 @@
                             </ComboBox>
                             <WrapPanel>
                                 <Button Content="Becsült terv lekérése" Command="{Binding EstimatedCommand}" IsEnabled="{Binding CanStart}" Padding="12,8" Margin="0,0,8,8"/>
-                                <Button Content="Futtatás és mérés" Command="{Binding ActualCommand}" IsEnabled="{Binding CanStart}" Padding="12,8" Margin="0,0,8,8"/>
+                                <Button Content="Ellenőrzés és ismételt mérés" Command="{Binding ActualCommand}" IsEnabled="{Binding CanStart}" Padding="12,8" Margin="0,0,8,8"/>
                             </WrapPanel>
                         </StackPanel>
                         <Button Content="Lekérés megszakítása" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" HorizontalAlignment="Left" Padding="12,6"/>
@@ -145,8 +145,29 @@
                                     <Style.Triggers><DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                                 </Style>
                             </StackPanel.Style>
-                            <TextBlock Text="Az eredmények azonosságát még nem ellenőriztük." FontWeight="SemiBold" Foreground="#92400E" TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding EquivalenceStatus}" FontWeight="SemiBold" Foreground="#92400E" TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding TimingSummary}" TextWrapping="Wrap" Margin="0,8,0,12"/>
+                            <Expander Header="Mérési körülmények és futtatások" Margin="0,0,0,12">
+                                <Expander.Style>
+                                    <Style TargetType="Expander">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Execution}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding BenchmarkMethod}" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                                    <TextBlock Text="A fák a mediánhoz legközelebbi ténylegesen mért terveket mutatják." TextWrapping="Wrap"/>
+                                    <DataGrid ItemsSource="{Binding Execution.Benchmark.Samples}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" Margin="0,8,0,0">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Kör" Binding="{Binding Round}"/>
+                                            <DataGridCheckBoxColumn Header="Eredeti futott előbb" Binding="{Binding OriginalFirst}"/>
+                                            <DataGridTextColumn Header="Eredeti (ms)" Binding="{Binding OriginalMilliseconds, StringFormat=N3}"/>
+                                            <DataGridTextColumn Header="Javasolt (ms)" Binding="{Binding SuggestedMilliseconds, StringFormat=N3}"/>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Expander>
                         </StackPanel>
                         <DataGrid ItemsSource="{Binding Metrics}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Margin="0,0,0,12">
                             <DataGrid.Columns>

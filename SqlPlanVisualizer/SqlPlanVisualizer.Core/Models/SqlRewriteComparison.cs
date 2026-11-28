@@ -4,12 +4,19 @@ namespace SqlPlanVisualizer.Core.Models;
 public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRewriteSuggestion Suggestion,
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
 {
+    public RewriteExecutionReport? Execution { get; init; }
+    public ExecutionPlan? MeasuredOriginalPlan { get; init; }
+    public IReadOnlyList<PlanAnalysisFinding>? MeasuredOriginalFindings { get; init; }
+    public ExecutionPlan ComparisonOriginalPlan => MeasuredOriginalPlan ?? Original.Pair.Plan;
+    public IReadOnlyList<PlanAnalysisFinding> ComparisonOriginalFindings => MeasuredOriginalFindings ?? Original.PlanFindings;
+    public string BenchmarkMethod => Execution?.Benchmark.Method ?? string.Empty;
     public SqlPlanVisualizer.Core.Models.Database.RewriteMetadataCheck MetadataCheck { get; init; } = SqlPlanVisualizer.Core.Models.Database.RewriteMetadataCheck.NotChecked();
     /// <summary>Rövid felületi értékelés; a részletes mérési körülmények külön megmaradnak.</summary>
     public string TimingSummary
     {
         get
         {
+            if (Execution is not null) return Execution.Benchmark.Summary;
             if (Original.Pair.Plan.Origin?.Mode != PlanCaptureMode.Actual || SuggestedPlan.Origin?.Mode != PlanCaptureMode.Actual)
                 return "A futásidők összehasonlításához mindkét változathoz futtatás és mérés szükséges.";
             if (Original.ExecutionTime is not double before || SuggestedPlan.ExecutionTime is not double after ||
@@ -27,6 +34,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     {
         get
         {
+            if (Execution is not null) return Execution.Benchmark.Summary + " " + Execution.Benchmark.Method;
             if (Original.Pair.Plan.Origin?.Mode != PlanCaptureMode.Actual || SuggestedPlan.Origin?.Mode != PlanCaptureMode.Actual)
                 return "Futásiidő-arányt csak két mért tervből számítunk. A becsült költség nem milliszekundum.";
             if (Original.ExecutionTime is not double before || SuggestedPlan.ExecutionTime is not double after ||
@@ -36,5 +44,5 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
                 "a gyorsítótár, terhelés, adatok, indexek és szerverbeállítások eltérhettek. Nem bizonyít tartós gyorsulást.";
         }
     }
-    public string EquivalenceStatus => "Az eredményazonosság nincs ellenőrizve. A sorok számának egyezése sem bizonyítja azt.";
+    public string EquivalenceStatus => Execution?.ResultCheck.Description ?? "Az eredményazonosság nincs ellenőrizve. A sorok számának egyezése sem bizonyítja azt.";
 }

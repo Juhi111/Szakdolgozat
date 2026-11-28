@@ -1,3 +1,7 @@
+## Eredményellenőrzés és ismételt mérés
+
+Az SQL-javaslatok ablakában az **Ellenőrzés és ismételt mérés** ellenőrzi a visszaadott sorokat, majd öt mérési pár mediánját mutatja. A részletes minták és az ellenőrzés eredménye PDF-be is menthető. [Használat és korlátok](docs/rewrite-verification-benchmark.md).
+
 # SqlPlanVisualizer – PostgreSQL lekérdezéselemző
 
 WPF asztali alkalmazás SQL-antiminták és PostgreSQL EXPLAIN-tervek vizsgálatához. SQL- és JSON-fájlokat elemez, vagy megadott adatbázisból kér tervet. A támogatott SQL-átírások külön kipróbálhatók és összehasonlíthatók; az összegzés PDF-be menthető.

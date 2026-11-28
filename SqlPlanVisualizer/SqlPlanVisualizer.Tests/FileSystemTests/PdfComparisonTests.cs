@@ -18,6 +18,11 @@ public class PdfComparisonTests
         try
         {
             var comparison = CreateComparison(measured);
+            if (measured) comparison = comparison with
+            {
+                Execution = new(new(ResultCheckStatus.MatchingRows, "A sorok és ismétlődéseik megegyeztek.", 5, 5),
+                    new QueryBenchmark([new(1, true, 20, 1), new(2, false, 30, 2), new(3, true, 100, 3)]), "", "", DateTimeOffset.UtcNow)
+            };
             string path = Path.Combine(directory, "comparison.pdf");
             new PdfService().SaveResultToPdf(comparison.Original, path, comparison);
             var bytes = File.ReadAllBytes(path);

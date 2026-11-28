@@ -32,8 +32,8 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         Suggestions = suggestions;
         _session = session;
         _service = service;
-        _confirm = confirm ?? (() => MessageBox.Show("A javasolt SQL ténylegesen lefut az adatbázison EXPLAIN ANALYZE módban. " +
-            "Ellenőrizted az átírás alkalmazási feltételeit, és elindítod a mérést?", "Javaslat futtatása",
+        _confirm = confirm ?? (() => MessageBox.Show("Az eredeti és a javasolt SQL is többször lefut: eredményellenőrzés, egy bemelegítő pár és öt mérési pár következik. " +
+            "Ez az adatbázist terheli. Ellenőrizted az átírás feltételeit, és elindítod?", "Javaslat futtatása",
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
         _selectedSuggestion = suggestions.FirstOrDefault();
         MetadataCheck = ReadSnapshotCheck(_selectedSuggestion);
@@ -88,7 +88,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
     public ICommand CancelCommand { get; }
     public ObservableCollection<ComparisonMetric> Metrics { get; } = new();
     public SqlRewriteComparison? Comparison { get => _comparison; private set { _comparison = value; OnPropertyChanged(); OnPropertyChanged(nameof(OriginalRoots)); OnPropertyChanged(nameof(SuggestedRoots)); OnPropertyChanged(nameof(CanExport)); } }
-    public IEnumerable<PlanNode> OriginalRoots => Comparison is null ? Array.Empty<PlanNode>() : new[] { Comparison.Original.Pair.Plan.Root };
+    public IEnumerable<PlanNode> OriginalRoots => Comparison is null ? Array.Empty<PlanNode>() : new[] { Comparison.ComparisonOriginalPlan.Root };
     public IEnumerable<PlanNode> SuggestedRoots => Comparison is null ? Array.Empty<PlanNode>() : new[] { Comparison.SuggestedPlan.Root };
     public bool IsBusy { get => _isBusy; private set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(CanSelect)); OnPropertyChanged(nameof(CanExport)); } }
     public bool CanSelect => !IsBusy;
@@ -146,7 +146,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             _cancellation = cancellation;
             Comparison = null;
             Metrics.Clear();
-            Status = analyze ? "A javaslat futtatása és mérése…" : "A javaslat becsült tervének lekérése…";
+            Status = analyze ? "Eredményellenőrzés és öt mérési pár futtatása…" : "A javaslat becsült tervének lekérése…";
             var result = await _service.CompareAsync(_original, suggestion, connection.Options, connection.Password, analyze, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             MetadataCheck = result.MetadataCheck;
@@ -154,7 +154,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             AddMetrics(result);
             Status = "Az összehasonlítás elkészült.";
         }
-        catch (OperationCanceledException) { Status = "A tervlekérést megszakítottuk."; }
+        catch (OperationCanceledException) { Status = "Az összehasonlítást megszakítottuk, vagy lejárt az időkerete. Részleges mérésből nem készült értékelés."; }
         catch (SqlPlanVisualizer.Core.Models.Database.DatabaseOperationException ex) { Status = ex.Message; }
         catch (RewriteMetadataException ex)
             {
@@ -172,15 +172,22 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
 
     private void AddMetrics(SqlRewriteComparison result)
     {
-        var before = result.Original.Pair.Plan;
+        var before = result.ComparisonOriginalPlan;
         var after = result.SuggestedPlan;
         Metrics.Add(new("Terv módja", Mode(before.Origin?.Mode), Mode(after.Origin?.Mode)));
         Metrics.Add(new("Tervezési idő (ms)", Number(before.PlanningTime), Number(after.PlanningTime)));
-        Metrics.Add(new("Végrehajtási idő (ms)", Number(before.ExecutionTime), Number(after.ExecutionTime)));
+        if (result.Execution is { } execution)
+        {
+            var benchmark = execution.Benchmark;
+            Metrics.Add(new("Végrehajtási idő – medián (ms)", Number(benchmark.OriginalMedian), Number(benchmark.SuggestedMedian)));
+            Metrics.Add(new("Legkisebb–legnagyobb idő (ms)", $"{benchmark.Samples.Min(s => s.OriginalMilliseconds):N3}–{benchmark.Samples.Max(s => s.OriginalMilliseconds):N3}", $"{benchmark.Samples.Min(s => s.SuggestedMilliseconds):N3}–{benchmark.Samples.Max(s => s.SuggestedMilliseconds):N3}"));
+            Metrics.Add(new("Mért futtatások (bemelegítés nélkül)", benchmark.Samples.Count.ToString(), benchmark.Samples.Count.ToString()));
+        }
+        else Metrics.Add(new("Végrehajtási idő (ms)", Number(before.ExecutionTime), Number(after.ExecutionTime)));
         Metrics.Add(new("Gyökér becsült teljes költsége", Number(before.Root.TotalCost), Number(after.Root.TotalCost)));
         Metrics.Add(new("Gyökér tényleges sorai / végrehajtás", Number(before.Root.ActualRows), Number(after.Root.ActualRows)));
         Metrics.Add(new("SQL-találatok száma", result.Original.SqlFindings.Count.ToString(), result.SqlFindings.Count.ToString()));
-        Metrics.Add(new("Tervtalálatok száma", result.Original.PlanFindings.Count.ToString(), result.PlanFindings.Count.ToString()));
+        Metrics.Add(new("Tervtalálatok száma", result.ComparisonOriginalFindings.Count.ToString(), result.PlanFindings.Count.ToString()));
     }
     private static string Mode(PlanCaptureMode? mode) => mode switch { PlanCaptureMode.Actual => "Mért", PlanCaptureMode.Estimated => "Becsült", _ => "Ismeretlen" };
     private static string Number(double? value) => value is double number && double.IsFinite(number) ? number.ToString("N3") : "Nincs adat";

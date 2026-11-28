@@ -23,6 +23,40 @@ public class SqlRewriteComparisonTests
     private static SqlRewriteComparisonService Service(FakeExplain fake) => new(fake,
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()));
 
+    [Fact]
+    public async Task RepeatedMeasurement_UsesFreshBaselineAndKeepsOriginalAnalysis()
+    {
+        var original = Original(PlanCaptureMode.Estimated);
+        var execution = new FakeExecution();
+        var explain = new FakeExplain();
+        var service = new SqlRewriteComparisonService(explain, new SqlAnalysisService([]), new PlanAnalysisService([]), executionService: execution);
+        var result = await service.CompareAsync(original, Suggestion(), Options(), "secret", true);
+        Assert.Same(original, result.Original);
+        Assert.Equal(PlanCaptureMode.Estimated, original.Pair.Plan.Origin!.Mode);
+        Assert.Equal(PlanCaptureMode.Actual, result.ComparisonOriginalPlan.Origin!.Mode);
+        Assert.NotSame(original.Pair.Plan, result.ComparisonOriginalPlan);
+        Assert.Equal(3, result.Execution!.Benchmark.Samples.Count);
+        Assert.Contains("medián", result.TimingSummary);
+        Assert.Equal(0, explain.Calls);
+        Assert.Equal(1, execution.Calls);
+        var estimated = await service.CompareAsync(original, Suggestion(), Options(), "secret", false);
+        Assert.Null(estimated.Execution);
+        Assert.Equal(1, execution.Calls);
+        Assert.Equal(1, explain.Calls);
+    }
+
+    private sealed class FakeExecution : IRewriteExecutionService
+    {
+        public int Calls { get; private set; }
+        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            const string json = "[{\"Plan\":{\"Node Type\":\"Result\",\"Plan Rows\":1},\"Execution Time\":1}]";
+            return Task.FromResult(new RewriteExecutionReport(new(ResultCheckStatus.MatchingRows, "Egyező sorok", 1, 1),
+                new QueryBenchmark([new(1, true, 10, 1), new(2, false, 11, 2), new(3, true, 12, 3)]), json, json, DateTimeOffset.UtcNow));
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

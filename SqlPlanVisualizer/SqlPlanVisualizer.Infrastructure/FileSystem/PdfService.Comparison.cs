@@ -22,10 +22,10 @@ public partial class PdfService
         column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(result.Suggestion.OriginalSql).FontSize(9);
         SectionTitle(column, "Javasolt SQL");
         column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(result.Suggestion.SuggestedSql).FontSize(9);
-        Field(column, "Eredeti terv eredete", result.Original.Pair.Plan.Origin?.Description);
+        Field(column, "Eredeti terv eredete", result.ComparisonOriginalPlan.Origin?.Description);
         Field(column, "Javasolt terv eredete", result.SuggestedPlan.Origin?.Description);
         SectionTitle(column, "Eredeti és javasolt terv adatai");
-        var before = result.Original.Pair.Plan;
+        var before = result.ComparisonOriginalPlan;
         var after = result.SuggestedPlan;
         column.Item().Table(table =>
         {
@@ -42,13 +42,28 @@ public partial class PdfService
             }
             Row("Terv módja", CaptureMode(before.Origin?.Mode), CaptureMode(after.Origin?.Mode));
             Row("Tervezési idő", FormatTime(before.PlanningTime), FormatTime(after.PlanningTime));
-            Row("Végrehajtási idő", FormatTime(before.ExecutionTime), FormatTime(after.ExecutionTime));
+            if (result.Execution is { } execution)
+            {
+                var benchmark = execution.Benchmark;
+                Row("Végrehajtási idő – medián", FormatTime(benchmark.OriginalMedian), FormatTime(benchmark.SuggestedMedian));
+                Row("Minimum", FormatTime(benchmark.Samples.Min(s => s.OriginalMilliseconds)), FormatTime(benchmark.Samples.Min(s => s.SuggestedMilliseconds)));
+                Row("Maximum", FormatTime(benchmark.Samples.Max(s => s.OriginalMilliseconds)), FormatTime(benchmark.Samples.Max(s => s.SuggestedMilliseconds)));
+                Row("Mérési körök", benchmark.Samples.Count.ToString(), benchmark.Samples.Count.ToString());
+            }
+            else Row("Végrehajtási idő", FormatTime(before.ExecutionTime), FormatTime(after.ExecutionTime));
             Row("Gyökér becsült teljes költsége", Metric(before.Root.TotalCost), Metric(after.Root.TotalCost));
             Row("Gyökér tényleges sorai / végrehajtás", Metric(before.Root.ActualRows), Metric(after.Root.ActualRows));
             Row("SQL-találatok száma", result.Original.SqlFindings.Count.ToString(), result.SqlFindings.Count.ToString());
-            Row("Tervtalálatok száma", result.Original.PlanFindings.Count.ToString(), result.PlanFindings.Count.ToString());
+            Row("Tervtalálatok száma", result.ComparisonOriginalFindings.Count.ToString(), result.PlanFindings.Count.ToString());
         });
         column.Item().Text("A költség nem időérték. A mérések eltérő időpontban készültek; az adatok, terhelés és gyorsítótár változhattak.").FontSize(9);
+        if (result.Execution is { } report)
+        {
+            SectionTitle(column, "Mérési minták (a bemelegítés nélkül)");
+            foreach (var sample in report.Benchmark.Samples)
+                column.Item().Text($"{sample.Round}. kör – {(sample.OriginalFirst ? "eredeti → javasolt" : "javasolt → eredeti")}: {sample.OriginalMilliseconds:N3} ms / {sample.SuggestedMilliseconds:N3} ms");
+            column.Item().Text("A következő fák a mediánhoz legközelebbi ténylegesen mért terveket mutatják.").FontSize(9);
+        }
         PlanOutline(column, "Eredeti terv műveletei", before.Root);
         PlanOutline(column, "Javasolt terv műveletei", after.Root);
         if (result.SqlFindings.Count == 0)

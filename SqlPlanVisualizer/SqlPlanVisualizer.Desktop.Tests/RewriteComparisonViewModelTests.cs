@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 
 public class RewriteComparisonViewModelTests
 {
-    private static RewriteComparisonViewModel Create(FakeExplain fake, Func<bool> confirm, IDatabaseMetadataService? metadata = null)
+    private static RewriteComparisonViewModel Create(FakeExplain fake, Func<bool> confirm, IDatabaseMetadataService? metadata = null, IRewriteExecutionService? execution = null)
     {
         var session = new DatabaseSession();
         session.Set(new DatabaseConnectionOptions { Host = "localhost", Database = "test", Username = "reader", Schema = "lab" }, "secret");
@@ -21,7 +21,7 @@ public class RewriteComparisonViewModelTests
                 StatementIndex = 1, Host = "localhost", Port = 5432, Database = "test", Username = "reader", Schema = "lab" } }),
             Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
         return new RewriteComparisonViewModel(original, new[] { suggestion }, session,
-            new SqlRewriteComparisonService(fake, new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata), confirm);
+            new SqlRewriteComparisonService(fake, new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata, executionService: execution), confirm);
     }
 
     [Fact]
@@ -87,6 +87,32 @@ public class RewriteComparisonViewModelTests
         Assert.Equal(MetadataCheckStatus.Passed, vm.MetadataCheck.Status);
         vm.SelectedSuggestion = null;
         Assert.Equal(MetadataCheckStatus.Unknown, vm.MetadataCheck.Status);
+    }
+
+    [Fact]
+    public async Task RepeatedRun_ShowsFreshOriginalPlanMediansAndVerification()
+    {
+        var vm = Create(new FakeExplain(), () => true, execution: new FakeExecution());
+        await vm.FetchAsync(true);
+        Assert.True(vm.CanExport);
+        Assert.Equal("Result", Assert.Single(vm.OriginalRoots).NodeType);
+        Assert.Contains(vm.Metrics, m => m.Name.Contains("medián"));
+        Assert.Contains(vm.Metrics, m => m.Name.Contains("Legkisebb"));
+        Assert.Equal(ResultCheckStatus.Different, vm.Comparison!.Execution!.ResultCheck.Status);
+        Assert.Contains("Eltérő", vm.Comparison.EquivalenceStatus);
+        vm.SelectedSuggestion = null;
+        Assert.Null(vm.Comparison);
+        Assert.Empty(vm.Metrics);
+    }
+
+    private sealed class FakeExecution : IRewriteExecutionService
+    {
+        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
+        {
+            const string json = "[{\"Plan\":{\"Node Type\":\"Result\"},\"Execution Time\":2}]";
+            return Task.FromResult(new RewriteExecutionReport(new(ResultCheckStatus.Different, "Eltérő sorok.", 1, 1),
+                new QueryBenchmark([new(1, true, 10, 1), new(2, false, 20, 2), new(3, true, 30, 3)]), json, json, DateTimeOffset.UtcNow));
+        }
     }
 
     private sealed class FakeMetadata : IDatabaseMetadataService
