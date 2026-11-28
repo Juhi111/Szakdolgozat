@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using System.Collections.ObjectModel;
 using System.Text.Json;
 using System.Windows;
@@ -68,7 +69,9 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             Status = string.Empty;
         }
         catch (OperationCanceledException) { Status = "A metaadat-ellenőrzést megszakítottuk."; }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { Status = ex.Message; }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                DiagnosticLog.Default.Write("RewriteComparisonViewModel", ex); Status = ex.Message; }
         finally { _cancellation = null; IsBusy = false; }
     }
 
@@ -152,10 +155,15 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             Status = "Az összehasonlítás elkészült.";
         }
         catch (OperationCanceledException) { Status = "A tervlekérést megszakítottuk."; }
-        catch (RewriteMetadataException ex) { MetadataCheck = ex.Check; Status = string.Empty; }
-        catch (InvalidOperationException ex) { Status = ex.Message; }
+        catch (RewriteMetadataException ex)
+            {
+                DiagnosticLog.Default.Write("RewriteComparisonViewModel", ex); MetadataCheck = ex.Check; Status = string.Empty; }
+        catch (InvalidOperationException ex)
+            {
+                DiagnosticLog.Default.Write("RewriteComparisonViewModel", ex); Status = ex.Message; }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException or JsonException or ArgumentException)
-        {
+            {
+                DiagnosticLog.Default.Write("RewriteComparisonViewModel", ex);
             Status = "Nem sikerült lekérni vagy feldolgozni a javaslat tervét. Ellenőrizd a kapcsolatot, a jogosultságot és az SQL alkalmazhatóságát.";
         }
         finally { _cancellation = null; IsBusy = false; }

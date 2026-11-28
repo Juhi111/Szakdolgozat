@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using System.Windows;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
@@ -62,7 +63,8 @@ public partial class MainViewModel
                         result.SetDatabaseMetadata(report);
                     }
                     catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException or InvalidOperationException or ArgumentException or System.Text.Json.JsonException)
-                    {
+            {
+                DiagnosticLog.Default.Write("MainViewModel.Workflow", ex);
                         result.SetDatabaseMetadata(new(DateTimeOffset.Now, "Sikertelen metaadat-lekérés", [],
                             ["Az adatbázis kiegészítő adatait nem sikerült lekérni. Az SQL és a terv elemzése elkészült; az adatbázisfüggő feltételek ellenőrizetlenek maradtak."]));
                     }
@@ -82,7 +84,9 @@ public partial class MainViewModel
                 : "Az elemzés elkészült. Az Összegzés fülön ellenőrizd az SQL és a betöltött terv párosítását.");
         }
         catch (OperationCanceledException) { ReportMessage("Az elemzést megszakítottuk vagy lejárt az időkerete. Új összegzés nem készült."); }
-        catch (Exception) { ReportMessage("Az elemzés nem fejeződött be. Ellenőrizd a bemenetet és a kapcsolatot, majd próbáld újra."); }
+        catch (Exception ex)
+            {
+                DiagnosticLog.Default.Write("MainViewModel.Workflow", ex); ReportMessage("Az elemzés nem fejeződött be. Ellenőrizd a bemenetet és a kapcsolatot, majd próbáld újra."); }
         finally { _workflowCancellation = null; IsAnalyzing = false; }
     }
 

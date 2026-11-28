@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using Npgsql;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
@@ -463,6 +464,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (Exception ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 if (version == _sqlDocumentVersion) ReportMessage($"Az SQL elemzése nem sikerült: {ex.Message}");
             }
         }
@@ -530,6 +532,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (UnauthorizedAccessException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 StatusMessage = $"Nincs jogosultság a fájl olvasásához: {ex.Message}";
             }
             catch(IOException ex)
@@ -564,14 +567,17 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (UnauthorizedAccessException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 StatusMessage = $"Nincs jogosultság a fájl olvasásához: {ex.Message}";
             }
             catch (IOException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 StatusMessage = $"Nem sikerült beolvasni a fájlt: {ex.Message}";
             }
             catch (JsonException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 StatusMessage = $"Nem sikerült feldolgozni az EXPLAIN JSON-t: {ex.Message}";
             }
         }
@@ -602,6 +608,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException or NotSupportedException)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage($"Az összegzés elkészült, de az előzmény mentése nem sikerült: {ex.Message}");
             }
         }
@@ -721,38 +728,46 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (PostgresException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage($"PostgreSQL-hiba ({ex.SqlState}): {ex.MessageText}");
             }
             catch (NpgsqlException ex) when (ex.InnerException is TimeoutException)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage("A tervlekérés túllépte az időkorlátot. A korábban betöltött terv megmaradt.");
             }
-            catch (NpgsqlException)
+            catch (NpgsqlException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage("Adatbázis-kapcsolati hiba. Ellenőrizd a szerver elérhetőségét és a kapcsolat beállításait.");
             }
             catch (ArgumentException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage(ex.Message);
             }
             catch (FormatException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage($"Az SQL formátuma hibás: {ex.Message}");
             }
             catch (InvalidOperationException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage(ex.Message);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage("Az adatbázis válaszát nem sikerült végrehajtási tervként feldolgozni.");
             }
             catch (OperationCanceledException)
             {
                 ReportMessage("A tervlekérés megszakadt.");
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DiagnosticLog.Default.Write("MainViewModel", ex);
                 ReportMessage("Nem sikerült lekérni a tervet. Ellenőrizd a kapcsolatot, az SQL-ben szereplő objektumokat és a jogosultságokat. Időtúllépés is történhetett.");
             }
             finally

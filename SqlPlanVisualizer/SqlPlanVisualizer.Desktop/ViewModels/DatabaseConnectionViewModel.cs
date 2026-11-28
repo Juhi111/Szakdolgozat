@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.Services;
@@ -66,6 +67,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = "A mentett kapcsolatok nem tölthetők be. Ellenőrizd a profilfájlt és a hozzáférést, majd próbáld újra. A fájlt nem módosítottuk.";
             }
             finally { IsBusy = false; }
@@ -103,9 +105,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 SelectedProfile = profile;
                 StatusMessage = $"A(z) „{profile.Name}” kapcsolat elmentve, jelszó nélkül. A mentés nem végez kapcsolattesztet.";
             }
-            catch (ArgumentException ex) { StatusMessage = ex.Message; }
+            catch (ArgumentException ex)
+            {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex); StatusMessage = ex.Message; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = "Nem sikerült menteni a kapcsolatot. Ellenőrizd a profilfájlt és a hozzáférést. A korábbi mentést nem írtuk felül hibás adatokkal.";
             }
             finally { IsBusy = false; }
@@ -129,6 +134,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = "Nem sikerült törölni a profilt. Ellenőrizd a profilfájlt és a hozzáférést.";
             }
             finally { IsBusy = false; }
@@ -226,10 +232,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (ArgumentException ex)
             {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = $"Hibás kapcsolati beállítás: {ex.Message}";
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage =
                     "Nem sikerült kapcsolódni. Ellenőrizd a szerver elérhetőségét, " +
                     "a bejelentkezési adatokat és a TLS-beállítást.";

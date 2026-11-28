@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Desktop.Commands;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Infrastructure.FileSystem;
@@ -94,6 +95,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 ex is IOException or UnauthorizedAccessException or
                 JsonException or ArgumentException or NotSupportedException)
             {
+                DiagnosticLog.Default.Write("AnalysisHistoryViewModel", ex);
                 StatusMessage = "Nem sikerült betölteni az előzményeket.";
                 if (!Errors.Contains(ex.Message))
                     Errors.Add(ex.Message);
@@ -147,6 +149,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 ArgumentException or
                 NotSupportedException)
             {
+                DiagnosticLog.Default.Write("AnalysisHistoryViewModel", ex);
                 StatusMessage = $"Nem sikerült törölni az előzményt: {ex.Message}";
             }
         }
@@ -209,6 +212,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 ArgumentException or
                 NotSupportedException)
             {
+                DiagnosticLog.Default.Write("AnalysisHistoryViewModel", ex);
                 StatusMessage = $"Nem sikerült törölni az előzményeket: {ex.Message}";
             }
         }
