@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models.Occurrences;
+using SqlPlanVisualizer.Core.Models.Occurrences;
 
 namespace SqlPlanVisualizer.Core.Models
 {
@@ -10,6 +10,8 @@ namespace SqlPlanVisualizer.Core.Models
     public class SqlStatementSummary
     {
         public List<PredicateSimplificationOccurrence> PredicateSimplifications { get; } = new();
+        public List<DateTruncOccurrence> DateTruncOccurrences { get; } = new();
+        public List<CorrelatedScalarOccurrence> CorrelatedScalarOccurrences { get; } = new();
         public int StatementIndex { get; set; }
         public string StatementType { get; set; } = string.Empty;
         public bool HasWildcardProjection => WildcardProjections.Count > 0;

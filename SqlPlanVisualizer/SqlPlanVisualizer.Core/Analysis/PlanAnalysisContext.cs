@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis
 {
@@ -19,6 +19,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             Parent = parent;
         }
 
+        public string NodePath { get; init; } = "1";
         public PlanNode Node { get; }
         public int PlanIndex { get; }
         public PlanAnalysisContext? Parent { get; }

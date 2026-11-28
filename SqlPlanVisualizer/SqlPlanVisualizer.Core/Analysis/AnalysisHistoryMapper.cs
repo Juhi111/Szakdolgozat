@@ -44,6 +44,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                 SqlFindings = analysis.SqlFindings.Select(finding => new HistoryFinding
                 {
                     EvidenceKey = finding.SourceOffset is int offset ? $"{finding.RuleId}:{offset}" : null,
+                    Assessment = finding.Assessment,
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,
@@ -54,6 +55,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                 {
                     EvidenceKey = PlanKey(finding),
                     NodePath = paths.GetValueOrDefault(finding.Node),
+                    Assessment = finding.Assessment,
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,
@@ -67,6 +69,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                     RelatedSqlRuleId = finding.RelatedSqlRuleId,
                     RelatedPlanKey = PlanKey(finding.RelatedPlanFinding),
                     NodePath = paths.GetValueOrDefault(finding.RelatedPlanFinding.Node),
+                    Assessment = finding.Assessment,
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,

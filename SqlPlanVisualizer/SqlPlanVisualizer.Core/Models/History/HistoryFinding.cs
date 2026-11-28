@@ -3,6 +3,8 @@ namespace SqlPlanVisualizer.Core.Models.History
     /// <summary>Egy elemzési találat visszanézéshez szükséges adatai.</summary>
     public class HistoryFinding
     {
+        public FindingAssessment? Assessment { get; set; }
+
         [System.Text.Json.Serialization.JsonIgnore]
         public string Brief => SqlPlanVisualizer.Core.Analysis.FindingTextCatalog.Get(RuleId, Description, Recommendation).Summary;
         [System.Text.Json.Serialization.JsonIgnore]

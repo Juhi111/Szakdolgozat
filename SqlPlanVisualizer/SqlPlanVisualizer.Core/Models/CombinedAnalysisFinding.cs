@@ -5,6 +5,10 @@ namespace SqlPlanVisualizer.Core.Models
     /// </summary>
     public class CombinedAnalysisFinding
     {
+        public FindingAssessment? Assessment { get; set; }
+        [System.Text.Json.Serialization.JsonIgnore]
+        public SqlPlanVisualizer.Core.Analysis.RuleDescriptor? RuleDefinition => SqlPlanVisualizer.Core.Analysis.RuleCatalog.Find(RuleId);
+
         [System.Text.Json.Serialization.JsonIgnore]
         public string Brief => SqlPlanVisualizer.Core.Analysis.FindingTextCatalog.Get(RuleId, Description, Recommendation).Summary;
         [System.Text.Json.Serialization.JsonIgnore]

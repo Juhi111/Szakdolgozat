@@ -6,12 +6,13 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>A módosított feltétel oszlopát oldja fel; azonos nevű másik feltételt nem használ helyette.</summary>
 public static class RewriteColumnResolver
 {
-    public static bool RequiresTypeCheck(string ruleId) => ruleId is "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" or "ARITHMETIC_EQUALITY_REWRITE" or "LIKE_LITERAL_REWRITE" or "BOOLEAN_CASE_REWRITE";
+    public static bool RequiresTypeCheck(string ruleId) => ruleId is "DATE_TRUNC_RANGE_REWRITE" or "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" or "ARITHMETIC_EQUALITY_REWRITE" or "LIKE_LITERAL_REWRITE" or "BOOLEAN_CASE_REWRITE";
 
     public static RewriteMetadataRequirement? Resolve(string ruleId, SelectStmt select, Node predicate)
     {
         RewriteTypeRequirement? type = ruleId switch
         {
+            "DATE_TRUNC_RANGE_REWRITE" => RewriteTypeRequirement.Timestamp,
             "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" => RewriteTypeRequirement.DateTimestampOrTimestampTz,
             "ARITHMETIC_EQUALITY_REWRITE" => RewriteTypeRequirement.IntegerOrNumeric,
             "LIKE_LITERAL_REWRITE" => RewriteTypeRequirement.Text,

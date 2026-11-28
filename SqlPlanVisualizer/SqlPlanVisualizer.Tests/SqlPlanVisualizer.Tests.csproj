@@ -20,6 +20,7 @@
     <ProjectReference Include="..\\SqlPlanVisualizer.Infrastructure\\SqlPlanVisualizer.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../examples/evidence-rules/*.sql;../../examples/evidence-rules/*.json" Link="TestData/Evidence/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Update="TestData/complex-rewrites.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

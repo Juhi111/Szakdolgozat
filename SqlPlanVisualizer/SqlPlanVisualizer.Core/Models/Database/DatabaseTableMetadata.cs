@@ -64,7 +64,12 @@ public sealed class DatabaseTableMetadata
     public string DisplayName => $"{Schema}.{Table}";
 }
 
-public sealed record IndexObservation(string Title, string Description);
+public sealed record IndexObservation(string Title, string Description)
+{
+    public string? RuleId { get; init; }
+    public string? SuggestedSql { get; init; }
+    public FindingAssessment? Assessment { get; init; }
+}
 public sealed record TableIndexReport(DatabaseTableMetadata Metadata, IReadOnlyList<IndexObservation> Observations);
 public sealed record IndexMetadataReport(DateTimeOffset CapturedAt, string Source, IReadOnlyList<TableIndexReport> Tables, IReadOnlyList<string> Notices)
 {

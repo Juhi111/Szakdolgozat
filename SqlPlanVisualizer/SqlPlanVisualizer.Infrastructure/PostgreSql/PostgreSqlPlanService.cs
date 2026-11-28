@@ -8,6 +8,14 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
     /// </summary>
     public class PostgreSqlPlanService
     {
+        private static double? ReadJitTime(System.Text.Json.JsonElement? jit)
+        {
+            if (jit is { ValueKind: System.Text.Json.JsonValueKind.Object } value &&
+                value.TryGetProperty("Timing", out var timing) && timing.ValueKind == System.Text.Json.JsonValueKind.Object &&
+                timing.TryGetProperty("Total", out var total) && total.ValueKind == System.Text.Json.JsonValueKind.Number &&
+                total.TryGetDouble(out double ms) && double.IsFinite(ms) && ms >= 0) return ms;
+            return null;
+        }
         private readonly PostgreSqlPlanParser _parser = new();
         private readonly PostgreSqlPlanMapper _mapper = new();
 
@@ -27,6 +35,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                 {
                     Origin = origin,
                     PlanningTime = dto.PlanningTime,
+                    JitTime = ReadJitTime(dto.Jit),
                     ExecutionTime = dto.ExecutionTime
                 });
             }

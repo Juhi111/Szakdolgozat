@@ -7,6 +7,7 @@ public static class CombinedRuleFactory
 {
     public static IReadOnlyList<ICombinedAnalysisRule> CreateDefault() => new ICombinedAnalysisRule[]
     {
+        new CorrelatedScalarWithRepeatedSubplanRule(),
         new OrderedLimitWithLargeSortRule(), new OrderByWithSortSpillRule(),
         new FunctionFilterWithHighRemovalRule(), new LeadingWildcardWithHighRemovalRule(),
         new LikeWithoutWildcardWithHighRemovalRule(), new CastFilterWithHighRemovalRule(),

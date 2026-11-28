@@ -33,6 +33,8 @@ namespace SqlPlanVisualizer.Desktop.Services
                 new NotInSubqueryRule(),
                 new DateCastInPredicateRule(),
                 new YearExtractionInPredicateRule(),
+                new DateTruncInPredicateRule(),
+                new CorrelatedScalarSubqueryRule(),
                 new ConcatenationInPredicateRule(),
                 new TextCastInPredicateRule(),
                 new OptionalParameterFilterRule(),
@@ -76,7 +78,9 @@ namespace SqlPlanVisualizer.Desktop.Services
                 new ParallelWorkerShortageRule(),
                 new RepeatedSequentialScanRule(minimumLoops: repeatedScanSettings.MinimumLoops, minimumExaminedRows: repeatedScanSettings.MinimumExaminedRows),
                 new LargeSortForLimitRule(minimumInputRows: sortLimitSettings.MinimumInputRows, inputOutputRatioThreshold: sortLimitSettings.InputOutputRatioThreshold),
-                new IntermediateStorageSpillRule()
+                new IntermediateStorageSpillRule(),
+                new AdditionalRemovalRule(minimumRemovedRows: filterSettings.MinimumRemovedRows),
+                new RepeatedSubplanRule()
             });
         }
 

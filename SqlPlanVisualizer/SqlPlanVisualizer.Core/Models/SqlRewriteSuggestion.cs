@@ -37,6 +37,7 @@ namespace SqlPlanVisualizer.Core.Models
             "COUNT_EXISTENCE_REWRITE" => "A változat azt vizsgálja, van-e találat, ahelyett hogy darabszámot kérne.",
             "LIKE_LITERAL_REWRITE" => "A helyettesítő karakter nélküli keresést egyszerű összehasonlításra cseréltük.",
             "DATE_CAST_RANGE_REWRITE" => "A dátummá alakítás helyett közvetlen dátumhatárokkal szűrünk.",
+            "DATE_TRUNC_RANGE_REWRITE" => "Az időszakra csonkolás helyett közvetlen időhatárokkal szűrünk.",
             "YEAR_RANGE_REWRITE" => "Az év kiolvasása helyett közvetlen évhatárokkal szűrünk.",
             "HAVING_GROUP_KEY_REWRITE" => "A csoportosító oszlop feltételét a csoportosítás elé helyeztük.",
             "OR_TO_IN_REWRITE" => "Az azonos oszlopra vonatkozó összehasonlításokat egy áttekinthetőbb IN listába vontuk össze.",
@@ -53,6 +54,7 @@ namespace SqlPlanVisualizer.Core.Models
             "LIKE_LITERAL_REWRITE" => "Ellenőrizd, hogy a szövegek összehasonlítása ugyanúgy kezeli a kis- és nagybetűket, illetve az ékezeteket.",
             "COUNT_EXISTENCE_REWRITE" => "Ellenőrizd, hogy a szűrés korábbi leállása nem fed el hibát vagy mellékhatást.",
             "HAVING_GROUP_KEY_REWRITE" => "Ellenőrizd, hogy a korábbi szűrés nem változtatja meg az összesítések hibakezelését vagy mellékhatásait.",
+            "DATE_TRUNC_RANGE_REWRITE" => "Az alternatíva csak igazolt, időzóna nélküli timestamp oszlopra futtatható. Más vagy ismeretlen típusnál a program letiltja a futtatást.",
             "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" => "Időzónás oszlopnál az eredeti és a javasolt lekérdezést azonos munkamenet-időzónával hasonlítsd össze.",
             "BOOLEAN_CASE_REWRITE" or "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE" or
             "OR_TO_IN_REWRITE" or "SINGLETON_IN_REWRITE" or "DUPLICATE_IN_REWRITE" => string.Empty,

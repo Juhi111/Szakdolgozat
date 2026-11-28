@@ -13,6 +13,7 @@ public static class SqlRewriteRuleFactory
         new BooleanCaseRewriteRule(),
         new DateCastRangeRewriteRule(),
         new YearRangeRewriteRule(),
+        new DateTruncRangeRewriteRule(),
         new HavingGroupKeyRewriteRule(),
         new OrToInRewriteRule(),
         new SingletonInRewriteRule(),

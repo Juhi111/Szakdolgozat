@@ -52,6 +52,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
                 {
                     var observations = Evaluate(table, origin.SqlText!, result.Pair.Plan.Root).ToList();
                     observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
+                    observations.AddRange(ForeignKeyIndexAnalysis.Evaluate(table, result.Pair.Plan.Root));
                     tables.Add(new(table, observations));
                 }
             }

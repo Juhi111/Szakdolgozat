@@ -56,6 +56,13 @@ namespace SqlPlanVisualizer.Desktop.Tests
             };
             var service = AnalysisServiceFactory.CreateSqlAnalysisService(settings);
             Assert.Contains(service.Analyze(new[] { statement }), f => f.RuleId == "SINGLETON_IN");
+            var expanded = new PostgreSqlQueryService().ParseSummary("SELECT (SELECT count(*) FROM lab.events e WHERE e.customer_id=c.id) FROM lab.customers c WHERE date_trunc('month',c.created_at)=DATE '2024-01-01'");
+            var findings = service.Analyze(expanded.Statements);
+            Assert.Contains(findings, f => f.RuleId == "DATE_TRUNC_IN_PREDICATE");
+            Assert.Contains(findings, f => f.RuleId == "CORRELATED_SCALAR_SUBQUERY");
+            var join = new PlanNode { NodeType = "Nested Loop", ActualLoops = 1 };
+            join.AdditionalProperties["Rows Removed by Join Filter"] = System.Text.Json.JsonSerializer.SerializeToElement(10000);
+            Assert.Contains(AnalysisServiceFactory.CreatePlanAnalysisService(settings).Analyze([join]), f => f.RuleId == "HIGH_JOIN_FILTER_REMOVAL");
         }
 
         [Fact]

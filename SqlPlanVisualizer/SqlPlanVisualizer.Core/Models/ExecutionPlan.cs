@@ -22,6 +22,7 @@ namespace SqlPlanVisualizer.Core.Models
 
         // A tervhez tartozó időadatok ezredmásodpercben, ha szerepelnek a JSON-ban.
         public double? PlanningTime { get; init; }
+        public double? JitTime { get; init; }
         public double? ExecutionTime { get; init; }
     }
 }

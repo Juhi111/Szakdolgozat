@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Dtos
 {
@@ -10,6 +10,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Dtos
     {
         [JsonPropertyName("Plan")]
         public PostgreSqlPlanNodeDto? Plan { get; set; }
+        [JsonPropertyName("JIT")]
+        public System.Text.Json.JsonElement? Jit { get; set; }
         [JsonPropertyName("Planning Time")]
         public double? PlanningTime { get; set; }
         [JsonPropertyName("Execution Time")]

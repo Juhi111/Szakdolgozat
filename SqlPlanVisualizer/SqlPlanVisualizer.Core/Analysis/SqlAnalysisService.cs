@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis
@@ -34,7 +34,12 @@ namespace SqlPlanVisualizer.Core.Analysis
             
                 foreach (var statement in statements) {
                     foreach (var rule in _rules) { 
-                        findings.AddRange(rule.Analyze(statement));
+                        foreach (var finding in rule.Analyze(statement))
+                        {
+                            finding.Assessment ??= new FindingAssessment { SourceOffset = finding.SourceOffset,
+                                Evidence = [new(EvidenceSource.SqlSyntax, finding.Description)] };
+                            findings.Add(finding);
+                        }
                     }
                 }            
             return findings;

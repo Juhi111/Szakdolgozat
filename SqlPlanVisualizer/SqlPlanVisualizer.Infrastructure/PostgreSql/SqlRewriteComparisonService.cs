@@ -77,9 +77,20 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     {
         if (suggestion.RequiresRelationalMetadata || Rewriting.RelationalRewriteRule.IsRelationalRule(suggestion.RuleId))
             return await RelationalRewritePreflight.CheckAsync(suggestion, options.Copy(), password, relationalMetadataService, cancellationToken);
+        if (suggestion.RuleId == "DATE_TRUNC_RANGE_REWRITE")
+        {
+            try
+            {
+                var regenerated = new Rewriting.DateTruncRangeRewriteRule().Suggest(suggestion.OriginalSql)
+                    .FirstOrDefault(s => s.SuggestedSql == suggestion.SuggestedSql);
+                if (regenerated is null) return new(MetadataCheckStatus.Failed, "A dátumcsonkolás javaslata nem állítható elő újra. Készíts új elemzést.");
+                suggestion = regenerated;
+            }
+            catch (FormatException) { return new(MetadataCheckStatus.Failed, "A javaslat eredeti SQL-je nem dolgozható fel."); }
+        }
         var requirement = suggestion.MetadataRequirement;
         if (requirement is null) return RewriteMetadataCheck.NotChecked("Ehhez a javaslathoz nincs feloldható, támogatott típusfeltétel.");
-        if (metadataService is null) return RewriteMetadataCheck.NotChecked("A metaadat-szolgáltatás nem érhető el.");
+        if (metadataService is null) return requirement.Type == RewriteTypeRequirement.Timestamp ? RewriteMetadataEvaluator.Evaluate(requirement.Type, null) : RewriteMetadataCheck.NotChecked("A metaadat-szolgáltatás nem érhető el.");
         var snapshot = options.Copy();
         try
         {
@@ -94,6 +105,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (requirement.Type == RewriteTypeRequirement.Timestamp) return RewriteMetadataEvaluator.Evaluate(requirement.Type, null);
             return RewriteMetadataCheck.NotChecked("A metaadat-lekérés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat; a típusfeltétel ismeretlen maradt.");
         }
     }
@@ -162,13 +174,13 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         if (plans.Count != 1)
             throw new InvalidOperationException("A javaslat lekérése nem pontosan egy tervet adott vissza.");
         var sqlFindings = sqlAnalysis.Analyze(summary.Statements);
-        var planFindings = planAnalysis.Analyze(new[] { plans[0].Root });
+        var planFindings = planAnalysis.AnalyzePlans(plans);
         ExecutionPlan? measuredOriginal = execution is null ? null : new PostgreSqlPlanService().ParsePlans(execution.OriginalPlanJson,
             original.Pair.Plan.Origin! with { Mode = PlanCaptureMode.Actual, CapturedAt = execution.CapturedAt }).Single();
         return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings)
         {
             MetadataCheck = metadataCheck, Execution = execution, MeasuredOriginalPlan = measuredOriginal,
-            MeasuredOriginalFindings = measuredOriginal is null ? null : planAnalysis.Analyze([measuredOriginal.Root])
+            MeasuredOriginalFindings = measuredOriginal is null ? null : planAnalysis.AnalyzePlans([measuredOriginal])
         };
     }
 }

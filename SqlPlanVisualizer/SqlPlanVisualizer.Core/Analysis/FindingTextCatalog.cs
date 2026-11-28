@@ -7,6 +7,14 @@ public static class FindingTextCatalog
 {
     private static readonly IReadOnlyDictionary<string, FindingText> Texts = new Dictionary<string, FindingText>
     {
+        ["DATE_TRUNC_IN_PREDICATE"] = new("A szűrés egy időszakra csonkolja az oszlop időbélyegét.", "Ellenőrizd, megadható-e ugyanaz az időszak közvetlen kezdő és záró határral."),
+        ["CORRELATED_SCALAR_SUBQUERY"] = new("A SELECT egyik alkérdése az aktuális külső sortól függ.", "A terv ismétlésszámából és időadataiból derül ki, mennyi munkát okoz."),
+        ["REPEATED_SUBPLAN"] = new("A tervben egy alkérdés sokszor megismétli a munkáját.", "Vizsgáld meg, elvégezhető-e a munka előre vagy közösen, az eredmény megőrzésével."),
+        ["CORRELATED_SCALAR_WITH_REPEATED_SUBPLAN"] = new("A kimeneti alkérdéshez a tervben ismételt végrehajtás tartozik.", "A részletekben látható az érintett kimenet és a mért ismétlésszám."),
+        ["HIGH_JOIN_FILTER_REMOVAL"] = new("A kapcsolási feltétel sok megvizsgált sorpárt kizárt.", "Nézd meg, szűkíthető-e korábban a kapcsolás bemenete, azonos eredménnyel."),
+        ["HIGH_INDEX_RECHECK_REMOVAL"] = new("Az index jelöltjei közül sok nem felelt meg a pontos feltételnek.", "Nézd meg az index típusát, az újraellenőrzött feltételt és a lossy blokkokat."),
+        ["HIGH_PLANNING_SHARE"] = new("A végrehajtás előkészítése az idő jelentős részét igényelte.", "Gyakori futtatásnál vizsgáld meg az előkészített utasítás és az egyszerűbb szerkezet lehetőségét."),
+        ["HIGH_JIT_SHARE"] = new("A lekérdezés közbeni kódfordítás számottevő időt igényelt.", "Mérd meg ugyanazt a lekérdezést JIT-tel és anélkül; ebből még nem következik, hogy a JIT hátrányos."),
         ["SELECT_STAR"] = new("A lekérdezés minden oszlopot elkér, akkor is, ha csak néhányra van szükség.", "Sorold fel azokat az oszlopokat, amelyeket valóban használsz."),
         ["DISTINCT_USAGE"] = new("A DISTINCT eltávolítja az ismétlődő eredménysorokat. Ez külön feldolgozást igényelhet.", "Ellenőrizd, szükség van-e az ismétlődések eltávolítására, és mi okozza őket."),
         ["NULL_COMPARISON"] = new("A NULL értéket hagyományos összehasonlítással vizsgálja a lekérdezés.", "NULL ellenőrzésére használj IS NULL vagy IS NOT NULL feltételt."),

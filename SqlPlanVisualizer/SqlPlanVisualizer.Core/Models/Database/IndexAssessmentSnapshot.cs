@@ -2,7 +2,12 @@ using System.Text.Json.Serialization;
 
 namespace SqlPlanVisualizer.Core.Models.Database;
 
-public sealed record IndexAssessmentItem(string Table, string Title, string Description);
+public sealed record IndexAssessmentItem(string Table, string Title, string Description)
+{
+    public string? RuleId { get; init; }
+    public string? SuggestedSql { get; init; }
+    public FindingAssessment? Assessment { get; init; }
+}
 
 /// <summary>Az adott elemzéshez lekért metaadatok megállapításainak változatlan pillanatképe.</summary>
 public sealed class IndexAssessmentSnapshot
@@ -34,7 +39,7 @@ public sealed class IndexAssessmentSnapshot
     }
 
     public static IndexAssessmentSnapshot Capture(IndexMetadataReport report) => new(report.CapturedAt, report.Source,
-        report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description))).ToArray(), report.Notices,
+        report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description) { RuleId = o.RuleId, SuggestedSql = o.SuggestedSql, Assessment = o.Assessment })).ToArray(), report.Notices,
         report.Tables.SelectMany(t => t.Metadata.Indexes.Select(i => t.Metadata.DisplayName + ": " + i.Definition + " | " + i.StateText)
             .Concat(t.Metadata.Keys.Select(k => t.Metadata.DisplayName + ": " + k.Details))
             .Concat(t.Metadata.Columns.Select(c => t.Metadata.DisplayName + ": " + c.Description))

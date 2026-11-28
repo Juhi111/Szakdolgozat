@@ -27,7 +27,7 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
     public Task<IReadOnlyList<PlanAnalysisFinding>> AnalyzePlansAsync(IReadOnlyList<ExecutionPlan> plans, CancellationToken token = default) => Task.Run<IReadOnlyList<PlanAnalysisFinding>>(() =>
     {
         token.ThrowIfCancellationRequested();
-        var findings = planAnalysis.Analyze(plans.Select(p => p.Root));
+        var findings = planAnalysis.AnalyzePlans(plans);
         token.ThrowIfCancellationRequested();
         return findings;
     }, token);

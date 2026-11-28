@@ -1,0 +1,15 @@
+namespace SqlPlanVisualizer.Core.Models;
+
+public enum EvidenceSource { SqlSyntax, MeasuredPlan, EstimatedPlan, DatabaseMetadata }
+public enum EvidenceConfidence { Observation, SupportedAssociation }
+/// <summary>Megfigyelés, nem ok-okozati bizonyítás. A hiányzó mérés null, nem nulla.</summary>
+public sealed record FindingEvidence(EvidenceSource Source, string Detail, double? Value = null, string? Unit = null);
+public sealed class FindingAssessment
+{
+    public EvidenceConfidence Confidence { get; init; } = EvidenceConfidence.Observation;
+    public string? NodePath { get; set; }
+    public int? SourceOffset { get; init; }
+    // Inclusive, per execution. Never interpret as exclusive wall-clock impact.
+    public double? InclusiveTimePerLoopMs { get; init; }
+    public List<FindingEvidence> Evidence { get; init; } = new();
+}

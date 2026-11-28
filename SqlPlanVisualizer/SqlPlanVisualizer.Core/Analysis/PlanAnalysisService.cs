@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis
@@ -11,6 +11,20 @@ namespace SqlPlanVisualizer.Core.Analysis
         {
             ArgumentNullException.ThrowIfNull(rules);
             _rules = rules.ToList();
+        }
+
+        public List<PlanAnalysisFinding> AnalyzePlans(IEnumerable<ExecutionPlan> plans)
+        {
+            ArgumentNullException.ThrowIfNull(plans);
+            var findings = new List<PlanAnalysisFinding>();
+            foreach (var plan in plans)
+            {
+                var nodeFindings = Analyze(new[] { plan.Root });
+                foreach (var finding in nodeFindings) finding.PlanIndex = plan.PlanIndex;
+                findings.AddRange(nodeFindings);
+                findings.AddRange(PlanTimingAnalysis.Analyze(plan));
+            }
+            return findings;
         }
 
         public List<PlanAnalysisFinding> Analyze(IEnumerable<PlanNode> roots)
@@ -35,6 +49,12 @@ namespace SqlPlanVisualizer.Core.Analysis
                         foreach (var finding in rule.Analyze(node, context))
                         {
                             finding.PlanIndex = context.PlanIndex;
+                            finding.Assessment ??= new FindingAssessment
+                            {
+                                InclusiveTimePerLoopMs = node.ActualTotalTime is double ms && double.IsFinite(ms) && ms >= 0 ? ms : null,
+                                Evidence = [new(node.ActualLoops is > 0 ? EvidenceSource.MeasuredPlan : EvidenceSource.EstimatedPlan, finding.Description)]
+                            };
+                            finding.Assessment.NodePath = context.NodePath;
                             findings.Add(finding);
                         }
                     }
@@ -42,7 +62,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                     for (int i = node.Children.Count - 1; i >= 0; i--)
                     {
                         var childContext = new PlanAnalysisContext(
-                            node.Children[i], context.PlanIndex, context);
+                            node.Children[i], context.PlanIndex, context) { NodePath = $"{context.NodePath}.{i + 1}" };
 
                         stack.Push(childContext);
                     }
