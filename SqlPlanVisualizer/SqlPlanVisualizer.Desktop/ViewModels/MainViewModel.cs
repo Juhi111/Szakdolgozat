@@ -159,6 +159,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged();
                 _analyzedSqlText = null;
                 _preparedResults.Clear();
+                OnPropertyChanged(nameof(VisualizationResult));
                 Suggestions.Clear();
                 StatementsForSummary.Clear();
                 SelectedSummaryStatement = null;
@@ -193,6 +194,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     return;
                 _planRoots = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(VisualizationResult));
             }
         }
 
@@ -271,6 +273,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged(nameof(PlanSelectionText));
                 ClearSummaryPair();
                 SelectOriginalStatement();
+                OnPropertyChanged(nameof(VisualizationResult));
             }
         }
 
@@ -330,7 +333,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         private void ClearSummaryPair()
         {
-            _summaryPair = null;            
+            _summaryPair = null;
+            OnPropertyChanged(nameof(VisualizationResult));
             OnPropertyChanged(nameof(SummaryStatus));
             OnPropertyChanged(nameof(PairingInstruction));
         }
@@ -367,6 +371,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             var result = _preparedResults.TryGetValue(SelectedSummaryPlan, out var prepared) && ReferenceEquals(prepared.Pair.Statement, SelectedSummaryStatement)
                 ? prepared : _workflow.Combine(_summaryPair, Suggestions, PlanSuggestions);
 
+            _preparedResults[SelectedSummaryPlan] = result;
+            OnPropertyChanged(nameof(VisualizationResult));
             string? sqlSnapshot = _analyzedSqlText;
             string? jsonSnapshot = _loadedExplainJson;
 
@@ -427,6 +433,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             StatementsForSummary.Clear();
             SelectedSummaryStatement = null;
             _preparedResults.Clear();
+                OnPropertyChanged(nameof(VisualizationResult));
             if (string.IsNullOrWhiteSpace(sql)) return;
             try
             {
@@ -475,6 +482,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             SelectedSummaryPlan = planToSelect;
             SelectPlanForStatement();
             TryAutoPair();
+            OnPropertyChanged(nameof(VisualizationResult));
             ReportMessage($"Tervelemzés elkészült. Tervek: {plans.Length}. Találatok: {PlanSuggestions.Count}.");
         }
 

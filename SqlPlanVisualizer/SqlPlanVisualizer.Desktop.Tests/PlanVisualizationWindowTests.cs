@@ -21,7 +21,8 @@ public class PlanVisualizationWindowTests
                 var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, root)), [], []);
                 var window = new PlanVisualizationWindow(result, "SELECT * FROM events");
                 window.Measure(new Size(1440, 900)); window.Arrange(new Rect(0, 0, 1440, 900));
-                var canvas = (Canvas)window.FindName("GraphCanvas");
+                var explorer = (SqlPlanVisualizer.Desktop.Controls.PlanGraphView)window.FindName("Explorer");
+                var canvas = (Canvas)explorer.FindName("GraphCanvas");
                 Assert.Equal(2, canvas.Children.OfType<Border>().Count());
                 var rootCard = canvas.Children.OfType<Border>().Last();
                 var dock = (DockPanel)rootCard.Child;
@@ -29,6 +30,21 @@ public class PlanVisualizationWindowTests
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Single(canvas.Children.OfType<Border>());
                 Assert.Single(root.Children);
+                explorer.Result = null;
+                Assert.Empty(canvas.Children);
+                Assert.Empty(((StackPanel)explorer.FindName("Details")).Children);
+                explorer.Result = new(new(new() { StatementIndex = 1 }, new(1, child)), [], []);
+                Assert.Single(canvas.Children.OfType<Border>());
+                var chart = new SqlPlanVisualizer.Desktop.Controls.BenchmarkChart();
+                chart.Benchmark = new QueryBenchmark(Enumerable.Range(1, 3).Select(i => new BenchmarkSample(i, true, 20, 40)));
+                chart.Measure(new Size(600, 250)); chart.Arrange(new Rect(0, 0, 600, 250)); chart.UpdateLayout();
+                var plot = (Canvas)chart.FindName("Plot");
+                var bars = plot.Children.OfType<System.Windows.Shapes.Rectangle>().ToArray();
+                Assert.Equal(2, bars.Length);
+                Assert.Equal(bars[0].Width * 2, bars[1].Width, 4);
+                Assert.Equal(6, plot.Children.OfType<System.Windows.Shapes.Ellipse>().Count());
+                chart.Benchmark = null;
+                Assert.Empty(plot.Children);
                 window.Close();
             }
             catch (Exception ex) { error = ex; }

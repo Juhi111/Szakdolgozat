@@ -4,6 +4,9 @@ namespace SqlPlanVisualizer.Core.Models;
 public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRewriteSuggestion Suggestion,
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
 {
+    public string StructuralChanges => SqlPlanVisualizer.Core.Visualization.PlanStructureComparison.Describe(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
+    public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
+    public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();
     public string PerformanceAssessment => Execution is null ? string.Empty : Execution.Benchmark.Assess(Execution.ResultCheck);
     public RewriteExecutionReport? Execution { get; init; }

@@ -42,4 +42,15 @@ public class PlanGraphTests
         Assert.True(graph.Width > PlanGraph.CardWidth);
         Assert.Contains("még nincs", PlanOperatorGuide.Describe("Future Operator"));
     }
+    [Fact]
+    public void StructuralComparison_CountsRepeatedOperatorsWithoutInventingNodePairs()
+    {
+        var before = new PlanNode { NodeType = "Sort", Children = [new() { NodeType = "Seq Scan", RelationName = "events" }, new() { NodeType = "Seq Scan", RelationName = "events" }] };
+        var after = new PlanNode { NodeType = "Seq Scan", RelationName = "events" };
+        string description = PlanStructureComparison.Describe(before, after);
+        Assert.Contains("Sort: 1 → 0", description);
+        Assert.Contains("Seq Scan • events: 2 → 1", description);
+        Assert.Contains("nem egyedi", description);
+        Assert.Empty(PlanStructureComparison.ChangedKeys(before, before));
+    }
 }

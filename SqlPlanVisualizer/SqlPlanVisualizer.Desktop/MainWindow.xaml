@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
         xmlns:local="clr-namespace:SqlPlanVisualizer.Desktop"
         mc:Ignorable="d"
         Title="SqlPlanVisualizer" 
@@ -55,7 +56,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="300" MinHeight="180"/>
+                <RowDefinition Height="210" MinHeight="140"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>          
 
@@ -126,157 +127,7 @@
                           ResizeDirection="Columns"
                           ResizeBehavior="PreviousAndNext"
                           Background="#D1D5DB"/>
-                <Border Grid.Column="2"
-                    Background="White"
-                    BorderBrush="#D1D5DB"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Margin="6,0">
-                    <Grid x:Name="PlanPanel">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0"
-                               Text="Végrehajtási terv"
-                               FontSize="18"
-                               FontWeight="SemiBold"
-                               Margin="12"/>
-                        <TreeView x:Name="PlanTreeView"
-                            SelectedItemChanged="PlanTreeView_SelectedItemChanged"
-                            Grid.Row="1"
-                            Margin="12,0,12,12"
-                            ItemsSource="{Binding PlanRoots}">
-                            <TreeView.ItemTemplate>
-                                <HierarchicalDataTemplate ItemsSource="{Binding Children}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding NodeType}"/>
-                                        <TextBlock Text="{Binding RelationName}"
-                                            Margin="8,0,0,0"
-                                            Foreground="Gray"/>
-                                    </StackPanel>
-                                </HierarchicalDataTemplate>
-                            </TreeView.ItemTemplate>
-                        </TreeView>
-
-                    </Grid>
-                </Border>
-
-                <GridSplitter Grid.Column="3"
-                          HorizontalAlignment="Stretch"
-                          VerticalAlignment="Stretch"
-                          ResizeDirection="Columns"
-                          ResizeBehavior="PreviousAndNext"
-                          Background="#D1D5DB"/>
-
-                <Border Grid.Column="4"
-                    Background="White"
-                    BorderBrush="#D1D5DB"
-                    BorderThickness="1"
-                    CornerRadius="4"
-                    Margin="6,0,0,0">
-
-                    <Grid x:Name="DetailsPanel">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="*"/>
-                        </Grid.RowDefinitions>
-
-                        <TextBlock Grid.Row="0"
-                            Text="Művelet részletei"
-                            FontSize="18"
-                            FontWeight="SemiBold"
-                            Margin="12"/>
-
-                        <ScrollViewer x:Name="Details"
-                             Grid.Row="1"
-                             Margin="12,0,12,12"
-                             VerticalScrollBarVisibility="Auto"
-                             HorizontalScrollBarVisibility="Disabled">
-
-                            <StackPanel>
-                                <TextBlock Text="{Binding SelectedNode.NodeType,
-                                          FallbackValue='Válassz egy műveletet',
-                                          TargetNullValue='Válassz egy műveletet'}"
-                                          FontSize="20"
-                                          FontWeight="SemiBold"
-                                          TextWrapping="Wrap"
-                                          Margin="0,0,0,16"/>
-
-                                <TextBlock Text="Tábla"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.RelationName,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    TextWrapping="Wrap"
-                                    Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Becsült kimeneti sorok"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.PlanRows,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Tényleges kimeneti sorok / végrehajtás"
-                                    TextWrapping="Wrap"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.ActualRows,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Kezdő költség"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.StartupCost,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Teljes költség"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.TotalCost,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-
-                                <TextBlock Text="Idő / végrehajtás (ms)"
-                                    TextWrapping="Wrap"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.ActualTotalTime,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-                                <TextBlock Text="Végrehajtások száma"
-                                    Foreground="Gray"/>
-                                <TextBlock Text="{Binding SelectedNode.ActualLoops,
-                                          FallbackValue='—',
-                                          TargetNullValue='—'}"
-                                    Margin="0,0,0,12"/>
-                                <TextBlock Text="További adatok"
-                                    FontWeight="SemiBold"
-                                    FontSize="14"
-                                    Margin="0,16,0,8"/>
-                                <ItemsControl ItemsSource="{Binding SelectedNode.AdditionalProperties}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,0,0,10">
-                                                <TextBlock Text="{Binding Key}"
-                                                    Foreground="Gray"
-                                                    TextWrapping="Wrap"/>
-
-                                                <TextBlock Text="{Binding Value}"
-                                                    Margin="0,2,0,0"
-                                                    TextWrapping="Wrap"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Grid>
-                </Border>
-
+                <controls:PlanGraphView Grid.Column="2" Grid.ColumnSpan="3" Result="{Binding VisualizationResult}" SelectedNode="{Binding SelectedNode, Mode=TwoWay}"/>
             </Grid>
             <TabControl Grid.Row="2" Margin="12,0,12,8" Grid.ColumnSpan="2">
                 <TabItem Header="Javaslatok">
