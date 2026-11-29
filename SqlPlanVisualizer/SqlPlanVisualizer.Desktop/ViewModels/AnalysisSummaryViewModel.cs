@@ -73,7 +73,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     RewriteSuggestions.Add(suggestion);
                     OnPropertyChanged(nameof(RewriteHeader));
                     if (RewriteComparison is not null) RewriteComparison.SelectedSuggestion = suggestion;
-                });
+                }, RewriteSuggestions.FirstOrDefault()?.RemainingFindings ?? result.SqlFindings.ToArray());
             SaveResultToPdf = new AsyncRelayCommand(SaveToPdf);
         }
 

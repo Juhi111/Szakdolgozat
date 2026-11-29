@@ -34,10 +34,10 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         Suggestions = suggestions;
         _session = session;
         _service = service;
-        _confirm = confirm ?? (() => MessageBox.Show("Az eredeti és a javasolt SQL is többször lefut: eredményellenőrzés, egy bemelegítő pár és öt mérési pár következik. " +
-            "Ez az adatbázist terheli. Ellenőrizted az átírás feltételeit, és elindítod?", "Javaslat futtatása",
+        _confirm = confirm ?? (() => MessageBox.Show("Az eredeti és a javasolt SQL is többször lefut: eredményellenőrzés, egy bemelegítő pár és a kiválasztott számú mérési pár következik. " +
+            "A futtatások egymás után történnek. Ez az adatbázist terheli. Ellenőrizted az átírás feltételeit, és elindítod?", "Javaslat futtatása",
             MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes);
-        _confirmSteps = confirmSteps ?? (count => MessageBox.Show($"A {count} módosítást külön megmérjük: lépésenként eredményellenőrzés, bemelegítés és öt mérési pár fut. Ez több percig tarthat. Elindítod?",
+        _confirmSteps = confirmSteps ?? (count => MessageBox.Show($"A {count} módosítást külön megmérjük: lépésenként eredményellenőrzés, bemelegítés és {MeasurementPairs} mérési pár fut. Ez több percig tarthat. Elindítod?",
             "Módosítások külön mérése", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
         MeasureStepsCommand = new AsyncRelayCommand(MeasureStepsAsync);
         _selectedSuggestion = suggestions.FirstOrDefault();
@@ -80,6 +80,13 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         finally { _cancellation = null; IsBusy = false; }
     }
 
+    public bool QuickMeasurement { get; set; }
+    public int MeasurementPairs => QuickMeasurement ? 3 : 5;
+    private IProgress<string> MeasurementProgress()
+    {
+        var run = _cancellation;
+        return new Progress<string>(message => { if (IsBusy && ReferenceEquals(run, _cancellation) && run?.IsCancellationRequested == false) Status = message; });
+    }
     public IReadOnlyList<SqlRewriteSuggestion> Suggestions { get; }
     public ICommand MeasureStepsCommand { get; }
     public bool CanMeasureSteps => CanStart && ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) && Comparison?.Execution is not null;
@@ -104,7 +111,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         {
             var connection = _session.GetConnectionDetails();
             Status = $"A {stepCount} módosítás külön mérése folyamatban…";
-            var measurements = await _service.MeasureStepsAsync(_original, suggestion, connection.Options, connection.Password, cancellation.Token);
+            var measurements = await _service.MeasureStepsAsync(_original, suggestion, connection.Options, connection.Password, cancellation.Token, MeasurementPairs, MeasurementProgress());
             cancellation.Token.ThrowIfCancellationRequested();
             Comparison = Comparison! with { StepMeasurements = measurements };
             Status = "A módosítások külön mérése elkészült. Minden lépést az előző változatához hasonlítottunk.";
@@ -192,8 +199,8 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             if (analyze && !_confirm()) { Status = "A mérést nem indítottuk el."; return; }
             using var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
-            Status = analyze ? "Eredményellenőrzés és öt mérési pár futtatása…" : "A javaslat becsült tervének lekérése…";
-            var result = await _service.CompareAsync(_original, suggestion, connection.Options, connection.Password, analyze, cancellation.Token);
+            Status = analyze ? $"Eredményellenőrzés és {MeasurementPairs} mérési pár futtatása…" : "A javaslat becsült tervének lekérése…";
+            var result = await _service.CompareAsync(_original, suggestion, connection.Options, connection.Password, analyze, cancellation.Token, MeasurementPairs, MeasurementProgress());
             cancellation.Token.ThrowIfCancellationRequested();
             MetadataCheck = result.MetadataCheck;
             Comparison = result;

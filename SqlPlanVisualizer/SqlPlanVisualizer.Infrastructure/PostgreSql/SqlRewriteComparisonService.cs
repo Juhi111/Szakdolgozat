@@ -122,7 +122,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     }
 
     public async Task<IReadOnlyList<RewriteStepMeasurement>> MeasureStepsAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
-        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
+        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default, int measurementPairs = 5, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
@@ -139,7 +139,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         foreach (var step in Rewriting.ExperimentalRewriteService.MeasurementSteps(suggestion))
         {
             token.ThrowIfCancellationRequested();
-            var execution = await executionService.RunAsync(snapshot, password, step.OriginalSql, step.SuggestedSql, token);
+            var execution = await executionService.RunMeasuredAsync(snapshot, password, step.OriginalSql, step.SuggestedSql, measurementPairs, progress, token);
             token.ThrowIfCancellationRequested();
             results.Add(new(results.Count + 1, step.Title, step.OriginalSql, step.SuggestedSql, execution));
         }
@@ -147,7 +147,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     }
 
     public async Task<SqlRewriteComparison> CompareAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
-        DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default)
+        DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default, int measurementPairs = 5, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
@@ -170,7 +170,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         string json;
         if (analyze && executionService is not null)
         {
-            execution = await executionService.RunAsync(snapshot, password, suggestion.OriginalSql, suggestion.SuggestedSql, cancellationToken);
+            execution = await executionService.RunMeasuredAsync(snapshot, password, suggestion.OriginalSql, suggestion.SuggestedSql, measurementPairs, progress, cancellationToken);
             json = execution.SuggestedPlanJson;
         }
         else

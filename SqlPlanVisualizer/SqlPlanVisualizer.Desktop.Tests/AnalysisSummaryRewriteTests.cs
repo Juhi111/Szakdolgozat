@@ -10,6 +10,18 @@ namespace SqlPlanVisualizer.Desktop.Tests
     public class AnalysisSummaryRewriteTests
     {
         [Fact]
+        public void ExperimentalPanelHasNoUnrelatedOptionsAndKeepsManualAdvice()
+        {
+            var finding = new SqlAnalysisFinding { RuleId = "LIMIT_WITHOUT_ORDER", Title = "Sorrend", Recommendation = "Válassz rendezést." };
+            var vm = new ExperimentalRewriteViewModel("SELECT id FROM customers LIMIT 10", null, _ => throw new Exception("Must not publish"), [finding]);
+            Assert.Empty(vm.Options);
+            Assert.False(vm.HasOptions);
+            Assert.Same(finding, Assert.Single(vm.AdviceOnly));
+            vm.Create();
+            Assert.Contains("Válassz", vm.Status);
+        }
+
+        [Fact]
         public void ExperimentalPreviewPreservesAutomaticSuggestionAndDoesNotRequireDatabase()
         {
             const string sql = "SELECT DISTINCT * FROM customers c WHERE c.id + 10 > 20";
@@ -17,7 +29,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
             var vm = new AnalysisSummaryViewModel(CreateResult(statement), sql);
             var automatic = Assert.Single(vm.RewriteSuggestions);
             Assert.NotNull(vm.Experimental);
-            vm.Experimental!.RemoveDistinct = true;
+            vm.Experimental!.Options.Single(o => o.Key == "distinct").IsSelected = true;
             vm.Experimental.Create();
             Assert.Equal(2, vm.RewriteSuggestions.Count);
             Assert.Same(automatic, vm.RewriteSuggestions[0]);

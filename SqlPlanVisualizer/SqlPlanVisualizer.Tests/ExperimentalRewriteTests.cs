@@ -7,6 +7,25 @@ namespace SqlPlanVisualizer.Tests;
 public class ExperimentalRewriteTests
 {
     [Fact]
+    public void DiscoveryOnlyOffersPresentSupportedPatternsAndExactPredicates()
+    {
+        Assert.Empty(ExperimentalRewriteService.Discover("SELECT id FROM customers WHERE id > 10", null));
+        Assert.Empty(ExperimentalRewriteService.Discover("SELECT 'DISTINCT lower(x) LIKE % *' AS note FROM customers", null));
+        var candidates = ExperimentalRewriteService.Discover("SELECT email FROM customers WHERE lower(email) LIKE '%gmail.com'", null);
+        Assert.Equal(new[] { "case", "prefix" }, candidates.Select(c => c.Key));
+        Assert.All(candidates, c => Assert.Contains("lower(email) LIKE '%gmail.com'", c.AffectedSql));
+        Assert.DoesNotContain(ExperimentalRewriteService.Discover("SELECT email FROM customers WHERE email ILIKE '%x'", null), c => c.Key == "prefix");
+    }
+
+    [Fact]
+    public void DiscoveryUsesAutomaticBaselineAndDoesNotOfferAlreadyRemovedDistinct()
+    {
+        const string sql = "SELECT DISTINCT email FROM customers";
+        var automatic = new SqlRewriteSuggestion { RuleId = "test", Title = "test", OriginalSql = sql, SuggestedSql = "SELECT email FROM customers", Explanation = "", Preconditions = "" };
+        Assert.Empty(ExperimentalRewriteService.Discover(sql, automatic));
+    }
+
+    [Fact]
     public void OptInChoicesComposeAndKeepOriginal()
     {
         const string sql = "SELECT DISTINCT * FROM customers c WHERE lower(c.email) LIKE '%gmail.com' AND c.id + 10 > 20";

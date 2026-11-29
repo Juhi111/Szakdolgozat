@@ -1,6 +1,6 @@
 ## Eredményellenőrzés és ismételt mérés
 
-Az SQL-javaslatok ablakában az **Ellenőrzés és ismételt mérés** ellenőrzi a visszaadott sorokat, majd öt mérési pár mediánját mutatja. A részletes minták és az ellenőrzés eredménye PDF-be is menthető. [Használat és korlátok](docs/rewrite-verification-benchmark.md).
+Az SQL-javaslatok ablakában az **Ellenőrzés és ismételt mérés** ellenőrzi a visszaadott sorokat, majd alapértelmezésben öt mérési pár mediánját mutatja (gyors próbánál három párét). A részletes minták és az ellenőrzés eredménye PDF-be is menthető. [Használat és korlátok](docs/rewrite-verification-benchmark.md).
 
 # SqlPlanVisualizer – PostgreSQL lekérdezéselemző
 
@@ -153,6 +153,13 @@ A GitHub Actions Linuxon a Core/Infrastructure tesztjeit, Windowson a Desktop bu
 - A főablak **Legutóbbi elemzés megnyitása** gombja új elemzés nélkül nyitja meg az utolsó eredményt. A tervmegfigyelések az eredményablakban érhetők el.
 - A javaslatválasztó az automatikus és számozott kísérleti változatokat névvel, a módosításokkal azonosítja. A kiválasztott SQL külön lenyitható előnézetben olvasható.
 - Változatváltás, sikertelen vagy megszakított újramérés nem törli a korábbi eredményt. A felirat mindig jelzi, melyik változat eredménye látszik; a már mért változatok eredménye visszaállítható. A tervnézet fülek között megőrzi a nagyítást és az összecsukott ágakat.
-- Minden kísérleti kapcsoló választható; a mellette olvasható magyarázat jelzi, ha nincs támogatott előfordulás. Ilyenkor a változat készítése konkrét hibával megáll. A külön lépésmérés az aktuális változat sikeres ellenőrző mérése után használható. Automatikus és kísérleti módosításokat is mér: minden lépést az előző változattal hasonlít össze, a kísérleti lépések előtt megtartva az automatikus alapváltozat lépéseit. Egyetlen módosítás is mérhető. Az inaktivitás oka a gomb mellett olvasható.
+- Csak az aktuális SQL-hez alkalmazható kísérleti kártyák jelennek meg, az érintett SQL-résszel és a kockázat magyarázatával. A külön lépésmérés az aktuális változat sikeres ellenőrző mérése után használható. Automatikus és kísérleti módosításokat is mér: minden lépést az előző változattal hasonlít össze, a kísérleti lépések előtt megtartva az automatikus alapváltozat lépéseit. Egyetlen módosítás is mérhető. Az inaktivitás oka a gomb mellett olvasható.
 - **Elemzés → Elemzési beállítások**: az általános adatbázis-vizsgálat külön bekapcsolható, megadható a séma. Ezek a beállítások az aktuális munkamenetre érvényesek. Alapértelmezésben kikapcsolt; az SQL átírásainak biztonsági metaadat-ellenőrzése ettől függetlenül megmarad.
 - Az **Adatbázis-megfigyelések** eredményfülön a vizsgálat külön is indítható és megszakítható. Katalógusokat és tárolt statisztikákat olvas, nem vizsgálja végig az alkalmazás tábláinak sorait, nem hoz létre indexet és nem futtat ANALYZE-ot. Egy séma legfeljebb 64 olvasható tábláját vizsgálja, kétperces időkorláttal; a részlegességet jelzi. Nagy adatbázisban ez is időt és adatbázis-erőforrást igényelhet. A megállapítások nem jelentenek automatikus indexlétrehozási javaslatot.
+
+
+### SQL-hez igazodó kísérleti panel és gyors mérés
+
+A kísérleti panel az eredeti SQL vagy az automatikus alapváltozat ténylegesen támogatott alakjait vizsgálja. Csak alkalmazható kártyákat mutat, az érintett SQL-résszel és a jelentésváltozás magyarázatával. Nem sorolja fel állandóan mind a négy jelenlegi átírási képességet. Ha nincs alkalmazható lehetőség, ezt jelzi; a további SQL-megfigyelések kézi ellenőrzéshez megmaradnak. A képességek köre ettől nem bővült: DISTINCT, LOWER/UPPER, kezdő százalékjel és csillagos projekció támogatott alakjai módosíthatók.
+
+A mérés alapértelmezésben öt pár; a **Gyors próba** három párt használ. Mindkettő megtartja az eredményellenőrzést, a bemelegítést és a váltakozó sorrendet, közös adatpillanatban. A mérések sorosan futnak, nem versenyeznek egymással az adatbázis erőforrásaiért. A felület jelzi az aktuális szakaszt, mérési párt és SQL-változatot. A gyors próba eredménye előzetes; a három pár tényleges száma és a módszer az eredményben is megmarad.

@@ -14,9 +14,14 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 {
     public const int MeasurementPairs = 5;
 
-    public async Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
+    public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, CancellationToken cancellationToken = default)
+        => RunMeasuredAsync(options, password, originalSql, suggestedSql, MeasurementPairs, null, cancellationToken);
+
+    public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
+        string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
+        if (measurementPairs is not (3 or 5)) throw new ArgumentOutOfRangeException(nameof(measurementPairs));
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
@@ -40,18 +45,23 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
                 throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
         }
         var captured = DateTimeOffset.UtcNow;
+        progress?.Report("Eredményazonosság ellenőrzése…");
         var check = await CheckResultsAsync(original, suggested, connection, transaction, token);
         // Bemelegítés: mindkét változat lefut, de idejük nem kerül a minták közé.
+        progress?.Report("Bemelegítés: eredeti SQL…");
         await ReadPlanAsync(original, connection, transaction, token);
+        progress?.Report("Bemelegítés: javasolt SQL…");
         await ReadPlanAsync(suggested, connection, transaction, token);
         var samples = new List<BenchmarkSample>();
         var originalPlans = new List<(string Json, double Time)>();
         var suggestedPlans = new List<(string Json, double Time)>();
-        for (int round = 1; round <= MeasurementPairs; round++)
+        for (int round = 1; round <= measurementPairs; round++)
         {
             token.ThrowIfCancellationRequested();
             bool originalFirst = round % 2 == 1;
+            progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "eredeti" : "javasolt")} SQL fut…");
             var first = await ReadPlanAsync(originalFirst ? original : suggested, connection, transaction, token);
+            progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "javasolt" : "eredeti")} SQL fut…");
             var second = await ReadPlanAsync(originalFirst ? suggested : original, connection, transaction, token);
             var before = originalFirst ? first : second;
             var after = originalFirst ? second : first;

@@ -41,6 +41,24 @@ public sealed class RewriteExecutionTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1", "SELECT 1 INTO t"));
     }
 
+    private sealed class CapturedProgress : IProgress<string>
+    {
+        public List<string> Messages { get; } = new();
+        public void Report(string message) => Messages.Add(message);
+    }
+    [PostgreSqlMetadataFact]
+    public async Task QuickMeasurementKeepsVerificationWarmupAndThreeAlternatingPairs()
+    {
+        var (options, password) = Connection();
+        var progress = new CapturedProgress();
+        var report = await new PostgreSqlRewriteExecutionService().RunMeasuredAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x", 3, progress);
+        Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
+        Assert.Equal(new[] { true, false, true }, report.Benchmark.Samples.Select(s => s.OriginalFirst));
+        Assert.Contains("Gyors próba", report.Benchmark.Method);
+        Assert.Equal(9, progress.Messages.Count); // verification, two warmups, six measured executions
+        Assert.Contains("3/3", progress.Messages[^1]);
+    }
+
     [PostgreSqlMetadataFact]
     public async Task LiveVerification_DetectsValuesDuplicatesNullsAndUnsupportedTypes()
     {
