@@ -34,7 +34,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Csoportosítás után szűrünk egy csoportosító oszlopra",
                     Description = $"A HAVING részben a(z) {predicate} feltétel egy GROUP BY oszlopot vizsgál, nem egy összesített értéket. A feltétel " +
                         "önállóan vagy AND kapcsolaton keresztül szerepel, ezért érdemes megvizsgálni a csoportosítás előtti szűrés lehetőségét. " +
-                        $"Hely: {occurrence.Location}.",
+                        $"",
                     Recommendation = "Ellenőrizd, áthelyezhető-e ez a feltétel a WHERE részbe az eredmény megőrzésével. A meglévő WHERE feltételhez megfelelő " +
                         "zárójelezéssel és AND kapcsolattal illeszd. Az összesített értékek feltételei maradjanak a HAVING részben. Változó " +
                         "eredményű vagy mellékhatásos kifejezéseknél külön ellenőrzés kell. A PostgreSQL ezt az áthelyezést már magától is " +

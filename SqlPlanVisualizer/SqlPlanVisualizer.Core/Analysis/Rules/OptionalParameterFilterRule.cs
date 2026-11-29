@@ -32,7 +32,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 
                     Description = $"A(z) {parameter} IS NULL OR {columnReference} = {parameter} minta NULL paraméternél minden sort átenged ezen a " +
                         "részfeltételen, más értéknél pedig az oszlopra szűr. A két esethez eltérő terv lehet kedvező. A felismert alakban az " +
-                        $"ágak vagy az összehasonlítás oldalai fel is lehetnek cserélve. Hely: {occurrence.Location}.",
+                        $"ágak vagy az összehasonlítás oldalai fel is lehetnek cserélve.",
 
                     Recommendation = "Vizsgáld meg a NULL és a jellemző nem NULL paraméterekkel futó terveket, az alkalmazás tényleges előkészített " +
                         "lekérdezéseivel. Ha a közös terv valamelyik esetben lassú, mérlegeld a szűrt és szűrés nélküli lekérdezés " +

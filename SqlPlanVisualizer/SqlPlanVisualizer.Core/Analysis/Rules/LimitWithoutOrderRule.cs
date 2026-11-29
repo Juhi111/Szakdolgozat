@@ -23,7 +23,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     RuleId = "LIMIT_WITHOUT_ORDER",
                     Title = "A sorlimithez nincs meghatározott sorrend",
                     Description = $"A lekérdezés legfeljebb {occurrence.RowLimit} sort kér, de nem ad meg ORDER BY rendezést. Emiatt nem garantált, hogy " +
-                        $"ismételt futtatáskor ugyanazok a sorok kerülnek az eredménybe. Hely: {occurrence.Location}.",
+                        $"ismételt futtatáskor ugyanazok a sorok kerülnek az eredménybe.",
                     Recommendation = "Ha számít, mely sorokat kapod vissza, adj meg ORDER BY rendezést. Az azonos rendezési értékű sorok sorrendjét szükség " +
                         "esetén egyedi azonosítóval tedd egyértelművé. Ha bármelyik sor megfelel, nincs szükség módosításra; ez elsősorban az " +
                         "eredmény kiszámíthatóságáról szól.",

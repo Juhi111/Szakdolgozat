@@ -22,7 +22,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     RuleId = "RANDOM_ORDERING",
                     Title = "Véletlen sorrend előállítása random() használatával",
                     Description = "Az ORDER BY random() véletlen rendezési értékeket állít elő. Sok sornál ezek kiszámítása és rendezése költséges lehet, " +
-                        $"és a LIMIT sem garantálja, hogy csak a visszaadott sorokat kell feldolgozni. Hely: {occurrence.Location}.",
+                        $"és a LIMIT sem garantálja, hogy csak a visszaadott sorokat kell feldolgozni.",
                     Recommendation = "Ellenőrizd a rendezés bemenetét és futási idejét. Ha csak mintát szeretnél, vizsgáld meg a TABLESAMPLE vagy más " +
                         "mintavételi eljárás lehetőségét. Ezek eltérő elemszámot, eloszlást vagy szűrési viselkedést adhatnak, ezért nem " +
                         "automatikus helyettesítők. Kis bemenetnél vagy a teljes eredmény véletlen sorrendjéhez a jelenlegi megoldás megfelelő " +

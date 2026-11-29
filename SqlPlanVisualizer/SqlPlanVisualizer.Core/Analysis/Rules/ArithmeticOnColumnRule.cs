@@ -38,7 +38,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Szűrés számított oszlopértékre",
 
                     Description = $"A szűrés az oszlop eredeti értéke helyett a(z) {expression} kifejezést vizsgálja. Emiatt az oszlop hagyományos indexe " +
-                        $"nem feltétlenül tudja gyorsítani a keresést. Hely: {occurrence.Location}.",
+                        $"nem feltétlenül tudja gyorsítani a keresést.",
 
                     Recommendation = "Vizsgáld meg, átírható-e a feltétel úgy, hogy az oszlop önmagában szerepeljen az összehasonlításban. Az egészosztás, " +
                         "kerekítés, túlcsordulás és nullával osztás miatt az átrendezés megváltoztathatja az eredményt vagy a hibaviselkedést; " +

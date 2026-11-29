@@ -31,8 +31,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Az oszlopból kinyert évre szűrünk",
 
                     Description = $"A feltétel a(z) {expression} kifejezést használja a(z) {occurrence.ComparisonOperator} összehasonlításban. Így az oszlop " +
-                        "teljes értéke helyett annak év részét vizsgálja, ami befolyásolhatja az eredeti oszlop indexének használatát. Hely: " +
-                        $"{occurrence.Location}.",
+                        "teljes értéke helyett annak év részét vizsgálja, ami befolyásolhatja az eredeti oszlop indexének használatát.",
 
                     Recommendation = "Ha dátumokat vagy időbélyegeket keresel egy adott évre, vizsgáld meg az év kezdetétől a következő év kezdetéig tartó " +
                         "feltételt (>= alsó határ és < felső határ). Más operátornál és fordított összehasonlításnál a megfelelő határok " +

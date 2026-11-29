@@ -36,7 +36,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Sok sort kihagyó lapozás",
                     Description = $"Az OFFSET {occurrence.RowOffset} sort hagy ki, ami eléri a beállított {threshold} soros jelzési küszöböt. A kihagyott " +
                         "sorokat is elő kellhet állítani, ezért a későbbi oldalak lekérése egyre több munkát igényelhet. A küszöb " +
-                        $"alkalmazásbeállítás, nem PostgreSQL-korlát. Hely: {occurrence.Location}.",
+                        $"alkalmazásbeállítás, nem PostgreSQL-korlát.",
                     Recommendation = "Mérd meg a későbbi oldalak válaszidejét is. Egymás utáni lapozásnál megfontolható a kulcsalapú (keyset) lapozás: a " +
                         "következő oldalt az előző oldal utolsó rendezési értékei alapján keresd. Ehhez egyértelmű sorrend kell, például dátum " +
                         "és egyedi azonosító együtt, valamint megfelelő NULL-kezelés. Ez nem közvetlen helyettesítő, ha tetszőleges oldalszámra " +

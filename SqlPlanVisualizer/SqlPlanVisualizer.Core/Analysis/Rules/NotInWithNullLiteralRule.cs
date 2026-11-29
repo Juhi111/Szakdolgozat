@@ -23,7 +23,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "NULL szerepel a kizárandó értékek között",
                     Description = "A NOT IN listában közvetlenül NULL szerepel. Szokásos skalár összehasonlításnál egyezéskor hamis, egyezés hiányában " +
                         "ismeretlen az eredmény: önálló WHERE feltételként így egyetlen sort sem enged át. Összetett feltételnél a többi logikai " +
-                        $"ág is számít. Hely: {occurrence.Location}.",
+                        $"ág is számít.",
                     Recommendation = "Ha konkrét értékeket szeretnél kizárni, távolítsd el a véletlenül bekerült NULL-elemet. A hiányzó értékeket külön IS " +
                         "NULL vagy IS NOT NULL feltétellel kezeld. Ha a bal oldali NULL-értékeket meg szeretnéd tartani, ezt külön IS NULL ággal " +
                         "fejezd ki, és ellenőrizd a teljes feltétel zárójelezését.",

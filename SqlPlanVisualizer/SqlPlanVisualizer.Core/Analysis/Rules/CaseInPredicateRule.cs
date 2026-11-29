@@ -23,7 +23,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Paramétertől függ, melyik oszlopra szűrünk",
                     Description = $"A CASE a(z) ${occurrence.SelectorParameterNumber} paraméter alapján a(z) {occurrence.ThenColumn} vagy " +
                         $"{occurrence.ElseColumn} oszlopot választja, majd annak értékét a(z) ${occurrence.ComparisonParameterNumber} " +
-                        $"paraméterrel hasonlítja össze. A két kereséshez eltérő végrehajtási terv lehet kedvező. Hely: {occurrence.Location}.",
+                        $"paraméterrel hasonlítja össze. A két kereséshez eltérő végrehajtási terv lehet kedvező.",
                     Recommendation = "Próbáld ki mindkét ágat jellemző paraméterértékekkel, az alkalmazás tényleges paraméterezési módja mellett. Ha lassú a " +
                         "keresés, mérlegeld két külön, paraméterezett lekérdezés használatát. Őrizd meg a NULL-kezelést is: a WHEN feltétel " +
                         "hamis vagy ismeretlen eredménye az ELSE ágat választja. A paramétereket továbbra is külön add át, ne fűzd az SQL " +

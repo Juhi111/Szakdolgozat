@@ -246,6 +246,32 @@ public sealed class ExplainCommandTests
         Assert.Contains("SELECT 2", vm.SqlText);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StandaloneJson_OpensPlanSummaryWithoutSqlOrDatabase(bool measured)
+    {
+        var windows = new RecordingWindows();
+        string json = measured ? PlanJson : "[{\"Plan\":{\"Node Type\":\"Result\",\"Plan Rows\":1,\"Total Cost\":0.01}}]";
+        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with { TextReader = new JsonReader(json), FileDialogs = new JsonDialogs(), SummaryWindows = windows };
+        var service = new FakeExplainService();
+        var vm = new MainViewModel(new DatabaseSession(), service, dependencies);
+        await ExecuteAsync(vm.OpenJsonCommand);
+        await ExecuteAsync(vm.AnalyzeCommand);
+        Assert.NotNull(windows.Result);
+        Assert.Equal(0, windows.Result!.Pair.Statement.StatementIndex);
+        Assert.Empty(windows.Result.SqlFindings);
+        Assert.Equal(0, service.Calls);
+        if (!measured) Assert.Null(windows.Result.Pair.Plan.Root.ActualTotalTime);
+    }
+    private sealed class JsonReader(string json) : ITextFileReader { public Task<string> ReadAsync(string path) => Task.FromResult(json); }
+    private sealed class JsonDialogs : IInputFileDialogService { public string? SelectSqlFile() => null; public string? SelectJsonFile() => "plan.json"; }
+    private sealed class RecordingWindows : IAnalysisSummaryWindowService
+    {
+        public SqlPlanVisualizer.Core.Models.CombinedAnalysisResult? Result { get; private set; }
+        public void Show(SqlPlanVisualizer.Core.Models.CombinedAnalysisResult result, string? analyzedSql = null, DatabaseSession? session = null, SqlPlanVisualizer.Infrastructure.PostgreSql.SqlRewriteComparisonService? comparisonService = null, SqlPlanVisualizer.Core.Analysis.SqlAnalysisService? sqlAnalysis = null) => Result = result;
+    }
+
     private sealed class MemoryReader : ITextFileReader
     {
         public string? Path { get; private set; }

@@ -12,7 +12,7 @@ public sealed class OrEqualityChainRule : ISqlAnalysisRule
         return statement.PredicateSimplifications.Where(o => o.Kind == PredicateSimplificationKind.OrEqualityChain).Select(o => new SqlAnalysisFinding
         {
             RuleId = "OR_EQUALITY_CHAIN", StatementIndex = statement.StatementIndex, SourceOffset = o.SourceOffset,
-            Title = "Azonos oszlopra írt OR-feltételek", Description = $"Az OR ágai ugyanazt az oszlopot hasonlítják különböző literálokhoz. Hely: {o.Location}.",
+            Title = "Azonos oszlopra írt OR-feltételek", Description = $"Az OR ágai ugyanazt az oszlopot hasonlítják különböző literálokhoz.",
             Recommendation = "Az IN lista tömörebben fejezheti ki ezt a feltételt. Ez olvashatósági javaslat, önmagában nem bizonyít lassulást."
         }).ToList();
     }

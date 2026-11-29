@@ -53,6 +53,12 @@ public class PlanVisualizationWindowTests
                 tabs.SelectedIndex = 1;
                 summary.UpdateLayout();
                 summary.Close();
+                var rewrite = new SqlRewriteWindow(new SqlPlanVisualizer.Desktop.ViewModels.AnalysisSummaryViewModel(result));
+                rewrite.Measure(new Size(1150, 800)); rewrite.Arrange(new Rect(0, 0, 1150, 800));
+                var rewriteTabs = (TabControl)rewrite.FindName("RewriteTabs");
+                Assert.Equal(3, rewriteTabs.Items.Count);
+                for (int i = 0; i < 3; i++) { rewriteTabs.SelectedIndex = i; rewrite.UpdateLayout(); }
+                rewrite.Close();
             }
             catch (Exception ex) { error = ex; }
         });

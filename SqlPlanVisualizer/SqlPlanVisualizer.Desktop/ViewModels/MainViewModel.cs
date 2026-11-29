@@ -300,7 +300,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         }
 
         public string SelectedPlanOriginText => SelectedSummaryPlan?.Origin?.Description ?? "A terv eredete nem ismert.";
-        public string PairingInstruction => AnalysisMode is 1 or 2 ? "Az elemzés végén az összegzés automatikusan megnyílik; külön párosítás nem szükséges." : SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
+        public string PairingInstruction => string.IsNullOrWhiteSpace(SqlText) ? "SQL nélkül a kiválasztott terv önállóan elemezhető az Elemzés indítása gombbal; nincs szükség párosításra." : AnalysisMode is 1 or 2 ? "Az elemzés végén az összegzés automatikusan megnyílik; külön párosítás nem szükséges." : SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
             ? "Az adatbázisból lekért tervet csak az eredeti SQL-utasításával lehet összesíteni. A párosítás automatikus."
             : "Az összegzés készítésével megerősíted, hogy a kiválasztott terv a kiválasztott SQL-utasításhoz tartozik.";
 

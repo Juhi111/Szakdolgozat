@@ -25,7 +25,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Hiányozhat a táblák közötti kapcsolási feltétel",
                     Description = $"A FROM részben több, vesszővel elválasztott forrás szerepel: {relations}. A lekérdezéshez nem tartozik WHERE vagy " +
                         "HAVING feltétel, így a források minden sora kombinálódik a többi forrás soraival. Ez nagy köztes eredményt adhat akkor " +
-                        $"is, ha a végén kevés sor marad. Hely: {occurrence.Location}.",
+                        $"is, ha a végén kevés sor marad.",
                     Recommendation = "Ha összetartozó rekordokat keresel, add meg a kapcsolatot JOIN ... ON vagy JOIN ... USING feltétellel. A megfelelő " +
                         "kapcsolási kulcsot az adatok jelentése alapján válaszd ki. Ha valóban minden sorkombinációra szükség van, a CROSS JOIN " +
                         "egyértelműbbé teszi ezt a szándékot, de nem csökkenti a feldolgozandó adatmennyiséget.",

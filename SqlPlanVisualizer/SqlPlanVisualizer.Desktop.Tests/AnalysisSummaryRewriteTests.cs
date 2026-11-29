@@ -10,6 +10,23 @@ namespace SqlPlanVisualizer.Desktop.Tests
     public class AnalysisSummaryRewriteTests
     {
         [Fact]
+        public void ExperimentalPreviewPreservesAutomaticSuggestionAndDoesNotRequireDatabase()
+        {
+            const string sql = "SELECT DISTINCT * FROM customers c WHERE c.id + 10 > 20";
+            var statement = new PostgreSqlQueryService().ParseSummary(sql).Statements[0];
+            var vm = new AnalysisSummaryViewModel(CreateResult(statement), sql);
+            var automatic = Assert.Single(vm.RewriteSuggestions);
+            Assert.NotNull(vm.Experimental);
+            vm.Experimental!.RemoveDistinct = true;
+            vm.Experimental.Create();
+            Assert.Equal(2, vm.RewriteSuggestions.Count);
+            Assert.Same(automatic, vm.RewriteSuggestions[0]);
+            Assert.True(vm.RewriteSuggestions[1].IsExperimental);
+            Assert.DoesNotContain("DISTINCT", vm.RewriteSuggestions[1].SuggestedSql);
+            Assert.Null(vm.RewriteComparison);
+        }
+
+        [Fact]
         public void Summary_UsesSelectedStatementSnapshotWithoutChangingOriginalResult()
         {
             const string document = "SELECT 1; SELECT order_id FROM orders WHERE customer_id + 1 = 101;";

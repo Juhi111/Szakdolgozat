@@ -8,6 +8,10 @@ public sealed record PlanNodeBar(string Label, string Metrics, double Width, boo
 /// <summary>Side-by-side operator groups, not causal attribution or node pairing.</summary>
 public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyList<PlanNodeBar> Bars)
 {
+    public string Key { get; init; } = "";
+    public double WorkWeight { get; init; }
+    public bool IsStructuralChange { get; init; }
+    private static double Work(PlanNode n) => Time(n) is double t && n.ActualLoops is double loops && loops >= 0 && double.IsFinite(t * loops) ? t * loops : 0;
     private static string N(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
     private static IEnumerable<(PlanNode Node, string Path)> Walk(PlanNode node, string path = "1")
     {
@@ -33,11 +37,11 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
                     : oldNodes.Length == 0 ? "Az új terv ezt a műveletet is használja. Ez más műveletek munkáját válthatja ki. "
                     : "Az azonos típushoz, táblához és indexhez tartozó csomópontokat együtt mutatjuk; ez nem egyenkénti megfeleltetés. A feltételek és a gyermekműveletek eltérhetnek. ";
                 var bars = oldNodes.Select(n => Bar(n, true)).Concat(newNodes.Select(n => Bar(n, false))).ToArray();
-                return new PlanChangeCard($"{key} — {state} ({oldNodes.Length} → {newNodes.Length})", explanation + PlanOperatorGuide.Describe((oldNodes.FirstOrDefault().Node ?? newNodes[0].Node).NodeType), bars);
+                return new PlanChangeCard($"{key} — {state} ({oldNodes.Length} → {newNodes.Length})", explanation + PlanOperatorGuide.Describe((oldNodes.FirstOrDefault().Node ?? newNodes[0].Node).NodeType), bars) { Key = key, IsStructuralChange = oldNodes.Length != newNodes.Length, WorkWeight = oldNodes.Concat(newNodes).Select(n => Work(n.Node)).DefaultIfEmpty(0).Max() };
             }).ToArray();
 
         PlanNodeBar Bar((PlanNode Node, string Path) item, bool original) => new(
-            $"{(original ? "Eredeti" : "Javasolt")} · csomópont {item.Path}",
+            $"{(original ? "Eredeti" : "Javasolt")} · {item.Node.NodeType}",
             $"Átlagos idő: {N(Time(item.Node))} ms/végrehajtás · Végrehajtások: {N(item.Node.ActualLoops)} · Sor/végrehajtás: {N(item.Node.ActualRows)}",
             max > 0 ? 300 * ((Time(item.Node) ?? 0) / max) : 0, original);
     }

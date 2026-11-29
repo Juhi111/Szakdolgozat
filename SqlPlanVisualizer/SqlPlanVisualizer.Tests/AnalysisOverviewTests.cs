@@ -24,7 +24,7 @@ public class AnalysisOverviewTests
         entry = JsonSerializer.Deserialize<AnalysisHistoryEntry>(JsonSerializer.Serialize(entry))!;
         var card = Assert.Single(AnalysisOverview.Create(entry));
         Assert.Equal(3, card.Evidence.Count);
-        Assert.Contains(card.Evidence, e => e.Label.Contains("1.2") && e.Description.Contains("2"));
+        Assert.Contains(card.Evidence, e => e.Label.Contains("b") && e.Description.Contains("2"));
     }
 
     [Fact]
@@ -44,6 +44,8 @@ public class AnalysisOverviewTests
         });
         var cards = AnalysisOverview.Create(new AnalysisHistoryMapper().Map(result, false, null, null));
         Assert.Equal(2, cards.Count);
+        Assert.True(cards[0].IsSqlObservation);
+        Assert.False(cards[1].IsSqlObservation);
         Assert.Equal(2, cards[0].Evidence.Count);
         Assert.Contains(cards[0].Evidence, e => e.Description.Contains("A teljes szűrésre vonatkozik."));
         Assert.Contains("b", Assert.Single(cards[1].Evidence).Label);

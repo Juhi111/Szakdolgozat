@@ -24,7 +24,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     RuleId = "SELECT_STAR",
                     Title = "Minden oszlop lekérése",
                     Description = $"A(z) {projection} kiválasztás minden érintett oszlopot visszaad. Ha ezek egy részére nincs szükség, a lekérdezés " +
-                        $"felesleges adatot is továbbíthat. Hely: {wildcardProjection.Location}.",
+                        $"felesleges adatot is továbbíthat.",
                     Recommendation = "Sorold fel a ténylegesen használt oszlopokat. Ettől egyértelműbb lesz a lekérdezés, és egy új táblaoszlop nem " +
                         "változtatja meg automatikusan az eredmény szerkezetét. Ha minden oszlopra szükség van, a csillag használata önmagában " +
                         "nem teljesítményhiba."

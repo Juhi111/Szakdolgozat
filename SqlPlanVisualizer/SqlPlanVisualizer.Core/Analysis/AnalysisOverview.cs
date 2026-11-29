@@ -4,6 +4,7 @@ namespace SqlPlanVisualizer.Core.Analysis;
 public sealed record OverviewEvidence(string Label, string Description, string Recommendation);
 public sealed record OverviewItem(string Title, string Brief, string NextStep)
 {
+    public bool IsSqlObservation { get; init; }
     public List<OverviewEvidence> Evidence { get; } = new();
     public IReadOnlyList<string> DetailRecommendations => Evidence.Select(e => e.Recommendation.Trim())
         .Where(text => text.Length > 0 && text != NextStep.Trim()).Distinct().ToArray();
@@ -21,7 +22,7 @@ public static class AnalysisOverview
         foreach (var group in entry.SqlFindings.GroupBy(f => f.RuleId))
         {
             var first = group.First();
-            var item = new OverviewItem(first.Title, first.Brief, first.NextStep);
+            var item = new OverviewItem(first.Title, first.Brief, first.NextStep) { IsSqlObservation = true };
             foreach (var finding in UniqueEvidence(group))
                 item.Evidence.Add(new("SQL-megfigyelés", finding.Description, finding.Recommendation));
             sqlGroups[group.Key] = item;
@@ -75,7 +76,7 @@ public static class AnalysisOverview
     private static string NodeLabel(HistoryFinding finding, string prefix)
     {
         string node = string.Join(" · ", new[] { finding.NodeType, finding.RelationName,
-            finding.NodePath is null ? null : $"tervpozíció: {finding.NodePath}" }.Where(s => !string.IsNullOrWhiteSpace(s)));
+            null }.Where(s => !string.IsNullOrWhiteSpace(s)));
         return string.IsNullOrEmpty(node) ? prefix : $"{prefix}: {node}";
     }
 

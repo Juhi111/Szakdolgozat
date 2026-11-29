@@ -31,7 +31,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 
                     Description = $"A(z) {columnReference} értékét NOT IN feltétel hasonlítja az allekérdezés eredményéhez. Ha abban NULL is van, egy nem " +
                         "egyező külső értékre a feltétel ismeretlen lesz az elvárt igaz helyett. Ez a sor nem teljesíti a szűrési vagy " +
-                        $"kapcsolási feltételt. Hely: {occurrence.Location}.",
+                        $"kapcsolási feltételt.",
 
                     Recommendation = "Ellenőrizd, visszaadhat-e NULL-t az allekérdezés; ezt az elemző sémaadatok nélkül nem tudja bizonyítani. Ha a cél a " +
                         "kapcsolódó sor hiányának vizsgálata, mérlegeld a NOT EXISTS használatát. Az átírásnál a külső NULL-értékek kezelését is " +

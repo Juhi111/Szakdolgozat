@@ -49,14 +49,14 @@
 
         <Grid Background="#F3F4F6">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="59*"/>
-                <ColumnDefinition Width="341*"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
             </Grid.ColumnDefinitions>
 
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
-                <RowDefinition Height="210" MinHeight="140"/>
+                <RowDefinition Height="6"/><RowDefinition Height="100" MinHeight="60"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>          
 
@@ -71,7 +71,7 @@
                 <Button Content="Megszakítás" Command="{Binding CancelAnalysisCommand}" IsEnabled="{Binding IsAnalyzing}" Padding="12,7"/>
             </WrapPanel>
 
-            <Grid Grid.Row="1" Margin="12,0,12,8" Grid.ColumnSpan="2">
+            <Grid Grid.Row="1" Margin="12,0,6,8" Grid.Column="0">
 
                 <Border Grid.Column="0"
                      Background="White"
@@ -114,8 +114,27 @@
                     </Grid>
                 </Border>
             </Grid>
-            <TabControl Grid.Row="2" Margin="12,0,12,8" Grid.ColumnSpan="2">
-                <TabItem Header="Javaslatok">
+            <DockPanel Grid.Row="1" Grid.Column="1" Margin="6,0,12,8"><StackPanel DockPanel.Dock="Top" Margin="8">                            <TextBlock Text="SQL-utasítás" Margin="0,0,0,4"/>
+
+                            <ComboBox x:Name="comboBoxSQL" ItemsSource="{Binding StatementsForSummary}"
+                                      SelectedItem="{Binding SelectedSummaryStatement, Mode=TwoWay}"
+                                      SelectionChanged="SummaryStatementComboBox_SelectionChanged"
+                                      MinWidth="240"
+                                      HorizontalAlignment="Left"
+                                      Margin="0,0,0,12">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock>
+                                                  <Run Text="{Binding StatementIndex, Mode=OneWay}"/>
+                                                  <Run Text=". utasítás – "/>
+                                                  <Run Text="{Binding StatementType, Mode=OneWay}"/>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+
+</StackPanel><TabControl>
+                <TabItem Header="SQL-megfigyelések">
                     <Grid x:Name="SuggestionsPanel">
                         <ListView x:Name="SuggestionsListView"
                             SelectionChanged="SuggestionsListView_SelectionChanged"                        
@@ -163,7 +182,7 @@
                 </TabItem>
 
                 
-                <TabItem Header="Tervjavaslatok">
+                <TabItem Header="Tervmegfigyelések">
                     <ListView x:Name="PlanSuggestionsListView"
                   Margin="8"
                   ItemsSource="{Binding PlanSuggestions}"
@@ -210,7 +229,7 @@
                         </ListView.ItemTemplate>
                     </ListView>
                 </TabItem>
-                <TabItem Header="Összegzés">
+                <TabItem Header="SQL–terv párosítás"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers><DataTrigger Binding="{Binding AnalysisMode}" Value="1"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding AnalysisMode}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TabItem.Style>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="12">
                             <TextBlock Text="SQL és végrehajtási terv összekapcsolása"
@@ -221,25 +240,6 @@
                             <TextBlock Text="Betöltés után válassz SQL-utasítást, majd indítsd el az Elemzést. Az adatbázisból lekért tervet automatikusan hozzárendeljük; fájlból betöltött tervnél te erősíted meg a párosítást."
                            TextWrapping="Wrap"
                            Margin="0,0,0,12"/>
-
-                            <TextBlock Text="SQL-utasítás" Margin="0,0,0,4"/>
-
-                            <ComboBox x:Name="comboBoxSQL" ItemsSource="{Binding StatementsForSummary}"
-                                      SelectedItem="{Binding SelectedSummaryStatement, Mode=TwoWay}"
-                                      SelectionChanged="SummaryStatementComboBox_SelectionChanged"
-                                      MinWidth="240"
-                                      HorizontalAlignment="Left"
-                                      Margin="0,0,0,12">
-                                <ComboBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <TextBlock>
-                                                  <Run Text="{Binding StatementIndex, Mode=OneWay}"/>
-                                                  <Run Text=". utasítás – "/>
-                                                  <Run Text="{Binding StatementType, Mode=OneWay}"/>
-                                        </TextBlock>
-                                    </DataTemplate>
-                                </ComboBox.ItemTemplate>
-                            </ComboBox>
 
                             <TextBlock Text="Végrehajtási terv" Margin="0,0,0,4"/>
 
@@ -289,16 +289,18 @@
                     </ScrollViewer>
                 </TabItem>
 
-                <TabItem Header="Üzenetek">
+
+            </TabControl></DockPanel>
+<GridSplitter Grid.Row="2" Grid.ColumnSpan="2" Height="6" HorizontalAlignment="Stretch"/>
+<TabControl Grid.Row="3" Grid.ColumnSpan="2" Margin="12,0,12,8">                <TabItem Header="Üzenetek">
                     <Grid x:Name="MessagesPanel">
                         <ListBox x:Name="MessagesListBox"
                  Margin="8"
                  ItemsSource="{Binding Messages}"/>
                     </Grid>
-                </TabItem>
-            </TabControl>
+                </TabItem></TabControl>
 
-            <StatusBar Grid.Row="3" Grid.ColumnSpan="2">
+            <StatusBar Grid.Row="4" Grid.ColumnSpan="2">
                 <StatusBarItem>
                     <ProgressBar Width="100" Height="12" IsIndeterminate="True">
                         <ProgressBar.Style>

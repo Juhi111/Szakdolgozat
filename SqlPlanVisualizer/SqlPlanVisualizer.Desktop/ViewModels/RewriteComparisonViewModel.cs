@@ -175,6 +175,8 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         {
             var connection = _session.GetConnectionDetails();
             SqlRewriteComparisonService.ValidateSource(_original, suggestion, connection.Options);
+            if (suggestion.IsExperimental && MessageBox.Show(suggestion.Explanation + "\n\n" + suggestion.Preconditions + "\n\nElindítod a kiválasztott kísérleti változat tervlekérését vagy mérését?", "Kísérleti SQL-változat", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            { Status = "A kísérleti változatot nem futtattuk."; return; }
             if (analyze && !_confirm()) { Status = "A mérést nem indítottuk el."; return; }
             using var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;

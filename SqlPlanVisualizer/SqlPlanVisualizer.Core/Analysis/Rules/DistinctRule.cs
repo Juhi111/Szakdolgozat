@@ -30,7 +30,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     RuleId = "DISTINCT_USAGE",
                     Title = "Ismétlődő eredménysorok eltávolítása",
                     Description = "A SELECT DISTINCT minden azonos eredménysorból csak egyet tart meg. Az egyediség biztosítása további rendezést vagy " +
-                        $"hash alapú feldolgozást igényelhet. Hely: {distinctOccurrence.Location}.",
+                        $"hash alapú feldolgozást igényelhet.",
                     Recommendation = recommendation,
                     SourceOffset = distinctOccurrence.SourceOffset
                 });

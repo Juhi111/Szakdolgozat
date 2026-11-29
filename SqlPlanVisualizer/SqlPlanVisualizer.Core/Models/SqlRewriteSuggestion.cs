@@ -3,6 +3,10 @@ namespace SqlPlanVisualizer.Core.Models
     /// <summary>Egy külön ellenőrizendő SQL-változat; nem igazolja az eredmények azonosságát.</summary>
     public sealed record SqlRewriteSuggestion
     {
+        public bool IsExperimental { get; init; }
+        public SqlRewriteSuggestion? ExperimentalBase { get; init; }
+        public IReadOnlyList<string> ExperimentalChoices { get; init; } = Array.Empty<string>();
+        public string ExperimentalColumns { get; init; } = "";
         public IReadOnlyList<SqlAnalysisFinding>? RemainingFindings { get; init; }
         public bool HasRemainingAnalysis => RemainingFindings is not null;
         public string RemainingFindingsText => RemainingFindings is null ? string.Empty : RemainingFindings.Count == 0
@@ -61,6 +65,6 @@ namespace SqlPlanVisualizer.Core.Models
             _ => Preconditions
         };
         public bool HasDetailedExplanation => !string.IsNullOrWhiteSpace(Explanation) && !string.Equals(BriefExplanation.Trim(), Explanation.Trim(), StringComparison.Ordinal);
-        public string VerificationStatus => "Ellenőrizendő javaslat – az eredményazonosság és a gyorsulás még nincs igazolva.";
+        public string VerificationStatus => IsExperimental ? "Kísérleti változat: a visszaadott eredmény szándékosan is megváltozhat. Ellenőrzés és mérés szükséges." : "Ellenőrizendő javaslat – az eredményazonosság és a gyorsulás még nincs igazolva.";
     }
 }

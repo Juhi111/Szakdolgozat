@@ -27,7 +27,7 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
             Assert.Equal("NOT_IN_WITH_NULL_LITERAL", finding.RuleId);
             Assert.Equal(2, finding.StatementIndex);
             Assert.Equal((int?)45, finding.SourceOffset);
-            Assert.Contains("select_stmt / where_clause", finding.Description);
+            Assert.DoesNotContain("select_stmt", finding.Description);
         }
     }
 }

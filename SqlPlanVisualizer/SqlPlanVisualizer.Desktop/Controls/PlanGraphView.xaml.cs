@@ -32,6 +32,8 @@ public partial class PlanGraphView : UserControl
     public bool ShowDetails { get => (bool)GetValue(ShowDetailsProperty); set => SetValue(ShowDetailsProperty, value); }
     public static readonly DependencyProperty CounterpartRootProperty = DependencyProperty.Register(nameof(CounterpartRoot), typeof(PlanNode), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null) view.Select(view._selected); }));
     public PlanNode? CounterpartRoot { get => (PlanNode?)GetValue(CounterpartRootProperty); set => SetValue(CounterpartRootProperty, value); }
+    public static readonly DependencyProperty FocusGroupProperty = DependencyProperty.Register(nameof(FocusGroup), typeof(string), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null) view.Refresh(); }));
+    public string? FocusGroup { get => (string?)GetValue(FocusGroupProperty); set => SetValue(FocusGroupProperty, value); }
     public PlanGraphView()
     {
         InitializeComponent();
@@ -77,10 +79,10 @@ public partial class PlanGraphView : UserControl
             int count = _result.PlanFindings.Count(f => ReferenceEquals(f.Node, node));
             var content = new StackPanel();
             content.Children.Add(new TextBlock { Text = node.NodeType, FontSize = 16, FontWeight = FontWeights.SemiBold });
-            content.Children.Add(new TextBlock { Text = node.RelationName ?? $"Művelet: {item.Path}", TextTrimming = TextTrimming.CharacterEllipsis });
+            content.Children.Add(new TextBlock { Text = node.RelationName ?? "", TextTrimming = TextTrimming.CharacterEllipsis });
             content.Children.Add(new TextBlock { Text = $"Becsült sor: {Number(node.PlanRows)}" });
             content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le (0 ismétlés)" : $"Mért sor / végrehajtás: {Number(node.ActualRows)}" });
-            if (count > 0) content.Children.Add(new TextBlock { Text = $"● {count} kapcsolódó találat", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
+            if (count > 0) content.Children.Add(new TextBlock { Text = $"● {count} tervmegfigyelés", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
             var select = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = PlanOperatorGuide.Describe(node.NodeType) };
             select.Click += (_, _) => Select(node);
             var panel = new DockPanel();
@@ -108,6 +110,7 @@ public partial class PlanGraphView : UserControl
         foreach (var pair in _cards) pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         Details.Children.Clear();
         void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
+        foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup)) { card.Value.BorderBrush = Brushes.DarkGoldenrod; card.Value.BorderThickness = new Thickness(4); }
         Text(node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), true);
         Text("Mit csinál?", true); Text(PlanOperatorGuide.Describe(node.NodeType));
         Text("Mit mutatnak a számok?", true);
@@ -120,9 +123,9 @@ public partial class PlanGraphView : UserControl
         {
             Text(finding.Title, true); Text(finding.Brief); Text(finding.NextStep);
         }
-        Text("Kapcsolat az SQL-lel", true);
+
         var linked = _result.CombinedFindings.Where(f => ReferenceEquals(f.RelatedPlanFinding.Node, node)).ToArray();
-        if (linked.Length == 0) Text("Ehhez a művelethez nincs igazolt SQL-találat-összerendelés. SQL-kapcsolatot csak az elemzés által összerendelt találat esetén mutatunk.");
+        if (linked.Length > 0) Text("Kapcsolat az SQL-lel", true);
         foreach (var finding in linked) { Text(finding.Title, true); Text(finding.SqlObservation); Text(finding.PlanObservation); }
         var raw = new StackPanel();
         foreach (var property in node.AdditionalProperties.OrderBy(p => p.Key))

@@ -42,7 +42,7 @@ public partial class MainViewModel
             if (AnalysisMode is 1 or 2 && !await FetchPlanAsync(AnalysisMode == 2, true)) return;
             cancellation.Token.ThrowIfCancellationRequested();
             await AnalyzeLoadedAsync();
-            if (_analyzedSqlText != SqlText) return;
+            if (!string.IsNullOrWhiteSpace(SqlText) && _analyzedSqlText != SqlText) return;
             int sqlVersion = _sqlDocumentVersion, planVersion = _planDocumentVersion;
             foreach (var plan in PlansForSummary.ToArray())
             {
@@ -68,6 +68,11 @@ public partial class MainViewModel
             else if (AnalysisMode == 0 && SelectedSummaryStatement is not null && SelectedSummaryPlan is not null)
             {
                 await CreateSummaryAsync(true);
+            }
+            else if (AnalysisMode == 0 && StatementsForSummary.Count == 0 && SelectedSummaryPlan is { } standalonePlan)
+            {
+                var result = new SqlPlanVisualizer.Core.Models.CombinedAnalysisResult(new(new SqlPlanVisualizer.Core.Models.SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, standalonePlan), Array.Empty<SqlPlanVisualizer.Core.Models.SqlAnalysisFinding>(), PlanSuggestions.Where(f => f.PlanIndex == standalonePlan.PlanIndex));
+                _summaryWindowService.Show(result);
             }
             else if (PlansForSummary.Count == 0) ReportMessage("Az SQL elemzése elkészült. A javaslatokat a Javaslatok fülön találod; tervhez válassz adatbázisos módot vagy tölts be EXPLAIN fájlt.");
             else ReportMessage(SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database

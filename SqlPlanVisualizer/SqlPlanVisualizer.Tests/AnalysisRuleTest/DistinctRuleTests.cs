@@ -34,7 +34,7 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
 
             Assert.Equal("DISTINCT_USAGE", finding.RuleId);
             Assert.Equal(2, finding.StatementIndex);
-            Assert.Contains("inner", finding.Description);
+            Assert.DoesNotContain("Hely:", finding.Description);
             Assert.Contains("JOIN", finding.Recommendation);
         }
     }

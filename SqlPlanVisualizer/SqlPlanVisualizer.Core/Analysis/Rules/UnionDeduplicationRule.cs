@@ -21,7 +21,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     StatementIndex = statement.StatementIndex,
                     RuleId = "UNION_DEDUPLICATION",
                     Title = "A UNION az ismétlődő sorokat is eltávolítja",
-                    Description = $"A UNION az eredmények egyesítése mellett az azonos sorokat is eltávolítja. Ez további feldolgozást igényelhet a UNION ALL művelethez képest. Hely: {occurrence.Location}.",
+                    Description = $"A UNION az eredmények egyesítése mellett az azonos sorokat is eltávolítja. Ez további feldolgozást igényelhet a UNION ALL művelethez képest.",
                     Recommendation = "Ha az ismétlődések megengedettek, vagy a teljes eredmény biztosan egyedi, mérlegeld a UNION ALL használatát. Az ágak " +
                         "közötti átfedés hiánya nem elég: egy ágon belül is lehetnek ismétlődések. Összetett halmazműveletnél a teljes eredményt " +
                         "ellenőrizd. Az elemző nem ismeri az egyediségi megszorításokat; a módosítás helyességét és hatását külön vizsgáld meg.",

@@ -121,7 +121,12 @@
 
                 <TextBlock Text="Mit érdemes átnézned?" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,8"/>
                 <TextBlock Text="{Binding OverviewText}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                <ItemsControl ItemsSource="{Binding Overview}" ItemTemplate="{StaticResource FindingTemplate}"/>
+                <TextBlock Text="A lekérdezés megfogalmazása" FontSize="20" FontWeight="SemiBold" Margin="0,12,0,8"/>
+<TextBlock Text="Az SQL-ben felismert minták és javaslatok. A kapcsolódó tervbizonyítékot a részleteknél találod." TextWrapping="Wrap" Margin="0,0,0,8"/>
+<ItemsControl ItemsSource="{Binding SqlOverview}" ItemTemplate="{StaticResource FindingTemplate}"/>
+<TextBlock Text="A végrehajtási terv tanulságai" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,8"/>
+<TextBlock Text="Önálló tervmegfigyelések. A fenti SQL-javaslatokhoz már kapcsolt bizonyítékot itt nem ismételjük meg." TextWrapping="Wrap" Margin="0,0,0,8"/>
+<ItemsControl ItemsSource="{Binding PlanOverview}" ItemTemplate="{StaticResource FindingTemplate}"/>
             </StackPanel>
         </ScrollViewer>
         </TabItem><TabItem Header="Végrehajtási terv">
@@ -135,7 +140,7 @@
                     Orientation="Horizontal"
                     HorizontalAlignment="Right"
                     Margin="0,16,0,0">
-            <Button Content="SQL-javaslatok és összehasonlítás…" Click="OpenRewrites_Click" Padding="12,8" Margin="0,0,12,0"/>
+            <Button Content="SQL-javaslatok és összehasonlítás…" Click="OpenRewrites_Click" Padding="12,8" Margin="0,0,12,0" IsEnabled="{Binding HasSql}"/>
             <Button Content="Mentés PDF-be"
                     MinWidth="130"
                     Padding="12,8"

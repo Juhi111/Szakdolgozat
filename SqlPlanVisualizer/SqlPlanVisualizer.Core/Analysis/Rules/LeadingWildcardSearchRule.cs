@@ -26,7 +26,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "A keresési minta helyettesítő karakterrel kezdődik",
 
                     Description = $"A {operatorName} mintája ('{occurrence.Pattern}') % vagy _ helyettesítő karakterrel kezdődik. Emiatt nincs rögzített " +
-                        $"kezdőszöveg, amely alapján egy hagyományos B-tree index szűkíthetné a keresést. Hely: {occurrence.Location}.",
+                        $"kezdőszöveg, amely alapján egy hagyományos B-tree index szűkíthetné a keresést.",
 
                     Recommendation = "Ellenőrizd a keresés futási idejét és a feldolgozott sorok számát. Gyakori részszövegkereséshez megfontolható a pg_trgm " +
                         "bővítmény GIN vagy GiST indexe; az előny a mintától is függ. A kezdő helyettesítő karaktert csak akkor hagyd el, ha " +

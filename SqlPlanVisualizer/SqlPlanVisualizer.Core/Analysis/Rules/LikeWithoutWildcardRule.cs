@@ -39,8 +39,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = $"Teljes szövegegyezés keresése {operatorName} használatával",
 
                     Description = $"A {operatorName} mintája ('{occurrence.Pattern}') nem tartalmaz aktív % vagy _ helyettesítő karaktert, így nem " +
-                        "részszövegmintát keres. Érdemes ellenőrizni, hogy ez fejezi-e ki legjobban a kívánt egyezést. Hely: " +
-                        $"{occurrence.Location}.",
+                        "részszövegmintát keres. Érdemes ellenőrizni, hogy ez fejezi-e ki legjobban a kívánt egyezést.",
 
                     Recommendation = recommendation,
                     SourceOffset = occurrence.SourceOffset

@@ -32,7 +32,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 
                     Description = $"A szűrés a(z) {columnReference} oszlop text típusra alakított értékét használja. A szöveges összehasonlítás eltérhet az " +
                         "eredeti típus összehasonlításától, és az indexhasználatot is befolyásolhatja. Az elemző az eredeti oszloptípust nem " +
-                        $"ismeri. Hely: {occurrence.Location}.",
+                        $"ismeri.",
 
                     Recommendation = "Ha az eredeti értékre keresel, vizsgáld meg az oszlop típusának megfelelő paraméter használatát. A szöveges formátum, " +
                         "az összehasonlítási szabályok és a konverziós hibák miatt az átírás nem mindig egyenértékű. Ha kifejezetten a szöveges " +

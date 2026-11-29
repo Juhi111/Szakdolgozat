@@ -5,6 +5,18 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
 {
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> PlanChanges => SqlPlanVisualizer.Core.Visualization.PlanChangeCard.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
+    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> HighlightedPlanChanges
+    {
+        get
+        {
+            var cards = PlanChanges;
+            double max = cards.Select(c => c.WorkWeight).DefaultIfEmpty(0).Max();
+            return cards.Where(c => c.IsStructuralChange || max > 0 && c.WorkWeight >= max * 0.05 || ComparisonOriginalFindings.Concat(PlanFindings).Any(f => SqlPlanVisualizer.Core.Visualization.PlanStructureComparison.Key(f.Node) == c.Key))
+                .OrderByDescending(c => c.IsStructuralChange).ThenByDescending(c => c.WorkWeight).Take(5).ToArray();
+        }
+    }
+    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> AdditionalPlanChanges => PlanChanges.Where(c => !HighlightedPlanChanges.Any(h => h.Key == c.Key)).ToArray();
+    public string AdditionalChangesHeader => $"További műveletek ({AdditionalPlanChanges.Count}) — minden adat megtekintése";
     public string DisplayTimingAssessment => Execution is null ? TimingSummary : PerformanceAssessment;
     public string StepImpactSummary => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Summary(StepMeasurements);
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.RewriteImpact> RankedSteps => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Create(StepMeasurements);
@@ -13,7 +25,9 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
     public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();
-    public string PerformanceAssessment => Execution is null ? string.Empty : Execution.Benchmark.Assess(Execution.ResultCheck);
+    public string PerformanceAssessment => Execution is null ? string.Empty : Suggestion.IsExperimental
+        ? "Kísérleti változat — a gyorsulás nem dönti el, hogy megfelel-e az eredeti feladatnak. " + Execution.Benchmark.Summary
+        : Execution.Benchmark.Assess(Execution.ResultCheck);
     public RewriteExecutionReport? Execution { get; init; }
     public ExecutionPlan? MeasuredOriginalPlan { get; init; }
     public IReadOnlyList<PlanAnalysisFinding>? MeasuredOriginalFindings { get; init; }
@@ -54,5 +68,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
                 "a gyorsítótár, terhelés, adatok, indexek és szerverbeállítások eltérhettek. Nem bizonyít tartós gyorsulást.";
         }
     }
-    public string EquivalenceStatus => Execution?.ResultCheck.Description ?? "Az eredményazonosság nincs ellenőrizve. A sorok számának egyezése sem bizonyítja azt.";
+    public string EquivalenceStatus => Suggestion.IsExperimental && Execution?.ResultCheck.Status == ResultCheckStatus.Different
+        ? "Az eredmény megváltozott. A kiválasztott módosítások ezt okozhatják; neked kell eldöntened, hogy az új eredmény megfelel-e a feladatnak. " + Execution.ResultCheck.Description
+        : Execution?.ResultCheck.Description ?? "Az eredményazonosság nincs ellenőrizve. A sorok számának egyezése sem bizonyítja azt.";
 }

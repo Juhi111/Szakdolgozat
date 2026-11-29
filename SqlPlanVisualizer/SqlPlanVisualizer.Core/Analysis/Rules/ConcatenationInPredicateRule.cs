@@ -24,7 +24,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Keresés összefűzött oszlopértékekben",
 
                     Description = $"A szűrés || operátorral összekapcsolt kifejezést tartalmaz. Érintett oszlopok: {columns}. Szöveges összefűzés esetén az " +
-                        $"egyes oszlopok indexei nem feltétlenül segítik az összefűzött érték keresését. Hely: {occurrence.Location}.",
+                        $"egyes oszlopok indexei nem feltétlenül segítik az összefűzött érték keresését.",
 
                     Recommendation = "Ellenőrizd az értékek típusát és azt, hogy valóban az összefűzött eredményre kell-e keresni. Ha külön mezőértékek " +
                         "egyezése a cél, mérlegeld azok külön összehasonlítását. Az elválasztók, a mezőhatárok és a NULL-kezelés miatt ez nem " +

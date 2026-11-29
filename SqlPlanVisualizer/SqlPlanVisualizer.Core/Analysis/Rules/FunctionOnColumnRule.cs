@@ -33,7 +33,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Szűrés függvénnyel átalakított oszlopra",
 
                     Description = $"A szűrés a(z) {expression} kifejezést használja az oszlop eredeti értéke helyett. Az eredeti oszlopra készített " +
-                        $"hagyományos index nem feltétlenül alkalmas ennek a keresésnek a gyorsítására. Hely: {occurrence.Location}.",
+                        $"hagyományos index nem feltétlenül alkalmas ennek a keresésnek a gyorsítására.",
 
                     Recommendation = "Gyakori keresésnél ellenőrizd, van-e a teljes keresési kifejezéshez illeszkedő index, vagy érdemes-e ilyet létrehozni. " +
                         "Ezt nevezzük kifejezésindexnek. Összetett feltételnél a belső függvényhívás indexelése önmagában kevés lehet. A " +

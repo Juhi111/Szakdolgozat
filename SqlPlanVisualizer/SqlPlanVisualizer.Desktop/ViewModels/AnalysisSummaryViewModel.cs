@@ -17,6 +17,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         private readonly PdfExportService pdfExportService = new();
 
+        public ExperimentalRewriteViewModel? Experimental { get; }
         public ICommand SaveResultToPdf { get; }
 
         public AnalysisSummaryViewModel(CombinedAnalysisResult result, string? analyzedSql = null, DatabaseSession? session = null, SqlRewriteComparisonService? comparisonService = null, SqlAnalysisService? sqlAnalysis = null)
@@ -36,14 +37,14 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 try
                 {
                     var rewrites = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(result.DatabaseMetadata?.Tables.Select(t => t.Metadata)));
-                    RewriteSuggestions = rewrites.SuggestCombinedStatement(analyzedSql, result.Pair.Statement);
+                    RewriteSuggestions = new(rewrites.SuggestCombinedStatement(analyzedSql, result.Pair.Statement));
                     if (sqlAnalysis is not null)
-                        RewriteSuggestions = RewriteSuggestions.Select(suggestion =>
+                        RewriteSuggestions = new(RewriteSuggestions.Select(suggestion =>
                         {
                             var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);
                             if (!summary.IsSuccess) throw new FormatException("A javasolt SQL nem dolgozható fel.");
                             return suggestion with { RemainingFindings = sqlAnalysis.Analyze(summary.Statements).AsReadOnly() };
-                        }).ToArray();
+                        }).ToArray());
                 }
                 catch (InvalidOperationException ex)
                 {
@@ -56,6 +57,19 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             if (session is not null && comparisonService is not null)
                 RewriteComparison = new RewriteComparisonViewModel(result, RewriteSuggestions, session, comparisonService);
+            if (!string.IsNullOrWhiteSpace(AnalyzedStatementSql))
+                Experimental = new ExperimentalRewriteViewModel(AnalyzedStatementSql, RewriteSuggestions.FirstOrDefault(), suggestion =>
+                {
+                    if (RewriteComparison?.IsBusy == true) throw new InvalidOperationException("Várd meg vagy szakítsd meg a folyamatban lévő mérést.");
+                    if (sqlAnalysis is not null)
+                    {
+                        var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);
+                        suggestion = suggestion with { RemainingFindings = sqlAnalysis.Analyze(summary.Statements).AsReadOnly() };
+                    }
+                    RewriteSuggestions.Add(suggestion);
+                    OnPropertyChanged(nameof(RewriteHeader));
+                    if (RewriteComparison is not null) RewriteComparison.SelectedSuggestion = suggestion;
+                });
             SaveResultToPdf = new AsyncRelayCommand(SaveToPdf);
         }
 
@@ -65,15 +79,18 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public RewriteComparisonViewModel? RewriteComparison { get; }
         public string? AnalyzedStatementSql { get; }
         public CombinedAnalysisResult Result { get; }
-        public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions { get; } = Array.Empty<SqlRewriteSuggestion>();
+        public System.Collections.ObjectModel.ObservableCollection<SqlRewriteSuggestion> RewriteSuggestions { get; } = new();
         public string RewriteStatus { get; } = "Ehhez az utasításhoz jelenleg nincs támogatott átírási javaslat.";
         public string RewriteHeader => $"SQL-javítási javaslatok ({RewriteSuggestions.Count})";
 
         public IReadOnlyList<OverviewItem> Overview => AnalysisOverview.Create(new AnalysisHistoryMapper().Map(Result, false, null, null));
+        public IReadOnlyList<OverviewItem> SqlOverview => Overview.Where(i => i.IsSqlObservation).ToArray();
+        public IReadOnlyList<OverviewItem> PlanOverview => Overview.Where(i => !i.IsSqlObservation).ToArray();
+        public bool HasSql => Result.Pair.Statement.StatementIndex > 0;
         public string OverviewText => AnalysisOverview.Describe(new AnalysisHistoryMapper().Map(Result, false, null, null));
 
         public string PairDescription =>
-            $"{Result.Pair.Statement.StatementIndex}. SQL-utasítás – " +
+            (HasSql ? $"{Result.Pair.Statement.StatementIndex}. SQL-utasítás – " : "Önálló tervelemzés – ") +
             $"{Result.Pair.Plan.PlanIndex}. végrehajtási terv";
 
         public string PlanOriginText => Result.Pair.Plan.Origin?.Description ?? "A terv eredete nem ismert.";

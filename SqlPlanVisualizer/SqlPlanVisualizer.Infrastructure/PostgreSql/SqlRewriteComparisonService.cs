@@ -27,6 +27,17 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     {
         ValidateSource(original, suggestion, options);
         cancellationToken.ThrowIfCancellationRequested();
+        if (suggestion.IsExperimental)
+        {
+            var regenerated = Rewriting.ExperimentalRewriteService.Create(suggestion.OriginalSql, suggestion.ExperimentalBase, suggestion.ExperimentalChoices, suggestion.ExperimentalColumns);
+            if (regenerated.SuggestedSql != suggestion.SuggestedSql) throw new InvalidOperationException("A kísérleti változat nem állítható elő újra. Készíts új előnézetet.");
+            if (suggestion.ExperimentalBase is { } baseline)
+            {
+                var baseCheck = await CheckMetadataAsync(original, baseline, options, password, cancellationToken);
+                if (baseCheck.BlocksExecution) return baseCheck;
+            }
+            return RewriteMetadataCheck.NotChecked("Kísérleti módosítások: az eredmény megváltozhat; az automatikus alapváltozat feltételeit külön ellenőriztük, ha volt ilyen.");
+        }
         if (suggestion.AppliedSteps.Count > 0 || suggestion.RuleId == SqlRewriteSuggestion.CombinedRuleId)
             return await CheckCombinedAsync(suggestion, options.Copy(), password, cancellationToken);
         return await CheckSingleAsync(suggestion, options, password, cancellationToken);

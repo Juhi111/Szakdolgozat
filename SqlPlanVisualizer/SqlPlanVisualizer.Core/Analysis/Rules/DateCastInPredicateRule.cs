@@ -28,7 +28,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Title = "Dátummá alakított oszlopra szűrünk",
 
                     Description = $"A szűrés a(z) {columnReference} oszlop date típusra alakított értékét használja. Ez megnehezítheti az eredeti oszlop " +
-                        $"indexének használatát. Az SQL szövegéből az oszlop eredeti típusa nem állapítható meg. Hely: {occurrence.Location}.",
+                        $"indexének használatát. Az SQL szövegéből az oszlop eredeti típusa nem állapítható meg.",
 
                     Recommendation = "Ha időbélyegeket keresel egy adott napra, vizsgáld meg a tartományos feltételt: az érték legyen legalább a nap kezdete, " +
                         "és kisebb a következő nap kezdeténél. A határokat az oszlop típusához és a kívánt időzónához igazítsd; egy helyi nap " +

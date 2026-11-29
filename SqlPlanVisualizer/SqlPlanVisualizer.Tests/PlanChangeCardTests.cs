@@ -24,7 +24,7 @@ public class PlanChangeCardTests
         var root = new PlanNode { NodeType = "Append", Children = [new() { NodeType = "Sort" }, new() { NodeType = "Sort", ActualTotalTime = 0, ActualLoops = 0 }] };
         var group = Assert.Single(PlanChangeCard.Create(root, root), c => c.Title.StartsWith("Sort"));
         Assert.Equal(4, group.Bars.Count);
-        Assert.Contains("1.1", group.Bars[0].Label);
+        Assert.DoesNotContain("1.1", group.Bars[0].Label);
         Assert.Contains("nincs adat", group.Bars[0].Metrics);
         Assert.Contains("0,000 ms", group.Bars[1].Metrics);
         Assert.All(group.Bars, b => Assert.Equal(0, b.Width));
