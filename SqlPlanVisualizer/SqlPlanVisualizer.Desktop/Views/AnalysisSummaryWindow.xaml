@@ -124,7 +124,7 @@
             <controls:PlanGraphView Grid.Column="2" Result="{Binding Result}"/>
           </Grid>
         </TabItem>
-<TabItem Header="Adatbázis-megfigyelések" DataContext="{Binding DatabaseReview}"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers><DataTrigger Binding="{Binding DataContext.IsOnline, RelativeSource={RelativeSource AncestorType=Window}}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TabItem.Style>
+<TabItem x:Name="DatabaseReviewTab" Header="Adatbázis-megfigyelések" DataContext="{Binding DatabaseReview}">
 <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="16">
 <TextBlock Text="Általános adatbázis-vizsgálat" FontSize="20" FontWeight="SemiBold"/>
 <TextBlock Text="Ez a kiválasztott kapcsolat egy sémáját vizsgálja, az SQL-től függetlenül. A kulcsok és indexek katalógusait, méretadatokat és már meglévő statisztikákat olvassa. Nagy sémán időt és szerverterhelést jelenthet; legfeljebb 64 táblára és két percre korlátozzuk. Adatsorokat nem szkennelünk, adatot és indexet nem módosítunk." TextWrapping="Wrap" Margin="0,10"/>

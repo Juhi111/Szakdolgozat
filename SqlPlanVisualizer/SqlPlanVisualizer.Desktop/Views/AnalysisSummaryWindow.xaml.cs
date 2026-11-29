@@ -14,6 +14,7 @@ namespace SqlPlanVisualizer.Desktop.Views
 
             InitializeComponent();
             DataContext = viewModel;
+            DatabaseReviewTab.Visibility = viewModel.IsOnline ? Visibility.Visible : Visibility.Collapsed;
             Closed += (_, _) => { viewModel.RewriteComparison?.Cancel(); viewModel.DatabaseReview.Cancel(); };
         }
 

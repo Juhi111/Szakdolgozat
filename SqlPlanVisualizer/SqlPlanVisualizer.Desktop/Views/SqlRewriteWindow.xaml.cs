@@ -9,6 +9,7 @@ public partial class SqlRewriteWindow : Window
     {
         InitializeComponent();
         DataContext = viewModel;
+        MeasurementTab.IsEnabled = ComparisonTab.IsEnabled = viewModel.IsOnline;
         Closed += (_, _) => viewModel.RewriteComparison?.Cancel();
     }
     private void Graph_PlanChanged(object? sender, EventArgs e)
