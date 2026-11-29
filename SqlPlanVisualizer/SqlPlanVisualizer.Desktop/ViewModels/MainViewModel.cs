@@ -96,6 +96,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged(nameof(CanFetchExplain));
                 OnPropertyChanged(nameof(CanChooseAnalysisMode));
                 OnPropertyChanged(nameof(CanAnalyze));
+                OnPropertyChanged(nameof(InputGuidance));
+                OnPropertyChanged(nameof(CanCreateSummary));
             }
         }
 
@@ -157,6 +159,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 _sqlDocumentVersion++;
                 sqlText = normalizedText;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(InputGuidance));
                 _analyzedSqlText = null;
                 _preparedResults.Clear();
                 OnPropertyChanged(nameof(VisualizationResult));
@@ -222,7 +225,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             _analysisService = dependencies.SqlAnalysis;
             _createComparison = dependencies.CreateComparison;
 
-            PlansForSummary.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(ShowPlanSelector)); OnPropertyChanged(nameof(PlanSelectionText)); };
+            PlansForSummary.CollectionChanged += (_, _) => { OnPropertyChanged(nameof(ShowPlanSelector)); OnPropertyChanged(nameof(PlanSelectionText)); OnPropertyChanged(nameof(InputGuidance)); OnPropertyChanged(nameof(CanCreateSummary)); };
             OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
             OpenJsonCommand = new AsyncRelayCommand(OpenJsonAsync);
             AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync);
@@ -252,6 +255,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 ClearSummaryPair();
                 TryAutoPair();
                 OnPropertyChanged(nameof(CanAnalyze));
+                OnPropertyChanged(nameof(InputGuidance));
+                OnPropertyChanged(nameof(CanCreateSummary));
             }
         }
 
@@ -270,7 +275,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SelectedPlanOriginText));
                 OnPropertyChanged(nameof(ShowPlanSelector));
-                OnPropertyChanged(nameof(PlanSelectionText));
+                OnPropertyChanged(nameof(PlanSelectionText)); OnPropertyChanged(nameof(InputGuidance)); OnPropertyChanged(nameof(CanCreateSummary));
                 ClearSummaryPair();
                 SelectOriginalStatement();
                 OnPropertyChanged(nameof(VisualizationResult));
@@ -296,7 +301,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             else if (SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database) _selectedSummaryPlan = null;
             OnPropertyChanged(nameof(SelectedSummaryPlan));
             OnPropertyChanged(nameof(SelectedPlanOriginText));
-            OnPropertyChanged(nameof(PlanSelectionText));
+            OnPropertyChanged(nameof(PlanSelectionText)); OnPropertyChanged(nameof(InputGuidance)); OnPropertyChanged(nameof(CanCreateSummary));
         }
 
         public string SelectedPlanOriginText => SelectedSummaryPlan?.Origin?.Description ?? "A terv eredete nem ismert.";
@@ -370,7 +375,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 !ReferenceEquals(_summaryPair?.Plan, SelectedSummaryPlan))
             {
                 if (!_summaryWindowService.ConfirmFilePair(SelectedSummaryStatement.StatementIndex, SelectedSummaryPlan.PlanIndex))
-                { ReportMessage("Válaszd ki az összetartozó SQL-t és tervet az Összegzés fülön."); return; }
+                { ReportMessage("Válaszd ki az összetartozó SQL-t és tervet az SQL–terv párosítás fülön."); return; }
             }
             _summaryPair = new StatementPlanPair(SelectedSummaryStatement, SelectedSummaryPlan);
 

@@ -6,6 +6,25 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>Explicit opt-in semantic changes. Never registered among automatic rewrite rules.</summary>
 public static class ExperimentalRewriteService
 {
+    public static string ChoiceTitle(string choice) => choice switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "oszlopválasztás", _ => choice };
+
+    public static IReadOnlyList<SqlRewriteSuggestion> MeasurementSteps(SqlRewriteSuggestion suggestion)
+    {
+        if (!suggestion.IsExperimental) return suggestion.AppliedSteps.Count > 0 ? suggestion.AppliedSteps : new[] { suggestion };
+        var steps = new List<SqlRewriteSuggestion>();
+        if (suggestion.ExperimentalBase is { } baseline) steps.AddRange(MeasurementSteps(baseline));
+        string current = suggestion.ExperimentalBase?.SuggestedSql ?? suggestion.OriginalSql;
+        var choices = new List<string>();
+        foreach (var choice in suggestion.ExperimentalChoices.Distinct())
+        {
+            choices.Add(choice);
+            var variant = Create(suggestion.OriginalSql, suggestion.ExperimentalBase, choices, suggestion.ExperimentalColumns);
+            steps.Add(variant with { OriginalSql = current, Title = ChoiceTitle(choice) });
+            current = variant.SuggestedSql;
+        }
+        if (current != suggestion.SuggestedSql) throw new InvalidOperationException("A kísérleti lépések nem adják ki a kiválasztott változatot.");
+        return steps;
+    }
     public static SqlRewriteSuggestion Create(string originalSql, SqlRewriteSuggestion? automatic, IReadOnlyList<string> choices, string columns = "")
     {
         if (choices.Count == 0 || choices.Any(c => c is not ("distinct" or "case" or "prefix" or "columns")))
@@ -49,7 +68,7 @@ public static class ExperimentalRewriteService
                 select.TargetList.Clear(); select.TargetList.Add(p.TargetList.Select(n => n.Clone())); count++;
                 changes.Add("Csak a megadott oszlopok kerülnek a kimenetbe. A kimeneti szerkezet és DISTINCT mellett a sorok száma is megváltozhat; az eredményellenőrzés nem feltétlenül végezhető el.");
             }
-            if (count == 0) throw new ArgumentException($"A(z) {choice} módosításhoz nincs támogatott előfordulás a kiinduló SQL-ben. A változat nem készült el.");
+            if (count == 0) throw new ArgumentException($"A(z) {ChoiceTitle(choice)} módosításhoz nincs támogatott előfordulás a kiinduló SQL-ben. A változat nem készült el.");
         }
         var output = Parser.Deparse(parsed);
         if (output.Error is not null || string.IsNullOrWhiteSpace(output.Value)) throw new FormatException("A kísérleti SQL nem állítható elő.");

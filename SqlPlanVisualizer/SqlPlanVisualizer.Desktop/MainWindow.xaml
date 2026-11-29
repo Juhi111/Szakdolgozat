@@ -138,6 +138,7 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
 
+<Border Background="#EFF6FF" Padding="10" Margin="0,0,0,8"><TextBlock Text="{Binding InputGuidance}" TextWrapping="Wrap"/></Border>
 </StackPanel><TabControl>
                 <TabItem Header="SQL-megfigyelések">
                     <Grid x:Name="SuggestionsPanel">
@@ -227,12 +228,13 @@
                                 </Style.Triggers></Style></TextBlock.Style>
                             </TextBlock>
 
-                            <TextBlock Text="{Binding PairingInstruction}"
+                            <TextBlock Text="{Binding InputGuidance}"
                                 TextWrapping="Wrap"
                                 Margin="0,0,0,12"/>
 
+                            <Button Content="EXPLAIN JSON betöltése…" Command="{Binding OpenJsonCommand}" Padding="12,7" HorizontalAlignment="Left" Margin="0,0,0,8"/>
                             <Button Content="Összegzés készítése"
-                                Command="{Binding CreateSummaryCommand}"
+                                Command="{Binding CreateSummaryCommand}" IsEnabled="{Binding CanCreateSummary}"
                                 HorizontalAlignment="Left"
                                 Padding="16,8"
                                 Margin="0,0,0,12">

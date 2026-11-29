@@ -15,6 +15,31 @@ public sealed class ExplainCommandTests
         [{"Plan":{"Node Type":"Result","Plan Rows":1,"Actual Rows":1,"Actual Loops":1,"Actual Total Time":0.1}}]
         """;
 
+    [Fact]
+    public async Task EmptyInputDoesNotReportSuccessfulAnalysis()
+    {
+        var service = new FakeExplainService();
+        var vm = new MainViewModel(AppSettingsLoader.Load(), new DatabaseSession(), service);
+        await ExecuteAsync(vm.AnalyzeCommand);
+        Assert.Contains("Tölts be", vm.StatusMessage);
+        Assert.False(vm.CanCreateSummary);
+        Assert.False(vm.CanReopenSummary);
+        Assert.Equal(0, service.Calls);
+    }
+
+    [Fact]
+    public async Task SqlOnlyFileModeExplainsMissingPlanWithoutEnablingSummary()
+    {
+        var service = new FakeExplainService();
+        var vm = new MainViewModel(AppSettingsLoader.Load(), new DatabaseSession(), service) { SqlText = "SELECT * FROM customers;", AnalysisMode = 0 };
+        await ExecuteAsync(vm.AnalyzeCommand);
+        Assert.NotEmpty(vm.Suggestions);
+        Assert.False(vm.CanCreateSummary);
+        Assert.Contains("EXPLAIN JSON", vm.InputGuidance);
+        Assert.DoesNotContain("Javaslatok fülön", vm.StatusMessage);
+        Assert.Equal(0, service.Calls);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

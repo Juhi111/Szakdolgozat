@@ -52,6 +52,29 @@ public class RewriteStepMeasurementTests
         Assert.Single(execution.Calls);
     }
 
+    [Fact]
+    public async Task ExperimentalChoicesAreMeasuredInOrderAfterAutomaticSteps()
+    {
+        string sql = "SELECT DISTINCT x FROM lab.t WHERE x IN (1, 1) AND lower(email) LIKE '%gmail.com'";
+        var automatic = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(sql)!;
+        var suggestion = ExperimentalRewriteService.Create(sql, automatic, ["distinct", "case", "prefix"]);
+        var execution = new FakeExecution();
+        var reports = await Service(execution).MeasureStepsAsync(Original(suggestion), suggestion, Options, "");
+        Assert.Equal(ExperimentalRewriteService.MeasurementSteps(automatic).Count + 3, reports.Count);
+        Assert.Equal(sql, execution.Calls[0].Before);
+        Assert.Equal(suggestion.SuggestedSql, execution.Calls[^1].After);
+        for (int i = 1; i < execution.Calls.Count; i++) Assert.Equal(execution.Calls[i - 1].After, execution.Calls[i].Before);
+    }
+
+    [Fact]
+    public async Task TamperedExperimentalVariantNeverRunsSteps()
+    {
+        var suggestion = ExperimentalRewriteService.Create("SELECT DISTINCT x FROM lab.t", null, ["distinct"]) with { SuggestedSql = "SELECT 1" };
+        var execution = new FakeExecution();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(execution).MeasureStepsAsync(Original(suggestion), suggestion, Options, ""));
+        Assert.Empty(execution.Calls);
+    }
+
     private sealed class FakeExecution : IRewriteExecutionService
     {
         public List<(string Before, string After)> Calls { get; } = new();

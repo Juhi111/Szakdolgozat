@@ -68,16 +68,16 @@
 <Border.Style><Style TargetType="Border"><Style.Triggers><DataTrigger Binding="{Binding}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Border.Style>
 <StackPanel><TextBlock Text="Kísérleti módosítások — megváltoztathatják az eredményt" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
 <TextBlock Text="{Binding Baseline}" Margin="0,8" TextWrapping="Wrap"/>
-<CheckBox IsChecked="{Binding RemoveDistinct}" IsEnabled="{Binding CanRemoveDistinct}" Content="DISTINCT elhagyása — ismétlődő sorok jelenhetnek meg." Margin="0,5"/>
+<CheckBox IsChecked="{Binding RemoveDistinct}" Content="DISTINCT elhagyása — ismétlődő sorok jelenhetnek meg." Margin="0,5"/>
 <TextBlock Text="{Binding DistinctReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
-<CheckBox IsChecked="{Binding RemoveCaseFunction}" IsEnabled="{Binding CanRemoveCaseFunction}" Content="LOWER/UPPER elhagyása — megváltozhat a kis- és nagybetűk kezelése." Margin="0,5"/>
+<CheckBox IsChecked="{Binding RemoveCaseFunction}" Content="LOWER/UPPER elhagyása — megváltozhat a kis- és nagybetűk kezelése." Margin="0,5"/>
 <TextBlock Text="{Binding CaseReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
-<CheckBox IsChecked="{Binding PrefixSearch}" IsEnabled="{Binding CanPrefixSearch}" Content="Kezdő % elhagyása — részszöveg helyett kezdőszöveget keresünk." Margin="0,5"/>
+<CheckBox IsChecked="{Binding PrefixSearch}" Content="Kezdő % elhagyása — részszöveg helyett kezdőszöveget keresünk." Margin="0,5"/>
 <TextBlock Text="{Binding PrefixReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
-<CheckBox IsChecked="{Binding SelectColumns}" IsEnabled="{Binding CanSelectColumns}" Content="SELECT * helyett megadott oszlopok — megváltozik a kimenet szerkezete." Margin="0,5"/>
+<CheckBox IsChecked="{Binding SelectColumns}" Content="SELECT * helyett megadott oszlopok — megváltozik a kimenet szerkezete." Margin="0,5"/>
 <TextBlock Text="{Binding ColumnsReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
 <TextBox Text="{Binding Columns, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectColumns}" ToolTip="Vesszővel elválasztott oszlopnevek, például c.customer_id, c.email" Margin="0,4"/>
-<TextBlock Text="A szürke lehetőségekhez nincs támogatott előfordulás. A bejelölt művelet minden támogatott előfordulására alkalmazzuk a változtatást. Csak WHERE/ON feltételek egyszerű alakjai, illetve a legkülső SELECT DISTINCT és egyetlen * kimenet támogatottak. Más javaslatok további, kézi döntést igényelnek." TextWrapping="Wrap" Margin="0,8"/>
+<TextBlock Text="Minden lehetőség kipróbálható. Ha nincs megfelelő SQL-rész vagy az alak még nem támogatott, a készítés konkrét okkal megáll; nem állítunk elő változatlan SQL-t javításként. A bejelölt művelet minden támogatott előfordulására alkalmazzuk a változtatást. Csak WHERE/ON feltételek egyszerű alakjai, illetve a legkülső SELECT DISTINCT és egyetlen * kimenet támogatottak. Más javaslatok további, kézi döntést igényelnek." TextWrapping="Wrap" Margin="0,8"/>
 <Button Content="Kísérleti SQL-változat készítése" Command="{Binding CreateCommand}" HorizontalAlignment="Left" Padding="12,8"/>
 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8"/>
 </StackPanel></Border>

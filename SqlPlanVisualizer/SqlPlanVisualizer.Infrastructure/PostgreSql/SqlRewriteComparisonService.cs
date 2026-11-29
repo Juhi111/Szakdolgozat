@@ -128,7 +128,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         ArgumentNullException.ThrowIfNull(password);
         ArgumentNullException.ThrowIfNull(suggestion);
         if (executionService is null) throw new InvalidOperationException("A lépésenkénti mérési szolgáltatás nem érhető el.");
-        if (suggestion.AppliedSteps.Count < 2) throw new InvalidOperationException("Ehhez legalább két lépésből álló összevont javaslat szükséges.");
+
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(10));
         var token = deadline.Token;
@@ -136,7 +136,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         var check = await CheckMetadataAsync(original, suggestion, snapshot, password, token);
         if (check.BlocksExecution) throw new RewriteMetadataException(check);
         var results = new List<RewriteStepMeasurement>();
-        foreach (var step in suggestion.AppliedSteps)
+        foreach (var step in Rewriting.ExperimentalRewriteService.MeasurementSteps(suggestion))
         {
             token.ThrowIfCancellationRequested();
             var execution = await executionService.RunAsync(snapshot, password, step.OriginalSql, step.SuggestedSql, token);

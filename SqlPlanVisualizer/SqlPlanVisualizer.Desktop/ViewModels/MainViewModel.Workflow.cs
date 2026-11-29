@@ -17,14 +17,25 @@ public partial class MainViewModel
     private CancellationTokenSource? _workflowCancellation;
     private bool _isAnalyzing;
     private int _analysisMode;
-    public int AnalysisMode { get => _analysisMode; set { if (_isAnalyzing) return; _analysisMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(ShowSummaryButton)); OnPropertyChanged(nameof(PairingInstruction)); OnPropertyChanged(nameof(SummaryStatus)); } }
-    public bool IsAnalyzing { get => _isAnalyzing; private set { _isAnalyzing = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanChooseAnalysisMode)); OnPropertyChanged(nameof(CanFetchExplain)); OnPropertyChanged(nameof(CanAnalyze)); } }
+    public int AnalysisMode { get => _analysisMode; set { if (_isAnalyzing) return; _analysisMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(ShowSummaryButton)); OnPropertyChanged(nameof(PairingInstruction)); OnPropertyChanged(nameof(SummaryStatus)); OnPropertyChanged(nameof(InputGuidance)); } }
+    public bool IsAnalyzing { get => _isAnalyzing; private set { _isAnalyzing = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanChooseAnalysisMode)); OnPropertyChanged(nameof(CanFetchExplain)); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(CanCreateSummary)); } }
     public bool ShowSummaryButton => AnalysisMode == 0;
     public bool CanChooseAnalysisMode => !IsAnalyzing && !IsFetchingExplain;
     public ICommand CancelAnalysisCommand => new AsyncRelayCommand(() => { _workflowCancellation?.Cancel(); return Task.CompletedTask; });
 
+    public string InputGuidance => string.IsNullOrWhiteSpace(SqlText) && PlansForSummary.Count == 0
+        ? "Tölts be SQL- vagy EXPLAIN JSON-fájlt az elemzés indításához."
+        : AnalysisMode == 0 && PlansForSummary.Count == 0
+        ? "Csak SQL van betöltve: a formai eredmények az SQL-megfigyelések fülön láthatók. Végrehajtási tervhez tölts be EXPLAIN JSON-fájlt, vagy válassz adatbázisos elemzési módot. SQL és terv együttes összegzése terv nélkül nem készíthető."
+        : PairingInstruction;
+    public bool CanCreateSummary => CanChooseAnalysisMode && SelectedSummaryStatement is not null && SelectedSummaryPlan is not null;
     private async Task AnalyzeAsync()
     {
+        if (string.IsNullOrWhiteSpace(SqlText) && PlansForSummary.Count == 0)
+        {
+            ReportMessage("Tölts be SQL- vagy EXPLAIN JSON-fájlt az elemzéshez.");
+            return;
+        }
         if (AnalysisMode is 1 or 2 && !_databaseSession.HasConfiguration)
         {
             ReportMessage("Válassz adatbázis-kapcsolatot, majd kérd le a tervet.");
@@ -81,7 +92,7 @@ public partial class MainViewModel
                 result.GeneralReviewRequested = GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
                 RememberSummary(() => _summaryWindowService.Show(result, session: _databaseSession));
             }
-            else if (PlansForSummary.Count == 0) ReportMessage("Az SQL elemzése elkészült. A javaslatokat a Javaslatok fülön találod; tervhez válassz adatbázisos módot vagy tölts be EXPLAIN fájlt.");
+            else if (PlansForSummary.Count == 0) { OnPropertyChanged(nameof(InputGuidance)); }
             else ReportMessage(SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
                 ? "Az elemzés elkészült. Az Összegzés készítése gombbal megnyithatod a javaslatokat."
                 : "Az elemzés elkészült. Az Összegzés fülön ellenőrizd az SQL és a betöltött terv párosítását.");

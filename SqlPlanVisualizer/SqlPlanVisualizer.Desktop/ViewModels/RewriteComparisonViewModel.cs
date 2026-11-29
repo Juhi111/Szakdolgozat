@@ -82,11 +82,9 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggestions { get; }
     public ICommand MeasureStepsCommand { get; }
-    public bool CanMeasureSteps => CanStart && SelectedSuggestion!.AppliedSteps.Count > 1 && ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) && Comparison?.Execution is not null;
+    public bool CanMeasureSteps => CanStart && ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) && Comparison?.Execution is not null;
     public string StepsUnavailableReason => IsBusy ? "Művelet van folyamatban."
         : SelectedSuggestion is null ? "Válassz SQL-változatot."
-        : SelectedSuggestion.IsExperimental ? "A kísérleti változat teljes egészében mérhető; a kísérleti választások külön mérése még nem támogatott."
-        : SelectedSuggestion.AppliedSteps.Count < 2 ? "Ez a változat nem tartalmaz legalább két külön mérhető automatikus módosítást."
         : MetadataCheck.BlocksExecution ? "Egy alkalmazási előfeltétel nem teljesül."
         : !ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) || Comparison?.Execution is null ? "Előbb indíts Ellenőrzés és ismételt mérés műveletet ehhez a változathoz." : "";
     public string DisplayedResultLabel => Comparison is null ? "Ehhez a változathoz még nincs eredmény."
@@ -95,7 +93,9 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
     {
         if (!CanMeasureSteps || !_session.HasConfiguration) return;
         var suggestion = SelectedSuggestion!;
-        if (!_confirmSteps(suggestion.AppliedSteps.Count)) return;
+        if (suggestion.IsExperimental && !ConfirmExperimental(suggestion)) return;
+        int stepCount = SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting.ExperimentalRewriteService.MeasurementSteps(suggestion).Count;
+        if (!_confirmSteps(stepCount)) return;
         IsBusy = true;
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
@@ -103,7 +103,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         try
         {
             var connection = _session.GetConnectionDetails();
-            Status = $"A {suggestion.AppliedSteps.Count} módosítás külön mérése folyamatban…";
+            Status = $"A {stepCount} módosítás külön mérése folyamatban…";
             var measurements = await _service.MeasureStepsAsync(_original, suggestion, connection.Options, connection.Password, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             Comparison = Comparison! with { StepMeasurements = measurements };
@@ -173,6 +173,8 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         return SqlPlanVisualizer.Core.Analysis.RewriteMetadataEvaluator.Evaluate(requirement.Type, column) with { CheckedAt = report.CapturedAt, Source = report.Source };
     }
 
+    private static bool ConfirmExperimental(SqlRewriteSuggestion suggestion) => MessageBox.Show(suggestion.Explanation + "\n\n" + suggestion.Preconditions + "\n\nElindítod a kiválasztott kísérleti változat tervlekérését vagy mérését?", "Kísérleti SQL-változat", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+
     public void Cancel() => _cancellation?.Cancel();
 
     public async Task FetchAsync(bool analyze)
@@ -185,7 +187,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         {
             var connection = _session.GetConnectionDetails();
             SqlRewriteComparisonService.ValidateSource(_original, suggestion, connection.Options);
-            if (suggestion.IsExperimental && MessageBox.Show(suggestion.Explanation + "\n\n" + suggestion.Preconditions + "\n\nElindítod a kiválasztott kísérleti változat tervlekérését vagy mérését?", "Kísérleti SQL-változat", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            if (suggestion.IsExperimental && !ConfirmExperimental(suggestion))
             { Status = "A kísérleti változatot nem futtattuk."; return; }
             if (analyze && !_confirm()) { Status = "A mérést nem indítottuk el."; return; }
             using var cancellation = new CancellationTokenSource();
