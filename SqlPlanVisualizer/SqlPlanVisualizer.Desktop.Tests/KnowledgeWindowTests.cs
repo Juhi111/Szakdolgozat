@@ -35,27 +35,27 @@ public class KnowledgeWindowTests
             try
             {
                 window = new KnowledgeWindow();
-                window.Measure(new Size(1220, 850)); window.Arrange(new Rect(0, 0, 1220, 850)); window.UpdateLayout();
+                Layout(window);
                 foreach (var article in KnowledgeCatalog.Articles)
                 {
                     Assert.True(window.ViewModel.OpenArticle(article.Id));
                     foreach (var example in article.Examples)
                     {
                         window.ViewModel.SelectedExample = example;
-                        window.UpdateLayout();
+                        Layout(window);
                         var content = (StackPanel)window.FindName("ArticleContent");
                         Assert.Contains(Descendants(content).OfType<TextBox>(), t => t.Text == example.Sql && t.IsReadOnly);
                         Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text == example.Explanation);
                         if (example.Visual == "timeline") Assert.Equal(3, Descendants(content).OfType<System.Windows.Shapes.Ellipse>().Count());
                         if (example.Visual == "estimate") Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text.Contains("közös skálán"));
                     }
-                    window.ViewModel.SelectedExample = article.Examples[0]; window.UpdateLayout();
+                    window.ViewModel.SelectedExample = article.Examples[0]; Layout(window);
                     SaveSnapshot(window, article.Id);
                 }
-                window.Width = 820; window.Measure(new Size(820, 580)); window.Arrange(new Rect(0, 0, 820, 580)); window.UpdateLayout();
-                window.ViewModel.Search = "missing123"; window.UpdateLayout();
+                Layout(window, 820, 580);
+                window.ViewModel.Search = "missing123"; Layout(window);
                 Assert.Null(window.ViewModel.SelectedExample);
-                Assert.True(window.ViewModel.OpenArticle("left-join-filter")); window.UpdateLayout();
+                Assert.True(window.ViewModel.OpenArticle("left-join-filter")); Layout(window);
                 var link = new KnowledgeLinkButton { RuleId = "LEFT_JOIN_NULL_REJECTING_FILTER" };
                 Assert.Equal(Visibility.Visible, link.Visibility);
                 link.RuleId = "UNKNOWN"; Assert.Equal(Visibility.Collapsed, link.Visibility);
@@ -66,6 +66,13 @@ public class KnowledgeWindowTests
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
         if (error is not null) throw error;
+    }
+    private static void Layout(KnowledgeWindow window, double width = 1220, double height = 850)
+    {
+        // A never-shown Window has no HWND/client size. Lay out its actual content
+        // explicitly so screenshots and geometry assertions cover real controls.
+        var root = (FrameworkElement)window.Content;
+        root.Measure(new Size(width, height)); root.Arrange(new Rect(0, 0, width, height)); root.UpdateLayout();
     }
     private static void SaveSnapshot(KnowledgeWindow window, string articleId)
     {
