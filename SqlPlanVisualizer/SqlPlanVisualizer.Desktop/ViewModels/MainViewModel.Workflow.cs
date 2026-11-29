@@ -18,6 +18,7 @@ public partial class MainViewModel
     private bool _isAnalyzing;
     private int _analysisMode = 2;
     private bool _estimatedOnly;
+    public int MainPanelIndex { get; set; }
     public bool IsOffline { get => AnalysisMode == 0; set { if (value != IsOffline) AnalysisMode = value ? 0 : (_estimatedOnly ? 1 : 2); } }
     public bool IsOnline { get => !IsOffline; set { if (value) IsOffline = false; } }
     public bool EstimatedOnly { get => _estimatedOnly; set { if (!CanChooseAnalysisMode) return; _estimatedOnly = value; if (IsOnline) AnalysisMode = value ? 1 : 2; OnPropertyChanged(); } }
@@ -37,6 +38,7 @@ public partial class MainViewModel
             if (value != 0) _estimatedOnly = value == 1;
             if (switchingWorkflow)
             {
+                MainPanelIndex = 0; OnPropertyChanged(nameof(MainPanelIndex));
                 _loadedPlans.Clear(); _loadedExplainJson = null; _planDocumentVersion++;
                 PlansForSummary.Clear(); PlanRoots = new(); PlanSuggestions.Clear(); SelectedSummaryPlan = null;
                 _preparedResults.Clear(); ClearSummaryPair(); _reopenLastSummary = null;

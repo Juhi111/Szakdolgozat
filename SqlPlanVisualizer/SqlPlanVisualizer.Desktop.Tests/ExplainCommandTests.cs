@@ -350,7 +350,9 @@ public sealed class ExplainCommandTests
         await ExecuteAsync(vm.FetchActualPlanCommand);
         await ExecuteAsync(vm.FetchEstimatedPlanCommand);
         Assert.Equal(0, service.Calls);
+        vm.MainPanelIndex = 1;
         vm.IsOnline = true;
+        Assert.Equal(0, vm.MainPanelIndex);
         Assert.Equal(1, vm.AnalysisMode);
         Assert.Contains("SELECT 1", vm.SqlText);
     }

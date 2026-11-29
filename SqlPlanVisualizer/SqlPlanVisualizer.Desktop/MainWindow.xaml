@@ -138,7 +138,7 @@
 <StackPanel Visibility="{Binding IsOnline, Converter={StaticResource BoolVisibility}}"><TextBlock Text="{Binding ConnectionStatus}" TextWrapping="Wrap" Margin="0,4"/><Button Content="Kapcsolat beállítása…" Click="DatabaseConnectionMenuItem_Click" HorizontalAlignment="Left" Padding="10,6" Margin="0,0,0,8"/></StackPanel>
 <TextBlock Text="{Binding WorkflowNotice}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8"/>
 <Border Background="#EFF6FF" Padding="10" Margin="0,0,0,8"><TextBlock Text="{Binding InputGuidance}" TextWrapping="Wrap"/></Border>
-</StackPanel><TabControl>
+</StackPanel><TabControl SelectedIndex="{Binding MainPanelIndex, Mode=TwoWay}">
                 <TabItem Header="SQL-megfigyelések">
                     <Grid x:Name="SuggestionsPanel">
                         <ListView x:Name="SuggestionsListView"
