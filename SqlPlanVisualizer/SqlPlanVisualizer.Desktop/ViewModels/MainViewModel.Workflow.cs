@@ -23,15 +23,15 @@ public partial class MainViewModel
     public bool CanChooseAnalysisMode => !IsAnalyzing && !IsFetchingExplain;
     public ICommand CancelAnalysisCommand => new AsyncRelayCommand(() => { _workflowCancellation?.Cancel(); return Task.CompletedTask; });
 
-    public string InputGuidance => string.IsNullOrWhiteSpace(SqlText) && PlansForSummary.Count == 0
+    public string InputGuidance => string.IsNullOrWhiteSpace(SqlText) && _loadedPlans.Count == 0
         ? "Tölts be SQL- vagy EXPLAIN JSON-fájlt az elemzés indításához."
-        : AnalysisMode == 0 && PlansForSummary.Count == 0
+        : AnalysisMode == 0 && _loadedPlans.Count == 0
         ? "Csak SQL van betöltve: a formai eredmények az SQL-megfigyelések fülön láthatók. Végrehajtási tervhez tölts be EXPLAIN JSON-fájlt, vagy válassz adatbázisos elemzési módot. SQL és terv együttes összegzése terv nélkül nem készíthető."
         : PairingInstruction;
     public bool CanCreateSummary => CanChooseAnalysisMode && SelectedSummaryStatement is not null && SelectedSummaryPlan is not null;
     private async Task AnalyzeAsync()
     {
-        if (string.IsNullOrWhiteSpace(SqlText) && PlansForSummary.Count == 0)
+        if (string.IsNullOrWhiteSpace(SqlText) && _loadedPlans.Count == 0)
         {
             ReportMessage("Tölts be SQL- vagy EXPLAIN JSON-fájlt az elemzéshez.");
             return;

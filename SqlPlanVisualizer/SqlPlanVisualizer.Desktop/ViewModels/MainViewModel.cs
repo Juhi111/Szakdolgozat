@@ -197,6 +197,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     return;
                 _planRoots = value;
                 OnPropertyChanged();
+                OnPropertyChanged(nameof(InputGuidance));
                 OnPropertyChanged(nameof(VisualizationResult));
             }
         }
