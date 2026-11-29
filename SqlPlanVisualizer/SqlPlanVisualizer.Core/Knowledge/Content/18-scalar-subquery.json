@@ -1,0 +1,129 @@
+{
+  "Id": "scalar-subquery",
+  "Title": "Korreláló alkérdés: előre összesítés vagy ismétlés?",
+  "Category": "SQL jelentése",
+  "Summary": "Az alkérdés függhet az aktuális külső sortól. Az előre összesítés megoszthatja a munkát, de a hiányzó kapcsolatok eredményét is meg kell őrizni.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "CORRELATED_SCALAR_SUBQUERY",
+    "CORRELATED_SCALAR_WITH_REPEATED_SUBPLAN",
+    "REPEATED_SUBPLAN"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Ügyfelenkénti darabszám",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id, amount) AS (VALUES (1,10),(1,20))\nSELECT id, (SELECT count(*) FROM o WHERE o.customer_id = c.id) AS n FROM c;",
+      "Explanation": "A második ügyfél üres bemenetén a COUNT nulla.",
+      "Change": "A loops érték mutatja a tényleges ismétlést.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "n"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "0"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Előre számolunk, de hiányzik a nulla",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id, amount) AS (VALUES (1,10),(1,20))\n, counts AS (SELECT customer_id, count(*) AS n FROM o GROUP BY customer_id)\nSELECT c.id, counts.n FROM c LEFT JOIN counts ON counts.customer_id = c.id;",
+      "Explanation": "A rendelés nélküli ügyfélhez nincs csoport a counts táblában.",
+      "Change": "A LEFT JOIN NULL-t adott nulla helyett.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "n"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "NULL"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. A COUNT jelentésének megőrzése",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id, amount) AS (VALUES (1,10),(1,20))\n, counts AS (SELECT customer_id, count(*) AS n FROM o GROUP BY customer_id)\nSELECT c.id, coalesce(counts.n, 0) AS n\nFROM c LEFT JOIN counts ON counts.customer_id = c.id;",
+      "Explanation": "A hiányzó csoporthoz nullát rendelünk.",
+      "Change": "Ebben a COUNT-példában megmarad az eredmény, de gyorsulást külön mérni kell.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "n"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "0"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A rendelés nélküli ügyfélhez nulla vagy NULL tartozik? A skalár COUNT nullát ad, a hiányzó összesített JOIN-csoport NULL-t."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Nem aggregáló skalár alkérdés több találatra hibát ad; egy JOIN helyette több sort adna. Kevés külső sor és jó index mellett az alkérdés is jó lehet."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "SubPlan, Actual Loops és átlagos idő; a gyermekeket tartalmazó időszorzatot ne add a teljes futásidőhöz."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Alkérdések, EXISTS, IN és NOT IN",
+      "Url": "https://www.postgresql.org/docs/18/functions-subquery.html"
+    },
+    {
+      "Title": "PostgreSQL — SQL-kifejezések és skalár alkérdések",
+      "Url": "https://www.postgresql.org/docs/18/sql-expressions.html"
+    }
+  ]
+}

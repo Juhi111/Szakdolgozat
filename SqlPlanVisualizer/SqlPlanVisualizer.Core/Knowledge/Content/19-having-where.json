@@ -1,0 +1,103 @@
+{
+  "Id": "having-where",
+  "Title": "WHERE és HAVING: sorokat vagy csoportokat szűrsz?",
+  "Category": "SQL jelentése",
+  "Summary": "A WHERE bemeneti sorokra, a HAVING csoportokra hat. A csoportkulcs feltétele és az összesített érték feltétele eltérő feladat.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "ROW_FILTER_IN_HAVING",
+    "HAVING_FILTER_WITH_HIGH_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Csoportkulcs szűrése utólag",
+      "Sql": "WITH t(city, amount) AS (VALUES ('BP',10),('BP',20),('SZ',5))\nSELECT city, sum(amount) FROM t GROUP BY city HAVING city = 'BP';",
+      "Explanation": "A budapesti csoportot tartjuk meg.",
+      "Change": "A tervező a kulcsfeltételt már előre is mozgathatja.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "city",
+          "sum"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "BP",
+              "30"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Csoportkulcs szűrése előre",
+      "Sql": "WITH t(city, amount) AS (VALUES ('BP',10),('BP',20),('SZ',5))\nSELECT city, sum(amount) FROM t WHERE city = 'BP' GROUP BY city;",
+      "Explanation": "Az összes BP sor megmarad az összegzéshez.",
+      "Change": "Itt ugyanaz az eredmény; azonos terv esetén nem várható külön gyorsulás.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "city",
+          "sum"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "BP",
+              "30"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Összeg szerinti feltétel",
+      "Sql": "WITH t(city, amount) AS (VALUES ('BP',10),('BP',20),('SZ',5))\nSELECT city, sum(amount) FROM t GROUP BY city HAVING sum(amount) > 25;",
+      "Explanation": "A 10 és 20 együtt nagyobb 25-nél.",
+      "Change": "WHERE amount > 25 esetén egyik sor sem maradna: ez hibás átírás lenne.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "city",
+          "sum"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "BP",
+              "30"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A 10 és 20 összegét akarod szűrni vagy az egyes összegeket? A HAVING sum(amount)>25 és a WHERE amount>25 más kérdés."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "GROUPING SETS, összesített feltételek és volatile kifejezések mellett külön szemantikai ellenőrzés kell."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Aggregate Filter, bemeneti sorok és már áttolt Filter mezők vizsgálata segít."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Táblakifejezések, JOIN és csoportosítás",
+      "Url": "https://www.postgresql.org/docs/18/queries-table-expressions.html"
+    }
+  ]
+}

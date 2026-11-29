@@ -1,0 +1,86 @@
+{
+  "Id": "cte-materialization",
+  "Title": "CTE: közös eredmény vagy szűrési akadály?",
+  "Category": "Végrehajtási terv",
+  "Summary": "A WITH segít felbontani a feladatot. A materializálás megoszthatja az eredményt, de meg is akadályozhat bizonyos szűrések áttolását.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "CTE_LATE_FILTER"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Sok sor után késői szűrés",
+      "Sql": "CTE Scan on recent\n  actual rows=100 loops=1\n  Rows Removed by Filter: 9900",
+      "Visual": "plan",
+      "Explanation": "A külön előállított CTE eredményének nagy részét az olvasáskor dobjuk el.",
+      "Change": "Vizsgáld, elhelyezhető-e a feltétel a CTE-n belül ugyanazzal a jelentéssel.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Megmaradt",
+          "Value": 100
+        },
+        {
+          "Label": "CTE Scan kiszűrte",
+          "Value": 9900
+        }
+      ]
+    },
+    {
+      "Title": "2. Közösen használt drága eredmény",
+      "Sql": "WITH x AS MATERIALIZED (...)\nSELECT ... FROM x AS a JOIN x AS b ON ...",
+      "Visual": "plan",
+      "Explanation": "A CTE eredményét két helyen használjuk.",
+      "Change": "Az egyszeri előállítás hasznos lehet, ha az alapművelet drága.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Felhasználási hely",
+          "Value": 2
+        },
+        {
+          "Label": "Közös előállítás",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "Title": "3. Beolvasztott egyszerű CTE",
+      "Sql": "WITH x AS NOT MATERIALIZED\n (SELECT * FROM orders)\nSELECT * FROM x WHERE id = 42",
+      "Visual": "plan",
+      "Explanation": "Megfelelő, mellékhatásmentes alaknál az alaplekérdezés együtt optimalizálható a külső feltétellel.",
+      "Change": "Ez nem garantál gyorsulást; többszöri felhasználáskor ismételt munka lehet az ára.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Felhasználási hely",
+          "Value": 1
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Mindig jobb a NOT MATERIALIZED? Nem: több felhasználási hely esetén drága munkát ismételhet meg."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A viselkedés verziófüggő; PostgreSQL 12 óta létezik a mai beolvasztási szabályozás. Rekurzív vagy volatile CTE más megítélésű."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "CTE Scan, Materialize és a CTE definíciója nem ugyanaz. A konkrét műveletet és a teljes tervet nézd."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — CTE és materializálás",
+      "Url": "https://www.postgresql.org/docs/18/queries-with.html"
+    }
+  ]
+}

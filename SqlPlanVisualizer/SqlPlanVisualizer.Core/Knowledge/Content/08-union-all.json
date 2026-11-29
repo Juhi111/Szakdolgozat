@@ -1,0 +1,139 @@
+{
+  "Id": "union-all",
+  "Title": "UNION és UNION ALL: az ismétlések ára és jelentése",
+  "Category": "SQL jelentése",
+  "Summary": "A UNION összevonja az azonos teljes kimeneti sorokat. A UNION ALL mindet megtartja.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "UNION_DEDUPLICATION",
+    "UNION_WITH_SPILL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Közös azonosító egyszer",
+      "Sql": "WITH a(id) AS (VALUES (1),(2)), b(id) AS (VALUES (2),(3))\nSELECT id FROM a UNION SELECT id FROM b;",
+      "Explanation": "A 2 mindkét bemenetben szerepel, de egyszer kerül ki.",
+      "Change": "A két eredményhalmaz egyesítése deduplikál.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Minden előfordulás megmarad",
+      "Sql": "WITH a(id) AS (VALUES (1),(2)), b(id) AS (VALUES (2),(3))\nSELECT id FROM a UNION ALL SELECT id FROM b;",
+      "Explanation": "A két 2-es két külön előfordulásként marad meg.",
+      "Change": "Ez gyorsabb is lehet, de megváltoztatja az eredmény sorainak számát.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Bizonyítottan diszjunkt ágak",
+      "Sql": "WITH a(id) AS (VALUES (1),(2)), b(id) AS (VALUES (2),(3))\nSELECT id FROM a WHERE id < 2\nUNION ALL SELECT id FROM b WHERE id >= 2;",
+      "Explanation": "Ebben a konkrét mintában nincs ismétlés sem az ágakon belül, sem közöttük.",
+      "Change": "A UNION ALL választását az adatok és a feltételek indokolják.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért jelenik meg kétszer a 2-es a második példában? A UNION ALL nem vizsgálja, hogy az egyik ág sora szerepelt-e már a másikban."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A diszjunkt feltételek nem zárják ki az egyes ágakon belüli ismétlődést. A teljes kivetített sor számít."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Unique, Sort vagy HashAggregate eltűnése látható lehet a tervben; az eredménymultiplicitást is ellenőrizd."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — SELECT, DISTINCT és halmazműveletek",
+      "Url": "https://www.postgresql.org/docs/18/sql-select.html"
+    }
+  ]
+}

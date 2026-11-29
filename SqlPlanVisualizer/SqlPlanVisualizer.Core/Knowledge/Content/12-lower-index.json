@@ -1,0 +1,103 @@
+{
+  "Id": "lower-index",
+  "Title": "LOWER/UPPER: őrizd meg a keresés jelentését",
+  "Category": "Szűrés és indexelés",
+  "Summary": "A kis- és nagybetűk átalakítása keresési szabályt fejez ki. Az eltávolítása nem egyszerű technikai optimalizálás.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [
+    "függvényindex",
+    "kisbetű"
+  ],
+  "RuleIds": [
+    "FUNCTION_ON_COLUMN",
+    "FUNCTION_FILTER_WITH_HIGH_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Normalizált keresés",
+      "Sql": "WITH t(name) AS (VALUES ('Anna'),('ANNA'),('Bela'))\nSELECT name FROM t WHERE lower(name) = 'anna';",
+      "Explanation": "A kétféleképp írt név ugyanahhoz a kereséshez illeszkedik.",
+      "Change": "A lower(name) kifejezésre épített index lehet vizsgálati irány.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "ANNA"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. LOWER elhagyása",
+      "Sql": "WITH t(name) AS (VALUES ('Anna'),('ANNA'),('Bela'))\nSELECT name FROM t WHERE name COLLATE \"C\" = 'anna';",
+      "Explanation": "A C kolláció szerinti pontos összehasonlításban egyik név sem egyezik.",
+      "Change": "A függvény elhagyása elvesztette mindkét találatot.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": []
+      }
+    },
+    {
+      "Title": "3. Pontos keresés, ha ez a szándék",
+      "Sql": "WITH t(name) AS (VALUES ('Anna'),('ANNA'),('Bela'))\nSELECT name FROM t WHERE name COLLATE \"C\" = 'Anna';",
+      "Explanation": "Most csak a konkrét írásmódot kérjük.",
+      "Change": "A pontos és a normalizált keresés két külön feladat.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért nem elég egyszerűen elhagyni a LOWER-t? A mintában a pontos keresés egyetlen kisbetűs anna értéket sem talál."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A kolláció, nyelvi szabályok és típusok is számítanak. A citext bevezetése sémaszintű döntés, nem általános automatikus átírás."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Filter és Index Cond mezőket nézz. Kifejezésindexnél az indexelt kifejezésnek a feltételhez kell illeszkednie."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Kifejezésekre épített indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-expressional.html"
+    },
+    {
+      "Title": "PostgreSQL — Kis- és nagybetűtől független szövegtípus",
+      "Url": "https://www.postgresql.org/docs/18/citext.html"
+    }
+  ]
+}

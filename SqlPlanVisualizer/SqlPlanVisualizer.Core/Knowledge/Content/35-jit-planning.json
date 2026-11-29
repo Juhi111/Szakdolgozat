@@ -1,0 +1,99 @@
+{
+  "Id": "jit-planning",
+  "Title": "Tervezés és JIT: hol telik az idő?",
+  "Category": "Adatbázis és mérés",
+  "Summary": "A Planning Time és az Execution Time külön fázis. A JIT-fordítás a végrehajtáson belül történik; az időit nem szabad még egyszer hozzáadni.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "HIGH_JIT_SHARE",
+    "HIGH_PLANNING_SHARE"
+  ],
+  "Examples": [
+    {
+      "Title": "1. A tervezés dominál",
+      "Sql": "Planning Time: 8 ms\nExecution Time: 2 ms",
+      "Visual": "plan",
+      "Explanation": "A szerveroldali két fázis összege ebben a példában 10 ms; ez nem tartalmaz minden kliensköltséget.",
+      "Change": "Gyakori ismétlésnél az előkészítés és a lekérdezés szerkezete is vizsgálható.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "ms",
+      "Metrics": [
+        {
+          "Label": "Tervezés",
+          "Value": 8
+        },
+        {
+          "Label": "Végrehajtás",
+          "Value": 2
+        }
+      ]
+    },
+    {
+      "Title": "2. Jelentős JIT-rész",
+      "Sql": "JIT Timing Total: 15 ms\nExecution Time: 20 ms",
+      "Visual": "plan",
+      "Explanation": "A 15 ms JIT-idő már a 20 ms végrehajtási idő része.",
+      "Change": "Nem 35 ms: JIT-tel és nélküle kell összehasonlító mérést készíteni.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "ms",
+      "Metrics": [
+        {
+          "Label": "Végrehajtás összesen",
+          "Value": 20
+        },
+        {
+          "Label": "Ebből JIT",
+          "Value": 15
+        }
+      ]
+    },
+    {
+      "Title": "3. Hosszú számítás mellett kicsi fordítás",
+      "Sql": "JIT Timing Total: 15 ms\nExecution Time: 2000 ms",
+      "Visual": "plan",
+      "Explanation": "A fordítás a teljes futáshoz képest kis rész.",
+      "Change": "Ebből még nem tudjuk, mennyivel lenne lassabb vagy gyorsabb JIT nélkül.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "ms",
+      "Metrics": [
+        {
+          "Label": "Végrehajtás összesen",
+          "Value": 2000
+        },
+        {
+          "Label": "Ebből JIT",
+          "Value": 15
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A 20 ms Execution Time és a 15 ms JIT összege 35 ms? Nem: a JIT a végrehajtási idő része."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Az előkészített utasítás általános terve bizonyos paramétereknél rosszabb is lehet. A JIT globális kikapcsolása helyett célzottan mérj."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Planning Time, Execution Time, JIT Timing; az eredményátvitel és az alkalmazás feldolgozása külön idő."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Mikor hasznos a JIT?",
+      "Url": "https://www.postgresql.org/docs/18/jit-decision.html"
+    },
+    {
+      "Title": "PostgreSQL — Előkészített utasítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-prepare.html"
+    },
+    {
+      "Title": "PostgreSQL — EXPLAIN mezők és beállítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-explain.html"
+    }
+  ]
+}

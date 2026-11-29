@@ -1,0 +1,88 @@
+{
+  "Id": "loops-time",
+  "Title": "Idő és loops: miért nem adható össze a fa?",
+  "Category": "Végrehajtási terv",
+  "Summary": "Az actual time műveletenkénti átlagot tartalmazhat, a loops az ismétléseket mutatja. A szülő idejében a gyermek munkája is benne lehet.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Kis átlag sokszor",
+      "Sql": "Index Scan\n  actual time=0.002..0.010 rows=1 loops=1000",
+      "Visual": "plan",
+      "Explanation": "A teljes műveletátlag 0,010 ms, ezerszer. A szorzat körülbelül 10 ms összesített munka.",
+      "Change": "A rajz az átlagot és a szorzatot hasonlítja, nem két külön műveletet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "ms",
+      "Metrics": [
+        {
+          "Label": "Átlag / végrehajtás",
+          "Value": 0.01
+        },
+        {
+          "Label": "Átlag × loops",
+          "Value": 10
+        }
+      ]
+    },
+    {
+      "Title": "2. Szülő és gyermek ideje",
+      "Sql": "Aggregate: actual total time=12 ms, loops=1\n  Seq Scan: actual total time=10 ms, loops=1",
+      "Visual": "plan",
+      "Explanation": "A 12 ms tartalmazza a gyermek munkáját is.",
+      "Change": "Nem 22 ms a teljes idő; egyszerű soros helyzetben a különbség csak közelítő saját idő.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "ms",
+      "Metrics": [
+        {
+          "Label": "Szülő, gyermekkel",
+          "Value": 12
+        },
+        {
+          "Label": "Gyermek",
+          "Value": 10
+        }
+      ]
+    },
+    {
+      "Title": "3. Nem végrehajtott ág",
+      "Sql": "Index Scan\n  actual rows=0 loops=0\n  (never executed)",
+      "Visual": "plan",
+      "Explanation": "A terv tartalmazza a műveletet, de a futás nem indította el.",
+      "Change": "A nulla ismétlés más, mint az elindult, de nulla sort találó művelet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Végrehajtások",
+          "Value": 0
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Mennyi a 0,010 ms átlag ezerszer? Körülbelül 10 ms összesített műveletmunka, de ez nem feltétlenül külön hozzáadható falióra-idő."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Párhuzamos ágak, SubPlan, InitPlan és eltérő loops mellett a naiv kivonás nem megbízható sajátidő-számítás."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Actual Startup Time, Actual Total Time, Actual Loops és teljes Execution Time; a költség nem milliszekundum."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — EXPLAIN mezők és beállítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-explain.html"
+    }
+  ]
+}

@@ -1,0 +1,88 @@
+{
+  "Id": "join-strategies",
+  "Title": "Nested Loop, Hash Join, Merge Join: három munkamódszer",
+  "Category": "Végrehajtási terv",
+  "Summary": "A kapcsolás módja a bemenetek méretétől, rendezettségétől és a feltételtől függ. Egyik algoritmus sem minden helyzetben jobb.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Kevés külső sor és célzott belső keresés",
+      "Sql": "Nested Loop\n  Outer: actual rows=5 loops=1\n  Inner Index Scan: actual rows=2 loops=5",
+      "Visual": "plan",
+      "Explanation": "Öt külső sorhoz öt kis indexkeresés történik.",
+      "Change": "A sokszori indítás itt csak öt alkalmat jelent.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Külső sorok",
+          "Value": 5
+        },
+        {
+          "Label": "Belső keresések",
+          "Value": 5
+        }
+      ]
+    },
+    {
+      "Title": "2. Hash Join nagyobb egyenlőséges kapcsolásra",
+      "Sql": "Hash Join\n  Hash Cond: (a.key = b.key)\n  Outer rows: 100000\n  Hash build rows: 10000",
+      "Visual": "plan",
+      "Explanation": "A belső bemenetből hash tábla készül, a másik oldalt ehhez vizsgáljuk.",
+      "Change": "A build bemenet és a memóriaigény is számít; a Batches mezőt nézd.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Külső bemenet",
+          "Value": 100000
+        },
+        {
+          "Label": "Hash build bemenet",
+          "Value": 10000
+        }
+      ]
+    },
+    {
+      "Title": "3. Merge Join rendezett bemenetekkel",
+      "Sql": "Merge Join\n  Merge Cond: (a.key = b.key)\n  Inputs ordered by key",
+      "Visual": "plan",
+      "Explanation": "A két rendezett sorfolyam együtt haladhat a kapcsolási kulcson.",
+      "Change": "Ha külön rendezés kell, annak ára is a teljes megoldás része.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Bal bemenet",
+          "Value": 10000
+        },
+        {
+          "Label": "Jobb bemenet",
+          "Value": 12000
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Kevés külső sor és jó belső index mellett feltétlenül rossz a Nested Loop? Nem, a célzott kis keresésekhez jól illeszkedhet."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Az azonos kulcsok ismétlődése sok kimeneti sorpárt okozhat. Az algoritmus neve önmagában nem mondja meg az eredmény méretét."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Bemeneti sorok, loops, kapcsolási feltétel, Sort és Hash alatti adatok alapján magyarázd a tervet."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    }
+  ]
+}

@@ -16,6 +16,7 @@ public sealed class KnowledgeArticle
 }
 public sealed record KnowledgeSection(string Title, string Text);
 public sealed record KnowledgeSource(string Title, string Url);
+public sealed record KnowledgeMetric(string Label, double Value);
 public sealed class KnowledgeRow
 {
     public string[] Values { get; init; } = [];
@@ -38,4 +39,7 @@ public sealed class KnowledgeExample
     public bool IncludesWholeDay { get; init; }
     public double EstimatedRows { get; init; }
     public double ActualRows { get; init; }
+    public string MetricTitle { get; init; } = "";
+    public string MetricUnit { get; init; } = "";
+    public KnowledgeMetric[] Metrics { get; init; } = [];
 }

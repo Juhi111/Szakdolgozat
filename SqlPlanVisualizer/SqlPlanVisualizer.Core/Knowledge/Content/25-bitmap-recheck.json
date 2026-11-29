@@ -1,0 +1,95 @@
+{
+  "Id": "bitmap-recheck",
+  "Title": "Bitmap Scan: jelöltek, pontos és lossy lapok",
+  "Category": "Végrehajtási terv",
+  "Summary": "A bitmap összegyűjti a lehetséges sorhelyeket, majd a heap scan eléri az érintett lapokat. A lossy jelölésnél csak a lap ismert pontosan.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "LOSSY_BITMAP_HEAP_SCAN",
+    "HIGH_INDEX_RECHECK_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Pontos bitmap",
+      "Sql": "Bitmap Heap Scan\n  Heap Blocks: exact=120 lossy=0\n  Rows Removed by Index Recheck: 0",
+      "Visual": "plan",
+      "Explanation": "A bitmap sorhelyeket tud jelölni ezeken a lapokon.",
+      "Change": "A Recheck Cond felirat önmagában még nem bizonyít sok felesleges munkát.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "lap",
+      "Metrics": [
+        {
+          "Label": "Exact lapok",
+          "Value": 120
+        },
+        {
+          "Label": "Lossy lapok",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "Title": "2. Lossy lapok újraellenőrzése",
+      "Sql": "Bitmap Heap Scan\n  Heap Blocks: exact=20 lossy=100\n  Rows Removed by Index Recheck: 8000",
+      "Visual": "plan",
+      "Explanation": "A lossy lapok sorain újra meg kell vizsgálni a feltételt.",
+      "Change": "A memória és a jelöltek mennyisége vizsgálati irány, nem automatikus beállítási utasítás.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "lap",
+      "Metrics": [
+        {
+          "Label": "Exact lapok",
+          "Value": 20
+        },
+        {
+          "Label": "Lossy lapok",
+          "Value": 100
+        }
+      ]
+    },
+    {
+      "Title": "3. Kevés eldobás, nem feltétlenül gond",
+      "Sql": "Bitmap Heap Scan\n  actual rows=5000 loops=1\n  Rows Removed by Index Recheck: 5",
+      "Visual": "plan",
+      "Explanation": "A jelöltek túlnyomó része valóban megfelel.",
+      "Change": "Indexrechecket az index hozzáférési módja is igényelhet; mérd meg a jelentőségét.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Megfelelt",
+          "Value": 5000
+        },
+        {
+          "Label": "Recheck során eldobott",
+          "Value": 5
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A Recheck Cond önmagában bizonyít rossz tervet? Nem; nézd meg a tényleges eldobásokat, lossy lapokat és időt."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A Rows Removed by Filter más feltételt mérhet, mint a Rows Removed by Index Recheck. Ne add össze őket magyarázat nélkül."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Exact/lossy blokkok, Recheck Cond, Rows Removed by Index Recheck és időadatok együtt értékelendők."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — Több index kombinálása bitmap segítségével",
+      "Url": "https://www.postgresql.org/docs/18/indexes-bitmap-scans.html"
+    }
+  ]
+}

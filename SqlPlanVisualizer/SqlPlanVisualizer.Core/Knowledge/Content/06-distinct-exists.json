@@ -1,0 +1,107 @@
+{
+  "Id": "distinct-exists",
+  "Title": "DISTINCT vagy EXISTS: miért ismétlődik az ügyfél?",
+  "Category": "SQL jelentése",
+  "Summary": "A JOIN minden illeszkedő sorpárt előállít. Ha csak a kapcsolat létezése érdekel, az EXISTS közvetlenül ezt fejezi ki.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "DISTINCT_USAGE",
+    "DISTINCT_WITH_SPILL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Két rendelés, két ügyfélsor",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id) AS (VALUES (1),(1))\nSELECT c.id FROM c JOIN o ON o.customer_id = c.id;",
+      "Explanation": "Az első ügyfél két rendeléssel kapcsolódik.",
+      "Change": "Az ismétlődés a kapcsolat természetes eredménye.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. DISTINCT az ügyfélazonosítón",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id) AS (VALUES (1),(1))\nSELECT DISTINCT c.id FROM c JOIN o ON o.customer_id = c.id;",
+      "Explanation": "Az azonos kimeneti sorokat összevonjuk.",
+      "Change": "A duplikátumok eltávolítása külön műveletet igényelhet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Csak a létezést kérdezzük",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)),\n o(customer_id) AS (VALUES (1),(1))\nSELECT c.id FROM c WHERE EXISTS\n (SELECT 1 FROM o WHERE o.customer_id = c.id);",
+      "Explanation": "Az EXISTS a külső sorból legfeljebb egyet tart meg.",
+      "Change": "Ebben a mintában ugyanaz az eredmény, mint a DISTINCT esetén.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Ha egy ügyfélhez három rendelés tartozna, hány sort adna a JOIN, a DISTINCT és az EXISTS? Az első három, a másik kettő egy ügyfélsort adna ebben a mintában."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Ha a rendelés adatait is kiírod, vagy a külső tábla maga ismétlődő kimeneteket ad, az EXISTS nem általános DISTINCT-helyettesítő."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "A Unique, HashAggregate és Semi Join műveleteket, illetve az egyediségre vonatkozó kulcsokat vizsgáld."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Alkérdések, EXISTS, IN és NOT IN",
+      "Url": "https://www.postgresql.org/docs/18/functions-subquery.html"
+    },
+    {
+      "Title": "PostgreSQL — SELECT, DISTINCT és halmazműveletek",
+      "Url": "https://www.postgresql.org/docs/18/sql-select.html"
+    }
+  ]
+}

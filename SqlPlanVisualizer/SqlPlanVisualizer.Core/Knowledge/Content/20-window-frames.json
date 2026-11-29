@@ -1,0 +1,146 @@
+{
+  "Id": "window-frames",
+  "Title": "Ablakfüggvény: futóösszeg és azonos rendezési értékek",
+  "Category": "SQL jelentése",
+  "Summary": "Az ablakfüggvény megtartja a sorokat. A keret határozza meg, mely sorok vesznek részt az aktuális számításban.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Alapértelmezett keret és azonos pontok",
+      "Sql": "WITH t(id, points) AS (VALUES (1,10),(2,10),(3,20))\nSELECT id, sum(points) OVER (ORDER BY points) AS total FROM t;",
+      "Explanation": "A két 10 pontos sor azonos rendezési csoportban van, ezért együtt kerülnek az összegbe.",
+      "Change": "Az első két sor ugyanazt a futóösszeget kapja.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "total"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "20"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "20"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3",
+              "40"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Soronkénti futóösszeg egyedi sorrenddel",
+      "Sql": "WITH t(id, points) AS (VALUES (1,10),(2,10),(3,20))\nSELECT id, sum(points) OVER\n (ORDER BY points, id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS total FROM t;",
+      "Explanation": "Az id eldönti a sorrendet, a ROWS keret soronként lép.",
+      "Change": "A keret és a rendezés együtt határozza meg a futóösszeget.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "total"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "10"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "20"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3",
+              "40"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Teljes összeg minden sor mellett",
+      "Sql": "WITH t(id, points) AS (VALUES (1,10),(2,10),(3,20))\nSELECT id, sum(points) OVER () AS total FROM t;",
+      "Explanation": "Az üres OVER minden sorhoz a teljes bemenet összegét rendeli.",
+      "Change": "Ez nem GROUP BY: továbbra is három sor marad.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "total"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "40"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "40"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3",
+              "40"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért kap mindkét 10 pontos sor 20-as futóösszeget az első példában? Az alapértelmezett keret együtt kezeli az azonos rendezési értékű sorokat."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A LAST_VALUE alapértelmezett kerete gyakran nem a teljes partíció utolsó soráig tart. Mindig a feladatnak megfelelő keretet válaszd."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "WindowAgg és a hozzá vezető Sort művelet költségét vizsgáld."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Ablakfüggvények",
+      "Url": "https://www.postgresql.org/docs/18/functions-window.html"
+    },
+    {
+      "Title": "PostgreSQL — SQL-kifejezések és skalár alkérdések",
+      "Url": "https://www.postgresql.org/docs/18/sql-expressions.html"
+    }
+  ]
+}

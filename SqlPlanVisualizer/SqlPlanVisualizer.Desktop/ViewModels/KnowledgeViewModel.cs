@@ -26,7 +26,7 @@ public sealed class KnowledgeViewModel : ViewModelBase
     public bool CanPrevious => ExampleIndex > 0;
     public bool CanNext => ExampleIndex >= 0 && ExampleIndex < SelectedArticle!.Examples.Length - 1;
     public string StepText => SelectedArticle is null ? "" : $"{ExampleIndex + 1} / {SelectedArticle.Examples.Length} példa";
-    public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy kategóriát." : $"{Articles.Count} téma • offline is használható";
+    public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy kategóriát." : $"{Articles.Count} téma • {Articles.Sum(a => a.Examples.Length)} példa • offline is használható";
     public KnowledgeViewModel(string? articleId = null) { Filter(); if (articleId is not null) OpenArticle(articleId); }
     public void Move(int direction)
     {

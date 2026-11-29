@@ -1,0 +1,109 @@
+{
+  "Id": "date-ranges",
+  "Title": "Dátumfüggvény helyett tartomány: hónap és év",
+  "Category": "Szűrés és indexelés",
+  "Summary": "Egy konkrét időszakot sokszor közvetlen alsó és kizáró felső határ ír le. Egy hónapszám önmagában viszont minden évre vonatkozik.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "DATE_TRUNC_IN_PREDICATE",
+    "DATE_CAST_IN_PREDICATE",
+    "YEAR_EXTRACTION_IN_PREDICATE",
+    "YEAR_EXTRACTION_WITH_HIGH_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Konkrét hónap csonkolással",
+      "Sql": "WITH t(id, ts) AS (VALUES (1,TIMESTAMP '2024-01-15 12:00'),\n (2,TIMESTAMP '2024-02-01'),(3,TIMESTAMP '2025-01-15'))\nSELECT id FROM t WHERE date_trunc('month', ts) = TIMESTAMP '2024-01-01';",
+      "Explanation": "A 2024. januári időpontot keressük.",
+      "Change": "Az oszlopon függvény fut.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Ugyanaz a hónap tartománnyal",
+      "Sql": "WITH t(id, ts) AS (VALUES (1,TIMESTAMP '2024-01-15 12:00'),\n (2,TIMESTAMP '2024-02-01'),(3,TIMESTAMP '2025-01-15'))\nSELECT id FROM t WHERE ts >= TIMESTAMP '2024-01-01'\n AND ts < TIMESTAMP '2024-02-01';",
+      "Explanation": "A határok ugyanazt a hónapot fedik le.",
+      "Change": "Közvetlen timestamp feltételként indexelhető lehet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Hónapszám év nélkül",
+      "Sql": "WITH t(id, ts) AS (VALUES (1,TIMESTAMP '2024-01-15 12:00'),\n (2,TIMESTAMP '2024-02-01'),(3,TIMESTAMP '2025-01-15'))\nSELECT id FROM t WHERE extract(month FROM ts) = 1;",
+      "Explanation": "A 2025. januári sor is megfelel.",
+      "Change": "Ezt nem helyettesítheted egyetlen 2024-es januári tartománnyal.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Belefér-e 2025 januárja az EXTRACT(month)=1 feltételbe? Igen, ezért az év nélküli hónapszűrés nem egyetlen hónapintervallum."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Timestamptz esetén az időzónát, date_trunc esetén a célhatár igazodását is ellenőrizd. A to_char tetszőleges formátuma nem általánosan tartományosítható."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "DATE_TRUNC, dátumcast és évkiemelés jelzéseit, valamint az Index Cond és Filter különbségét vizsgáld."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Dátum- és időfüggvények",
+      "Url": "https://www.postgresql.org/docs/18/functions-datetime.html"
+    },
+    {
+      "Title": "PostgreSQL — Kifejezésekre épített indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-expressional.html"
+    }
+  ]
+}

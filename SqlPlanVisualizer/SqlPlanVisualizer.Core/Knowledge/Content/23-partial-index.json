@@ -1,0 +1,92 @@
+{
+  "Id": "partial-index",
+  "Title": "Részleges index: csak az érdekes sorok indexelése",
+  "Category": "Szűrés és indexelés",
+  "Summary": "Részleges index egy feltételnek megfelelő sorhalmazt tárol. Csak akkor használható az adott kereséshez, ha a tervező igazolni tudja a szükséges feltételt.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Ritka nyitott rendelések",
+      "Sql": "Index: orders(id) WHERE status = 'open'\nQuery: WHERE status = 'open' AND id > 100",
+      "Visual": "plan",
+      "Explanation": "A száz ezer rendelésből itt csak ezer nyitott.",
+      "Change": "A rajz sorarányt szemléltet; az index lemezmérete ebből nem számolható pontosan.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Összes sor",
+          "Value": 100000
+        },
+        {
+          "Label": "Index feltételének megfelelő",
+          "Value": 1000
+        }
+      ]
+    },
+    {
+      "Title": "2. Más státusz keresése",
+      "Sql": "Index predicate: status = 'open'\nQuery predicate: status = 'closed'",
+      "Visual": "plan",
+      "Explanation": "A closed sorok nincsenek ebben a részleges indexben.",
+      "Change": "Ez az index nem általános státuszindex.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Zárt sorok",
+          "Value": 99000
+        },
+        {
+          "Label": "Az indexben lévő zárt sorok",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "Title": "3. Paraméteres általános terv",
+      "Sql": "Index predicate: status = 'open'\nPrepared predicate: status = $1",
+      "Visual": "plan",
+      "Explanation": "Az általános terv nem tudja feltételezni, hogy $1 mindig open. Egyedi, ismert paraméteres terv más lehet.",
+      "Change": "Vizsgáld a konkrét és az általános tervet; a paraméter önmagában nem indexelési hiba.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "érték",
+      "Metrics": [
+        {
+          "Label": "Lehetséges státuszok a példában",
+          "Value": 2
+        },
+        {
+          "Label": "Indexelt státusz",
+          "Value": 1
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Elég-e egy open sorokra épített index a closed sorok keresésére? Nem, az index nem tartalmazza a keresett sorhalmazt."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A feltétel igazolása nem tetszőleges matematikai bizonyító rendszer. Az adateloszlás megváltozása átértékelheti az index hasznát."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "A részleges index predikátumát és a lekérdezés feltételét hasonlítsd össze."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Részleges indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-partial.html"
+    },
+    {
+      "Title": "PostgreSQL — Előkészített utasítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-prepare.html"
+    }
+  ]
+}

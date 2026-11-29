@@ -1,0 +1,125 @@
+{
+  "Id": "like-pattern",
+  "Title": "LIKE: részszöveg, kezdőszöveg vagy pontos érték?",
+  "Category": "Szűrés és indexelés",
+  "Summary": "A százalékjel helye meghatározza a keresés jelentését. A kezdő százalékjel eltávolítása találatokat veszíthet el.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "LEADING_WILDCARD_SEARCH",
+    "LEADING_WILDCARD_WITH_HIGH_REMOVAL",
+    "LIKE_WITHOUT_WILDCARD",
+    "LIKE_WITHOUT_WILDCARD_WITH_HIGH_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Részszöveg keresése",
+      "Sql": "WITH t(name) AS (VALUES ('alma'),('vadalma'),('almabor'),('korte'))\nSELECT name FROM t WHERE name LIKE '%alma%';",
+      "Explanation": "Az alma szó bárhol szerepelhet.",
+      "Change": "A trigramindex lehetősége a minta és a munkaterhelés függvénye.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "alma"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "vadalma"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "almabor"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Csak kezdőszöveg",
+      "Sql": "WITH t(name) AS (VALUES ('alma'),('vadalma'),('almabor'),('korte'))\nSELECT name FROM t WHERE name LIKE 'alma%';",
+      "Explanation": "A vadalma kiesik.",
+      "Change": "A prefixkeresés indexelhető lehet megfelelő kollációval és operátorosztállyal.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "alma"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "almabor"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Pontos minta",
+      "Sql": "WITH t(name) AS (VALUES ('alma'),('vadalma'),('almabor'),('korte'))\nSELECT name FROM t WHERE name LIKE 'alma';",
+      "Explanation": "Nincs helyettesítő karakter a mintában.",
+      "Change": "Pontos összehasonlításra lehet szükség, de az escape, típus és kolláció feltételeit is ellenőrizd.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "alma"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A vadalma melyik mintának felel meg? A részszöveg-keresésnek igen, az alma kezdetet előíró mintának nem."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A nagyon rövid trigramminta kevés szűkítést adhat. A teljes szöveges keresés nyelvi keresés, nem azonos a részszöveg-kereséssel."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Index Cond, Recheck Cond és kiszűrt sorok; az index létrehozása tárolási és írási költséggel jár."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Szövegminták és LIKE",
+      "Url": "https://www.postgresql.org/docs/18/functions-matching.html"
+    },
+    {
+      "Title": "PostgreSQL — Trigramalapú keresés",
+      "Url": "https://www.postgresql.org/docs/18/pgtrgm.html"
+    },
+    {
+      "Title": "PostgreSQL — Index-operátorosztályok",
+      "Url": "https://www.postgresql.org/docs/18/indexes-opclass.html"
+    }
+  ]
+}

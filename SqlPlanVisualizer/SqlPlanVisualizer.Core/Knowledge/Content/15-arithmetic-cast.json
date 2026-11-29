@@ -1,0 +1,97 @@
+{
+  "Id": "arithmetic-cast",
+  "Title": "Számítás és típusváltás a szűrésben",
+  "Category": "Szűrés és indexelés",
+  "Summary": "A közvetlen oszlopfeltétel egyszerűbb lehet, de a típus, kerekítés, túlcsordulás és NULL viselkedés az átírás része.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "ARITHMETIC_ON_COLUMN",
+    "ARITHMETIC_FILTER_WITH_HIGH_REMOVAL",
+    "CAST_ON_COLUMN",
+    "CAST_FILTER_WITH_HIGH_REMOVAL",
+    "TEXT_CAST_IN_PREDICATE"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Hozzáadás a feltételben",
+      "Sql": "WITH t(id, amount) AS (VALUES (1,150::numeric),(2,250::numeric),(3,NULL::numeric))\nSELECT id FROM t WHERE amount + 100 > 300;",
+      "Explanation": "A minta numeric értékeihez hozzáadunk százat.",
+      "Change": "A 250-es összeg marad meg.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. A konstans átrendezése",
+      "Sql": "WITH t(id, amount) AS (VALUES (1,150::numeric),(2,250::numeric),(3,NULL::numeric))\nSELECT id FROM t WHERE amount > 200;",
+      "Explanation": "Ebben a tartományban ugyanazt az eredményt adja.",
+      "Change": "A numeric oszlop közvetlenül hasonlítható az értékhez.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Szövegként más a sorrend",
+      "Sql": "WITH t(x) AS (VALUES (2),(10),(100))\nSELECT x FROM t WHERE x::text COLLATE \"C\" > '20';",
+      "Explanation": "A karakterek szerinti sorrend nem a számok nagyság szerinti sorrendje.",
+      "Change": "A szövegcast eltávolítása ebben a példában megváltoztatná az eredményt: a 100 numerikusan nagyobb 20-nál.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "x"
+        ],
+        "Rows": []
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Szám vagy szöveg a 100? Ugyanaz a leírt érték más sorrendbe kerülhet a típustól és a kollációtól függően."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Egész típus túlcsordulhat az eredeti számításban; lebegőpontos számoknál kerekítés lép fel. Az algebrai azonosság nem minden SQL-típusra elég."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Az oszlop tényleges típusát és a Filter castjait ellenőrizd, ne csak az SQL szövegét."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Típusátalakítás",
+      "Url": "https://www.postgresql.org/docs/18/typeconv.html"
+    },
+    {
+      "Title": "PostgreSQL — Matematikai függvények és operátorok",
+      "Url": "https://www.postgresql.org/docs/18/functions-math.html"
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "Id": "projection",
+  "Title": "SELECT *: mely oszlopokra van valóban szükség?",
+  "Category": "SQL jelentése",
+  "Summary": "A kimeneti oszlopok a továbbított adatmennyiséget és bizonyos műveletek jelentését is meghatározzák. A projekció változtatása felületi szerződést is módosíthat.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "SELECT_STAR"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Minden oszlop",
+      "Sql": "WITH t(id, name, note) AS (VALUES (1,'Anna','hosszu megjegyzes'),(2,'Anna','masik megjegyzes'))\nSELECT * FROM t;",
+      "Explanation": "Mindkét hosszabb megjegyzést is elkérjük.",
+      "Change": "Ha a felület csak azonosítót és nevet használ, ez felesleges adatátvitel lehet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "name",
+          "note"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "Anna",
+              "hosszu megjegyzes"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "Anna",
+              "masik megjegyzes"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Kifejezett oszloplista",
+      "Sql": "WITH t(id, name, note) AS (VALUES (1,'Anna','hosszu megjegyzes'),(2,'Anna','masik megjegyzes'))\nSELECT id, name FROM t;",
+      "Explanation": "A sorok megmaradnak, de a note oszlop nem része a kimenetnek.",
+      "Change": "Ez API-t vagy adatkötést törhet el, ha a fogyasztó mégis várja az oszlopot.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id",
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "Anna"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "Anna"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. DISTINCT és keskenyebb projekció",
+      "Sql": "WITH t(id, name, note) AS (VALUES (1,'Anna','hosszu megjegyzes'),(2,'Anna','masik megjegyzes'))\nSELECT DISTINCT name FROM t;",
+      "Explanation": "A két sor a kiválasztott name alapján már azonos.",
+      "Change": "DISTINCT mellett az oszloplista szűkítése a sorok számát is módosíthatja.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "name"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért lett egy sor a két Annából? A DISTINCT a teljes kiválasztott kimenetet vizsgálja, most csak a nevet."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "SELECT * alkalmi adatvizsgálatra kényelmes lehet. Automatikus oszlopelhagyáshoz tudni kell, mit használ a fogyasztó."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Plan Width, Output, rendezési/átviteli adatmennyiség és az index által lefedett oszlopok vizsgálhatók."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — SELECT, DISTINCT és halmazműveletek",
+      "Url": "https://www.postgresql.org/docs/18/sql-select.html"
+    },
+    {
+      "Title": "PostgreSQL — Index Only Scan és lefedő indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-index-only-scans.html"
+    }
+  ]
+}

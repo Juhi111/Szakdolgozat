@@ -20,7 +20,7 @@ public class KnowledgeWindowTests
         vm.Move(1); Assert.False(vm.CanNext); Assert.True(vm.CanPrevious);
         vm.Search = "ismeretlen123"; Assert.Empty(vm.Articles); Assert.Null(vm.SelectedArticle); Assert.Null(vm.SelectedExample);
         Assert.True(vm.OpenArticle("row-estimates")); Assert.Equal("", vm.Search); Assert.Equal("row-estimates", vm.SelectedArticle!.Id);
-        vm.Category = "SQL jelentése"; Assert.Equal(2, vm.Articles.Count); Assert.Contains(vm.SelectedArticle, vm.Articles);
+        vm.Category = "SQL jelentése"; Assert.Equal(KnowledgeCatalog.Articles.Count(a => a.Category == "SQL jelentése"), vm.Articles.Count); Assert.Contains(vm.SelectedArticle, vm.Articles);
         Assert.False(vm.OpenArticle("missing"));
         vm.Search = "EJFEL"; Assert.Equal("timestamp-between", Assert.Single(vm.Articles).Id);
         vm.Move(-1); Assert.False(vm.CanPrevious);
@@ -47,10 +47,20 @@ public class KnowledgeWindowTests
                         Assert.Contains(Descendants(content).OfType<TextBox>(), t => t.Text == example.Sql && t.IsReadOnly);
                         Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text == example.Explanation);
                         if (example.Visual == "timeline") Assert.Equal(3, Descendants(content).OfType<System.Windows.Shapes.Ellipse>().Count());
+                        if (example.Visual == "plan")
+                        {
+                            Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text == example.MetricTitle);
+                            Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text.Contains("nem mért gyorsulást"));
+                        }
                         if (example.Visual == "estimate") Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text.Contains("közös skálán"));
                     }
                     window.ViewModel.SelectedExample = article.Examples[0]; Layout(window);
                     SaveSnapshot(window, article.Id);
+                    if (article.Examples.Any(e => e.Visual == "plan"))
+                    {
+                        ((ScrollViewer)window.FindName("ArticleScroll")).ScrollToVerticalOffset(400); Layout(window);
+                        SaveSnapshot(window, article.Id + "-chart");
+                    }
                 }
                 Layout(window, 820, 580);
                 window.ViewModel.Search = "missing123"; Layout(window);
@@ -64,7 +74,7 @@ public class KnowledgeWindowTests
             finally { window?.Close(); }
         });
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
+        Assert.True(thread.Join(TimeSpan.FromSeconds(90)));
         if (error is not null) throw error;
     }
     private static void Layout(KnowledgeWindow window, double width = 1220, double height = 850)

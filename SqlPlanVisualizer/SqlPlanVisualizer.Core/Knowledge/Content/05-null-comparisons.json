@@ -1,0 +1,119 @@
+{
+  "Id": "null-comparisons",
+  "Title": "NULL: egyenlőség, különbözőség és hiányzó érték",
+  "Category": "SQL jelentése",
+  "Summary": "A NULL ismeretlen érték. Az IS NULL és az IS DISTINCT FROM segítségével kifejezheted, hogyan bánjon vele a lekérdezés.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [
+    "háromértékű logika",
+    "is distinct from"
+  ],
+  "RuleIds": [
+    "NULL_COMPARISON"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Egyenlőség NULL-lal",
+      "Sql": "WITH t(id, status) AS (VALUES (1,'paid'),(2,'new'),(3,NULL::text))\nSELECT id FROM t WHERE status = NULL;",
+      "Explanation": "A status = NULL soha nem igaz, még a hiányzó státuszú sornál sem.",
+      "Change": "A 3. sor kereséséhez IS NULL kell.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": []
+      }
+    },
+    {
+      "Title": "2. A hiányzó érték keresése",
+      "Sql": "WITH t(id, status) AS (VALUES (1,'paid'),(2,'new'),(3,NULL::text))\nSELECT id FROM t WHERE status IS NULL;",
+      "Explanation": "Az IS NULL kifejezetten a hiányzó értéket vizsgálja.",
+      "Change": "A 3. sor visszakerül.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Hagyományos különbözőség",
+      "Sql": "WITH t(id, status) AS (VALUES (1,'paid'),(2,'new'),(3,NULL::text))\nSELECT id FROM t WHERE status <> 'paid';",
+      "Explanation": "Az ismeretlen státusz nem igazoltan különböző.",
+      "Change": "Csak az ismerten más státusz marad.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "4. NULL-t is különbözőnek tekintünk",
+      "Sql": "WITH t(id, status) AS (VALUES (1,'paid'),(2,'new'),(3,NULL::text))\nSELECT id FROM t WHERE status IS DISTINCT FROM 'paid';",
+      "Explanation": "A hiányzó státusz különbözik a paid értéktől ennél az operátornál.",
+      "Change": "A választás üzleti jelentést módosít, nem puszta gyorsítás.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Az ismeretlen státuszt a nem fizetett állapottal szeretnéd együtt kezelni? A 3. és 4. példa közötti választást ez dönti el."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Az ismeretlen állapotot nem minden feladatban szabad a nem fizetett állapottal azonosítani."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Nézd meg a NULL_COMPARISON jelzést és a nullable oszlopokat; a <> önmagában nem hiba."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Összehasonlítás és NULL",
+      "Url": "https://www.postgresql.org/docs/18/functions-comparison.html"
+    }
+  ]
+}

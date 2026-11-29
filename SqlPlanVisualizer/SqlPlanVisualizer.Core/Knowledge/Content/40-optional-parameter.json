@@ -1,0 +1,106 @@
+{
+  "Id": "optional-parameter",
+  "Title": "Opcionális szűrés: üres paraméter és külön tervek",
+  "Category": "SQL jelentése",
+  "Summary": "Egy paraméterrel kikapcsolható feltétel teljes táblát vagy szűk találati halmazt is kérhet. A két helyzethez eltérő terv lehet megfelelő.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "OPTIONAL_PARAMETER_FILTER",
+    "OPTIONAL_PARAMETER_WITH_HIGH_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Kitöltött paraméter",
+      "Sql": "WITH t(id, city) AS (VALUES (1,'BP'),(2,'SZ'),(3,NULL::text)), p(city) AS (VALUES ('BP'::text))\nSELECT t.id FROM t CROSS JOIN p WHERE p.city IS NULL OR t.city = p.city;",
+      "Explanation": "A paraméter BP, ezért a városfeltétel aktív.",
+      "Change": "A célzott kereséshez index segíthet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. NULL paraméter: a szűrés kikapcsolva",
+      "Sql": "WITH t(id, city) AS (VALUES (1,'BP'),(2,'SZ'),(3,NULL::text)), p(city) AS (VALUES (NULL::text))\nSELECT t.id FROM t CROSS JOIN p WHERE p.city IS NULL OR t.city = p.city;",
+      "Explanation": "A bal OR-ág minden sorra igaz, a NULL városúra is.",
+      "Change": "Itt minden sort kérünk; a teljes beolvasás indokolt lehet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Üres szöveg nem NULL",
+      "Sql": "WITH t(id, city) AS (VALUES (1,'BP'),(2,'SZ'),(3,NULL::text)), p(city) AS (VALUES (''::text))\nSELECT t.id FROM t CROSS JOIN p WHERE p.city IS NULL OR t.city = p.city;",
+      "Explanation": "Az üres szöveg konkrét érték, nem kikapcsolt szűrő.",
+      "Change": "Az alkalmazás döntse el, hogyan alakítja az üres mezőt paraméterré.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": []
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A NULL és az üres szöveg ugyanúgy kikapcsolja a szűrést? Nem; az üres szöveg konkrét összehasonlítandó érték."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Külön SQL-változatok használata paraméterezve biztonságos; ne fűzd bele a felhasználó szövegét az SQL-be."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Egyedi és általános prepared terv, szelektivitás és a tényleges paraméterek is számítanak."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Előkészített utasítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-prepare.html"
+    },
+    {
+      "Title": "PostgreSQL — Összehasonlítás és NULL",
+      "Url": "https://www.postgresql.org/docs/18/functions-comparison.html"
+    }
+  ]
+}

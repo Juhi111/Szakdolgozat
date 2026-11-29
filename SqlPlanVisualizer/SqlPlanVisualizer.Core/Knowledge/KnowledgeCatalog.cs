@@ -35,7 +35,10 @@ public static class KnowledgeCatalog
             using var stream = assembly.GetManifestResourceStream(name)!;
             var article = JsonSerializer.Deserialize<KnowledgeArticle>(stream) ?? throw new InvalidDataException(name);
             if (string.IsNullOrWhiteSpace(article.Id) || article.Examples.Length == 0 || article.Sources.Length == 0 ||
-                article.Examples.Any(e => e.Visual is not ("table" or "timeline" or "estimate") || !double.IsFinite(e.EstimatedRows) || !double.IsFinite(e.ActualRows) || e.EstimatedRows < 0 || e.ActualRows < 0) ||
+                article.Examples.Any(e => e.Visual is not ("table" or "timeline" or "estimate" or "plan") || !double.IsFinite(e.EstimatedRows) || !double.IsFinite(e.ActualRows) || e.EstimatedRows < 0 || e.ActualRows < 0 ||
+                    string.IsNullOrWhiteSpace(e.Title) || string.IsNullOrWhiteSpace(e.Sql) || string.IsNullOrWhiteSpace(e.Explanation) || string.IsNullOrWhiteSpace(e.Change) ||
+                    e.Metrics.Any(m => string.IsNullOrWhiteSpace(m.Label) || !double.IsFinite(m.Value) || m.Value < 0) ||
+                    e.Visual == "plan" && (e.Metrics.Length == 0 || string.IsNullOrWhiteSpace(e.MetricTitle) || string.IsNullOrWhiteSpace(e.MetricUnit))) ||
                 article.Inputs.Concat(article.Examples.Select(e => e.Result)).Any(t => t.Rows.Any(row => row.Values.Length != t.Columns.Length)) ||
                 article.Sources.Any(s => !Uri.TryCreate(s.Url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps))
                 throw new InvalidDataException($"Hiányos tudástári cikk: {name}");

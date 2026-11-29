@@ -42,7 +42,9 @@ public partial class KnowledgeWindow : Window
         intro.Children.Add(Text(a.Category.ToUpperInvariant(), 12));
         intro.Children.Add(Text(a.Title, 25, true)); intro.Children.Add(Text(a.Summary, 16));
         intro.Children.Add(Card(Text(a.Risk, 13, true), "#FFF4DC"));
-        intro.Children.Add(Text("Ellenőrzött mintapéldák • Nem a saját adatbázisod adatai • A váltás nem futtat SQL-t", 12));
+        intro.Children.Add(Text(a.Examples.Any(e => e.Visual is "plan" or "estimate")
+            ? "Szemléltető, szerkesztett adatok • Nem valódi mérési eredmények • A váltás nem futtat SQL-t"
+            : "PostgreSQL-lel ellenőrzött mintasorok • Nem a saját adatbázisod adatai • A váltás nem futtat SQL-t", 12));
         ArticleContent.Children.Add(Card(intro));
         if (a.Inputs.Length > 0)
         {
@@ -85,11 +87,12 @@ public partial class KnowledgeWindow : Window
         var e = ViewModel.SelectedExample;
         if (e is null) return;
         _example.Children.Add(Text(e.Title, 19, true));
-        _example.Children.Add(Text(e.Visual == "estimate" ? "Szemléltető tervrészlet" : "SQL — kijelölhető és másolható", 12, true));
+        _example.Children.Add(Text(e.Visual is "estimate" or "plan" ? "Szemléltető terv- vagy helyzetrészlet — nem futtatható SQL" : "SQL — kijelölhető és másolható", 12, true));
         _example.Children.Add(new TextBox { Text = e.Sql, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, FontFamily = new FontFamily("Consolas"), FontSize = 14, Padding = new Thickness(12), Background = Brush("#F0F4F8"), BorderThickness = new Thickness(0), Margin = new Thickness(0, 5, 0, 12) });
         _example.Children.Add(Text(e.Explanation, 15));
         if (e.Visual == "timeline") _example.Children.Add(Timeline(e.IncludesWholeDay));
         if (e.Visual == "estimate") _example.Children.Add(Estimate(e));
+        if (e.Visual == "plan") _example.Children.Add(Metrics(e));
         if (e.Result.Columns.Length > 0)
         {
             _example.Children.Add(Table(e.Result));
@@ -108,6 +111,7 @@ public partial class KnowledgeWindow : Window
         }
         Row(table.Columns, "#EAF0F6", true);
         foreach (var row in table.Rows) Row(row.Values, row.Highlight ? "#DCF0E9" : "#FFFFFF", false);
+        if (table.Rows.Length == 0) panel.Children.Add(Text("Nincs találat — 0 eredménysor.", 14, true));
         if (table.Rows.Any(r => r.Highlight)) panel.Children.Add(Text("Zöld háttér: a példában kiemelt, megtartott sorok.", 12));
         panel.Margin = new Thickness(0, 0, 0, 14); return panel;
     }
@@ -145,6 +149,23 @@ public partial class KnowledgeWindow : Window
         }
         Bar("Becsült", e.EstimatedRows, "#497CAC"); Bar("Tényleges", e.ActualRows, "#278875");
         panel.Children.Add(Text($"Skála: 0–{max:N0} sor. Az apró sáv is valós érték; a számot mindig kiírjuk. Ezek nem időadatok.", 12));
+        return panel;
+    }
+    private static UIElement Metrics(KnowledgeExample e)
+    {
+        var panel = new StackPanel(); panel.Children.Add(Text(e.MetricTitle, 16, true));
+        var maximum = Math.Max(1, e.Metrics.Max(m => m.Value));
+        string[] colors = ["#497CAC", "#278875", "#A76820"];
+        for (int i = 0; i < e.Metrics.Length; i++)
+        {
+            var metric = e.Metrics[i];
+            panel.Children.Add(Text($"{metric.Label}: {metric.Value:N3} {e.MetricUnit}", 14, true));
+            var grid = new Grid { Height = 22, Background = Brush("#EDF1F5"), Margin = new Thickness(0, 0, 0, 12) };
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(metric.Value / maximum, GridUnitType.Star) });
+            grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - metric.Value / maximum, GridUnitType.Star) });
+            grid.Children.Add(new Border { Background = Brush(colors[i % colors.Length]) }); panel.Children.Add(grid);
+        }
+        panel.Children.Add(Text($"Skála: 0–{maximum:N3} {e.MetricUnit}. Az értékeket mindig kiírjuk. A sávok szerkesztett példát szemléltetnek, nem mért gyorsulást; nem feltétlenül összeadhatók.", 12));
         return panel;
     }
     private void OpenSource(string url)

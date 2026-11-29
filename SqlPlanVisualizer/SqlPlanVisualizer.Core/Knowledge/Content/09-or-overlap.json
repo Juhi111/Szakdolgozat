@@ -1,0 +1,140 @@
+{
+  "Id": "or-overlap",
+  "Title": "OR átírása UNION-ra: az átfedés csapdája",
+  "Category": "SQL jelentése",
+  "Summary": "Két igaz OR-ág együtt is csak egyszer tart meg egy bemeneti sort. A UNION ALL két ágának közös találata viszont kétszer jelenik meg.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Eredeti OR",
+      "Sql": "WITH t(id, a, b) AS (VALUES (1,1,2),(2,1,0),(3,0,2),(4,0,0))\nSELECT id FROM t WHERE a = 1 OR b = 2;",
+      "Explanation": "Az első sor mindkét feltételt teljesíti, mégis csak egyszer szerepel.",
+      "Change": "Az OR soronként egyetlen logikai döntést ad.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Naiv UNION ALL",
+      "Sql": "WITH t(id, a, b) AS (VALUES (1,1,2),(2,1,0),(3,0,2),(4,0,0))\nSELECT id FROM t WHERE a = 1\nUNION ALL SELECT id FROM t WHERE b = 2;",
+      "Explanation": "Az 1-es mindkét ágból bekerül.",
+      "Change": "Az eredmény már nem egyenértékű.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Átfedés kizárása NULL-tudatosan",
+      "Sql": "WITH t(id, a, b) AS (VALUES (1,1,2),(2,1,0),(3,0,2),(4,0,0))\nSELECT id FROM t WHERE a = 1\nUNION ALL SELECT id FROM t WHERE b = 2 AND (a = 1) IS NOT TRUE;",
+      "Explanation": "A második ág csak az első által meg nem tartott sorokat adja.",
+      "Change": "Az IS NOT TRUE a hamis és az ismeretlen első feltételt is kezeli.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Mi történne, ha a NULL, b pedig 2 lenne? Az OR megtartaná a sort; az átfedést kizáró második ágban ezért IS NOT TRUE szerepel egyszerű NOT helyett."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Volatile kifejezések, LIMIT és rendezés mellett további eltérések lehetnek. Az OR több indexet BitmapOr-ral is használhat."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Nézd meg, valóban akadályozza-e a feltétel az indexelést. A UNION-ra bontás nem automatikus gyorsítás."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — SELECT, DISTINCT és halmazműveletek",
+      "Url": "https://www.postgresql.org/docs/18/sql-select.html"
+    },
+    {
+      "Title": "PostgreSQL — Több index kombinálása bitmap segítségével",
+      "Url": "https://www.postgresql.org/docs/18/indexes-bitmap-scans.html"
+    }
+  ]
+}

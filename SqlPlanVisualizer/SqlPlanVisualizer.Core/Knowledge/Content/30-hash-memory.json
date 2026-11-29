@@ -1,0 +1,88 @@
+{
+  "Id": "hash-memory",
+  "Title": "Hash és HashAggregate: mikor lesz több menet vagy lemez?",
+  "Category": "Végrehajtási terv",
+  "Summary": "A hash alapú kapcsolás és csoportosítás memóriaigényét a bemenet és a kulcsok száma is befolyásolja. A több batch munkamegosztást jelez, nem önmagában hibát.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "HASH_MULTIPLE_BATCHES",
+    "HASH_AGGREGATE_SPILL",
+    "GROUP_BY_WITH_SPILL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Egy batch a hash build során",
+      "Sql": "Hash\n  Buckets: 16384  Batches: 1  Memory Usage: 1024kB",
+      "Visual": "plan",
+      "Explanation": "A hash tábla egy batch-ben kezelhető.",
+      "Change": "A Buckets és Batches két külön fogalom.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "batch",
+      "Metrics": [
+        {
+          "Label": "Batches",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "Title": "2. Több batch",
+      "Sql": "Hash\n  Buckets: 16384  Batches: 8  Memory Usage: 1024kB",
+      "Visual": "plan",
+      "Explanation": "A build adatai több részre oszlanak.",
+      "Change": "Nézd meg a temp I/O-t és a becslést; a szám nem közvetlen futásidőszorzó.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "batch",
+      "Metrics": [
+        {
+          "Label": "Batches",
+          "Value": 8
+        }
+      ]
+    },
+    {
+      "Title": "3. Csoportosítás lemezhasználattal",
+      "Sql": "HashAggregate\n  Batches: 5  Memory Usage: 2048kB  Disk Usage: 4096kB",
+      "Visual": "plan",
+      "Explanation": "Sok csoporthoz több állapotot kell tárolni.",
+      "Change": "A csoportkulcsok számosságát és a szükséges bemeneti oszlopokat is vizsgáld.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "kB",
+      "Metrics": [
+        {
+          "Label": "Memória",
+          "Value": 2048
+        },
+        {
+          "Label": "Lemez",
+          "Value": 4096
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A Batches 8 nyolcszor hosszabb futást jelent? Nem; munkafelosztási adat, az időt külön kell megmérni."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Azonos memória mellett is különbözhet a sorok szélessége és a hash állapot mérete. A hash_mem_multiplier és a párhuzamos végrehajtás is számít."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Batches, Memory Usage, Disk Usage és temp read/write; ne keverd össze a Hash és HashAggregate műveleteket."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Memória és erőforrások",
+      "Url": "https://www.postgresql.org/docs/18/runtime-config-resource.html"
+    },
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    }
+  ]
+}

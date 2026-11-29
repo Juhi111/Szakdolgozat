@@ -1,0 +1,94 @@
+{
+  "Id": "index-only",
+  "Title": "Index Only Scan: miért nyúl mégis a táblához?",
+  "Category": "Szűrés és indexelés",
+  "Summary": "Az index tartalmazhat minden kért adatot, de a sor láthatóságának ellenőrzéséhez néha a táblalapot is el kell érni.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "HIGH_HEAP_FETCHES"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Nincs szükség heap-ellenőrzésre",
+      "Sql": "Index Only Scan on orders\n  actual rows=1000 loops=1\n  Heap Fetches: 0",
+      "Visual": "plan",
+      "Explanation": "A szükséges lapok all-visible állapota megengedi az indexből kiszolgálást.",
+      "Change": "A művelet neve és a nulla Heap Fetches együtt beszédes.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Kimeneti sorok",
+          "Value": 1000
+        },
+        {
+          "Label": "Heap Fetches",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "Title": "2. Sok láthatósági ellenőrzés",
+      "Sql": "Index Only Scan on orders\n  actual rows=1000 loops=1\n  Heap Fetches: 900",
+      "Visual": "plan",
+      "Explanation": "A láthatósági információ nem elég minden érintett lapnál.",
+      "Change": "Ez nem feltétlenül hiányzó oszlop vagy hibás index: a karbantartási és módosítási állapot is számít.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Kimeneti sorok",
+          "Value": 1000
+        },
+        {
+          "Label": "Heap Fetches",
+          "Value": 900
+        }
+      ]
+    },
+    {
+      "Title": "3. A kért oszlop nincs az indexben",
+      "Sql": "Index Scan on orders\n  Output: id, large_note\nIndex keys: (id)",
+      "Visual": "plan",
+      "Explanation": "A large_note adat nem szerezhető meg pusztán ebből az indexből.",
+      "Change": "Az INCLUDE segíthet bizonyos esetekben, de a nagy szöveg indexelése drága lehet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "oszlop",
+      "Metrics": [
+        {
+          "Label": "Kért oszlopok",
+          "Value": 2
+        },
+        {
+          "Label": "Indexben elérhető kért oszlopok",
+          "Value": 1
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A Heap Fetches 900 azt jelenti, hogy 900 fizikai lemezolvasás történt? Nem: láthatósági heap-elérést jelez, a lap cache-ben is lehet."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Az INCLUDE nem garantál index-only tervet vagy nulla Heap Fetches értéket. A VACUUM nem helyettesíti az index megtervezését."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Heap Fetches, Buffers, visibility map és autovacuum állapota; ne nevezd a heap fetch számot egyedi lemezolvasásnak."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Index Only Scan és lefedő indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-index-only-scans.html"
+    },
+    {
+      "Title": "PostgreSQL — VACUUM, statisztikák és láthatóság",
+      "Url": "https://www.postgresql.org/docs/18/routine-vacuuming.html"
+    }
+  ]
+}

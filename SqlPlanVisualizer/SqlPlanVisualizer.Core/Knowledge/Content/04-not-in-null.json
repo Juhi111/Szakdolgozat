@@ -1,0 +1,99 @@
+{
+  "Id": "not-in-null",
+  "Title": "NOT IN és NULL: miért tűnik el minden találat?",
+  "Category": "SQL jelentése",
+  "Summary": "Egy hiányzó érték a kizárási listában ismeretlenné teheti az összehasonlítást. A WHERE csak az igaz eredményt tartja meg.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [
+    "kizárás",
+    "anti join"
+  ],
+  "RuleIds": [
+    "NOT_IN_SUBQUERY",
+    "NOT_IN_WITH_NULL_LITERAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. NULL a kizárási listában",
+      "Sql": "WITH t(id) AS (VALUES (1),(2),(NULL::int))\nSELECT id FROM t WHERE id NOT IN (1, NULL);",
+      "Explanation": "A 2 nincs a listában, de a NULL-lal való összehasonlítás miatt a teljes feltétel nem igaz.",
+      "Change": "Nem kapunk sort: az üres eredmény itt nem azt jelenti, hogy minden azonosító szerepelt a listában.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": []
+      }
+    },
+    {
+      "Title": "2. Ismert kizárási érték",
+      "Sql": "WITH t(id) AS (VALUES (1),(2),(NULL::int))\nSELECT id FROM t WHERE id NOT IN (1);",
+      "Explanation": "A 2 megmarad; a bal oldali NULL továbbra sem megy át a szűrésen.",
+      "Change": "A hiányzó értékek kezeléséről külön kell dönteni.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. NOT EXISTS: a bal oldali NULL is megmarad",
+      "Sql": "WITH t(id) AS (VALUES (1),(2),(NULL::int))\nSELECT id FROM t\nWHERE NOT EXISTS (SELECT 1 FROM (VALUES (1),(NULL::int)) AS b(id) WHERE b.id = t.id);",
+      "Explanation": "A NULL azonosítóhoz sincs igaz egyenlőséggel kapcsolható tiltott sor.",
+      "Change": "Ez nem az első változat automatikusan egyenértékű javítása: más eredményt kapunk.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "NULL"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért nem marad meg a 2-es az első példában, és miért marad meg a bal oldali NULL a NOT EXISTS változatban? A két helyen más logikai kérdést teszünk fel."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A NOT EXISTS más NULL-szemantikát adhat. Csak bizonyított NOT NULL feltételek vagy tudatos üzleti döntés mellett cseréld."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Ellenőrizd mindkét oldal nullázhatóságát; a tervben Anti Join vagy SubPlan is megjelenhet."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Alkérdések, EXISTS, IN és NOT IN",
+      "Url": "https://www.postgresql.org/docs/18/functions-subquery.html"
+    }
+  ]
+}

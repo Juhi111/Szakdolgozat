@@ -7,7 +7,7 @@
   <Style TargetType="Button"><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="0,0,8,0"/></Style>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
  </Window.Resources>
- <Grid>
+ <Grid Background="#F2F5F9">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border Background="#15354B" Padding="24,18"><StackPanel>
    <TextBlock Text="Tudástár" Foreground="White" FontSize="27" FontWeight="SemiBold"/>
@@ -22,7 +22,7 @@
     </StackPanel>
     <ComboBox Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Margin="0,12,0,0" Padding="5" AutomationProperties.Name="Témakategória"/>
     <TextBlock Grid.Row="2" Text="{Binding ResultsText}" Margin="0,12" Foreground="#526078"/>
-    <ListBox x:Name="ArticleList" Grid.Row="3" ItemsSource="{Binding Articles}" SelectedItem="{Binding SelectedArticle}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Tudástári témák">
+    <ListBox x:Name="ArticleList" Grid.Row="3" ItemsSource="{Binding Articles}" SelectedItem="{Binding SelectedArticle}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Tudástári témák">
      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="5,10">
       <TextBlock Text="{Binding Category}" FontSize="11" Foreground="#42728A"/>
       <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,4"/>

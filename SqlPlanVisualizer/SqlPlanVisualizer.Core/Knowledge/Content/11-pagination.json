@@ -1,0 +1,116 @@
+{
+  "Id": "pagination",
+  "Title": "Lapozás: OFFSET vagy az utolsó látott kulcs?",
+  "Category": "SQL jelentése",
+  "Summary": "Az OFFSET átugorja az előző sorokat. Kulcsalapú lapozásnál az utolsó látott érték utáni tartományból kérjük a következő oldalt.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "LARGE_OFFSET",
+    "LARGE_OFFSET_WITH_LARGE_SORT",
+    "LIMIT_WITHOUT_ORDER"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Második oldal OFFSET-tel",
+      "Sql": "WITH t(id) AS (VALUES (10),(20),(30),(40),(50))\nSELECT id FROM t ORDER BY id LIMIT 2 OFFSET 2;",
+      "Explanation": "Két sort átugrunk és kettőt visszaadunk.",
+      "Change": "Nagy OFFSET esetén az átugrott sorok feldolgozása is munkát jelent.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "30"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "40"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Folytatás az utolsó azonosítótól",
+      "Sql": "WITH t(id) AS (VALUES (10),(20),(30),(40),(50))\nSELECT id FROM t WHERE id > 20 ORDER BY id LIMIT 2;",
+      "Explanation": "A következő oldal a 20 utáni két sor.",
+      "Change": "Megfelelő indexszel a következő tartomány közvetlenül elérhető lehet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "30"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "40"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Új sor érkezett az első oldal elé",
+      "Sql": "WITH t(id) AS (VALUES (5),(10),(20),(30),(40),(50))\nSELECT id FROM t ORDER BY id LIMIT 2 OFFSET 2;",
+      "Explanation": "Az oldalhatár eltolódott: az előzőleg már látott 20 ismét megjelenhet.",
+      "Change": "Az oldalak közötti adatváltozást a választott módszer és tranzakciós környezet együtt határozza meg.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "20"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "30"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Új sor beszúrása után ugyanott kezdődik-e az OFFSET-oldal? Az eltolás pozíciót, a kulcsalapú módszer értékhatárt követ."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A kulcsalapú módszer nem ad tetszőleges oldalszámra ugrást. Nem egyedi rendezéshez összetett folytatási kulcs, NULL esetén külön szabály kell."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "LIMIT, a rendezés és a beolvasott sorok számát együtt nézd; az ORDER BY nélkül választott oldal nem garantált."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — LIMIT és OFFSET",
+      "Url": "https://www.postgresql.org/docs/18/queries-limit.html"
+    }
+  ]
+}

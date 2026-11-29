@@ -1,0 +1,89 @@
+{
+  "Id": "natural-join",
+  "Title": "NATURAL JOIN: rejtett kapcsolat az oszlopnevekben",
+  "Category": "SQL jelentése",
+  "Summary": "A NATURAL JOIN minden azonos nevű oszlopot kapcsolási kulcsként használ. Új oszlop hozzáadása ezért a lekérdezés jelentését is módosíthatja.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "NATURAL_JOIN_USAGE"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Azonos id, eltérő name",
+      "Sql": "WITH a(id, name) AS (VALUES (1,'Anna')),\n b(id, name) AS (VALUES (1,'Budapest'))\nSELECT id FROM a NATURAL JOIN b;",
+      "Explanation": "Az id egyezik, de a name nem. A természetes kapcsolat mindkettő egyezését kéri.",
+      "Change": "Az azonos oszlopnév nem feltétlenül azonos üzleti fogalom.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": []
+      }
+    },
+    {
+      "Title": "2. Kifejezett kulcs",
+      "Sql": "WITH a(id, name) AS (VALUES (1,'Anna')),\n b(id, name) AS (VALUES (1,'Budapest'))\nSELECT a.id FROM a JOIN b ON a.id = b.id;",
+      "Explanation": "Csak az azonosítót használjuk kapcsolásra.",
+      "Change": "A feltétel most látható az SQL-ben.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. USING: tömör, de kifejezett kapcsolat",
+      "Sql": "WITH a(id, name) AS (VALUES (1,'Anna')),\n b(id, name) AS (VALUES (1,'Budapest'))\nSELECT id FROM a JOIN b USING (id);",
+      "Explanation": "A USING megnevezi a közös kulcsot.",
+      "Change": "A name hozzáadása vagy módosítása nem változtatja meg ezt a kapcsolási feltételt.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Egy új, azonos nevű oszlop megváltoztathatja-e a NATURAL JOIN eredményét? Igen, mert új kapcsolási feltétellé válhat."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Az ON/USING átírásnál a kimeneti oszlopokat is ellenőrizd: SELECT * esetén a közös kulcsok megjelenítése eltérhet."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Az SQL-ben megadott kulcsokat és a terv Join Cond/Filter mezőit vesd össze."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Táblakifejezések, JOIN és csoportosítás",
+      "Url": "https://www.postgresql.org/docs/18/queries-table-expressions.html"
+    }
+  ]
+}

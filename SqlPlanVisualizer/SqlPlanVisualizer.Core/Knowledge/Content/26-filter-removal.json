@@ -1,0 +1,91 @@
+{
+  "Id": "filter-removal",
+  "Title": "Sok kiszűrt sor: hol történik a felesleges munka?",
+  "Category": "Végrehajtási terv",
+  "Summary": "A kiszűrt sorok száma a továbbadott sorokkal és az ismétlésekkel együtt mutatja a munka nagyságát. A nagy százalék önmagában nem lassulásbizonyíték.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "HIGH_FILTER_REMOVAL",
+    "REPEATED_SEQUENTIAL_SCAN"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Erős szűrés egyszer",
+      "Sql": "Seq Scan\n  actual rows=100 loops=1\n  Rows Removed by Filter: 9900",
+      "Visual": "plan",
+      "Explanation": "A megvizsgált tízezer sorból száz marad.",
+      "Change": "Vizsgáld, tudná-e megfelelő index korábban szűkíteni a beolvasást.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Megmaradt",
+          "Value": 100
+        },
+        {
+          "Label": "Kiszűrt",
+          "Value": 9900
+        }
+      ]
+    },
+    {
+      "Title": "2. Ugyanez száz végrehajtásban",
+      "Sql": "Seq Scan\n  actual rows=100 loops=100\n  Rows Removed by Filter: 9900",
+      "Visual": "plan",
+      "Explanation": "A per-loop átlagok alapján körülbelül 990 000 sor eldobása történik összesen.",
+      "Change": "A rajz a szorzott munkamennyiséget mutatja, nem a tábla egyedi sorainak számát.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Összes továbbadás",
+          "Value": 10000
+        },
+        {
+          "Label": "Összes eldobás",
+          "Value": 990000
+        }
+      ]
+    },
+    {
+      "Title": "3. Nagy arány, apró munka",
+      "Sql": "Seq Scan on tiny_lookup\n  actual rows=1 loops=1\n  Rows Removed by Filter: 9",
+      "Visual": "plan",
+      "Explanation": "A sorok 90%-a kiesik, de csak tíz sorról beszélünk.",
+      "Change": "Ezt nem érdemes pusztán a százalék miatt kiemelt hibának tekinteni.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Megmaradt",
+          "Value": 1
+        },
+        {
+          "Label": "Kiszűrt",
+          "Value": 9
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Melyik számít több munkának: 90% tíz sorból vagy 99% tízezer sorból százszor? Az abszolút mennyiség és az ismétlés is szükséges az értékeléshez."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A LIMIT miatt a bejárás idő előtt véget érhet. A szűrési számlálók átlagolt és kerekített értékek is lehetnek."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Actual Loops, Filter, Index Cond és a művelet tényleges ideje; ismételt scan esetén a külső bemenet mérete is fontos."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    }
+  ]
+}

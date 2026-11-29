@@ -1,0 +1,98 @@
+{
+  "Id": "aggregate-null",
+  "Title": "COUNT, SUM és NULL: mit számolunk valójában?",
+  "Category": "SQL jelentése",
+  "Summary": "A COUNT(*) sorokat számol, a COUNT(oszlop) csak a nem NULL értékeket. Üres bemeneten a SUM eredménye NULL.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Sorok és kitöltött értékek",
+      "Sql": "WITH t(x) AS (VALUES (1),(NULL::int),(3))\nSELECT count(*) AS rows, count(x) AS known FROM t;",
+      "Explanation": "Három sor van, de csak kettőnek ismert az x értéke.",
+      "Change": "A két COUNT nem felcserélhető.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "rows",
+          "known"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "3",
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Üres bemenet",
+      "Sql": "WITH t(x) AS (VALUES (1),(NULL::int),(3))\nSELECT count(*) AS rows, sum(x) AS total FROM t WHERE x > 10;",
+      "Explanation": "Az aggregálás csoportosítás nélkül üres bemenetből is egy eredménysort ad.",
+      "Change": "A SUM hiányzó eredménye nem nulla.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "rows",
+          "total"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "0",
+              "NULL"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Tudatos alapértelmezett nulla",
+      "Sql": "WITH t(x) AS (VALUES (1),(NULL::int),(3))\nSELECT coalesce(sum(x), 0) AS total FROM t WHERE x > 10;",
+      "Explanation": "A COALESCE a hiányzó összeget nullára cseréli.",
+      "Change": "Csak akkor helyes, ha a feladatban az üres összeg valóban nullaként jelenjen meg.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "total"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "0"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Mi lenne az eredmény, ha minden x NULL lenne? A COUNT(*) a sorokat számolná, a COUNT(x) nulla, a SUM(x) NULL lenne."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A COALESCE elfedheti az adat hiányát. AVG esetén a NULL nullára cserélése már az átlag nevezőjét és jelentését is módosítja."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Összehasonlításkor üres és csak NULL értékeket tartalmazó bemenetet is próbálj."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Összesítő függvények",
+      "Url": "https://www.postgresql.org/docs/18/functions-aggregate.html"
+    }
+  ]
+}

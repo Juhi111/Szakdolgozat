@@ -1,0 +1,127 @@
+{
+  "Id": "distinct-on",
+  "Title": "DISTINCT ON: melyik sor maradjon meg?",
+  "Category": "SQL jelentése",
+  "Summary": "Csoportonként egy sor kiválasztásához a csoport kulcsa után a kívánt sorrendet és szükség esetén egyedi döntő kulcsot is add meg.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "DISTINCT_ON_NO_TIEBREAKER"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Legnagyobb pont, legkisebb azonosító",
+      "Sql": "WITH t(customer_id, id, score) AS (VALUES (1,10,8),(1,11,8),(2,20,5))\nSELECT DISTINCT ON (customer_id) customer_id, id\nFROM t ORDER BY customer_id, score DESC, id ASC;",
+      "Explanation": "Az azonos pontszámú sorok közül a kisebb id nyer.",
+      "Change": "A döntetlen kezelése is kifejezett.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "customer_id",
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "10"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "20"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Ugyanaz a pont, más üzleti döntés",
+      "Sql": "WITH t(customer_id, id, score) AS (VALUES (1,10,8),(1,11,8),(2,20,5))\nSELECT DISTINCT ON (customer_id) customer_id, id\nFROM t ORDER BY customer_id, score DESC, id DESC;",
+      "Explanation": "Most a nagyobb azonosítót választjuk.",
+      "Change": "A rendezés nem puszta megjelenítési részlet: megváltoztatja a megmaradó sort.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "customer_id",
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "11"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "20"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Ablakfüggvényes megfogalmazás",
+      "Sql": "WITH t(customer_id, id, score) AS (VALUES (1,10,8),(1,11,8),(2,20,5))\n, ranked AS (SELECT *, row_number() OVER\n (PARTITION BY customer_id ORDER BY score DESC, id ASC) AS rn FROM t)\nSELECT customer_id, id FROM ranked WHERE rn = 1;",
+      "Explanation": "Ugyanazt a sorrendet a csoporton belüli sorszámozás írja le.",
+      "Change": "Ebben a mintában az első példával azonos eredményt kapunk.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "customer_id",
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "10"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "20"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Melyik sor nyerne azonos score mellett? Az id ASC és id DESC két külön, de egyaránt egyértelmű döntést ír le."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Csak customer_id vagy customer_id, score rendezés mellett itt nincs eldöntve, melyik 8 pontos sor marad. Egyediség esetén külön döntő kulcs nem kell."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "A DISTINCT ON listának illeszkednie kell az ORDER BY bal oldali elemeihez. A felismerés figyelmeztetés, nem bizonyíték minden adatállapotra."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — SELECT, DISTINCT és halmazműveletek",
+      "Url": "https://www.postgresql.org/docs/18/sql-select.html"
+    },
+    {
+      "Title": "PostgreSQL — Ablakfüggvények",
+      "Url": "https://www.postgresql.org/docs/18/functions-window.html"
+    }
+  ]
+}

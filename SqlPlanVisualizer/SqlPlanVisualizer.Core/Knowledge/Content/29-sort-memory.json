@@ -1,0 +1,93 @@
+{
+  "Id": "sort-memory",
+  "Title": "Rendezés: memória, lemez és top-N",
+  "Category": "Végrehajtási terv",
+  "Summary": "A Sort módszere megmutatja, hogyan rendezte a bemenetet. A LIMIT csökkentheti a tárolt rendezési állapotot, de nem feltétlenül a beolvasott sorok számát.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "SORT_SPILL",
+    "ORDER_BY_WITH_SORT_SPILL",
+    "LARGE_SORT_FOR_LIMIT",
+    "ORDERED_LIMIT_WITH_LARGE_SORT"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Memóriában maradó rendezés",
+      "Sql": "Sort\n  Sort Method: quicksort  Memory: 512kB",
+      "Visual": "plan",
+      "Explanation": "A rendezés ebben a szemléltető esetben memóriában elfért.",
+      "Change": "A Memory felirat nem a teljes lekérdezés memóriafogyasztása.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "kB",
+      "Metrics": [
+        {
+          "Label": "Sort memória",
+          "Value": 512
+        }
+      ]
+    },
+    {
+      "Title": "2. Külső rendezés lemezzel",
+      "Sql": "Sort\n  Sort Method: external merge  Disk: 8192kB",
+      "Visual": "plan",
+      "Explanation": "A rendezés ideiglenes lemezterületet is használ.",
+      "Change": "Kisebb bemenet, keskenyebb sorok és célzott memóriahangolás lehet vizsgálati irány.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "kB",
+      "Metrics": [
+        {
+          "Label": "Sort lemezterület",
+          "Value": 8192
+        }
+      ]
+    },
+    {
+      "Title": "3. Tíz kért sor, nagy bemenet",
+      "Sql": "Limit: actual rows=10\n  Sort: Sort Method: top-N heapsort\n    Seq Scan: actual rows=100000 loops=1",
+      "Visual": "plan",
+      "Explanation": "A top-N rendezésnek a legjobb tíz kiválasztásához a teljes bemenetet is látnia kellhet.",
+      "Change": "A sorrendet kiszolgáló index más bejárási lehetőséget adhat.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Sort bemenet",
+          "Value": 100000
+        },
+        {
+          "Label": "Kért kimenet",
+          "Value": 10
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A LIMIT 10 garantálja, hogy a Sort csak tíz sort olvas? Nem: a tíz legjobb kiválasztásához a teljes bemenet is szükséges lehet."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A work_mem műveletenként és párhuzamos munkában többször is felhasználható. Ne emeld globálisan csak egy rendezés alapján."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Sort Method, Disk/Memory, temp blokkok és a gyermek kimeneti sorszáma; a különböző példák nem összehasonlító mérések."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — Memória és erőforrások",
+      "Url": "https://www.postgresql.org/docs/18/runtime-config-resource.html"
+    },
+    {
+      "Title": "PostgreSQL — Indexek és rendezés",
+      "Url": "https://www.postgresql.org/docs/18/indexes-ordering.html"
+    }
+  ]
+}

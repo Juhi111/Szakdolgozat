@@ -1,0 +1,116 @@
+{
+  "Id": "in-lists",
+  "Title": "IN, ANY és OR: olvashatóság és NULL",
+  "Category": "SQL jelentése",
+  "Summary": "Az azonos oszlopra írt egyenlőségek gyakran egyszerűbben felsorolhatók. Az alakváltás önmagában nem bizonyít gyorsulást.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "OR_EQUALITY_CHAIN",
+    "SINGLETON_IN",
+    "DUPLICATE_IN_VALUES"
+  ],
+  "Examples": [
+    {
+      "Title": "1. OR-lánc",
+      "Sql": "WITH t(x) AS (VALUES (1),(2),(3),(NULL::int))\nSELECT x FROM t WHERE x = 1 OR x = 2;",
+      "Explanation": "Két értéket engedünk meg.",
+      "Change": "Az OR itt egy oszlop értékeit sorolja.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "x"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. IN ismételt elemmel",
+      "Sql": "WITH t(x) AS (VALUES (1),(2),(3),(NULL::int))\nSELECT x FROM t WHERE x IN (1,2,2);",
+      "Explanation": "A lista ismétlődő 2-ese nem duplázza meg az eredményt.",
+      "Change": "Az ismétlés eltávolítása olvashatósági egyszerűsítés.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "x"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Tömbös megadás",
+      "Sql": "WITH t(x) AS (VALUES (1),(2),(3),(NULL::int))\nSELECT x FROM t WHERE x = ANY(ARRAY[1,2]);",
+      "Explanation": "A tömb paraméterként is átadható.",
+      "Change": "A PostgreSQL a hasonló alakokat hasonlóan is tervezheti: mérés nélkül ne ígérj gyorsulást.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "x"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Megduplázza-e a találatot a kétszer felsorolt 2? Nem: az IN logikai tagságvizsgálatot végez."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Nagy listánál adatátadási és tervezési költség is lehet. A VALUES-hoz kapcsolás duplikálhatja a kimenetet, ha a lista nem egyedi."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Az összehasonlítás típusait, NULL-jait és a Planning Time értékét vizsgáld."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Sor- és tömb-összehasonlítások",
+      "Url": "https://www.postgresql.org/docs/18/functions-comparisons.html"
+    }
+  ]
+}

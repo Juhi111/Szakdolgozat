@@ -1,0 +1,96 @@
+{
+  "Id": "composite-index",
+  "Title": "Összetett index: milyen sorrendben legyenek az oszlopok?",
+  "Category": "Szűrés és indexelés",
+  "Summary": "Az index kulcssorrendje meghatározza a rendezett keresési tartományokat. Egyenlőség, tartomány és rendezés együtt számít.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Ügyfél és dátumtartomány",
+      "Sql": "Index: (customer_id, order_date)\nWHERE customer_id = 42\n  AND order_date >= DATE '2024-01-01'",
+      "Visual": "plan",
+      "Explanation": "Az ügyfél egyenlősége után a dátum összefüggő tartományt jelölhet.",
+      "Change": "A mintában a teljes adatból egy ügyfél és azon belül egy időszak érdekel.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Összes rendelés",
+          "Value": 100000
+        },
+        {
+          "Label": "Ügyfél rendelése",
+          "Value": 100
+        },
+        {
+          "Label": "Kért időszak",
+          "Value": 20
+        }
+      ]
+    },
+    {
+      "Title": "2. Csak dátumra keresünk",
+      "Sql": "Index: (customer_id, order_date)\nWHERE order_date >= DATE '2024-01-01'",
+      "Visual": "plan",
+      "Explanation": "A vezető kulcs nincs rögzítve. A későbbi kulcs használhatósága függ az értékeloszlástól és a szerver verziójától is.",
+      "Change": "Nem igaz, hogy az index soha nem használható; PostgreSQL 18-ban skip scan is szóba jöhet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Összes rendelés",
+          "Value": 100000
+        },
+        {
+          "Label": "Kért időszak",
+          "Value": 20000
+        }
+      ]
+    },
+    {
+      "Title": "3. Ügyfelenként a legfrissebb tíz",
+      "Sql": "Index: (customer_id, order_date DESC, id DESC)\nWHERE customer_id = 42\nORDER BY order_date DESC, id DESC LIMIT 10",
+      "Visual": "plan",
+      "Explanation": "A kulcsok a keresést és az egyértelmű rendezést is kifejezhetik.",
+      "Change": "Az indexből a kívánt sorrend érkezhet, de az id döntetlen esetén is szükséges.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Ügyfél rendelése",
+          "Value": 100
+        },
+        {
+          "Label": "Kért sorok",
+          "Value": 10
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Miért más a csak dátumra szűrés, mint az ügyfélre és dátumra együtt szűrés? A vezető kulcs egyenlősége szűkebb rendezett tartományt jelöl ki."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Ne minden lekérdezéshez készíts külön széles indexet. Az index fenntartása írási és tárolási költséget jelent."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Index Cond, Sort jelenléte és a tényleges beolvasás mutatja, melyik indexrész segít."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Többoszlopos indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-multicolumn.html"
+    },
+    {
+      "Title": "PostgreSQL — Indexek és rendezés",
+      "Url": "https://www.postgresql.org/docs/18/indexes-ordering.html"
+    }
+  ]
+}

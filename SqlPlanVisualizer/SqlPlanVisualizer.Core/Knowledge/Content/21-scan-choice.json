@@ -1,0 +1,88 @@
+{
+  "Id": "scan-choice",
+  "Title": "Seq Scan vagy Index Scan: mikor melyik indokolt?",
+  "Category": "Végrehajtási terv",
+  "Summary": "A hozzáférési módot a találatok aránya, a tábla mérete és az adatok elhelyezkedése együtt befolyásolja. A Seq Scan önmagában nem antiminta.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Apró tábla, néhány sor",
+      "Sql": "Seq Scan on settings\n  actual rows=8 loops=1",
+      "Visual": "plan",
+      "Explanation": "Nyolc sorhoz az indexbejárás külön munkája nem feltétlenül térül meg.",
+      "Change": "Kis táblán a teljes beolvasás teljesen rendben lehet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Tábla sorai",
+          "Value": 8
+        },
+        {
+          "Label": "Visszaadott sorok",
+          "Value": 8
+        }
+      ]
+    },
+    {
+      "Title": "2. Egy ügyfél egy nagy táblából",
+      "Sql": "Index Scan using customers_pkey on customers\n  Index Cond: (id = 42)\n  actual rows=1 loops=1",
+      "Visual": "plan",
+      "Explanation": "Az egyedi kulcs egyetlen találatot választ ki a szemléltető, egymillió soros táblából.",
+      "Change": "A keskeny keresési tartomány kedvez az indexnek; a sáv nem futásidő.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Tábla sorai",
+          "Value": 1000000
+        },
+        {
+          "Label": "Találat",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "Title": "3. A legtöbb sorra szükség van",
+      "Sql": "Seq Scan on orders\n  Filter: active\n  actual rows=80000 loops=1\n  Rows Removed by Filter: 20000",
+      "Visual": "plan",
+      "Explanation": "A százezer sor nyolcvan százalékát visszakérjük.",
+      "Change": "A sok táblalap eléréséhez a szekvenciális olvasás kedvezőbb lehet.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Megmaradt",
+          "Value": 80000
+        },
+        {
+          "Label": "Kiszűrt",
+          "Value": 20000
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A nyolcsoros táblán is kötelező lenne indexet használni? Nem; az index elérése külön munka, amely kis bemeneten nem feltétlenül térül meg."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Ne tiltsd le általánosan a Seq Scant. Az index megléte nem kötelezi a tervezőt annak használatára."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Filter, Index Cond, Buffers és a teljes futásidő együtt értékelendő. A rajzok munkamennyiséget mutatnak, nem sebességelőnyt."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    }
+  ]
+}

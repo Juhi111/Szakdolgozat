@@ -1,0 +1,94 @@
+{
+  "Id": "join-filter",
+  "Title": "Join Filter: sok sorpárt vizsgálunk, keveset tartunk meg",
+  "Category": "Végrehajtási terv",
+  "Summary": "A kapcsolási szűrő sorpárokat dob el. A nagy szám lehet tág jelöltkapcsolás következménye, de önmagában nem bizonyít hiányzó egyenlőségfeltételt.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "HIGH_JOIN_FILTER_REMOVAL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Kevés megfelelő pár",
+      "Sql": "Nested Loop\n  Join Filter: (a.low < b.high)\n  actual rows=100 loops=1\n  Rows Removed by Join Filter: 9900",
+      "Visual": "plan",
+      "Explanation": "Tízezer vizsgált párból száz marad.",
+      "Change": "Vizsgáld a kapcsolás előtt alkalmazható szűréseket és a jelöltek képzését.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sorpár",
+      "Metrics": [
+        {
+          "Label": "Megmaradt pár",
+          "Value": 100
+        },
+        {
+          "Label": "Elvetett pár",
+          "Value": 9900
+        }
+      ]
+    },
+    {
+      "Title": "2. Előszűrt bemenetek",
+      "Sql": "Nested Loop\n  Join Filter: (a.low < b.high)\n  actual rows=100 loops=1\n  Rows Removed by Join Filter: 100",
+      "Visual": "plan",
+      "Explanation": "Ebben a külön szemléltető helyzetben kisebb a jelölthalmaz.",
+      "Change": "Ez lehet kívánatos cél, de nem igazolja, hogy bármely feltétel biztonságosan előremozgatható.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sorpár",
+      "Metrics": [
+        {
+          "Label": "Megmaradt pár",
+          "Value": 100
+        },
+        {
+          "Label": "Elvetett pár",
+          "Value": 100
+        }
+      ]
+    },
+    {
+      "Title": "3. Szándékosan sok kapcsolat",
+      "Sql": "Nested Loop\n  actual rows=10000 loops=1\n  Rows Removed by Join Filter: 0",
+      "Visual": "plan",
+      "Explanation": "A feladat minden megfelelő kombinációt kér.",
+      "Change": "A nagy kimenet nem javítható sorok elhagyásával a jelentés módosítása nélkül.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sorpár",
+      "Metrics": [
+        {
+          "Label": "Megmaradt pár",
+          "Value": 10000
+        },
+        {
+          "Label": "Elvetett pár",
+          "Value": 0
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A tízezer eldobott sorpár tízezer különböző táblasort jelent? Nem; ugyanaz a sor több párban is részt vehet."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Outer join feltételének áthelyezése megváltoztathatja a pár nélküli sorok kezelését."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Join Filter, Hash Cond/Merge Cond, bemeneti sorok és loops; különítsd el a sorpárt a tábla egyedi sorától."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — Táblakifejezések, JOIN és csoportosítás",
+      "Url": "https://www.postgresql.org/docs/18/queries-table-expressions.html"
+    }
+  ]
+}

@@ -1,0 +1,94 @@
+{
+  "Id": "buffers",
+  "Title": "Buffers: találat, olvasás és ideiglenes adat",
+  "Category": "Végrehajtási terv",
+  "Summary": "A bufferadatok blokkeléréseket írnak le. A shared hit már PostgreSQL-bufferben lévő lapot jelent; a shared read nem bizonyít fizikai lemezolvasást.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "INTERMEDIATE_STORAGE_SPILL"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Főként buffer-találat",
+      "Sql": "Buffers: shared hit=990 read=10",
+      "Visual": "plan",
+      "Explanation": "A legtöbb elérés a shared buffers területén teljesült.",
+      "Change": "Ezek hozzáférések, nem feltétlenül különböző blokkok.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "blokkelérés",
+      "Metrics": [
+        {
+          "Label": "Shared hit",
+          "Value": 990
+        },
+        {
+          "Label": "Shared read",
+          "Value": 10
+        }
+      ]
+    },
+    {
+      "Title": "2. Sok beolvasás a shared bufferbe",
+      "Sql": "Buffers: shared hit=100 read=900",
+      "Visual": "plan",
+      "Explanation": "Több lapot kellett beolvasni a PostgreSQL bufferébe; az operációs rendszer cache-e ezt kiszolgálhatta.",
+      "Change": "I/O-idő és ismételt mérés nélkül ne azonosítsd a read számot lemezvárakozással.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "blokkelérés",
+      "Metrics": [
+        {
+          "Label": "Shared hit",
+          "Value": 100
+        },
+        {
+          "Label": "Shared read",
+          "Value": 900
+        }
+      ]
+    },
+    {
+      "Title": "3. Ideiglenes munkafájl",
+      "Sql": "Buffers: temp read=400 written=420",
+      "Visual": "plan",
+      "Explanation": "A rendezés, hash vagy köztes eredmény ideiglenes adatot mozgatott.",
+      "Change": "A temp forgalmat különítsd el a táblák shared blokkjaitól.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "blokkelérés",
+      "Metrics": [
+        {
+          "Label": "Temp read",
+          "Value": 400
+        },
+        {
+          "Label": "Temp written",
+          "Value": 420
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "A shared read biztosan lemezről történt? Nem; az operációs rendszer gyorsítótára is kiszolgálhatta."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A szülő számlálói tartalmazhatják a gyermekekét: a teljes fa értékeit összeadva duplán számolhatsz. A hiányzó mező nem nulla."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "EXPLAIN (ANALYZE, BUFFERS) adatok és I/O timing beállítások; az alapértelmezett blokk általában 8 kB, de ellenőrizhető szerverjellemző."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — A végrehajtási terv értelmezése",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — EXPLAIN mezők és beállítások",
+      "Url": "https://www.postgresql.org/docs/18/sql-explain.html"
+    }
+  ]
+}

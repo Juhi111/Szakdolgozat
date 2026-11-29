@@ -1,0 +1,90 @@
+{
+  "Id": "parallel-workers",
+  "Title": "Párhuzamos terv: tervezett és tényleges dolgozók",
+  "Category": "Végrehajtási terv",
+  "Summary": "A párhuzamos terv több folyamat között osztja el a munkát. A dolgozók elérhetősége és a koordináció költsége is befolyásolja az eredményt.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "PARALLEL_WORKER_SHORTAGE"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Minden kért dolgozó elindult",
+      "Sql": "Gather\n  Workers Planned: 2\n  Workers Launched: 2",
+      "Visual": "plan",
+      "Explanation": "Két háttérdolgozó indult. A vezető folyamat is részt vehet a munkában.",
+      "Change": "A két worker nem jelent automatikus kétszeres gyorsulást.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "worker",
+      "Metrics": [
+        {
+          "Label": "Tervezett dolgozó",
+          "Value": 2
+        },
+        {
+          "Label": "Elindult dolgozó",
+          "Value": 2
+        }
+      ]
+    },
+    {
+      "Title": "2. Kevesebb erőforrás jutott",
+      "Sql": "Gather\n  Workers Planned: 4\n  Workers Launched: 1",
+      "Visual": "plan",
+      "Explanation": "A terv több dolgozóval számolt, mint amennyi elindult.",
+      "Change": "Vizsgáld a szerver terhelését és a worker-korlátokat, ne csak a lekérdezést.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "worker",
+      "Metrics": [
+        {
+          "Label": "Tervezett dolgozó",
+          "Value": 4
+        },
+        {
+          "Label": "Elindult dolgozó",
+          "Value": 1
+        }
+      ]
+    },
+    {
+      "Title": "3. Egyszerű feladat, soros végrehajtás",
+      "Sql": "Seq Scan on tiny_table\n  actual rows=20 loops=1",
+      "Visual": "plan",
+      "Explanation": "Húsz sorhoz a párhuzamosítás indítási költsége nagyobb is lehet, mint a haszon.",
+      "Change": "A Gather hiánya nem hiba.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "sor",
+      "Metrics": [
+        {
+          "Label": "Visszaadott sorok",
+          "Value": 20
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Két worker garantál kétszeres gyorsulást? Nem; a koordináció, a vezető folyamat munkája és az adateloszlás is számít."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A worker-átlagokat, részösszegeket és végső összegzést különítsd el. Az idők nem adhatók össze falióra-idővé."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Workers Planned/Launched, worker-részletek, Gather/Gather Merge és a bemenet egyenletes eloszlása."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Párhuzamos végrehajtási tervek",
+      "Url": "https://www.postgresql.org/docs/18/parallel-plans.html"
+    },
+    {
+      "Title": "PostgreSQL — Memória és erőforrások",
+      "Url": "https://www.postgresql.org/docs/18/runtime-config-resource.html"
+    }
+  ]
+}

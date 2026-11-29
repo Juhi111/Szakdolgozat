@@ -1,0 +1,88 @@
+{
+  "Id": "statistics-maintenance",
+  "Title": "Adatbázis-megfigyelés: statisztika nem ítélet",
+  "Category": "Adatbázis és mérés",
+  "Summary": "A katalógus és a tárolt számlálók állapotot, szerkezetet és megfigyelt használatot írnak le. Az értelmezéshez az időablak és a munkaterhelés is kell.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [],
+  "Examples": [
+    {
+      "Title": "1. Nulla indexhasználat rövid időablakban",
+      "Sql": "pg_stat_user_indexes.idx_scan = 0\nObservation window: 10 minutes",
+      "Visual": "plan",
+      "Explanation": "Tíz perc alatt nem használták az indexet. Egy havi riport még igényelheti.",
+      "Change": "A nulla számláló önmagában nem engedély index törlésére.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Megfigyelt indexhasználat",
+          "Value": 0
+        }
+      ]
+    },
+    {
+      "Title": "2. Sok módosítás a legutóbbi elemzés óta",
+      "Sql": "pg_stat_user_tables\n  n_live_tup = 100000\n  n_mod_since_analyze = 60000",
+      "Visual": "plan",
+      "Explanation": "A becsült módosítási számláló alapján érdemes megvizsgálni a statisztika frissességét.",
+      "Change": "A módosítások nem feltétlenül különböző sorok; az arány nem pontosan a megváltozott sorok százaléka.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Becsült élő sor",
+          "Value": 100000
+        },
+        {
+          "Label": "Becsült módosítás",
+          "Value": 60000
+        }
+      ]
+    },
+    {
+      "Title": "3. Kulcsot védő index",
+      "Sql": "Unique index supporting PRIMARY KEY\n  idx_scan = 0",
+      "Visual": "plan",
+      "Explanation": "Az index egyediségi feltételt is kikényszerít.",
+      "Change": "Az olvasási számláló nem mutatja az adatérvényességi feladat értékét.",
+      "MetricTitle": "Szemléltető értékek — közös skálán",
+      "MetricUnit": "darab",
+      "Metrics": [
+        {
+          "Label": "Megfigyelt olvasás",
+          "Value": 0
+        }
+      ]
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Törölhető-e az index pusztán idx_scan=0 alapján? Nem; az időablak, a ritka feladatok és a kulcskényszerek is számítanak."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "Statisztika-visszaállítás, jogosultság, replika és ritka feladatok torzíthatják a képet. Átfedő indexeknél predikátum, kolláció, opclass, INCLUDE és egyediség is számít."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "A lekérdezéshez tartozó megfigyelést különítsd el az általános adatbázis-vizsgálattól. A számlálók nem végzik el helyetted a munkaterhelés elemzését."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Tárolt használati statisztikák",
+      "Url": "https://www.postgresql.org/docs/18/monitoring-stats.html"
+    },
+    {
+      "Title": "PostgreSQL — VACUUM, statisztikák és láthatóság",
+      "Url": "https://www.postgresql.org/docs/18/routine-vacuuming.html"
+    },
+    {
+      "Title": "PostgreSQL — Egyedi indexek",
+      "Url": "https://www.postgresql.org/docs/18/indexes-unique.html"
+    }
+  ]
+}

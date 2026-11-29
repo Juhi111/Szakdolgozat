@@ -1,0 +1,100 @@
+{
+  "Id": "count-exists",
+  "Title": "COUNT > 0 vagy EXISTS: kell a darabszám?",
+  "Category": "SQL jelentése",
+  "Summary": "Ha csak az érdekel, van-e kapcsolódó sor, a létezésvizsgálat a szándékot közvetlenül fejezi ki.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "COUNT_FOR_EXISTENCE"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Megszámoljuk a rendeléseket",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)), o(customer_id) AS (VALUES (1),(1))\nSELECT id FROM c WHERE (SELECT count(*) FROM o WHERE o.customer_id = c.id) > 0;",
+      "Explanation": "Az első ügyfélnek két rendelése van.",
+      "Change": "A pontos darabszámot nem használjuk fel.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Elég egy találat",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)), o(customer_id) AS (VALUES (1),(1))\nSELECT id FROM c WHERE EXISTS (SELECT 1 FROM o WHERE o.customer_id = c.id);",
+      "Explanation": "Egy megfelelő sor elég az igaz eredményhez.",
+      "Change": "A terv dönti el, hogyan valósul meg a létezésvizsgálat.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Legalább két rendelés: más feladat",
+      "Sql": "WITH c(id) AS (VALUES (1),(2)), o(customer_id) AS (VALUES (1),(1))\nSELECT id FROM c WHERE (SELECT count(*) FROM o WHERE o.customer_id = c.id) >= 2;",
+      "Explanation": "Itt már a darabszám küszöbe számít.",
+      "Change": "A sima EXISTS nem tud különbséget tenni egy és két rendelés között.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Mikor kevés az EXISTS? Amikor nem csak legalább egy, hanem például legalább két kapcsolódó sort vársz."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "COUNT(oszlop) a NULL értékeket kihagyja. Csoportosított vagy HAVING-es alkérdésnél a naiv csere további feltételeket veszít."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Aggregate, SubPlan, Semi Join és loops mutathatja a megvalósítást."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Alkérdések, EXISTS, IN és NOT IN",
+      "Url": "https://www.postgresql.org/docs/18/functions-subquery.html"
+    },
+    {
+      "Title": "PostgreSQL — Összesítő függvények",
+      "Url": "https://www.postgresql.org/docs/18/functions-aggregate.html"
+    }
+  ]
+}

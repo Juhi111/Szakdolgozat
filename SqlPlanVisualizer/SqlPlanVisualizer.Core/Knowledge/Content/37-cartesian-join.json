@@ -1,0 +1,144 @@
+{
+  "Id": "cartesian-join",
+  "Title": "Keresztszorzat: honnan lett ennyi sor?",
+  "Category": "SQL jelentése",
+  "Summary": "Kapcsolási feltétel nélkül minden bal oldali sor minden jobb oldalival párba kerül. Ez lehet szándékos, de a sorok száma gyorsan nő.",
+  "Risk": "A jelentés megőrzését és a teljesítményt külön ellenőrizd",
+  "Keywords": [],
+  "RuleIds": [
+    "POSSIBLE_CARTESIAN_PRODUCT"
+  ],
+  "Examples": [
+    {
+      "Title": "1. Két sor szorozva két sorral",
+      "Sql": "WITH a(id) AS (VALUES (1),(2)), b(id) AS (VALUES (1),(3))\nSELECT a.id AS a_id, b.id AS b_id FROM a CROSS JOIN b;",
+      "Explanation": "A két kételemű bemenet négy párt ad.",
+      "Change": "A keresztszorzat bemeneti sorszámok szorzatával növeli a kimenetet.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "a_id",
+          "b_id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "1",
+              "3"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "1"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "2",
+              "3"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Kapcsolás azonosító szerint",
+      "Sql": "WITH a(id) AS (VALUES (1),(2)), b(id) AS (VALUES (1),(3))\nSELECT a.id AS a_id, b.id AS b_id FROM a JOIN b ON a.id = b.id;",
+      "Explanation": "Csak az azonos kulcsú sorpár marad.",
+      "Change": "A feltétel hozzáadása megváltoztatja a feladatot; a hiányzó feltételt a szándék alapján kell megadni.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "a_id",
+          "b_id"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "1"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Szándékos kombinációk",
+      "Sql": "WITH sizes(v) AS (VALUES ('S'),('M')), colors(v) AS (VALUES ('red'),('blue'))\nSELECT sizes.v AS size, colors.v AS color FROM sizes CROSS JOIN colors;",
+      "Explanation": "Méret és szín minden kombinációjára szükség van.",
+      "Change": "Ebben az esetben a CROSS JOIN a helyes megoldás.",
+      "Visual": "table",
+      "Result": {
+        "Title": "Eredmény — ellenőrzött mintasorok",
+        "Columns": [
+          "size",
+          "color"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "S",
+              "red"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "S",
+              "blue"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "M",
+              "red"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "M",
+              "blue"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Ellenőrizd a megértésed",
+      "Text": "Hány párt adna három méret és négy szín? Tizenkettőt; ha minden kombináció kell, ez a kívánt eredmény."
+    },
+    {
+      "Title": "Mikor ne alkalmazd automatikusan?",
+      "Text": "A keresztszorzat jelzése feltételes megfigyelés. Ne találj ki kapcsolási kulcsot pusztán az azonos oszlopnevekből."
+    },
+    {
+      "Title": "Mit nézz a saját elemzésedben?",
+      "Text": "Nested Loop bemenetek, Join Filter és kimeneti sorszám segít megérteni a sorpárokat."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — Táblakifejezések, JOIN és csoportosítás",
+      "Url": "https://www.postgresql.org/docs/18/queries-table-expressions.html"
+    }
+  ]
+}
