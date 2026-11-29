@@ -34,6 +34,7 @@ namespace SqlPlanVisualizer.Desktop.Services
                 new DateCastInPredicateRule(),
                 new YearExtractionInPredicateRule(),
                 new DateTruncInPredicateRule(),
+                new SemanticSafetyRule(),
                 new CorrelatedScalarSubqueryRule(),
                 new ConcatenationInPredicateRule(),
                 new TextCastInPredicateRule(),

@@ -9,11 +9,11 @@ public static class PlanTimingAnalysis
         if (plan.PlanningTime is double planning && double.IsFinite(planning) && planning >= 10 &&
             double.IsFinite(planning + execution) && planning / (planning + execution) >= 0.25)
             yield return Create(plan, "HIGH_PLANNING_SHARE", "A tervezés az idő jelentős részét igényli",
-                $"Tervezés: {planning:N3} ms; végrehajtás: {execution:N3} ms. A tervezés aránya e két szakasz összegében {planning / (planning + execution):P1}. Ez nem tartalmazza a hálózati és felületi időt.",
+                $"A tervezés során az adatbázis kiválasztja a végrehajtás módját. Tervezés: {planning:N3} ms; végrehajtás: {execution:N3} ms. A tervezés aránya e két szakasz összegében {planning / (planning + execution):P1}. Ez nem tartalmazza a hálózati és felületi időt.",
                 "Gyakran ismételt lekérdezésnél vizsgáld meg az előkészített utasítás lehetőségét és a lekérdezés összetettségét. A paraméterezett terv nem minden adateloszlásnál előnyös; mérj összehasonlítható körülmények között.", planning, "Planning Time");
         if (!HasParallelWork(plan.Root) && plan.JitTime is double jit && double.IsFinite(jit) && jit >= 10 && jit <= execution && jit / execution >= 0.20)
             yield return Create(plan, "HIGH_JIT_SHARE", "A JIT fordítás számottevő időt igényelt",
-                $"A JIT fordítás {jit:N3} ms volt a {execution:N3} ms végrehajtási időn belül ({jit / execution:P1}). Ezt nem adjuk még egyszer a futásidőhöz. Párhuzamos dolgozók idejét nem összegezzük hozzá.",
+                $"A JIT a lekérdezés egyes műveleteihez futás közben gépi kódot készít. A fordítás {jit:N3} ms volt a {execution:N3} ms végrehajtási időn belül ({jit / execution:P1}). Ezt nem adjuk még egyszer a futásidőhöz. Párhuzamos dolgozók idejét nem összegezzük hozzá.",
                 "Ugyanabban a tesztkörnyezetben hasonlítsd össze a futást bekapcsolt és kikapcsolt JIT mellett. A fordítás költsége önmagában nem bizonyítja, hogy JIT nélkül gyorsabb lenne a lekérdezés.", jit, "JIT Timing Total");
     }
     private static bool HasParallelWork(PlanNode node) => node.NodeType is "Gather" or "Gather Merge" ||

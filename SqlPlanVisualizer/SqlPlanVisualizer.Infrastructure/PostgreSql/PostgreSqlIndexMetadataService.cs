@@ -102,13 +102,19 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
                     'HasDefaultOperatorClasses', (SELECT bool_and(opc.opcdefault) FROM unnest(ix.indclass) cls(oid) JOIN pg_opclass opc ON opc.oid = cls.oid),
                     'Elements', (SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                         'Position', k.pos, 'Column', a.attname,
+                        'OperatorClassName', opc.opcname,
+                        'OperatorClassExtension', (SELECT ext.extname FROM pg_catalog.pg_depend dep
+                            JOIN pg_catalog.pg_extension ext ON ext.oid = dep.refobjid
+                            WHERE dep.classid = 'pg_catalog.pg_opclass'::regclass AND dep.objid = opc.oid
+                              AND dep.refclassid = 'pg_catalog.pg_extension'::regclass AND dep.deptype = 'e'),
                         'Definition', pg_catalog.pg_get_indexdef(ix.indexrelid, k.pos, true),
                         'Included', k.pos > ix.indnkeyatts,
                         'Descending', CASE WHEN am.amname = 'btree' AND k.pos <= ix.indnkeyatts THEN (ix.indoption[k.pos - 1] & 1) <> 0 ELSE false END,
                         'NullsFirst', CASE WHEN am.amname = 'btree' AND k.pos <= ix.indnkeyatts THEN (ix.indoption[k.pos - 1] & 2) <> 0 ELSE false END
                     ) ORDER BY k.pos)
                     FROM pg_catalog.generate_series(1, ix.indnatts::integer) k(pos)
-                    LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = ix.indkey[k.pos - 1])
+                    LEFT JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attnum = ix.indkey[k.pos - 1]
+                    LEFT JOIN pg_catalog.pg_opclass opc ON opc.oid = ix.indclass[k.pos - 1])
                 ) ORDER BY ic.relname)
                 FROM pg_catalog.pg_index ix
                 JOIN pg_catalog.pg_class ic ON ic.oid = ix.indexrelid

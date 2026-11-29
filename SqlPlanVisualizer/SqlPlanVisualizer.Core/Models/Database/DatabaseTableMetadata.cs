@@ -6,6 +6,8 @@ public sealed class DatabaseIndexElement
 {
     public int Position { get; init; }
     public string? Column { get; init; }
+    public string? OperatorClassName { get; init; }
+    public string? OperatorClassExtension { get; init; }
     public string Definition { get; init; } = "";
     public bool Included { get; init; }
     public bool Descending { get; init; }

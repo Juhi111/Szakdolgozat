@@ -53,8 +53,19 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             if (totalRemovedRows < _minimumRemovedRows || removalRatio < _removalRatioThreshold)
                 return findings;
 
+            bool cte = node.NodeType == "CTE Scan" &&
+                PlanNodePropertyReader.TryReadString(node, "CTE Name", out _) &&
+                PlanNodePropertyReader.TryReadString(node, "Filter", out _);
+
             string recommendation = node.NodeType switch
             {
+                "CTE Scan" =>
+                    "A CTE Scan egy külön előállított közös táblakifejezés eredményét olvassa, és itt utólag szűri. " +
+                    "Nézd meg, ugyanazt a CTE-t hány hely használja, és biztonságosan korábbra tehető-e ez a feltétel. " +
+                    "PostgreSQL 12-től egy nem rekurzív, mellékhatásmentes CTE-nél a NOT MATERIALIZED is vizsgálható, " +
+                    "de több hivatkozás esetén ismételt számítást okozhat. A CTE Scan önmagában nem bizonyítja, hogy az SQL-ben MATERIALIZED szerepelt. " +
+                    "Rekurzió, módosító CTE vagy változó eredményű függvény esetén nincs általános helyettesítés. ",
+
                 "Seq Scan" =>
                     "A Seq Scan sorban olvassa a táblát, majd ellenőrzi a feltételt. " +
                     "Ellenőrizd, segíthet-e a szűréshez illeszkedő index a szükséges sorok közvetlen elérésében. ",
@@ -89,11 +100,12 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 
             findings.Add(new PlanAnalysisFinding(node)
             {
-                RuleId = "HIGH_FILTER_REMOVAL",
-                Title = "A szűrés a feldolgozott sorok nagy részét eldobta",
+                RuleId = cte ? "CTE_LATE_FILTER" : "HIGH_FILTER_REMOVAL",
+                Title = cte ? "A CTE eredményének nagy részét utólag szűrjük ki" : "A szűrés a feldolgozott sorok nagy részét eldobta",
                 Description = $"A(z) {node.NodeType} művelet a végrehajtásonkénti átlagok és az ismétlések száma alapján összesen körülbelül " +
                     $"{totalRemovedRows:N0} sort szűrt ki. A kiszűrt és továbbadott sorok együttes számából {removalRatio:P1} volt a kiszűrt " +
                     "rész." + conditionDetails,
+                Assessment = cte ? new() { Evidence = [new(EvidenceSource.MeasuredPlan, "Rows Removed by Filter × loops", totalRemovedRows, "sor"), new(EvidenceSource.MeasuredPlan, "Kiszűrt arány", removalRatio * 100, "%")] } : null,
                 Recommendation = recommendation
             });
             return findings;

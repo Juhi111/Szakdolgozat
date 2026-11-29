@@ -105,6 +105,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             var matches = table.Indexes.Where(i => i.IsUsable && i.Elements.Where(e => !e.Included).OrderBy(e => e.Position).FirstOrDefault() is { Column: null } key && FunctionMatches(key.Definition, function.Function, function.Column)).ToList();
             observations.Add(new($"Függvényes szűrés: {function.Function}({function.Column})", CandidateText(matches, named)));
         }
+        observations.AddRange(TrigramIndexAnalysis.Evaluate(table, select, ColumnMatches, named));
         if (select.SortClause.Count > 0)
         {
             var orders = select.SortClause.Select(n => n.SortBy).ToList();

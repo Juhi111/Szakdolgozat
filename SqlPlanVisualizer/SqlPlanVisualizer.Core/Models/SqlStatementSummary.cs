@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Core.Models
     /// </summary>
     public class SqlStatementSummary
     {
+        public List<SemanticObservation> SemanticObservations { get; } = new();
         public List<PredicateSimplificationOccurrence> PredicateSimplifications { get; } = new();
         public List<DateTruncOccurrence> DateTruncOccurrences { get; } = new();
         public List<CorrelatedScalarOccurrence> CorrelatedScalarOccurrences { get; } = new();

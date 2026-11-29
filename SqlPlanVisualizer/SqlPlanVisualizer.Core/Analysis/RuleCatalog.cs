@@ -9,6 +9,21 @@ public static class RuleCatalog
 {
     public static IReadOnlyList<RuleDescriptor> Entries { get; } = Array.AsReadOnly(new RuleDescriptor[]
     {
+        new("TIMESTAMP_BETWEEN_BOUNDARY", RuleCategory.QuerySemantics,
+            "WHERE/ON közönséges BETWEEN, közvetlen oszlop vagy explicit időbélyeg-cast, ISO dátumos felső határ.", "Explicit date/bármely más bal oldali cast, kifejezés, NOT BETWEEN, dinamikus vagy időpontot tartalmazó felső határ kimarad. Az ismeretlen oszloptípus feltételes szöveget kap.",
+            "Csak megfigyelés: a következő nap kizáró felső határa eredményt változtat.", "Nincs tervből igazolt típus vagy szándék.", "https://www.postgresql.org/docs/18/functions-comparison.html"),
+        new("LEFT_JOIN_NULL_REJECTING_FILTER", RuleCategory.QuerySemantics,
+            "Két közvetlen táblás LEFT JOIN; WHERE felső szintű AND-tagjában minősített jobb oldali oszlop és nem NULL literál összehasonlítása.", "OR/NOT, USING/NATURAL, összetett JOIN, aliasárnyékolás, CTE, nem minősített oszlop kimarad.",
+            "Nincs automatikus ON-áthelyezés: megváltoztatja az eredményt. Egyéni operátor NULL-viselkedése külön vizsgálandó.", "AST-megfigyelés, nem lassulási bizonyíték.", "https://www.postgresql.org/docs/18/queries-table-expressions.html"),
+        new("DISTINCT_ON_NO_TIEBREAKER", RuleCategory.QuerySemantics,
+            "Oszlopos DISTINCT ON további kimenettel; ORDER BY hiányzik vagy csak a csoportosító oszlopokat rendezi.", "Sima DISTINCT, kifejezéses DISTINCT ON, csak csoportosító oszlopokat kiíró kimenet és további rendezési kifejezés kimarad.",
+            "Nincs automatikus rendezés: a kívánt sor üzleti döntés; egyedi csoportnál nincs probléma.", "Nem bizonyítjuk az adatok ismétlődését vagy a csoportkulcs egyediségét.", "https://www.postgresql.org/docs/18/queries-select-lists.html"),
+        new("CTE_LATE_FILTER", RuleCategory.PerformanceOpportunity,
+            "CTE Scan névvel és Filterrel; a konfigurált eldobásszám és arány teljesül.", "Becsült terv, hiányzó/hibás mérés, nulla loops és küszöb alatti eldobás kimarad.",
+            "Nincs automatikus NOT MATERIALIZED. PostgreSQL 12+ és megfelelő CTE-szemantika szükséges.", "Rows Removed by Filter × loops, eldobási arány; nem állítjuk, hogy explicit MATERIALIZED szerepelt.", "https://www.postgresql.org/docs/18/queries-with.html"),
+        new("TRIGRAM_SEARCH_CANDIDATE", RuleCategory.PerformanceOpportunity,
+            "Egy közvetlen táblás SELECT WHERE-jében közvetlen oszlop LIKE/ILIKE kezdő helyettesítő karakteres literállal; indexoperátorosztály és extension metaadat.", "Allekérdezés, CTE, kifejezéses bal oldal, NOT LIKE, ESCAPE, paraméter és nem kezdő helyettesítő karakter kimarad.",
+            "Csak magyarázat. Nincs automatikus indexlétrehozás vagy jelentésváltoztató SQL-átírás.", "Használható GIN/GiST index, pg_trgm tulajdonú operátorosztály és tervbeli név; részleges index illeszkedése nem igazolt.", "https://www.postgresql.org/docs/18/pgtrgm.html"),
         new("DATE_TRUNC_IN_PREDICATE", RuleCategory.PerformanceOpportunity,
             "Beépített nevű date_trunc közvetlen oszlopon, WHERE/ON feltételben.", "Kimeneti kifejezés vagy egyéni sémájú függvény nem jelzés.",
             "DATE_TRUNC_RANGE_REWRITE; más szűrés csak megfigyelés.", "A felismerés önmagában nem igazol indexvesztést.", "https://www.postgresql.org/docs/18/functions-datetime.html"),

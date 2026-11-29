@@ -21,6 +21,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 new NotInSubqueryCollector(),
                 new YearExtractionCollector(),
                 new DateTruncCollector(),
+                new SemanticSafetyCollector(),
                 new CorrelatedScalarCollector(),
                 new ConcatenationCollector(),
                 new OptionalParameterFilterCollector(),
