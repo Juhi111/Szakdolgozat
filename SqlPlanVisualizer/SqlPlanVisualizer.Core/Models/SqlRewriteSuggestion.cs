@@ -3,6 +3,9 @@ namespace SqlPlanVisualizer.Core.Models
     /// <summary>Egy külön ellenőrizendő SQL-változat; nem igazolja az eredmények azonosságát.</summary>
     public sealed record SqlRewriteSuggestion
     {
+        public int VariantNumber { get; init; }
+        public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(c => c switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "oszlopválasztás", _ => c }))
+            : $"Automatikus javaslat — {(AppliedSteps.Count == 0 ? 1 : AppliedSteps.Count)} módosítás: {Title}";
         public bool IsExperimental { get; init; }
         public SqlRewriteSuggestion? ExperimentalBase { get; init; }
         public IReadOnlyList<string> ExperimentalChoices { get; init; } = Array.Empty<string>();

@@ -8,6 +8,8 @@
         /// <summary>
         /// Az SQL és a terv összekapcsolásából származó megállapítások.
         /// </summary>
+        public bool GeneralReviewRequested { get; set; }
+        public string? GeneralReviewSchema { get; set; }
         public List<CombinedAnalysisFinding> CombinedFindings { get; } = new();
 
         public CombinedAnalysisResult(

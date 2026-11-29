@@ -384,7 +384,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
             OnPropertyChanged(nameof(SummaryStatus));
 
-            _summaryWindowService.Show(result, sqlSnapshot, _databaseSession, _createComparison(_databaseExplainService, result), _analysisService);
+            result.GeneralReviewRequested = GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+            RememberSummary(() => _summaryWindowService.Show(result, sqlSnapshot, _databaseSession, _createComparison(_databaseExplainService, result), _analysisService));
 
             await SaveHistoryAsync(result, sqlSnapshot, jsonSnapshot);
         }

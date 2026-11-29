@@ -146,3 +146,13 @@ A főablakban választható fájlos, becsült adatbázisos vagy mért adatbázis
 ## Automatikus build és tesztek
 
 A GitHub Actions Linuxon a Core/Infrastructure tesztjeit, Windowson a Desktop buildjét és tesztjeit futtatja push és pull request után. [Használat és korlátok](docs/continuous-integration.md).
+
+
+### Eredmények megőrzése és külön adatbázis-vizsgálat
+
+- A főablak **Legutóbbi elemzés megnyitása** gombja új elemzés nélkül nyitja meg az utolsó eredményt. A tervmegfigyelések az eredményablakban érhetők el.
+- A javaslatválasztó az automatikus és számozott kísérleti változatokat névvel, a módosításokkal azonosítja. A kiválasztott SQL külön lenyitható előnézetben olvasható.
+- Változatváltás, sikertelen vagy megszakított újramérés nem törli a korábbi eredményt. A felirat mindig jelzi, melyik változat eredménye látszik; a már mért változatok eredménye visszaállítható. A tervnézet fülek között megőrzi a nagyítást és az összecsukott ágakat.
+- A kísérleti átírások mellett látható, ha az adott átalakítás nem alkalmazható. A külön lépésmérés jelenleg legalább két automatikus átírás és az aktuális változat sikeres mérése után használható; kísérleti változatokhoz még nem támogatott. Az inaktivitás oka a gomb mellett olvasható.
+- **Elemzés → Elemzési beállítások**: az általános adatbázis-vizsgálat külön bekapcsolható, megadható a séma. Ezek a beállítások az aktuális munkamenetre érvényesek. Alapértelmezésben kikapcsolt; az SQL átírásainak biztonsági metaadat-ellenőrzése ettől függetlenül megmarad.
+- Az **Adatbázis-megfigyelések** eredményfülön a vizsgálat külön is indítható és megszakítható. Katalógusokat és tárolt statisztikákat olvas, nem vizsgálja végig az alkalmazás tábláinak sorait, nem hoz létre indexet és nem futtat ANALYZE-ot. Egy séma legfeljebb 64 olvasható tábláját vizsgálja, kétperces időkorláttal; a részlegességet jelzi. Nagy adatbázisban ez is időt és adatbázis-erőforrást igényelhet. A megállapítások nem jelentenek automatikus indexlétrehozási javaslatot.

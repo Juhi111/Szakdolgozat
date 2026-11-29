@@ -30,6 +30,9 @@ public class PlanVisualizationWindowTests
                 toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Assert.Single(canvas.Children.OfType<Border>());
                 Assert.Single(root.Children);
+                explorer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
+                explorer.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
+                Assert.Single(canvas.Children.OfType<Border>()); // Tab reload must retain collapsed branches.
                 explorer.Result = null;
                 Assert.Empty(canvas.Children);
                 Assert.Empty(((StackPanel)explorer.FindName("Details")).Children);
@@ -49,7 +52,7 @@ public class PlanVisualizationWindowTests
                 var summary = new AnalysisSummaryWindow(new SqlPlanVisualizer.Desktop.ViewModels.AnalysisSummaryViewModel(result));
                 summary.Measure(new Size(1250, 850)); summary.Arrange(new Rect(0, 0, 1250, 850));
                 var tabs = (TabControl)summary.FindName("ResultTabs");
-                Assert.Equal(2, tabs.Items.Count);
+                Assert.Equal(3, tabs.Items.Count);
                 tabs.SelectedIndex = 1;
                 summary.UpdateLayout();
                 summary.Close();

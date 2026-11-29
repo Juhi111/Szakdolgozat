@@ -101,8 +101,8 @@ public class RewriteComparisonViewModelTests
         Assert.Equal(ResultCheckStatus.Different, vm.Comparison!.Execution!.ResultCheck.Status);
         Assert.Contains("Eltérő", vm.Comparison.EquivalenceStatus);
         vm.SelectedSuggestion = null;
-        Assert.Null(vm.Comparison);
-        Assert.Empty(vm.Metrics);
+        Assert.NotNull(vm.Comparison);
+        Assert.NotEmpty(vm.Metrics);
     }
 
     [Theory]
@@ -128,7 +128,38 @@ public class RewriteComparisonViewModelTests
         Assert.True(vm.CanExport);
         vm.SelectedSuggestion = null;
         Assert.False(vm.CanMeasureSteps);
-        Assert.Null(vm.Comparison);
+        Assert.NotNull(vm.Comparison);
+    }
+
+    [Fact]
+    public async Task SwitchingVariantsAndFailedRefreshPreserveResults()
+    {
+        var execution = new SwitchableExecution();
+        var vm = Create(new FakeExplain(), () => true, execution: execution);
+        var first = vm.SelectedSuggestion!;
+        await vm.FetchAsync(true);
+        var firstResult = vm.Comparison;
+        var second = first with { SuggestedSql = "SELECT 3", Title = "Második" };
+        vm.SelectedSuggestion = second;
+        Assert.Same(firstResult, vm.Comparison);
+        Assert.Contains("Korábbi", vm.DisplayedResultLabel);
+        await vm.FetchAsync(true);
+        var secondResult = vm.Comparison;
+        Assert.NotSame(firstResult, secondResult);
+        vm.SelectedSuggestion = first;
+        Assert.Same(firstResult, vm.Comparison);
+        vm.SelectedSuggestion = second;
+        Assert.Same(secondResult, vm.Comparison);
+        execution.Fail = true;
+        await vm.FetchAsync(true);
+        Assert.Same(secondResult, vm.Comparison);
+        Assert.NotEmpty(vm.Metrics);
+    }
+    private sealed class SwitchableExecution : IRewriteExecutionService
+    {
+        public bool Fail { get; set; }
+        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
+            => Fail ? Task.FromException<RewriteExecutionReport>(new InvalidOperationException("test failure")) : new FakeExecution().RunAsync(options, password, originalSql, suggestedSql, cancellationToken);
     }
 
     private sealed class FakeExecution : IRewriteExecutionService

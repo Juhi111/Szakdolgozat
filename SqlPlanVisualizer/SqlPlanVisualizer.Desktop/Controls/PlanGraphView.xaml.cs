@@ -11,6 +11,13 @@ namespace SqlPlanVisualizer.Desktop.Controls;
 /// <summary>Presentation-only graph: opening and selecting nodes never executes SQL.</summary>
 public partial class PlanGraphView : UserControl
 {
+    private sealed record ViewState(PlanNode Selected, PlanNode[] Collapsed, double Zoom, double Horizontal, double Vertical);
+    private readonly Dictionary<ExecutionPlan, ViewState> _viewStates = new(ReferenceEqualityComparer.Instance);
+    private void SaveViewState()
+    {
+        if (_result is not null && _graph is not null)
+            _viewStates[_result.Pair.Plan] = new(_selected, _collapsed.ToArray(), GraphScale.ScaleX, GraphScroll.HorizontalOffset, GraphScroll.VerticalOffset);
+    }
     private CombinedAnalysisResult _result = null!;
     private readonly HashSet<PlanNode> _collapsed = new();
     private readonly Dictionary<PlanNode, Border> _cards = new();
@@ -32,12 +39,13 @@ public partial class PlanGraphView : UserControl
     public bool ShowDetails { get => (bool)GetValue(ShowDetailsProperty); set => SetValue(ShowDetailsProperty, value); }
     public static readonly DependencyProperty CounterpartRootProperty = DependencyProperty.Register(nameof(CounterpartRoot), typeof(PlanNode), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null) view.Select(view._selected); }));
     public PlanNode? CounterpartRoot { get => (PlanNode?)GetValue(CounterpartRootProperty); set => SetValue(CounterpartRootProperty, value); }
-    public static readonly DependencyProperty FocusGroupProperty = DependencyProperty.Register(nameof(FocusGroup), typeof(string), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null) view.Refresh(); }));
+    public static readonly DependencyProperty FocusGroupProperty = DependencyProperty.Register(nameof(FocusGroup), typeof(string), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null && view._selected is not null) view.Select(view._selected); }));
     public string? FocusGroup { get => (string?)GetValue(FocusGroupProperty); set => SetValue(FocusGroupProperty, value); }
     public PlanGraphView()
     {
         InitializeComponent();
-        Loaded += (_, _) => { Refresh(); UpdateDetails(); };
+        Unloaded += (_, _) => SaveViewState();
+        Loaded += (_, _) => { if (_graph is null && Result is not null) Refresh(); UpdateDetails(); };
     }
     private void UpdateDetails()
     {
@@ -49,15 +57,23 @@ public partial class PlanGraphView : UserControl
     private void Refresh()
     {
         if (GraphCanvas is null) return;
+        SaveViewState();
         _collapsed.Clear(); _cards.Clear(); GraphCanvas.Children.Clear(); Details.Children.Clear();
         SelectionCaption.Text = "";
         EmptyLabel.Visibility = Result is null ? Visibility.Visible : Visibility.Collapsed;
-        if (Result is null) { GraphCanvas.Width = GraphCanvas.Height = 0; PlanCaption.Text = "Nincs megjeleníthető terv."; return; }
+        if (Result is null) { _result = null!; _graph = null!; GraphCanvas.Width = GraphCanvas.Height = 0; PlanCaption.Text = "Nincs megjeleníthető terv."; return; }
         _result = Result;
-        _selected = _result.Pair.Plan.Root;
+        _viewStates.TryGetValue(_result.Pair.Plan, out var saved);
+        _selected = saved?.Selected ?? _result.Pair.Plan.Root;
+        if (saved is not null) foreach (var node in saved.Collapsed) _collapsed.Add(node);
         PlanCaption.Text = $"{_result.Pair.Plan.PlanIndex}. terv • Teljes végrehajtási idő: {Number(_result.ExecutionTime)} ms";
         Draw();
-        Dispatcher.BeginInvoke(new Action(Fit));
+        if (saved is null) Dispatcher.BeginInvoke(new Action(Fit));
+        else
+        {
+            SetZoom(saved.Zoom);
+            Dispatcher.BeginInvoke(new Action(() => { GraphScroll.ScrollToHorizontalOffset(saved.Horizontal); GraphScroll.ScrollToVerticalOffset(saved.Vertical); }));
+        }
     }
 
     private void Draw()
@@ -107,6 +123,7 @@ public partial class PlanGraphView : UserControl
         SetCurrentValue(SelectedNodeProperty, node);
         SelectionCaption.Text = node.NodeType + " • " + PlanNodeNarrative.Describe(node);
         var changed = CounterpartRoot is null ? new HashSet<string>() : PlanStructureComparison.ChangedKeys(_result.Pair.Plan.Root, CounterpartRoot);
+        foreach (var pair in _cards) pair.Value.BorderThickness = new Thickness(2);
         foreach (var pair in _cards) pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         Details.Children.Clear();
         void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });

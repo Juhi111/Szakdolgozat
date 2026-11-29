@@ -7,6 +7,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public partial class MainViewModel
 {
+    private Action? _reopenLastSummary;
+    public bool GeneralDatabaseReviewEnabled { get; set; }
+    public string GeneralReviewSchema { get; set; } = "";
+    public bool CanReopenSummary => _reopenLastSummary is not null;
+    public ICommand ReopenSummaryCommand => new AsyncRelayCommand(() => { _reopenLastSummary?.Invoke(); return Task.CompletedTask; });
+    private void RememberSummary(Action open) { _reopenLastSummary = open; OnPropertyChanged(nameof(CanReopenSummary)); open(); }
     private readonly Dictionary<ExecutionPlan, CombinedAnalysisResult> _preparedResults = new();
     private CancellationTokenSource? _workflowCancellation;
     private bool _isAnalyzing;
@@ -72,7 +78,8 @@ public partial class MainViewModel
             else if (AnalysisMode == 0 && StatementsForSummary.Count == 0 && SelectedSummaryPlan is { } standalonePlan)
             {
                 var result = new SqlPlanVisualizer.Core.Models.CombinedAnalysisResult(new(new SqlPlanVisualizer.Core.Models.SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, standalonePlan), Array.Empty<SqlPlanVisualizer.Core.Models.SqlAnalysisFinding>(), PlanSuggestions.Where(f => f.PlanIndex == standalonePlan.PlanIndex));
-                _summaryWindowService.Show(result);
+                result.GeneralReviewRequested = GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+                RememberSummary(() => _summaryWindowService.Show(result, session: _databaseSession));
             }
             else if (PlansForSummary.Count == 0) ReportMessage("Az SQL elemzése elkészült. A javaslatokat a Javaslatok fülön találod; tervhez válassz adatbázisos módot vagy tölts be EXPLAIN fájlt.");
             else ReportMessage(SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database

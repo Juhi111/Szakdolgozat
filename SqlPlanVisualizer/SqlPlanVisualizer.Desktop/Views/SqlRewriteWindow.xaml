@@ -69,9 +69,13 @@
 <StackPanel><TextBlock Text="Kísérleti módosítások — megváltoztathatják az eredményt" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
 <TextBlock Text="{Binding Baseline}" Margin="0,8" TextWrapping="Wrap"/>
 <CheckBox IsChecked="{Binding RemoveDistinct}" IsEnabled="{Binding CanRemoveDistinct}" Content="DISTINCT elhagyása — ismétlődő sorok jelenhetnek meg." Margin="0,5"/>
+<TextBlock Text="{Binding DistinctReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
 <CheckBox IsChecked="{Binding RemoveCaseFunction}" IsEnabled="{Binding CanRemoveCaseFunction}" Content="LOWER/UPPER elhagyása — megváltozhat a kis- és nagybetűk kezelése." Margin="0,5"/>
+<TextBlock Text="{Binding CaseReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
 <CheckBox IsChecked="{Binding PrefixSearch}" IsEnabled="{Binding CanPrefixSearch}" Content="Kezdő % elhagyása — részszöveg helyett kezdőszöveget keresünk." Margin="0,5"/>
+<TextBlock Text="{Binding PrefixReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
 <CheckBox IsChecked="{Binding SelectColumns}" IsEnabled="{Binding CanSelectColumns}" Content="SELECT * helyett megadott oszlopok — megváltozik a kimenet szerkezete." Margin="0,5"/>
+<TextBlock Text="{Binding ColumnsReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="22,0,0,5"/>
 <TextBox Text="{Binding Columns, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding SelectColumns}" ToolTip="Vesszővel elválasztott oszlopnevek, például c.customer_id, c.email" Margin="0,4"/>
 <TextBlock Text="A szürke lehetőségekhez nincs támogatott előfordulás. A bejelölt művelet minden támogatott előfordulására alkalmazzuk a változtatást. Csak WHERE/ON feltételek egyszerű alakjai, illetve a legkülső SELECT DISTINCT és egyetlen * kimenet támogatottak. Más javaslatok további, kézi döntést igényelnek." TextWrapping="Wrap" Margin="0,8"/>
 <Button Content="Kísérleti SQL-változat készítése" Command="{Binding CreateCommand}" HorizontalAlignment="Left" Padding="12,8"/>
@@ -142,7 +146,7 @@
                         <StackPanel IsEnabled="{Binding CanSelect}">
                             <ComboBox ItemsSource="{Binding Suggestions}" SelectedItem="{Binding SelectedSuggestion}" Margin="0,0,0,8">
                                 <ComboBox.ItemTemplate>
-                                    <DataTemplate><TextBlock Text="{Binding SuggestedSql}" TextTrimming="CharacterEllipsis" MaxWidth="700"/></DataTemplate>
+                                    <DataTemplate><TextBlock Text="{Binding DisplayName}" TextWrapping="Wrap" MaxWidth="900"/></DataTemplate>
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
                             <WrapPanel>
@@ -162,6 +166,9 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+<TextBlock Text="{Binding DisplayedResultLabel}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8"/>
+<TextBlock Text="{Binding StepsUnavailableReason}" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,4"/>
+<Expander Header="A kiválasztott változat SQL-előnézete"><TextBox Text="{Binding SelectedSuggestion.SuggestedSql, Mode=OneWay, Converter={StaticResource SqlFormatter}}" IsReadOnly="True" FontFamily="Consolas" MaxHeight="220" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/></Expander>
                         <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,12"/>
                         <StackPanel DataContext="{Binding Comparison}">
                             <StackPanel.Style>
@@ -251,7 +258,7 @@
 <StackPanel DataContext="{Binding Comparison}">                            <TextBlock Text="Mi változott a terv műveleteiben?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
                             <TextBlock Text="Alapból legfeljebb öt kiemelt csoport látható. A kiválasztás a szerkezeti változást, a megfigyeléseket és az idő × ismétlésszám nagyságát veszi figyelembe; ez nem a teljes futásidő százalékos felosztása. Kék: eredeti • Türkiz: javasolt. A sávok közös skálán az egy végrehajtásra jutó átlagos műveletidőt mutatják, a gyermekműveletekkel együtt. Ezek egy-egy terv adatai, nem az ismételt mérések csomópontonkénti mediánjai. Az idők nem adhatók össze; párhuzamos munkánál sem jelentenek részesedést a teljes futásidőből." TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBlock Text="A kártyák a megváltozott végrehajtást szemléltetik. Hogy melyik SQL-átírás után mennyivel változott a teljes futásidő, azt a „Módosítások külön mérése” mutatja meg." TextWrapping="Wrap" Margin="0,0,0,8"/>
-                            <ListBox x:Name="HighlightedChanges" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" MaxHeight="380"/>
+                            <ListBox x:Name="HighlightedChanges" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
 <Expander Header="{Binding AdditionalChangesHeader}" Margin="0,8"><ItemsControl ItemsSource="{Binding AdditionalPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}"/></Expander></StackPanel></StackPanel></ScrollViewer></TabItem>
         </TabControl>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">

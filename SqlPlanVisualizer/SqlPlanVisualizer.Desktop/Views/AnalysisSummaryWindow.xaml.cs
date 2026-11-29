@@ -14,7 +14,7 @@ namespace SqlPlanVisualizer.Desktop.Views
 
             InitializeComponent();
             DataContext = viewModel;
-            Closed += (_, _) => viewModel.RewriteComparison?.Cancel();
+            Closed += (_, _) => { viewModel.RewriteComparison?.Cancel(); viewModel.DatabaseReview.Cancel(); };
         }
 
         private void OpenRewrites_Click(object sender, RoutedEventArgs e)

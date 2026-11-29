@@ -26,6 +26,10 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         try { ExperimentalRewriteService.Create(_original, _automatic, [choice], "id"); return true; }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { return false; }
     }
+    public string DistinctReason => CanRemoveDistinct ? "" : "A kiinduló SQL legkülső SELECT-jében nincs elhagyható közönséges DISTINCT. Az automatikus átírás már eltávolíthatta; DISTINCT ON nem támogatott.";
+    public string CaseReason => CanRemoveCaseFunction ? "" : "Nincs támogatott LOWER/UPPER alak egy egyszerű WHERE/ON összehasonlítás bal oldalán.";
+    public string PrefixReason => CanPrefixSearch ? "" : "Nincs támogatott, kezdő %-os pozitív LIKE literál. ILIKE, NOT LIKE, ESCAPE és összetett alakok nem támogatottak.";
+    public string ColumnsReason => CanSelectColumns ? "" : "A kiinduló SQL kimenete nem egyetlen * vagy tábla.* elem: például már konkrét oszloplistát tartalmaz.";
     public string Baseline => _automatic is null ? "Kiindulás: az eredeti SQL." : "Kiindulás: az automatikus javaslat. Az ott elvégzett módosításokat megtartjuk.";
     public ICommand CreateCommand { get; }
     public ExperimentalRewriteViewModel(string original, SqlRewriteSuggestion? automatic, Action<SqlRewriteSuggestion> publish)

@@ -15,6 +15,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 /// <summary>Egy összegző ablak javaslatainak tervlekérését és összehasonlítását kezeli.</summary>
 public sealed class RewriteComparisonViewModel : ViewModelBase
 {
+    private readonly Dictionary<SqlRewriteSuggestion, SqlRewriteComparison> _results = new(ReferenceEqualityComparer.Instance);
     private readonly CombinedAnalysisResult _original;
     private readonly DatabaseSession _session;
     private readonly SqlRewriteComparisonService _service;
@@ -52,7 +53,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
     public RewriteMetadataCheck MetadataCheck
     {
         get => _metadataCheck;
-        private set { _metadataCheck = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(CanMeasureSteps)); }
+        private set { _metadataCheck = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(CanMeasureSteps)); OnPropertyChanged(nameof(StepsUnavailableReason)); OnPropertyChanged(nameof(DisplayedResultLabel)); }
     }
     public ICommand CheckMetadataCommand { get; }
     public async Task CheckMetadataAsync()
@@ -81,7 +82,15 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggestions { get; }
     public ICommand MeasureStepsCommand { get; }
-    public bool CanMeasureSteps => CanStart && SelectedSuggestion!.AppliedSteps.Count > 1 && Comparison?.Execution is not null;
+    public bool CanMeasureSteps => CanStart && SelectedSuggestion!.AppliedSteps.Count > 1 && ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) && Comparison?.Execution is not null;
+    public string StepsUnavailableReason => IsBusy ? "Művelet van folyamatban."
+        : SelectedSuggestion is null ? "Válassz SQL-változatot."
+        : SelectedSuggestion.IsExperimental ? "A kísérleti változat teljes egészében mérhető; a kísérleti választások külön mérése még nem támogatott."
+        : SelectedSuggestion.AppliedSteps.Count < 2 ? "Ez a változat nem tartalmaz legalább két külön mérhető automatikus módosítást."
+        : MetadataCheck.BlocksExecution ? "Egy alkalmazási előfeltétel nem teljesül."
+        : !ReferenceEquals(Comparison?.Suggestion, SelectedSuggestion) || Comparison?.Execution is null ? "Előbb indíts Ellenőrzés és ismételt mérés műveletet ehhez a változathoz." : "";
+    public string DisplayedResultLabel => Comparison is null ? "Ehhez a változathoz még nincs eredmény."
+        : (ReferenceEquals(Comparison.Suggestion, SelectedSuggestion) ? "Megjelenített eredmény: " : "Korábbi eredmény látható — az újonnan kiválasztott változat még nincs megmérve: ") + Comparison.Suggestion.DisplayName + (IsBusy ? " (frissítés folyamatban)" : "");
     public async Task MeasureStepsAsync()
     {
         if (!CanMeasureSteps || !_session.HasConfiguration) return;
@@ -90,7 +99,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
         IsBusy = true;
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
-        Comparison = Comparison! with { StepMeasurements = Array.Empty<RewriteStepMeasurement>() };
+
         try
         {
             var connection = _session.GetConnectionDetails();
@@ -121,10 +130,10 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
     }
     public ICommand CancelCommand { get; }
     public ObservableCollection<ComparisonMetric> Metrics { get; } = new();
-    public SqlRewriteComparison? Comparison { get => _comparison; private set { _comparison = value; OnPropertyChanged(); OnPropertyChanged(nameof(OriginalRoots)); OnPropertyChanged(nameof(SuggestedRoots)); OnPropertyChanged(nameof(CanExport)); OnPropertyChanged(nameof(CanMeasureSteps)); } }
+    public SqlRewriteComparison? Comparison { get => _comparison; private set { _comparison = value; if (value is not null) _results[value.Suggestion] = value; OnPropertyChanged(); OnPropertyChanged(nameof(OriginalRoots)); OnPropertyChanged(nameof(SuggestedRoots)); OnPropertyChanged(nameof(CanExport)); OnPropertyChanged(nameof(CanMeasureSteps)); OnPropertyChanged(nameof(StepsUnavailableReason)); OnPropertyChanged(nameof(DisplayedResultLabel)); } }
     public IEnumerable<PlanNode> OriginalRoots => Comparison is null ? Array.Empty<PlanNode>() : new[] { Comparison.ComparisonOriginalPlan.Root };
     public IEnumerable<PlanNode> SuggestedRoots => Comparison is null ? Array.Empty<PlanNode>() : new[] { Comparison.SuggestedPlan.Root };
-    public bool IsBusy { get => _isBusy; private set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(CanSelect)); OnPropertyChanged(nameof(CanExport)); OnPropertyChanged(nameof(CanMeasureSteps)); } }
+    public bool IsBusy { get => _isBusy; private set { _isBusy = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); OnPropertyChanged(nameof(CanSelect)); OnPropertyChanged(nameof(CanExport)); OnPropertyChanged(nameof(CanMeasureSteps)); OnPropertyChanged(nameof(StepsUnavailableReason)); OnPropertyChanged(nameof(DisplayedResultLabel)); } }
     public bool CanSelect => !IsBusy;
     public bool CanStart => !IsBusy && SelectedSuggestion is not null && !MetadataCheck.BlocksExecution;
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
@@ -136,8 +145,9 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             if (IsBusy || ReferenceEquals(value, _selectedSuggestion)) return;
             _selectedSuggestion = value;
             MetadataCheck = ReadSnapshotCheck(value);
-            Comparison = null;
-            Metrics.Clear();
+            if (value is not null && _results.TryGetValue(value, out var cached)) { Comparison = cached; AddMetrics(cached); }
+            Status = value is null ? "Válassz változatot; a korábbi eredmény megmaradt." : _results.ContainsKey(value) ? "A változat korábbi eredménye visszatöltve." : "Ehhez a változathoz még nincs mérés. A korábbi eredményt az új mérés befejezéséig megtartjuk.";
+            OnPropertyChanged(nameof(DisplayedResultLabel)); OnPropertyChanged(nameof(StepsUnavailableReason)); OnPropertyChanged(nameof(CanMeasureSteps));
             OnPropertyChanged();
             OnPropertyChanged(nameof(CanStart));
         }
@@ -180,8 +190,6 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
             if (analyze && !_confirm()) { Status = "A mérést nem indítottuk el."; return; }
             using var cancellation = new CancellationTokenSource();
             _cancellation = cancellation;
-            Comparison = null;
-            Metrics.Clear();
             Status = analyze ? "Eredményellenőrzés és öt mérési pár futtatása…" : "A javaslat becsült tervének lekérése…";
             var result = await _service.CompareAsync(_original, suggestion, connection.Options, connection.Password, analyze, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
@@ -208,6 +216,7 @@ public sealed class RewriteComparisonViewModel : ViewModelBase
 
     private void AddMetrics(SqlRewriteComparison result)
     {
+        Metrics.Clear();
         var before = result.ComparisonOriginalPlan;
         var after = result.SuggestedPlan;
         Metrics.Add(new("Terv módja", Mode(before.Origin?.Mode), Mode(after.Origin?.Mode)));

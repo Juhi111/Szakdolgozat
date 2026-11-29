@@ -108,14 +108,6 @@ namespace SqlPlanVisualizer.Desktop
         /// <summary>
         /// A kiválasztott tervjavaslathoz tartozó csomópontot megjeleníti a részletező panelen.
         /// </summary>
-        private void PlanSuggestionsListView_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
-        {
-            if (DataContext is MainViewModel viewModel && PlanSuggestionsListView.SelectedItem is PlanAnalysisFinding finding)
-            {
-                viewModel.SelectedNode = finding.Node;
-            }
-        }
-
         private void ExitMenuItem_Click(object sender, RoutedEventArgs e)
         {
             Application.Current.Shutdown();

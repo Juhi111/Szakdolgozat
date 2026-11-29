@@ -17,6 +17,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         private readonly PdfExportService pdfExportService = new();
 
+        public DatabaseReviewViewModel DatabaseReview { get; }
         public ExperimentalRewriteViewModel? Experimental { get; }
         public ICommand SaveResultToPdf { get; }
 
@@ -24,6 +25,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         {
             ArgumentNullException.ThrowIfNull(result);
             Result = result;
+            DatabaseReview = new DatabaseReviewViewModel(session, result.GeneralReviewSchema);
+            if (result.GeneralReviewRequested) _ = DatabaseReview.LoadAsync();
             var statement = result.Pair.Statement;
             AnalyzedStatementSql = analyzedSql is not null && statement.TextStart is int start && start >= 0 && statement.TextLength > 0 && start <= analyzedSql.Length - statement.TextLength
                 ? analyzedSql.Substring(start, statement.TextLength) : null;
@@ -66,6 +69,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                         var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);
                         suggestion = suggestion with { RemainingFindings = sqlAnalysis.Analyze(summary.Statements).AsReadOnly() };
                     }
+                    suggestion = suggestion with { VariantNumber = RewriteSuggestions.Count(s => s.IsExperimental) + 1 };
                     RewriteSuggestions.Add(suggestion);
                     OnPropertyChanged(nameof(RewriteHeader));
                     if (RewriteComparison is not null) RewriteComparison.SelectedSuggestion = suggestion;
