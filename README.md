@@ -163,3 +163,8 @@ A GitHub Actions Linuxon a Core/Infrastructure tesztjeit, Windowson a Desktop bu
 A kísérleti panel az eredeti SQL vagy az automatikus alapváltozat ténylegesen támogatott alakjait vizsgálja. Csak alkalmazható kártyákat mutat, az érintett SQL-résszel és a jelentésváltozás magyarázatával. Nem sorolja fel állandóan mind a négy jelenlegi átírási képességet. Ha nincs alkalmazható lehetőség, ezt jelzi; a további SQL-megfigyelések kézi ellenőrzéshez megmaradnak. A képességek köre ettől nem bővült: DISTINCT, LOWER/UPPER, kezdő százalékjel és csillagos projekció támogatott alakjai módosíthatók.
 
 A mérés alapértelmezésben öt pár; a **Gyors próba** három párt használ. Mindkettő megtartja az eredményellenőrzést, a bemelegítést és a váltakozó sorrendet, közös adatpillanatban. A mérések sorosan futnak, nem versenyeznek egymással az adatbázis erőforrásaiért. A felület jelzi az aktuális szakaszt, mérési párt és SQL-változatot. A gyors próba eredménye előzetes; a három pár tényleges száma és a módszer az eredményben is megmarad.
+
+
+### Összekapcsolt tervnézetek
+
+A **Hogyan változott a végrehajtás?** fülön bármelyik terv csomópontjára kattintva a másik fában is megjelöljük az azonosítható megfelelőket, kibontjuk az odavezető ágakat és odagörgetünk. Az összefoglaló az egyedi szerkezeti egyezést, a lehetséges megfelelést, a hasonló műveletcsoportot és a hiányzó megfelelőt külön jelzi. Az egyezés a művelettípust, a táblát, az elérhető séma/alias/index/feltétel adatokat és a gyermekek szerkezetét vizsgálja; nem bizonyít SQL-eredményazonosságot. Több hasonló műveletnél nincs önkényes egy-egy párosítás. A számszerű változások a kiválasztott tervek műveletadatai, nem a teljes gyorsulás oksági felosztása.

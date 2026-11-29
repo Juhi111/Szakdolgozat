@@ -61,6 +61,24 @@ public class PlanVisualizationWindowTests
                 var rewriteTabs = (TabControl)rewrite.FindName("RewriteTabs");
                 Assert.Equal(3, rewriteTabs.Items.Count);
                 for (int i = 0; i < 3; i++) { rewriteTabs.SelectedIndex = i; rewrite.UpdateLayout(); }
+                var left = (SqlPlanVisualizer.Desktop.Controls.PlanGraphView)rewrite.FindName("OriginalGraph");
+                var right = (SqlPlanVisualizer.Desktop.Controls.PlanGraphView)rewrite.FindName("SuggestedGraph");
+                var otherChild = new PlanNode { NodeType = "Seq Scan", RelationName = "events", ActualLoops = 1 };
+                child.ActualLoops = 100;
+                left.Result = result;
+                right.Result = new(new(new() { StatementIndex = 1 }, new(1, new PlanNode { NodeType = "Sort", Children = [otherChild] })), [], []);
+                var rightCanvas = (Canvas)right.FindName("GraphCanvas");
+                var rightRootCard = rightCanvas.Children.OfType<Border>().Last();
+                ((DockPanel)rightRootCard.Child).Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Single(rightCanvas.Children.OfType<Border>());
+                var leftCanvas = (Canvas)left.FindName("GraphCanvas");
+                var leafButton = leftCanvas.Children.OfType<Border>().SelectMany(c => ((DockPanel)c.Child).Children.OfType<Button>()).Single(b => b.Content is StackPanel panel && panel.Children.OfType<TextBlock>().First().Text == "Seq Scan");
+                leafButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Assert.Same(otherChild, right.SelectedNode);
+                Assert.Equal(2, rightCanvas.Children.OfType<Border>().Count());
+                Assert.Contains("kevesebbszer", ((TextBlock)rewrite.FindName("NodeComparisonExplanation")).Text);
+                right.Result = null;
+                Assert.Empty(((TextBlock)rewrite.FindName("NodeComparisonMetrics")).Text);
                 rewrite.Close();
             }
             catch (Exception ex) { error = ex; }

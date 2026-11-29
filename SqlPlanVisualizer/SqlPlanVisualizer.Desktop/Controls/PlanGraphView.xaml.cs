@@ -11,6 +11,26 @@ namespace SqlPlanVisualizer.Desktop.Controls;
 /// <summary>Presentation-only graph: opening and selecting nodes never executes SQL.</summary>
 public partial class PlanGraphView : UserControl
 {
+    public event EventHandler? NodeChosen;
+    public event EventHandler? PlanChanged;
+    private readonly HashSet<PlanNode> _comparisonNodes = new();
+    public void FocusComparisonNodes(IEnumerable<PlanNode> nodes)
+    {
+        _comparisonNodes.Clear();
+        foreach (var node in nodes) _comparisonNodes.Add(node);
+        if (Result is null) return;
+        bool Reveal(PlanNode node)
+        {
+            bool hasTarget = _comparisonNodes.Contains(node);
+            foreach (var child in node.Children) if (Reveal(child)) { _collapsed.Remove(node); hasTarget = true; }
+            return hasTarget;
+        }
+        Reveal(Result.Pair.Plan.Root);
+        if (_comparisonNodes.FirstOrDefault() is { } first) _selected = first;
+        Draw();
+        if (_graph.Nodes.FirstOrDefault(n => ReferenceEquals(n.Node, _selected)) is { } item && _comparisonNodes.Count > 0)
+            Dispatcher.BeginInvoke(new Action(() => { GraphScroll.ScrollToHorizontalOffset(Math.Max(0, item.X * GraphScale.ScaleX - GraphScroll.ViewportWidth / 3)); GraphScroll.ScrollToVerticalOffset(Math.Max(0, item.Y * GraphScale.ScaleY - 40)); }));
+    }
     private sealed record ViewState(PlanNode Selected, PlanNode[] Collapsed, double Zoom, double Horizontal, double Vertical);
     private readonly Dictionary<ExecutionPlan, ViewState> _viewStates = new(ReferenceEqualityComparer.Instance);
     private void SaveViewState()
@@ -58,6 +78,8 @@ public partial class PlanGraphView : UserControl
     {
         if (GraphCanvas is null) return;
         SaveViewState();
+        _comparisonNodes.Clear();
+        PlanChanged?.Invoke(this, EventArgs.Empty);
         _collapsed.Clear(); _cards.Clear(); GraphCanvas.Children.Clear(); Details.Children.Clear();
         SelectionCaption.Text = "";
         EmptyLabel.Visibility = Result is null ? Visibility.Visible : Visibility.Collapsed;
@@ -100,7 +122,7 @@ public partial class PlanGraphView : UserControl
             content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le (0 ismétlés)" : $"Mért sor / végrehajtás: {Number(node.ActualRows)}" });
             if (count > 0) content.Children.Add(new TextBlock { Text = $"● {count} tervmegfigyelés", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
             var select = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = PlanOperatorGuide.Describe(node.NodeType) };
-            select.Click += (_, _) => Select(node);
+            select.Click += (_, _) => { Select(node); NodeChosen?.Invoke(this, EventArgs.Empty); };
             var panel = new DockPanel();
             if (node.Children.Count > 0)
             {
@@ -128,6 +150,7 @@ public partial class PlanGraphView : UserControl
         Details.Children.Clear();
         void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
         foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup)) { card.Value.BorderBrush = Brushes.DarkGoldenrod; card.Value.BorderThickness = new Thickness(4); }
+        foreach (var card in _cards.Where(c => _comparisonNodes.Contains(c.Key))) { card.Value.BorderBrush = Brushes.DarkGoldenrod; card.Value.BorderThickness = new Thickness(4); }
         Text(node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), true);
         Text("Mit csinál?", true); Text(PlanOperatorGuide.Describe(node.NodeType));
         Text("Mit mutatnak a számok?", true);
