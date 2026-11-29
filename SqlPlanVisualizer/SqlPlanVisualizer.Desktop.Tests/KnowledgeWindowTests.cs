@@ -36,6 +36,10 @@ public class KnowledgeWindowTests
             {
                 window = new KnowledgeWindow();
                 Layout(window);
+                var list = (ListBox)window.FindName("ArticleList");
+                var longTitle = Descendants(list).OfType<TextBlock>().First(t => t.Text == KnowledgeCatalog.Articles[0].Title);
+                Assert.Equal(TextWrapping.Wrap, longTitle.TextWrapping);
+                Assert.True(longTitle.ActualHeight > longTitle.FontSize * 1.5, "Long sidebar titles must wrap instead of being clipped.");
                 foreach (var article in KnowledgeCatalog.Articles)
                 {
                     Assert.True(window.ViewModel.OpenArticle(article.Id));

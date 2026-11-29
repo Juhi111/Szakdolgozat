@@ -159,13 +159,13 @@ public partial class KnowledgeWindow : Window
         for (int i = 0; i < e.Metrics.Length; i++)
         {
             var metric = e.Metrics[i];
-            panel.Children.Add(Text($"{metric.Label}: {metric.Value:N3} {e.MetricUnit}", 14, true));
+            panel.Children.Add(Text($"{metric.Label}: {metric.Value:#,0.###} {e.MetricUnit}", 14, true));
             var grid = new Grid { Height = 22, Background = Brush("#EDF1F5"), Margin = new Thickness(0, 0, 0, 12) };
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(metric.Value / maximum, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1 - metric.Value / maximum, GridUnitType.Star) });
             grid.Children.Add(new Border { Background = Brush(colors[i % colors.Length]) }); panel.Children.Add(grid);
         }
-        panel.Children.Add(Text($"Skála: 0–{maximum:N3} {e.MetricUnit}. Az értékeket mindig kiírjuk. A sávok szerkesztett példát szemléltetnek, nem mért gyorsulást; nem feltétlenül összeadhatók.", 12));
+        panel.Children.Add(Text($"Skála: 0–{maximum:#,0.###} {e.MetricUnit}. Az értékeket mindig kiírjuk. A sávok szerkesztett példát szemléltetnek, nem mért gyorsulást; nem feltétlenül összeadhatók.", 12));
         return panel;
     }
     private void OpenSource(string url)

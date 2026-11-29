@@ -24,8 +24,8 @@
     <TextBlock Grid.Row="2" Text="{Binding ResultsText}" Margin="0,12" Foreground="#526078"/>
     <ListBox x:Name="ArticleList" Grid.Row="3" ItemsSource="{Binding Articles}" SelectedItem="{Binding SelectedArticle}" BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.CanContentScroll="False" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Tudástári témák">
      <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="5,10">
-      <TextBlock Text="{Binding Category}" FontSize="11" Foreground="#42728A"/>
-      <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Margin="0,4"/>
+      <TextBlock Text="{Binding Category}" TextWrapping="Wrap" FontSize="11" Foreground="#42728A"/>
+      <TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold" Margin="0,4"/>
      </StackPanel></DataTemplate></ListBox.ItemTemplate>
     </ListBox>
    </Grid></Border>
