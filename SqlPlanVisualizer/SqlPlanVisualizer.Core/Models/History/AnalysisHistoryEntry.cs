@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Models.History
     /// <summary>Egy párosított elemzés menthető pillanatképe.</summary>
     public class AnalysisHistoryEntry
     {
+        public bool IsOffline { get; set; }
         public int FormatVersion { get; set; } = 1;
 
         public Guid Id { get; set; } = Guid.NewGuid();

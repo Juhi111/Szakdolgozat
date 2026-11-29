@@ -29,6 +29,7 @@ namespace SqlPlanVisualizer.Core.Analysis
 
             return new AnalysisHistoryEntry
             {
+                IsOffline = analysis.IsOffline,
                 PlanOrigin = analysis.Pair.Plan.Origin is { } origin
                     ? origin with { SqlText = includeSourceFiles ? origin.SqlText : null }
                     : null,

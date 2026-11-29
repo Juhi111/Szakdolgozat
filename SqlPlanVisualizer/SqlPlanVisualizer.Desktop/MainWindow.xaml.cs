@@ -145,6 +145,7 @@ namespace SqlPlanVisualizer.Desktop
 
             if (window.ShowDialog() == true)
             {
+                (DataContext as MainViewModel)?.RefreshConnectionStatus();
                 var details = _databaseSession.GetConnectionDetails();
 
                 MessageBox.Show(
@@ -185,6 +186,7 @@ namespace SqlPlanVisualizer.Desktop
             }
 
             _databaseSession.Clear();
+            (DataContext as MainViewModel)?.RefreshConnectionStatus();
 
             MessageBox.Show(this, "A kapcsolati beállításokat elfelejtettük.", "Adatbázis-kapcsolat", MessageBoxButton.OK, MessageBoxImage.Information);
         }

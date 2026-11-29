@@ -17,6 +17,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         private readonly PdfExportService pdfExportService = new();
 
+        public bool IsOnline => !Result.IsOffline;
+        public string WorkflowNotice => Result.IsOffline ? "Offline eredmény — betöltött fájlok elemzése, adatbázis-lekérés és futtatás nélkül." : "Adatbázisos elemzési eredmény.";
         public DatabaseReviewViewModel DatabaseReview { get; }
         public ExperimentalRewriteViewModel? Experimental { get; }
         public ICommand SaveResultToPdf { get; }
@@ -25,8 +27,9 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         {
             ArgumentNullException.ThrowIfNull(result);
             Result = result;
+            if (result.IsOffline) { session = null; comparisonService = null; }
             DatabaseReview = new DatabaseReviewViewModel(session, result.GeneralReviewSchema);
-            if (result.GeneralReviewRequested) _ = DatabaseReview.LoadAsync();
+            if (!result.IsOffline && result.GeneralReviewRequested) _ = DatabaseReview.LoadAsync();
             var statement = result.Pair.Statement;
             AnalyzedStatementSql = analyzedSql is not null && statement.TextStart is int start && start >= 0 && statement.TextLength > 0 && start <= analyzedSql.Length - statement.TextLength
                 ? analyzedSql.Substring(start, statement.TextLength) : null;

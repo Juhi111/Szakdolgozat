@@ -101,7 +101,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
         }
 
-        public bool CanFetchExplain => !IsFetchingExplain && !IsAnalyzing;
+        public bool CanFetchExplain => IsOnline && !IsFetchingExplain && !IsAnalyzing;
 
 
         /// <summary>
@@ -390,8 +390,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
             OnPropertyChanged(nameof(SummaryStatus));
 
-            result.GeneralReviewRequested = GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
-            RememberSummary(() => _summaryWindowService.Show(result, sqlSnapshot, _databaseSession, _createComparison(_databaseExplainService, result), _analysisService));
+            result.IsOffline = IsOffline; result.GeneralReviewRequested = !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+            RememberSummary(() => _summaryWindowService.Show(result, sqlSnapshot, result.IsOffline ? null : _databaseSession, result.IsOffline ? null : _createComparison(_databaseExplainService, result), _analysisService));
 
             await SaveHistoryAsync(result, sqlSnapshot, jsonSnapshot);
         }
@@ -552,6 +552,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private async Task OpenJsonAsync()
         {
+            if (!IsOffline || !CanChooseAnalysisMode) { ReportMessage("EXPLAIN JSON betöltéséhez válts Offline módra."); return; }
             var path = _fileDialogService.SelectJsonFile();
 
             if (path is null)
@@ -669,6 +670,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private async Task<bool> FetchPlanAsync(bool analyze, bool fromWorkflow = false)
         {
+            if (IsOffline) { ReportMessage("Offline módban nincs adatbázis-lekérés. Tölts be EXPLAIN JSON-fájlt."); return false; }
             if (IsAnalyzing && !fromWorkflow) return false;
             if (_isFetchingExplain)
                 return false;

@@ -6,36 +6,35 @@
         xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
         xmlns:local="clr-namespace:SqlPlanVisualizer.Desktop"
         mc:Ignorable="d"
-        Title="SqlPlanVisualizer" 
+        Title="SqlPlanVisualizer"
         Height="800"
         Width="1200"
         MinHeight="600"
         MinWidth="900"
         WindowStartupLocation="CenterScreen">
+    <Window.Resources><BooleanToVisibilityConverter x:Key="BoolVisibility"/></Window.Resources>
     <DockPanel Background="#F3F4F6">
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Fájl">
                 <MenuItem Header="SQL megnyitása..." Command="{Binding OpenSqlCommand}"/>
-                <MenuItem Header="EXPLAIN JSON megnyitása..." Command="{Binding OpenJsonCommand}"/>
+
                 <Separator/>
                 <MenuItem Header="Felület ürítése" Command="{Binding DeleteContent}"/>
                 <Separator/>
                 <MenuItem Header="_Kilépés" Click="ExitMenuItem_Click"/>
             </MenuItem>
-            <MenuItem Header="Adatbázis">
+            <MenuItem Header="Adatbázis" IsEnabled="{Binding IsOnline}">
                 <MenuItem Header="Kapcsolat beállítása…" Click="DatabaseConnectionMenuItem_Click"/>
                 <MenuItem Header="Kiválasztott kapcsolat…" Click="ShowDatabaseConnectionMenuItem_Click"/>
                 <Separator/>
                 <MenuItem Header="Kapcsolat elfelejtése" Click="ForgetDatabaseConnectionMenuItem_Click"/>
                 <Separator/>
-                <MenuItem Header="Becsült terv lekérése" Command="{Binding FetchEstimatedPlanCommand}" IsEnabled="{Binding CanFetchExplain}"/>
-                <MenuItem Header="Mért terv lekérése – SELECT futtatása" Command="{Binding FetchActualPlanCommand}"
-                          IsEnabled="{Binding CanFetchExplain}"
-                          ToolTip="Végrehajtja a SELECT-et, majd betölti a mért tervet. Haladó lehetőség: csak a tervet kéri le. A teljes folyamathoz használd az Elemzés indítása gombot."/>
 
             </MenuItem>
             <MenuItem Header="_Elemzés">
-<MenuItem Header="Elemzési beállítások">
+<MenuItem Header="Elemzési beállítások" IsEnabled="{Binding IsOnline}">
+<MenuItem Header="Csak becsült terv (EXPLAIN), SELECT-futtatás nélkül" IsCheckable="True" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanChooseAnalysisMode}"/>
+<Separator/>
 <MenuItem Header="Általános adatbázis-vizsgálat az elemzés után" IsCheckable="True" IsChecked="{Binding GeneralDatabaseReviewEnabled}" ToolTip="Alapból kikapcsolva. A kiválasztott séma legfeljebb 64 táblájának metaadatait olvassa; nagy sémán időt és szerverterhelést jelenthet. A táblák sorait nem vizsgálja végig."/>
 <MenuItem StaysOpenOnClick="True"><MenuItem.Header><StackPanel><TextBlock Text="Vizsgált séma (üresen: a kapcsolat sémája)"/><TextBox Text="{Binding GeneralReviewSchema, UpdateSourceTrigger=PropertyChanged}" Width="250" Margin="0,5"/></StackPanel></MenuItem.Header></MenuItem>
 </MenuItem>
@@ -62,15 +61,13 @@
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="6"/><RowDefinition Height="100" MinHeight="60"/>
                 <RowDefinition Height="Auto"/>
-            </Grid.RowDefinitions>          
+            </Grid.RowDefinitions>
 
             <WrapPanel Grid.Row="0" Grid.ColumnSpan="2" Margin="12,8">
-                <TextBlock Text="Elemzés módja:" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox SelectedIndex="{Binding AnalysisMode}" IsEnabled="{Binding CanChooseAnalysisMode}" Width="270" Margin="0,0,8,0">
-                    <ComboBoxItem Content="Betöltött SQL / EXPLAIN fájlok"/>
-                    <ComboBoxItem Content="Adatbázis – becsült terv"/>
-                    <ComboBoxItem Content="Adatbázis – SELECT futtatása és mérése"/>
-                </ComboBox>
+                <RadioButton Content="Adatbázisos mód" GroupName="Workflow" IsChecked="{Binding IsOnline}" IsEnabled="{Binding CanChooseAnalysisMode}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <RadioButton Content="Offline mód" GroupName="Workflow" IsChecked="{Binding IsOffline}" IsEnabled="{Binding CanChooseAnalysisMode}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                <Button Content="SQL betöltése…" Command="{Binding OpenSqlCommand}" Padding="12,7" Margin="0,0,8,0"/>
+                <Button Content="EXPLAIN JSON betöltése…" Command="{Binding OpenJsonCommand}" Visibility="{Binding IsOffline, Converter={StaticResource BoolVisibility}}" Padding="12,7" Margin="0,0,8,0"/>
                 <Button x:Name="btnElemzes" Content="Elemzés indítása" Command="{Binding AnalyzeCommand}" IsEnabled="{Binding CanAnalyze}" Padding="16,7" Margin="0,0,8,0"/>
                 <Button Content="Legutóbbi elemzés megnyitása" Command="{Binding ReopenSummaryCommand}" IsEnabled="{Binding CanReopenSummary}" Padding="12,7" Margin="0,0,8,0"/>
                 <Button Content="Megszakítás" Command="{Binding CancelAnalysisCommand}" IsEnabled="{Binding IsAnalyzing}" Padding="12,7"/>
@@ -97,10 +94,10 @@
                             FontWeight="SemiBold"
                             Margin="12"/>
 
-                        <TextBox x:Name="SqlTextBox"                        
+                        <TextBox x:Name="SqlTextBox"
                             Grid.Row="1"
                             Text="{Binding SqlText, Mode=OneWay}"
-                            Margin="12,0,12,12"                        
+                            Margin="12,0,12,12"
                             FontFamily="Consolas"
                             FontSize="14"
                             HorizontalAlignment="Stretch"
@@ -113,7 +110,7 @@
                             AcceptsReturn="True"
                             IsHitTestVisible="True"
                             Focusable="True"
-                            TextWrapping="NoWrap"                        
+                            TextWrapping="NoWrap"
                             VerticalScrollBarVisibility="Auto"
                             HorizontalScrollBarVisibility="Auto"/>
                     </Grid>
@@ -138,12 +135,14 @@
                                 </ComboBox.ItemTemplate>
                             </ComboBox>
 
+<StackPanel Visibility="{Binding IsOnline, Converter={StaticResource BoolVisibility}}"><TextBlock Text="{Binding ConnectionStatus}" TextWrapping="Wrap" Margin="0,4"/><Button Content="Kapcsolat beállítása…" Click="DatabaseConnectionMenuItem_Click" HorizontalAlignment="Left" Padding="10,6" Margin="0,0,0,8"/></StackPanel>
+<TextBlock Text="{Binding WorkflowNotice}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,0,0,8"/>
 <Border Background="#EFF6FF" Padding="10" Margin="0,0,0,8"><TextBlock Text="{Binding InputGuidance}" TextWrapping="Wrap"/></Border>
 </StackPanel><TabControl>
                 <TabItem Header="SQL-megfigyelések">
                     <Grid x:Name="SuggestionsPanel">
                         <ListView x:Name="SuggestionsListView"
-                            SelectionChanged="SuggestionsListView_SelectionChanged"                        
+                            SelectionChanged="SuggestionsListView_SelectionChanged"
                             Margin="8"
                             ItemsSource="{Binding Suggestions}"
                             ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -187,9 +186,9 @@
                     </Grid>
                 </TabItem>
 
-                
 
-                <TabItem Header="SQL–terv párosítás"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers><DataTrigger Binding="{Binding AnalysisMode}" Value="1"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding AnalysisMode}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TabItem.Style>
+
+                <TabItem Header="Offline fájlok párosítása" Visibility="{Binding IsOffline, Converter={StaticResource BoolVisibility}}"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers><DataTrigger Binding="{Binding AnalysisMode}" Value="1"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger><DataTrigger Binding="{Binding AnalysisMode}" Value="2"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TabItem.Style>
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel Margin="12">
                             <TextBlock Text="SQL és végrehajtási terv összekapcsolása"
@@ -197,7 +196,7 @@
                            FontWeight="SemiBold"
                            Margin="0,0,0,12"/>
 
-                            <TextBlock Text="Betöltés után válassz SQL-utasítást, majd indítsd el az Elemzést. Az adatbázisból lekért tervet automatikusan hozzárendeljük; fájlból betöltött tervnél te erősíted meg a párosítást."
+                            <TextBlock Text="Tölts be SQL-t és/vagy EXPLAIN JSON-t, majd indítsd az offline elemzést. Két fájl használatakor válaszd ki az összetartozó SQL-utasítást és tervet. A fájlok összetartozását te erősíted meg; semmilyen lekérdezést nem futtatunk."
                            TextWrapping="Wrap"
                            Margin="0,0,0,12"/>
 
@@ -232,7 +231,7 @@
                                 TextWrapping="Wrap"
                                 Margin="0,0,0,12"/>
 
-                            <Button Content="EXPLAIN JSON betöltése…" Command="{Binding OpenJsonCommand}" Padding="12,7" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+
                             <Button Content="Összegzés készítése"
                                 Command="{Binding CreateSummaryCommand}" IsEnabled="{Binding CanCreateSummary}"
                                 HorizontalAlignment="Left"

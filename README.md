@@ -141,7 +141,7 @@ Az összegzésből nyitható külön ablakban megtekinthetők a terv tábláinak
 
 ## Automatikus elemzési folyamat
 
-A főablakban választható fájlos, becsült adatbázisos vagy mért adatbázisos elemzés. Az **Elemzés indítása** automatikusan összefogja a tervlekérést, a metaadatokat és az összegzést. [Működés, metaadatok és tesztelés](docs/automatic-analysis.md).
+A főablak alapértelmezése az adatbázisos EXPLAIN ANALYZE. Külön Offline mód használható fájlok elemzésére; a becsült terv az Elemzés → Elemzési beállítások menüben választható. Az **Elemzés indítása** automatikusan összefogja a tervlekérést, a metaadatokat és az összegzést. [Működés, metaadatok és tesztelés](docs/automatic-analysis.md).
 
 ## Automatikus build és tesztek
 
@@ -168,3 +168,12 @@ A mérés alapértelmezésben öt pár; a **Gyors próba** három párt használ
 ### Összekapcsolt tervnézetek
 
 A **Hogyan változott a végrehajtás?** fülön bármelyik terv csomópontjára kattintva a másik fában is megjelöljük az azonosítható megfelelőket, kibontjuk az odavezető ágakat és odagörgetünk. Az összefoglaló az egyedi szerkezeti egyezést, a lehetséges megfelelést, a hasonló műveletcsoportot és a hiányzó megfelelőt külön jelzi. Az egyezés a művelettípust, a táblát, az elérhető séma/alias/index/feltétel adatokat és a gyermekek szerkezetét vizsgálja; nem bizonyít SQL-eredményazonosságot. Több hasonló műveletnél nincs önkényes egy-egy párosítás. A számszerű változások a kiválasztott tervek műveletadatai, nem a teljes gyorsulás oksági felosztása.
+
+
+### Adatbázisos és offline munkafolyamat
+
+Induláskor az **Adatbázisos mód** aktív: SQL betöltése → utasítás kiválasztása → kapcsolat beállítása → Elemzés indítása. Alapértelmezetten EXPLAIN ANALYZE fut, tehát a SELECT ténylegesen végrehajtódik; ezt a főablak külön jelzi. Az **Elemzés → Elemzési beállítások → Csak becsült terv** opció sima EXPLAIN-re vált (az aktuális munkamenetre). Ilyenkor nincs mért futásidő és tényleges sorszám.
+
+Az **Offline mód** mutatja az EXPLAIN JSON betöltését és a fájlok kézi párosítását. SQL nélkül önálló tervelemzés, terv nélkül SQL-formai megfigyelések készülnek. SQL és terv együtt összekapcsolt összegzést és helyben előállított átírási javaslatokat ad. Offline eredményből nincs adatbázisos tervlekérés, metaadat-frissítés, általános adatbázis-vizsgálat vagy összehasonlító futtatás, korábban beállított kapcsolat esetén sem.
+
+Munkamódváltáskor az SQL megmarad, a korábbi mód terve és a legutóbbi eredményt újranyitó hivatkozás törlődik; a már megnyitott eredményablakok önálló pillanatképek maradnak. A kapcsolat konfigurációját megtartjuk a későbbi adatbázisos használathoz. Folyamatban lévő elemzés vagy tervlekérés közben nem lehet munkamódot váltani.

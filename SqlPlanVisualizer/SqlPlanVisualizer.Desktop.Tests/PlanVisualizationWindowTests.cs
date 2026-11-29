@@ -80,6 +80,17 @@ public class PlanVisualizationWindowTests
                 right.Result = null;
                 Assert.Empty(((TextBlock)rewrite.FindName("NodeComparisonMetrics")).Text);
                 rewrite.Close();
+                result.IsOffline = true;
+                var offlineVm = new SqlPlanVisualizer.Desktop.ViewModels.AnalysisSummaryViewModel(result);
+                var offlineSummary = new AnalysisSummaryWindow(offlineVm);
+                offlineSummary.Measure(new Size(1250, 850)); offlineSummary.Arrange(new Rect(0, 0, 1250, 850));
+                Assert.Equal(Visibility.Collapsed, ((TabItem)((TabControl)offlineSummary.FindName("ResultTabs")).Items[2]).Visibility);
+                offlineSummary.Close();
+                var offlineRewrite = new SqlRewriteWindow(offlineVm);
+                offlineRewrite.Measure(new Size(1150, 800)); offlineRewrite.Arrange(new Rect(0, 0, 1150, 800));
+                Assert.False(((TabItem)((TabControl)offlineRewrite.FindName("RewriteTabs")).Items[1]).IsEnabled);
+                Assert.False(((TabItem)((TabControl)offlineRewrite.FindName("RewriteTabs")).Items[2]).IsEnabled);
+                offlineRewrite.Close();
             }
             catch (Exception ex) { error = ex; }
         });

@@ -16,17 +16,45 @@ public partial class MainViewModel
     private readonly Dictionary<ExecutionPlan, CombinedAnalysisResult> _preparedResults = new();
     private CancellationTokenSource? _workflowCancellation;
     private bool _isAnalyzing;
-    private int _analysisMode;
-    public int AnalysisMode { get => _analysisMode; set { if (_isAnalyzing) return; _analysisMode = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(ShowSummaryButton)); OnPropertyChanged(nameof(PairingInstruction)); OnPropertyChanged(nameof(SummaryStatus)); OnPropertyChanged(nameof(InputGuidance)); } }
+    private int _analysisMode = 2;
+    private bool _estimatedOnly;
+    public bool IsOffline { get => AnalysisMode == 0; set { if (value != IsOffline) AnalysisMode = value ? 0 : (_estimatedOnly ? 1 : 2); } }
+    public bool IsOnline { get => !IsOffline; set { if (value) IsOffline = false; } }
+    public bool EstimatedOnly { get => _estimatedOnly; set { if (!CanChooseAnalysisMode) return; _estimatedOnly = value; if (IsOnline) AnalysisMode = value ? 1 : 2; OnPropertyChanged(); } }
+    public string WorkflowNotice => IsOffline ? "Offline elemzés: kizárólag a betöltött fájlokat vizsgáljuk. Nincs SQL-futtatás, adatbázis-lekérés vagy metaadat-vizsgálat."
+        : EstimatedOnly ? "Csak becsült terv (EXPLAIN): a SELECT-et nem hajtjuk végre. Mért futásidő és tényleges sorszám nem készül."
+        : "Adatbázisos elemzés (EXPLAIN ANALYZE): a kiválasztott SELECT ténylegesen lefut. Az alkalmazás lekéri és elemzi a mért tervet.";
+    public string ConnectionStatus => !_databaseSession.HasConfiguration ? "Nincs beállított adatbázis-kapcsolat." : $"Kapcsolat: {_databaseSession.GetConnectionDetails().Options.Host}:{_databaseSession.GetConnectionDetails().Options.Port} / {_databaseSession.GetConnectionDetails().Options.Database}";
+    public void RefreshConnectionStatus() => OnPropertyChanged(nameof(ConnectionStatus));
+    public int AnalysisMode
+    {
+        get => _analysisMode;
+        set
+        {
+            if (!CanChooseAnalysisMode || value is < 0 or > 2 || value == _analysisMode) return;
+            bool switchingWorkflow = (_analysisMode == 0) != (value == 0);
+            _analysisMode = value;
+            if (value != 0) _estimatedOnly = value == 1;
+            if (switchingWorkflow)
+            {
+                _loadedPlans.Clear(); _loadedExplainJson = null; _planDocumentVersion++;
+                PlansForSummary.Clear(); PlanRoots = new(); PlanSuggestions.Clear(); SelectedSummaryPlan = null;
+                _preparedResults.Clear(); ClearSummaryPair(); _reopenLastSummary = null;
+                OnPropertyChanged(nameof(CanReopenSummary));
+                ReportMessage("Munkamód váltása: az SQL megmaradt; a korábbi mód tervét nem használjuk az új elemzéshez.");
+            }
+            foreach (string name in new[] { nameof(AnalysisMode), nameof(IsOffline), nameof(IsOnline), nameof(EstimatedOnly), nameof(WorkflowNotice), nameof(CanAnalyze), nameof(CanFetchExplain), nameof(ShowSummaryButton), nameof(PairingInstruction), nameof(SummaryStatus), nameof(InputGuidance), nameof(CanCreateSummary) }) OnPropertyChanged(name);
+        }
+    }
     public bool IsAnalyzing { get => _isAnalyzing; private set { _isAnalyzing = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanChooseAnalysisMode)); OnPropertyChanged(nameof(CanFetchExplain)); OnPropertyChanged(nameof(CanAnalyze)); OnPropertyChanged(nameof(CanCreateSummary)); } }
     public bool ShowSummaryButton => AnalysisMode == 0;
     public bool CanChooseAnalysisMode => !IsAnalyzing && !IsFetchingExplain;
     public ICommand CancelAnalysisCommand => new AsyncRelayCommand(() => { _workflowCancellation?.Cancel(); return Task.CompletedTask; });
 
-    public string InputGuidance => string.IsNullOrWhiteSpace(SqlText) && _loadedPlans.Count == 0
+    public string InputGuidance => IsOnline ? "Tölts be SQL-t, válassz utasítást és adatbázis-kapcsolatot, majd indítsd az elemzést. A tervet automatikusan hozzárendeljük. A becsült terv az Elemzés → Elemzési beállítások menüben választható." : string.IsNullOrWhiteSpace(SqlText) && _loadedPlans.Count == 0
         ? "Tölts be SQL- vagy EXPLAIN JSON-fájlt az elemzés indításához."
         : AnalysisMode == 0 && _loadedPlans.Count == 0
-        ? "Csak SQL van betöltve: a formai eredmények az SQL-megfigyelések fülön láthatók. Végrehajtási tervhez tölts be EXPLAIN JSON-fájlt, vagy válassz adatbázisos elemzési módot. SQL és terv együttes összegzése terv nélkül nem készíthető."
+        ? "Csak SQL van betöltve: a formai eredmények az SQL-megfigyelések fülön láthatók. Végrehajtási tervhez tölts be EXPLAIN JSON-fájlt. Adatbázis-lekéréshez válts Adatbázisos módra. SQL és terv együttes összegzése terv nélkül nem készíthető."
         : PairingInstruction;
     public bool CanCreateSummary => CanChooseAnalysisMode && SelectedSummaryStatement is not null && SelectedSummaryPlan is not null;
     private async Task AnalyzeAsync()
@@ -67,7 +95,7 @@ public partial class MainViewModel
                 var statement = StatementsForSummary.FirstOrDefault(s => MatchesCurrentSource(s, plan));
                 if (statement is null) continue; // A fájlból betöltött terv adatbázisa nem igazolt.
                 var result = _workflow.Combine(new(statement, plan), Suggestions, PlanSuggestions);
-                if (_databaseSession.HasConfiguration)
+                if (!IsOffline && _databaseSession.HasConfiguration)
                 {
                     StatusMessage = "Az adatbázis adataival pontosítjuk a javaslatokat…";
                     var connection = _databaseSession.GetConnectionDetails();
@@ -89,8 +117,8 @@ public partial class MainViewModel
             else if (AnalysisMode == 0 && StatementsForSummary.Count == 0 && SelectedSummaryPlan is { } standalonePlan)
             {
                 var result = new SqlPlanVisualizer.Core.Models.CombinedAnalysisResult(new(new SqlPlanVisualizer.Core.Models.SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, standalonePlan), Array.Empty<SqlPlanVisualizer.Core.Models.SqlAnalysisFinding>(), PlanSuggestions.Where(f => f.PlanIndex == standalonePlan.PlanIndex));
-                result.GeneralReviewRequested = GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
-                RememberSummary(() => _summaryWindowService.Show(result, session: _databaseSession));
+                result.IsOffline = IsOffline; result.GeneralReviewRequested = !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+                RememberSummary(() => _summaryWindowService.Show(result, session: result.IsOffline ? null : _databaseSession));
             }
             else if (PlansForSummary.Count == 0) { OnPropertyChanged(nameof(InputGuidance)); }
             else ReportMessage(SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database
