@@ -1,0 +1,131 @@
+{
+  "Id": "timestamp-between",
+  "Title": "BETWEEN: éjfélig vagy a nap végéig?",
+  "Category": "SQL jelentése",
+  "Summary": "A BETWEEN mindkét határt beleérti. Időbélyeg esetén egy dátumos felső határ a zárónap kezdetét, nem a végét jelenti.",
+  "Risk": "Megváltoztathatja az eredményt",
+  "Keywords": [
+    "dátum",
+    "időbélyeg",
+    "timestamp",
+    "timestamptz",
+    "intervallum",
+    "éjfél"
+  ],
+  "RuleIds": [
+    "TIMESTAMP_BETWEEN_BOUNDARY"
+  ],
+  "Inputs": [
+    {
+      "Title": "Események — events (ts: timestamp)",
+      "Columns": [
+        "id",
+        "ts"
+      ],
+      "Rows": [
+        {
+          "Values": [
+            "1",
+            "2024-01-31 00:00"
+          ],
+          "Highlight": false
+        },
+        {
+          "Values": [
+            "2",
+            "2024-01-31 12:00"
+          ],
+          "Highlight": false
+        },
+        {
+          "Values": [
+            "3",
+            "2024-02-01 00:00"
+          ],
+          "Highlight": false
+        }
+      ]
+    }
+  ],
+  "Examples": [
+    {
+      "Title": "1. Január 31. mint felső határ",
+      "Sql": "SELECT id, ts FROM events\nWHERE ts BETWEEN TIMESTAMP '2024-01-01'\n             AND TIMESTAMP '2024-01-31';",
+      "Explanation": "A felső határ január 31. 00:00. Az éjféli esemény belefér, a déli már nem. A rajz csak a zárónapot nagyítja ki; a keresés alsó határa január 1.",
+      "Change": "Az 1. esemény kerül az eredménybe. Ez helyes lehet, ha tényleg éjfélig szeretnél keresni.",
+      "Visual": "timeline",
+      "IncludesWholeDay": false,
+      "Result": {
+        "Title": "Eredmény — 1 sor",
+        "Columns": [
+          "id",
+          "ts"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "2024-01-31 00:00"
+            ],
+            "Highlight": false
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. A teljes január fél-nyílt intervallummal",
+      "Sql": "SELECT id, ts FROM events\nWHERE ts >= TIMESTAMP '2024-01-01'\n  AND ts <  TIMESTAMP '2024-02-01';",
+      "Explanation": "A február 1. előtti időpontokat keressük. A január 31-i éjféli és déli esemény is belefér; február 1. éjfél már nem.",
+      "Change": "Az 1. és 2. esemény kerül az eredménybe. Nem kell a nap utolsó másodpercét vagy törtrészét kitalálni.",
+      "Visual": "timeline",
+      "IncludesWholeDay": true,
+      "Result": {
+        "Title": "Eredmény — 2 sor",
+        "Columns": [
+          "id",
+          "ts"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "1",
+              "2024-01-31 00:00"
+            ],
+            "Highlight": false
+          },
+          {
+            "Values": [
+              "2",
+              "2024-01-31 12:00"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Mikor ne módosítsd?",
+      "Text": "Ha a kívánt záró időpont pontosan január 31. éjfél, az első lekérdezés szándékos. DATE típusnál nincs napon belüli idő: a január 31-i dátum teljes egészében belefér."
+    },
+    {
+      "Title": "Időzóna és óraátállítás",
+      "Text": "A példa időzóna nélküli timestamp értékeket használ. Timestamptz esetén a kívánt naptári napot a megfelelő időzónában kell meghatározni; egy nap nem mindig 24 óra."
+    },
+    {
+      "Title": "Mit vizsgál a program?",
+      "Text": "WHERE/ON feltételben közvetlen oszlopra vagy explicit időbélyeg-castra alkalmazott BETWEEN dátumos felső határát keresi. Ismeretlen oszloptípusnál feltételes magyarázatot ad. Nem változtatja meg automatikusan a lekérdezést."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — összehasonlítások és BETWEEN",
+      "Url": "https://www.postgresql.org/docs/18/functions-comparison.html"
+    },
+    {
+      "Title": "PostgreSQL wiki — dátumos BETWEEN buktatói",
+      "Url": "https://wiki.postgresql.org/wiki/Don%27t_Do_This"
+    }
+  ]
+}

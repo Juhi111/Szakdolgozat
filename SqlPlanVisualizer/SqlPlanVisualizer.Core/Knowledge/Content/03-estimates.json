@@ -1,0 +1,78 @@
+{
+  "Id": "row-estimates",
+  "Title": "Becsült és tényleges sorok: mit jelent az eltérés?",
+  "Category": "Végrehajtási terv",
+  "Summary": "A tervező előre megbecsüli, hány sort ad tovább egy művelet. Az EXPLAIN ANALYZE megmutatja a tényleges mennyiséget is. Nagy eltérésnél érdemes megkeresni az első érintett műveletet.",
+  "Risk": "Mérést és további vizsgálatot igényel",
+  "Keywords": [
+    "explain",
+    "analyze",
+    "rows",
+    "becslés",
+    "statisztika",
+    "limit",
+    "loops",
+    "sorszám"
+  ],
+  "RuleIds": [
+    "ROW_ESTIMATE_MISMATCH"
+  ],
+  "Inputs": [],
+  "Examples": [
+    {
+      "Title": "1. Jelentős alulbecslés",
+      "Sql": "Seq Scan on orders\n  Plan Rows: 100\n  Actual Rows: 10000\n  Actual Loops: 1",
+      "Explanation": "A művelet végrehajtásonként 100 sor helyett 10 000 sort ad tovább: a tényleges mennyiség a becslés százszorosa. Ez befolyásolhatja a következő JOIN vagy rendezés megválasztását.",
+      "Change": "Szemléltető tervadatok, nem a saját lekérdezésed mérése. Az eltérés önmagában nem bizonyít lassú vagy hibás tervet.",
+      "Visual": "estimate",
+      "EstimatedRows": 100,
+      "ActualRows": 10000
+    },
+    {
+      "Title": "2. Közel pontos becslés",
+      "Sql": "Seq Scan on orders\n  Plan Rows: 9500\n  Actual Rows: 10000\n  Actual Loops: 1",
+      "Explanation": "Ebben a külön szemléltető esetben a becslés közel áll a tényleges sorszámhoz. Ez hasznos információ, de nem garantál gyors végrehajtást.",
+      "Change": "Ez nem egy ANALYZE parancs garantált eredménye és nem előtte–utána teljesítménymérés.",
+      "Visual": "estimate",
+      "EstimatedRows": 9500,
+      "ActualRows": 10000
+    },
+    {
+      "Title": "3. Korai leállás LIMIT miatt",
+      "Sql": "Limit (10 sor)\n  -> Seq Scan on orders\n       Plan Rows: 10000\n       Actual Rows: 10\n       Actual Loops: 1",
+      "Explanation": "A LIMIT már 10 sor után leállíthatja az alatta futó bejárást. A becslés a teljes bejárás kimenetére vonatkozhat, a mért adat pedig csak az elvégzett részre.",
+      "Change": "A 10 000 és 10 sor különbségét itt nem szabad automatikusan hibás statisztikának minősíteni.",
+      "Visual": "estimate",
+      "EstimatedRows": 10000,
+      "ActualRows": 10
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Azonos mennyiségeket hasonlíts össze",
+      "Text": "A Plan Rows és Actual Rows kimeneti sorokat jelöl, nem feltétlenül a beolvasott sorok számát. Több végrehajtásnál az Actual Rows végrehajtásonkénti átlag; a becsléssel ezt hasonlítjuk össze. Az összes továbbadás közelítő mennyiségéhez az Actual Rows × Actual Loops használható, de ez nem különböző rekordok száma."
+    },
+    {
+      "Title": "Mit érdemes ellenőrizni?",
+      "Text": "Nézd meg a szűrési feltételeket, a statisztikák állapotát és a több oszlop közötti összefüggést. Az ANALYZE vagy kiterjesztett statisztika segíthet, de nem minden eltérés oka az elavult statisztika. A program nem futtat automatikus karbantartást."
+    },
+    {
+      "Title": "Mit vizsgál a program?",
+      "Text": "A szabály arányos és abszolút eltérési küszöböt használ, és a LIMIT miatti korai leállási környezetet is figyelembe veszi. Becsült tervből hiányzik a tényleges sorszám; a hiányzó adat nem nulla. Párhuzamos terveknél az összesítési szinteket és dolgozókat is külön kell értelmezni."
+    },
+    {
+      "Title": "Hol keresd az okot?",
+      "Text": "Indulj a fa alsó műveleteitől. Egy korai eltérés a fölötte lévő JOIN vagy Aggregate becslésében is megjelenhet. Az összefüggés lehetséges magyarázat, nem automatikusan bizonyított ok-okozat."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — EXPLAIN és tényleges sorszámok",
+      "Url": "https://www.postgresql.org/docs/18/using-explain.html"
+    },
+    {
+      "Title": "PostgreSQL — tervezői statisztikák",
+      "Url": "https://www.postgresql.org/docs/18/planner-stats.html"
+    }
+  ]
+}

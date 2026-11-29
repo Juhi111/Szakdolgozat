@@ -44,6 +44,7 @@
                 <MenuItem Header="Alkalmazás beállításai..."
               Click="SettingsMenuItem_Click"/>
             </MenuItem>
+            <MenuItem Header="_Tudástár" Click="KnowledgeMenuItem_Click"/>
             <MenuItem Header="_Előzmények">
                 <MenuItem Header="Mentett elemzések..."
               Click="HistoryMenuItem_Click"/>
@@ -175,6 +176,7 @@
                                         <TextBlock Text="{Binding NextStep}"
                                                    TextWrapping="Wrap"
                                                    Margin="0,4,0,0"/>
+                    <controls:KnowledgeLinkButton RuleId="{Binding RuleId}"/>
                     <Expander Header="Mi alapján? – részletek és feltételek" Margin="0,8,0,0"><StackPanel>
                         <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Margin="0,4"/>
                         <TextBlock Text="{Binding Recommendation}" TextWrapping="Wrap" Margin="0,4"/>

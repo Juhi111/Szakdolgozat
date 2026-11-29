@@ -1,0 +1,192 @@
+{
+  "Id": "left-join-filter",
+  "Title": "LEFT JOIN: hová tűntek a pár nélküli sorok?",
+  "Category": "SQL jelentése",
+  "Summary": "A LEFT JOIN megőrzi a bal oldali sorokat. Egy későbbi WHERE-feltétel azonban újra eltávolíthatja őket. Nézd meg ugyanazon három ügyfél eredményét!",
+  "Risk": "Megváltoztathatja az eredményt",
+  "Keywords": [
+    "outer join",
+    "külső összekapcsolás",
+    "null",
+    "on",
+    "where",
+    "ügyfél"
+  ],
+  "RuleIds": [
+    "LEFT_JOIN_NULL_REJECTING_FILTER"
+  ],
+  "Inputs": [
+    {
+      "Title": "Ügyfelek — customers",
+      "Columns": [
+        "id",
+        "name"
+      ],
+      "Rows": [
+        {
+          "Values": [
+            "1",
+            "Anna"
+          ],
+          "Highlight": false
+        },
+        {
+          "Values": [
+            "2",
+            "Béla"
+          ],
+          "Highlight": false
+        },
+        {
+          "Values": [
+            "3",
+            "Csilla"
+          ],
+          "Highlight": false
+        }
+      ]
+    },
+    {
+      "Title": "Rendelések — orders",
+      "Columns": [
+        "id",
+        "customer_id",
+        "status"
+      ],
+      "Rows": [
+        {
+          "Values": [
+            "11",
+            "1",
+            "paid"
+          ],
+          "Highlight": false
+        },
+        {
+          "Values": [
+            "12",
+            "2",
+            "new"
+          ],
+          "Highlight": false
+        }
+      ]
+    }
+  ],
+  "Examples": [
+    {
+      "Title": "1. LEFT JOIN szűrés nélkül",
+      "Sql": "SELECT c.name, o.status\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id;",
+      "Explanation": "Csillának nincs rendelése, ezért a jobb oldali oszlop NULL. A LEFT JOIN így is megtartja őt.",
+      "Change": "3 eredménysor. A NULL hiányzó értéket jelöl, nem a „NULL” szöveget.",
+      "Result": {
+        "Title": "Eredmény — 3 sor",
+        "Columns": [
+          "name",
+          "status"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna",
+              "paid"
+            ],
+            "Highlight": false
+          },
+          {
+            "Values": [
+              "Béla",
+              "new"
+            ],
+            "Highlight": false
+          },
+          {
+            "Values": [
+              "Csilla",
+              "NULL"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    },
+    {
+      "Title": "2. Feltétel a WHERE-ben",
+      "Sql": "SELECT c.name, o.status\nFROM customers c\nLEFT JOIN orders o ON o.customer_id = c.id\nWHERE o.status = 'paid';",
+      "Explanation": "Anna rendelése paid, Béla rendelése new. Csillánál a NULL = 'paid' eredménye ismeretlen; a WHERE csak az igaz feltételű sorokat tartja meg.",
+      "Change": "Béla és Csilla kiesik. Ez helyes, ha csak fizetett rendeléssel rendelkező ügyfeleket szeretnél.",
+      "Result": {
+        "Title": "Eredmény — 1 sor",
+        "Columns": [
+          "name",
+          "status"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna",
+              "paid"
+            ],
+            "Highlight": false
+          }
+        ]
+      }
+    },
+    {
+      "Title": "3. Feltétel az ON részben",
+      "Sql": "SELECT c.name, o.status\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.id\n AND o.status = 'paid';",
+      "Explanation": "Csak a paid rendelések számítanak párnak. Béla nem fizetett rendelése nem illeszkedik, de Béla és a rendelés nélküli Csilla bal oldali sora megmarad.",
+      "Change": "Ismét 3 sor, de Béla státusza most NULL. A feltétel áthelyezése nem eredménymegőrző optimalizálás.",
+      "Result": {
+        "Title": "Eredmény — 3 sor",
+        "Columns": [
+          "name",
+          "status"
+        ],
+        "Rows": [
+          {
+            "Values": [
+              "Anna",
+              "paid"
+            ],
+            "Highlight": false
+          },
+          {
+            "Values": [
+              "Béla",
+              "NULL"
+            ],
+            "Highlight": true
+          },
+          {
+            "Values": [
+              "Csilla",
+              "NULL"
+            ],
+            "Highlight": true
+          }
+        ]
+      }
+    }
+  ],
+  "Sections": [
+    {
+      "Title": "Mikor helyes az eredeti?",
+      "Text": "A WHERE-es alak megfelelő lehet, ha csak olyan ügyfeleket keresel, akikhez fizetett rendelés tartozik. Több illeszkedő rendelés több eredménysort adhat; a LEFT JOIN nem jelent ügyfelenként egy sort."
+    },
+    {
+      "Title": "Mit vizsgál a program?",
+      "Text": "Két közvetlen táblás LEFT JOIN után egyszerű, minősített jobb oldali oszlopot és nem NULL literált összehasonlító WHERE-feltételt keres. OR, NOT, összetett JOIN és nem egyértelmű hivatkozás esetén nem találgat. Egyéni operátor NULL-kezelése eltérhet."
+    },
+    {
+      "Title": "Kapcsolat a végrehajtási tervvel",
+      "Text": "A tervező bizonyos esetekben belső összekapcsolássá egyszerűsítheti a műveletet. Az SQL-ben talált minta önmagában nem bizonyít lassulást."
+    }
+  ],
+  "Sources": [
+    {
+      "Title": "PostgreSQL — külső JOIN, ON és WHERE",
+      "Url": "https://www.postgresql.org/docs/18/queries-table-expressions.html"
+    }
+  ]
+}

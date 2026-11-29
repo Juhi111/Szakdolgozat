@@ -156,12 +156,15 @@ public partial class PlanGraphView : UserControl
         Text("Mit mutatnak a számok?", true);
         Text($"Becsült kimeneti sor: {Number(node.PlanRows)}\nMért kimeneti sor / végrehajtás: {Number(node.ActualRows)}\nVégrehajtások száma: {Number(node.ActualLoops)}\nÁtlagos idő / végrehajtás: {Number(node.ActualTotalTime)} ms\nBecsült teljes költség: {Number(node.TotalCost)}");
         Text("Az idő a gyermekműveleteket is tartalmazza: a kártyák időit nem szabad összeadni. A költség nem ezredmásodperc. Hiányzó mérési adat nem jelent nullát.");
+        if (node.PlanRows is not null || node.ActualRows is not null)
+            Details.Children.Add(new KnowledgeLinkButton { RuleId = "ROW_ESTIMATE_MISMATCH", Content = "Hogyan olvassam a sorszámokat?" });
         Text("Kapcsolódó megállapítások", true);
         var findings = _result.PlanFindings.Where(f => ReferenceEquals(f.Node, node)).ToArray();
         if (findings.Length == 0) Text("A jelenlegi szabályok ehhez a művelethez nem adtak találatot. Ez önmagában nem bizonyít optimális tervet.");
         foreach (var finding in findings)
         {
             Text(finding.Title, true); Text(finding.Brief); Text(finding.NextStep);
+            Details.Children.Add(new KnowledgeLinkButton { RuleId = finding.RuleId });
         }
 
         var linked = _result.CombinedFindings.Where(f => ReferenceEquals(f.RelatedPlanFinding.Node, node)).ToArray();

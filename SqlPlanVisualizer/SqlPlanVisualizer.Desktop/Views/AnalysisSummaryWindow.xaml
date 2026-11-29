@@ -34,6 +34,7 @@
 
                     <TextBlock Text="{Binding NextStep}"
                                TextWrapping="Wrap"/>
+                    <controls:KnowledgeLinkButton RuleId="{Binding RuleId}"/>
                     <Expander Header="{Binding EvidenceHeader}" Margin="0,8,0,0">
                         <StackPanel><ItemsControl ItemsSource="{Binding Evidence}"><ItemsControl.ItemTemplate><DataTemplate>
                             <StackPanel Margin="0,10,0,4">
