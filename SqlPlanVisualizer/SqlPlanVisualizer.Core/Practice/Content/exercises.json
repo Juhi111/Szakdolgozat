@@ -1,0 +1,895 @@
+[
+  {
+    "Id": "read-table",
+    "Title": "Ki olvassa a táblát?",
+    "Topic": "Műveletek",
+    "Level": "Alap",
+    "Sql": "SELECT count(*) FROM orders;",
+    "Context": "Egyetlen tábla sorait számoljuk. A terv minden ága lefutott.",
+    "Question": "Kattints arra a csomópontra, amely közvetlenül az orders táblát olvassa!",
+    "Plan": {
+      "NodeType": "Aggregate",
+      "RelationName": null,
+      "PlanRows": 1,
+      "ActualRows": 1,
+      "ActualLoops": 1,
+      "ActualTotalTime": 5,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 1000,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": 4,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "node",
+    "Options": [],
+    "Answer": "1.1",
+    "Hint": "Az összesítés a beolvasás eredményével dolgozik. Kövesd az adatokat a levéltől a gyökérig.",
+    "Explanation": "A Seq Scan az orders sorait olvassa. Az Aggregate a kapott sorok számából egy eredménysort készít.",
+    "ArticleId": "scan-choice",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "sort-disk",
+    "Title": "Rendezés lemezen",
+    "Topic": "Memória és I/O",
+    "Level": "Alap",
+    "Sql": "SELECT id FROM orders ORDER BY amount LIMIT 10;",
+    "Context": "A tíz legkisebb összegű rendelést kérjük. A kiválasztott csomópont nyers mezőit a fa alatt olvashatod.",
+    "Question": "Jelöld ki a lemezt is használó rendezési műveletet!",
+    "Plan": {
+      "NodeType": "Limit",
+      "RelationName": null,
+      "PlanRows": 10,
+      "ActualRows": 10,
+      "ActualLoops": 1,
+      "ActualTotalTime": 25,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Sort",
+          "RelationName": null,
+          "PlanRows": 50000,
+          "ActualRows": 10,
+          "ActualLoops": 1,
+          "ActualTotalTime": 24,
+          "TotalCost": null,
+          "Children": [
+            {
+              "NodeType": "Seq Scan",
+              "RelationName": "orders",
+              "PlanRows": 50000,
+              "ActualRows": 50000,
+              "ActualLoops": 1,
+              "ActualTotalTime": 8,
+              "TotalCost": null,
+              "Children": [],
+              "Extra": {}
+            }
+          ],
+          "Extra": {
+            "Sort Method": "external merge",
+            "Sort Space Type": "Disk",
+            "Sort Space Used": 4096
+          }
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "node",
+    "Options": [],
+    "Answer": "1.1",
+    "Hint": "Keresd a Sort Method és Sort Space Type mezőket.",
+    "Explanation": "A Sort csomópont external merge módszert és Disk tárolást jelez (4096 kB). A Limit a már rendezett sorokból kér tízet. A lemezhasználat mérési jel, nem automatikus utasítás a globális memória emelésére.",
+    "ArticleId": "sort-memory",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "estimate",
+    "Title": "Hol pontatlan a becslés?",
+    "Topic": "Becslések",
+    "Level": "Alap",
+    "Sql": "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id;",
+    "Context": "A teljes terv lefutott, nincs LIMIT vagy más korai leállás.",
+    "Question": "Jelöld ki a százszoros alulbecslést mutató beolvasást!",
+    "Plan": {
+      "NodeType": "Hash Join",
+      "RelationName": null,
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 10,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        },
+        {
+          "NodeType": "Hash",
+          "RelationName": null,
+          "PlanRows": 100,
+          "ActualRows": 100,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [
+            {
+              "NodeType": "Seq Scan",
+              "RelationName": "customers",
+              "PlanRows": 100,
+              "ActualRows": 100,
+              "ActualLoops": 1,
+              "ActualTotalTime": null,
+              "TotalCost": null,
+              "Children": [],
+              "Extra": {}
+            }
+          ],
+          "Extra": {}
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "node",
+    "Options": [],
+    "Answer": "1.1",
+    "Hint": "Oszd el a tényleges kimeneti sorszámot a becsülttel, ugyanazon csomópontnál.",
+    "Explanation": "Az orders Seq Scan 10 becsült sor helyett 1000 sort adott: 1000 / 10 = 100. Az eltérés további vizsgálatot indokol, de az okot önmagában nem bizonyítja.",
+    "ArticleId": "row-estimates",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "bitmap",
+    "Title": "Hol történik az újraellenőrzés?",
+    "Topic": "Memória és I/O",
+    "Level": "Középhaladó",
+    "Sql": "SELECT count(*) FROM orders WHERE amount > 100;",
+    "Context": "A bitmap pontatlan lapjelöléseket is tartalmaz.",
+    "Question": "Jelöld ki azt a csomópontot, amely a táblalapok sorait újraellenőrzi!",
+    "Plan": {
+      "NodeType": "Aggregate",
+      "RelationName": null,
+      "PlanRows": 1,
+      "ActualRows": 1,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Bitmap Heap Scan",
+          "RelationName": "orders",
+          "PlanRows": 1000,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [
+            {
+              "NodeType": "Bitmap Index Scan",
+              "RelationName": null,
+              "PlanRows": 1000,
+              "ActualRows": 1000,
+              "ActualLoops": 1,
+              "ActualTotalTime": null,
+              "TotalCost": null,
+              "Children": [],
+              "Extra": {
+                "Index Name": "orders_amount_idx"
+              }
+            }
+          ],
+          "Extra": {
+            "Recheck Cond": "amount > 100",
+            "Exact Heap Blocks": 10,
+            "Lossy Heap Blocks": 100,
+            "Rows Removed by Index Recheck": 500
+          }
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "node",
+    "Options": [],
+    "Answer": "1.1",
+    "Hint": "A bitmap index összegyűjti a jelölteket, egy másik művelet éri el a táblalapokat.",
+    "Explanation": "A Bitmap Heap Scan olvassa a heap lapokat és ellenőrzi újra a feltételt. A Lossy Heap Blocks = 100 és Rows Removed by Index Recheck = 500 mutatja a kapcsolódó munkát.",
+    "ArticleId": "bitmap-recheck",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "repeat",
+    "Title": "Melyik keresés ismétlődik?",
+    "Topic": "Ismétlések és idő",
+    "Level": "Alap",
+    "Sql": "SELECT o.id, i.product_id FROM orders o JOIN order_items i ON i.order_id = o.id WHERE o.customer_id = 42;",
+    "Context": "Száz rendeléshez egyenként keressük a rendelési tételeket.",
+    "Question": "Jelöld ki a százszor végrehajtott belső indexkeresést!",
+    "Plan": {
+      "NodeType": "Nested Loop",
+      "RelationName": null,
+      "PlanRows": 200,
+      "ActualRows": 200,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Index Scan",
+          "RelationName": "orders",
+          "PlanRows": 100,
+          "ActualRows": 100,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {
+            "Index Name": "orders_customer_idx"
+          }
+        },
+        {
+          "NodeType": "Index Scan",
+          "RelationName": "order_items",
+          "PlanRows": 2,
+          "ActualRows": 2,
+          "ActualLoops": 100,
+          "ActualTotalTime": 0.02,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {
+            "Index Name": "items_order_idx"
+          }
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "node",
+    "Options": [],
+    "Answer": "1.2",
+    "Hint": "Az Actual Loops mezőt nézd, ne csak az egy végrehajtásra jutó sorokat.",
+    "Explanation": "Az order_items Index Scan Actual Loops értéke 100. Átlagosan 2 sort ad végrehajtásonként, így körülbelül 200 sor továbbítása történt, nem feltétlenül 200 különböző soré.",
+    "ArticleId": "loops-time",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "rows-loops",
+    "Title": "Sorok és ismétlések",
+    "Topic": "Ismétlések és idő",
+    "Level": "Alap",
+    "Sql": "SELECT * FROM customers c JOIN orders o ON o.customer_id = c.id;",
+    "Context": "A belső Index Scan Actual Rows = 10, Actual Loops = 100.",
+    "Question": "Mit mondhatunk a belső keresés összes továbbadott sormennyiségéről?",
+    "Plan": {
+      "NodeType": "Nested Loop",
+      "RelationName": null,
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "customers",
+          "PlanRows": 100,
+          "ActualRows": 100,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        },
+        {
+          "NodeType": "Index Scan",
+          "RelationName": "orders",
+          "PlanRows": 10,
+          "ActualRows": 10,
+          "ActualLoops": 100,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "10 továbbadott sor összesen.",
+        "Feedback": "A 10 az egy végrehajtásra jutó átlag, nem az összes továbbadás."
+      },
+      {
+        "Id": "2",
+        "Text": "Körülbelül 1000 továbbadott sor, az ismétlődéseket is beleszámítva.",
+        "Feedback": "A per-loop átlagot megszorozzuk a végrehajtások számával."
+      },
+      {
+        "Id": "3",
+        "Text": "Biztosan 1000 különböző táblasor.",
+        "Feedback": "Ugyanaz a sor többször is továbbadható; az egyediséget ezek az adatok nem bizonyítják."
+      }
+    ],
+    "Answer": "2",
+    "Hint": "Az átlagolt sorszámot a végrehajtásszámmal kell összekapcsolni.",
+    "Explanation": "10 × 100 ≈ 1000 továbbadott sor. A kerekítés és az ismétlődés miatt ez nem különböző rekordok pontos száma.",
+    "ArticleId": "loops-time",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "inclusive-time",
+    "Title": "Összeadhatók az idők?",
+    "Topic": "Ismétlések és idő",
+    "Level": "Alap",
+    "Sql": "SELECT count(*) FROM orders;",
+    "Context": "Soros terv, mindkét művelet egyszer fut. Az Aggregate teljes ideje 12 ms, a gyermek Seq Scan ideje 10 ms.",
+    "Question": "Melyik következtetés helyes?",
+    "Plan": {
+      "NodeType": "Aggregate",
+      "RelationName": null,
+      "PlanRows": 1,
+      "ActualRows": 1,
+      "ActualLoops": 1,
+      "ActualTotalTime": 12,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 1000,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": 10,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "A két csomópont együtt 22 ms.",
+        "Feedback": "A gyermek idejét kétszer számolnád."
+      },
+      {
+        "Id": "2",
+        "Text": "A teljes lekérdezés biztosan pontosan 2 ms.",
+        "Feedback": "A különbség nem a teljes futásidő."
+      },
+      {
+        "Id": "3",
+        "Text": "A 12 és 10 ms nem adható össze teljes futásidővé.",
+        "Feedback": "A szülő ideje tartalmazza a gyermek munkáját."
+      }
+    ],
+    "Answer": "3",
+    "Hint": "A szülő ideje tartalmazhatja a gyermek idejét.",
+    "Explanation": "A szülő 12 ms idejében benne van a gyermek 10 ms munkája. A 22 ms összeg dupla számolás lenne; a különbség egyszerű soros esetben is csak közelítő saját idő.",
+    "ArticleId": "loops-time",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "cost",
+    "Title": "Költség vagy futásidő?",
+    "Topic": "Becslések",
+    "Level": "Alap",
+    "Sql": "SELECT * FROM orders;",
+    "Context": "Csak becsült EXPLAIN áll rendelkezésre: nincs ANALYZE. A Total Cost = 5000.",
+    "Question": "Mennyi volt a tényleges végrehajtási idő?",
+    "Plan": {
+      "NodeType": "Seq Scan",
+      "RelationName": "orders",
+      "PlanRows": 100000,
+      "ActualRows": null,
+      "ActualLoops": null,
+      "ActualTotalTime": null,
+      "TotalCost": 5000,
+      "Children": [],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "5000 ms.",
+        "Feedback": "A költség nem ezredmásodperc."
+      },
+      {
+        "Id": "2",
+        "Text": "Ezekből az adatokból nem állapítható meg.",
+        "Feedback": "Hiányzik a tényleges időmérés."
+      },
+      {
+        "Id": "3",
+        "Text": "0 ms, mert nincs Actual Total Time.",
+        "Feedback": "A hiányzó érték nem nulla."
+      }
+    ],
+    "Answer": "2",
+    "Hint": "Figyeld meg, mely mezők hiányoznak.",
+    "Explanation": "A költség a tervező becsült mértékegységében értendő, nem ms. ANALYZE-adatok nélkül a tényleges idő nem állapítható meg.",
+    "ArticleId": "loops-time",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "tiny-scan",
+    "Title": "A Seq Scan mindig baj?",
+    "Topic": "Műveletek",
+    "Level": "Alap",
+    "Sql": "SELECT * FROM settings;",
+    "Context": "A settings tábla összesen nyolc sorból áll, mind a nyolcat elkérjük.",
+    "Question": "Melyik értékelés indokolt?",
+    "Plan": {
+      "NodeType": "Seq Scan",
+      "RelationName": "settings",
+      "PlanRows": 8,
+      "ActualRows": 8,
+      "ActualLoops": 1,
+      "ActualTotalTime": 0.02,
+      "TotalCost": null,
+      "Children": [],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "A Seq Scan ebben a helyzetben indokolt lehet.",
+        "Feedback": "Kicsi a tábla, és minden sorát kérjük."
+      },
+      {
+        "Id": "2",
+        "Text": "Mindenképpen hiányzik egy index.",
+        "Feedback": "Az index szükségességét a művelet neve nem bizonyítja."
+      },
+      {
+        "Id": "3",
+        "Text": "Ki kell kapcsolni az enable_seqscan beállítást.",
+        "Feedback": "Egy kis tábla terve nem indokol globális kényszerítést."
+      }
+    ],
+    "Answer": "1",
+    "Hint": "A tábla mérete és a kért sorok aránya is számít.",
+    "Explanation": "Nyolc sor teljes beolvasása természetes választás. Az index elérése is munka, és itt minden sorra szükség van.",
+    "ArticleId": "scan-choice",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "heap",
+    "Title": "Index Only Scan és Heap Fetches",
+    "Topic": "Memória és I/O",
+    "Level": "Középhaladó",
+    "Sql": "SELECT id FROM orders WHERE id < 1001;",
+    "Context": "Az index tartalmazza a kért oszlopot. A terv 1000 sort és 900 Heap Fetches értéket mutat.",
+    "Question": "Mi a legjobb következő vizsgálati irány?",
+    "Plan": {
+      "NodeType": "Index Only Scan",
+      "RelationName": "orders",
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": 4,
+      "TotalCost": null,
+      "Children": [],
+      "Extra": {
+        "Index Name": "orders_pkey",
+        "Heap Fetches": 900
+      }
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Az id oszlopot még egyszer hozzá kell adni az indexhez.",
+        "Feedback": "A feladat szerint az oszlop már elérhető az indexből."
+      },
+      {
+        "Id": "2",
+        "Text": "Ez biztosan 900 fizikai lemezolvasás.",
+        "Feedback": "A heap lap cache-ben is lehet."
+      },
+      {
+        "Id": "3",
+        "Text": "A láthatóságot, módosításokat és karbantartási állapotot vizsgálnám.",
+        "Feedback": "Az index-only beolvasásnál ez indokolhat heap-eléréseket."
+      }
+    ],
+    "Answer": "3",
+    "Hint": "Az adat megléte az indexben nem ugyanaz, mint a sor láthatóságának igazolása.",
+    "Explanation": "A láthatóság ellenőrzése heap-elérést igényelhet. Vizsgáld a visibility map, módosítások és karbantartás állapotát. A 900 fetch nem bizonyít 900 fizikai lemezolvasást.",
+    "ArticleId": "index-only",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "buffer",
+    "Title": "A read biztosan lemez?",
+    "Topic": "Memória és I/O",
+    "Level": "Alap",
+    "Sql": "SELECT * FROM orders;",
+    "Context": "A terv shared hit=100 és shared read=900 értéket mutat. I/O-idő nincs megadva.",
+    "Question": "Biztosan 900 fizikai lemezolvasás történt?",
+    "Plan": {
+      "NodeType": "Seq Scan",
+      "RelationName": "orders",
+      "PlanRows": 10000,
+      "ActualRows": 10000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [],
+      "Extra": {
+        "Shared Hit Blocks": 100,
+        "Shared Read Blocks": 900
+      }
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Igen, minden read fizikai lemezművelet.",
+        "Feedback": "A read számláló nem különíti el az operációs rendszer cache-ét."
+      },
+      {
+        "Id": "2",
+        "Text": "Nem állapítható meg biztosan a megadott adatokból.",
+        "Feedback": "A read nem bizonyít fizikai lemezolvasást."
+      },
+      {
+        "Id": "3",
+        "Text": "Nem volt adatolvasás, mert vannak hit értékek is.",
+        "Feedback": "A hit és read külön eléréseket ír le, együtt is megjelenhetnek."
+      }
+    ],
+    "Answer": "2",
+    "Hint": "A PostgreSQL gyorsítótára alatt az operációs rendszernek is lehet cache-e.",
+    "Explanation": "A shared read a PostgreSQL bufferébe történő beolvasást jelzi. Az adat az operációs rendszer cache-éből is érkezhetett; ebből nem tudjuk a fizikai lemezműveletek számát.",
+    "ArticleId": "buffers",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "limit",
+    "Title": "LIMIT és látszólagos becslési hiba",
+    "Topic": "Becslések",
+    "Level": "Középhaladó",
+    "Sql": "SELECT id FROM orders ORDER BY id LIMIT 10;",
+    "Context": "A Limit tíz sor után megállította az alatta lévő indexbejárást.",
+    "Question": "A gyermek 10000 becsült és 10 tényleges sora bizonyítja a rossz statisztikát?",
+    "Plan": {
+      "NodeType": "Limit",
+      "RelationName": null,
+      "PlanRows": 10,
+      "ActualRows": 10,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Index Scan",
+          "RelationName": "orders",
+          "PlanRows": 10000,
+          "ActualRows": 10,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {
+            "Index Name": "orders_pkey"
+          }
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Nem, a korai leállás magyarázhatja az eltérést.",
+        "Feedback": "A Limit csak tíz sort kért."
+      },
+      {
+        "Id": "2",
+        "Text": "Igen, biztosan ezerszeres becslési hiba.",
+        "Feedback": "Nem hasonlítható feltétel nélkül a teljes és részleges bejárás."
+      },
+      {
+        "Id": "3",
+        "Text": "A tábla biztosan csak tíz sorból áll.",
+        "Feedback": "A megfigyelt kimenet nem a teljes táblaméret."
+      }
+    ],
+    "Answer": "1",
+    "Hint": "A becslés teljes bejárásra, a tényleges adat részleges bejárásra is vonatkozhat.",
+    "Explanation": "A gyermek nem futott végig: a LIMIT korán leállította. Ez az eltérés önmagában nem bizonyít rossz sorszámbecslést.",
+    "ArticleId": "row-estimates",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "hash-batches",
+    "Title": "Mit jelent a több batch?",
+    "Topic": "Memória és I/O",
+    "Level": "Középhaladó",
+    "Sql": "SELECT o.id FROM orders o JOIN customers c ON c.id = o.customer_id;",
+    "Context": "A Hash csomópont Batches értéke 8, a memóriahasználat 1024 kB.",
+    "Question": "Mit jelent ebből a Batches = 8?",
+    "Plan": {
+      "NodeType": "Hash Join",
+      "RelationName": null,
+      "PlanRows": 10000,
+      "ActualRows": 10000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 10000,
+          "ActualRows": 10000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        },
+        {
+          "NodeType": "Hash",
+          "RelationName": null,
+          "PlanRows": 1000,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [
+            {
+              "NodeType": "Seq Scan",
+              "RelationName": "customers",
+              "PlanRows": 1000,
+              "ActualRows": 1000,
+              "ActualLoops": 1,
+              "ActualTotalTime": null,
+              "TotalCost": null,
+              "Children": [],
+              "Extra": {}
+            }
+          ],
+          "Extra": {
+            "Hash Batches": 8,
+            "Peak Memory Usage": 1024
+          }
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Nyolc párhuzamos worker dolgozik.",
+        "Feedback": "A workers és batches eltérő fogalom."
+      },
+      {
+        "Id": "2",
+        "Text": "A hash-feldolgozás több részben történik.",
+        "Feedback": "A batch a hash adatainak feldolgozási felosztását jelzi."
+      },
+      {
+        "Id": "3",
+        "Text": "A lekérdezés pontosan nyolcszor lassabb lett.",
+        "Feedback": "Futásidőarányt ebből nem lehet kiszámítani."
+      }
+    ],
+    "Answer": "2",
+    "Hint": "A batch feldolgozási rész, nem worker vagy futásidő-egység.",
+    "Explanation": "A hash feldolgozása nyolc batch-re oszlik. A temp I/O-t, a bemeneti adatokat és a memóriaigényt érdemes vizsgálni; ez nem nyolcszoros futásidőt jelent.",
+    "ArticleId": "hash-memory",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "workers",
+    "Title": "Tervezett és elindult dolgozók",
+    "Topic": "Párhuzamosítás",
+    "Level": "Középhaladó",
+    "Sql": "SELECT * FROM orders WHERE amount > 100;",
+    "Context": "A Gather Workers Planned = 4 és Workers Launched = 1 mezőt mutat.",
+    "Question": "Mi következik biztosan ezekből az adatokból?",
+    "Plan": {
+      "NodeType": "Gather",
+      "RelationName": null,
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 500,
+          "ActualRows": 500,
+          "ActualLoops": 2,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {
+            "Parallel Aware": true
+          }
+        }
+      ],
+      "Extra": {
+        "Workers Planned": 4,
+        "Workers Launched": 1
+      }
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Pontosan négyszer lassabb a futás.",
+        "Feedback": "A skálázódás és az indítási költség miatt ez nem következik."
+      },
+      {
+        "Id": "2",
+        "Text": "Összesen pontosan egy folyamat végzett minden munkát.",
+        "Feedback": "A vezető folyamat is részt vehet a végrehajtásban."
+      },
+      {
+        "Id": "3",
+        "Text": "A tervezettnél kevesebb háttérdolgozó indult.",
+        "Feedback": "Ez közvetlenül kiolvasható a két mezőből."
+      }
+    ],
+    "Answer": "3",
+    "Hint": "Csak a megadott mezőkből levonható állítást válaszd.",
+    "Explanation": "Négy háttérdolgozót terveztek, de egy indult el. A vezető folyamat is végezhet munkát. A pontos lassulást és a hiány okát ezek a mezők nem adják meg.",
+    "ArticleId": "parallel-workers",
+    "ComparisonPlan": null
+  },
+  {
+    "Id": "compare-sort",
+    "Title": "Mi változott a két tervben?",
+    "Topic": "Tervösszehasonlítás",
+    "Level": "Középhaladó",
+    "Sql": "SELECT id FROM orders ORDER BY id;",
+    "Context": "Ugyanaz az SQL két lehetséges terve látható külön füleken. Az adatok szemléltetők; összehasonlító időmérés nincs.",
+    "Question": "Milyen változás állapítható meg?",
+    "Plan": {
+      "NodeType": "Sort",
+      "RelationName": null,
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 1000,
+          "ActualRows": 1000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        }
+      ],
+      "Extra": {
+        "Sort Key": [
+          "id"
+        ],
+        "Sort Method": "quicksort"
+      }
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "Eltűnt a külön Sort; az indexbejárás adhatja a sorrendet.",
+        "Feedback": "Ez a két terv szerkezetéből látható."
+      },
+      {
+        "Id": "2",
+        "Text": "Biztosan százszor gyorsabb lett.",
+        "Feedback": "Nincs összehasonlító mérés a feladatban."
+      },
+      {
+        "Id": "3",
+        "Text": "A másik terv nem rendezett eredményt ad.",
+        "Feedback": "Az index bejárási sorrendje is kielégítheti az ORDER BY-t."
+      }
+    ],
+    "Answer": "1",
+    "Hint": "Nézd meg a Másik terv fület is. Melyik művelet adhatja ott a kért sorrendet?",
+    "Explanation": "A másik tervben az orders_pkey Index Scan biztosíthatja az id szerinti sorrendet, és nincs külön Sort. Ettől még a teljesítményelőnyt mérni kell.",
+    "ArticleId": "sort-memory",
+    "ComparisonPlan": {
+      "NodeType": "Index Scan",
+      "RelationName": "orders",
+      "PlanRows": 1000,
+      "ActualRows": 1000,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [],
+      "Extra": {
+        "Index Name": "orders_pkey",
+        "Scan Direction": "Forward"
+      }
+    }
+  },
+  {
+    "Id": "jit",
+    "Title": "JIT-idő és teljes végrehajtás",
+    "Topic": "Ismétlések és idő",
+    "Level": "Középhaladó",
+    "Sql": "SELECT sum(amount * amount) FROM orders;",
+    "Context": "A teljes terv Execution Time = 20 ms, JIT Timing Total = 15 ms. Ezek tervszintű adatok.",
+    "Question": "Melyik értelmezés helyes?",
+    "Plan": {
+      "NodeType": "Aggregate",
+      "RelationName": null,
+      "PlanRows": 1,
+      "ActualRows": 1,
+      "ActualLoops": 1,
+      "ActualTotalTime": null,
+      "TotalCost": null,
+      "Children": [
+        {
+          "NodeType": "Seq Scan",
+          "RelationName": "orders",
+          "PlanRows": 10000,
+          "ActualRows": 10000,
+          "ActualLoops": 1,
+          "ActualTotalTime": null,
+          "TotalCost": null,
+          "Children": [],
+          "Extra": {}
+        }
+      ],
+      "Extra": {}
+    },
+    "Kind": "choice",
+    "Options": [
+      {
+        "Id": "1",
+        "Text": "A teljes végrehajtás 35 ms.",
+        "Feedback": "A JIT-et kétszer számolnád."
+      },
+      {
+        "Id": "2",
+        "Text": "A 15 ms a 20 ms része; JIT nélkül külön mérés kell.",
+        "Feedback": "A teljes és részidő nem adható össze."
+      },
+      {
+        "Id": "3",
+        "Text": "JIT nélkül biztosan 5 ms lenne.",
+        "Feedback": "A fordított kód nélküli végrehajtás munkája és ideje is eltérhet."
+      }
+    ],
+    "Answer": "2",
+    "Hint": "A JIT-fordítás a végrehajtás során történik.",
+    "Explanation": "A 15 ms JIT-idő már része a 20 ms végrehajtásnak. JIT nélkül külön mérés kell: nem bizonyított, hogy a maradék 5 ms lenne a JIT nélküli futás.",
+    "ArticleId": "jit-planning",
+    "ComparisonPlan": null
+  }
+]

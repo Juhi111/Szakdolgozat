@@ -13,6 +13,7 @@ namespace SqlPlanVisualizer.Desktop
 {    
     public partial class MainWindow : Window
     {
+        private void PracticeMenuItem_Click(object sender, RoutedEventArgs e) => PracticeWindowService.Open(this);
         private void KnowledgeMenuItem_Click(object sender, RoutedEventArgs e) => KnowledgeWindowService.Open(this);
 
         private readonly DatabaseSession _databaseSession = new();

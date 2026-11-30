@@ -61,6 +61,8 @@ public partial class PlanGraphView : UserControl
     public PlanNode? CounterpartRoot { get => (PlanNode?)GetValue(CounterpartRootProperty); set => SetValue(CounterpartRootProperty, value); }
     public static readonly DependencyProperty FocusGroupProperty = DependencyProperty.Register(nameof(FocusGroup), typeof(string), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null && view._selected is not null) view.Select(view._selected); }));
     public string? FocusGroup { get => (string?)GetValue(FocusGroupProperty); set => SetValue(FocusGroupProperty, value); }
+    // Exercise mode shows evidence without automatically explaining the answer.
+    public bool IsExercise { get; set; }
     public PlanGraphView()
     {
         InitializeComponent();
@@ -121,7 +123,7 @@ public partial class PlanGraphView : UserControl
             content.Children.Add(new TextBlock { Text = $"Becsült sor: {Number(node.PlanRows)}" });
             content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le (0 ismétlés)" : $"Mért sor / végrehajtás: {Number(node.ActualRows)}" });
             if (count > 0) content.Children.Add(new TextBlock { Text = $"● {count} tervmegfigyelés", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
-            var select = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = PlanOperatorGuide.Describe(node.NodeType) };
+            var select = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = IsExercise ? null : PlanOperatorGuide.Describe(node.NodeType) };
             select.Click += (_, _) => { Select(node); NodeChosen?.Invoke(this, EventArgs.Empty); };
             var panel = new DockPanel();
             if (node.Children.Count > 0)
@@ -143,7 +145,7 @@ public partial class PlanGraphView : UserControl
     {
         _selected = node;
         SetCurrentValue(SelectedNodeProperty, node);
-        SelectionCaption.Text = node.NodeType + " • " + PlanNodeNarrative.Describe(node);
+        SelectionCaption.Text = IsExercise ? "Kattints egy műveletre a nyers adatok megtekintéséhez." : node.NodeType + " • " + PlanNodeNarrative.Describe(node);
         var changed = CounterpartRoot is null ? new HashSet<string>() : PlanStructureComparison.ChangedKeys(_result.Pair.Plan.Root, CounterpartRoot);
         foreach (var pair in _cards) pair.Value.BorderThickness = new Thickness(2);
         foreach (var pair in _cards) pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
@@ -151,6 +153,7 @@ public partial class PlanGraphView : UserControl
         void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
         foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup)) { card.Value.BorderBrush = Brushes.DarkGoldenrod; card.Value.BorderThickness = new Thickness(4); }
         foreach (var card in _cards.Where(c => _comparisonNodes.Contains(c.Key))) { card.Value.BorderBrush = Brushes.DarkGoldenrod; card.Value.BorderThickness = new Thickness(4); }
+        if (IsExercise) return;
         Text(node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), true);
         Text("Mit csinál?", true); Text(PlanOperatorGuide.Describe(node.NodeType));
         Text("Mit mutatnak a számok?", true);

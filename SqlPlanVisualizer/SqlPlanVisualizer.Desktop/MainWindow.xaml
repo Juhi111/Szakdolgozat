@@ -45,6 +45,7 @@
               Click="SettingsMenuItem_Click"/>
             </MenuItem>
             <MenuItem Header="_Tudástár" Click="KnowledgeMenuItem_Click"/>
+            <MenuItem Header="_Gyakorlótér" Click="PracticeMenuItem_Click"/>
             <MenuItem Header="_Előzmények">
                 <MenuItem Header="Mentett elemzések..."
               Click="HistoryMenuItem_Click"/>

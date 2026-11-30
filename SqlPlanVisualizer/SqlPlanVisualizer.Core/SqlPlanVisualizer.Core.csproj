@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -6,5 +6,5 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
-  <ItemGroup><EmbeddedResource Include="Knowledge/Content/*.json" /></ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Knowledge/Content/*.json" /><EmbeddedResource Include="Practice/Content/*.json" /></ItemGroup>
 </Project>
