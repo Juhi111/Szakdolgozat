@@ -50,7 +50,7 @@ public class KnowledgeWindowTests
                         var content = (StackPanel)window.FindName("ArticleContent");
                         Assert.Contains(Descendants(content).OfType<TextBox>(), t => t.Text == example.Sql && t.IsReadOnly);
                         Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text == example.Explanation);
-                        if (example.Visual == "timeline") Assert.Equal(3, Descendants(content).OfType<System.Windows.Shapes.Ellipse>().Count());
+                        if (example.Visual == "timeline") Assert.Equal(3, Descendants(content).OfType<Canvas>().SelectMany(Descendants).OfType<System.Windows.Shapes.Ellipse>().Count());
                         if (example.Visual == "plan")
                         {
                             Assert.Contains(Descendants(content).OfType<TextBlock>(), t => t.Text == example.MetricTitle);
