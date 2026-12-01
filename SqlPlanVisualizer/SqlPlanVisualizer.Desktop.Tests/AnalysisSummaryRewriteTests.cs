@@ -9,6 +9,19 @@ namespace SqlPlanVisualizer.Desktop.Tests
 {
     public class AnalysisSummaryRewriteTests
     {
+        [Theory]
+        [InlineData("SELECT DISTINCT name FROM customers ORDER BY name LIMIT 10")]
+        [InlineData("WITH q AS (SELECT name FROM customers) SELECT DISTINCT name FROM q")]
+        [InlineData("SELECT DISTINCT c.name,o.id FROM customers c JOIN orders o ON c.id=o.customer_id")]
+        public void Summary_ShowsBroaderAlternativeWithoutDatabaseMetadata(string sql)
+        {
+            var statement = new PostgreSqlQueryService().ParseSummary(sql).Statements[0];
+            var vm = new AnalysisSummaryViewModel(CreateResult(statement), sql);
+            var suggestion = Assert.Single(vm.RewriteSuggestions.Where(s => s.IsAlternative));
+            Assert.False(suggestion.RequiresRelationalMetadata);
+            Assert.Contains("AS MATERIALIZED", suggestion.SuggestedSql);
+        }
+
         [Fact]
         public void Summary_ShowsRowNumberAlternativeWithoutUsingItAsExperimentalBaseline()
         {

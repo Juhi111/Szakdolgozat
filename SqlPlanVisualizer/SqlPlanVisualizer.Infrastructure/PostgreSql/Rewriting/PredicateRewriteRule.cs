@@ -29,7 +29,7 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
                 var candidate = parsed.Clone();
                 var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
                 var slot = RewriteAst.PredicateSlots(scope)[i];
-                var requirement = RewriteColumnResolver.Resolve(RuleId, scope, slot.Node);
+                var requirement = RewriteColumnResolver.Resolve(RuleId, scope, slot.Node, candidate);
                 if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null) continue;
                 var replacement = Rewrite(slot.Node);
                 if (replacement is null) continue;

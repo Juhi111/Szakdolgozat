@@ -1,49 +1,80 @@
 # DISTINCT helyett CTE és ROW_NUMBER
 
 Az elemzés SQL-javaslatai között külön **Mérhető alternatíva** jelenik meg.
-Nem része az automatikusan összevont optimalizálási lépéseknek, és nem válik
-észrevétlenül a kísérleti módosítások alapjává. Az eredeti DISTINCT, az esetleges
-automatikus javaslat és ez az alternatíva külön összehasonlítható.
+Nem kerül automatikusan az összevont optimalizálási lépésekbe, és nem válik
+észrevétlenül a kísérleti módosítások alapjává. A meglévő eredményellenőrzéssel,
+ismételt méréssel és vizuális tervösszehasonlítással vizsgálható.
 
-Példa a saját tesztadatbázison:
+## Működés
+
+1. Az első, materializált CTE az eredeti lekérdezést tartalmazza DISTINCT,
+   végső rendezés és lapozás nélkül. Megmaradnak a JOIN-ok, szűrések, korrelált
+   alkérdések, GROUP BY/HAVING, ablakfüggvények és a meglévő belső CTE-k.
+2. A második CTE minden kimeneti oszlop együttes értéke alapján particionál,
+   és ROW_NUMBER()-ral sorszámoz.
+3. A külső SELECT a sorszám = 1 feltétellel tart meg egy sort csoportonként.
+   Visszaállítja az eredeti oszlopneveket, majd alkalmazza az eredeti rendezést
+   és LIMIT/OFFSET vagy FETCH korlátot. A sorszám nem kerül a kimenetbe.
+
+A kimeneti kifejezéseket nem másoljuk át a partíciókulcsba: a már kiszámított
+köztes oszlopokat használjuk. Az eredeti GROUP BY aliasok jelentése megmarad,
+mert a belső SELECT oszlopneveit nem nevezzük át; a CTE oszloplistája adja a
+technikai neveket. Duplikált, idézőjeles vagy rn nevű kimeneti alias is működik.
+
+A NULL-ismétlődések ugyanúgy csoportba kerülnek. Nem az „ügyfelenként legutóbbi
+rendelés” feladatot oldjuk meg: ilyen üzleti döntést nem hozunk.
+
+## Példák
 
 ```sql
 SELECT DISTINCT c.city
-FROM szakdoga_lab.customers AS c;
+FROM szakdoga_lab.customers c
+ORDER BY c.city NULLS LAST
+LIMIT 20 OFFSET 5;
+
+SELECT DISTINCT c.city, o.sales_channel
+FROM szakdoga_lab.customers c
+JOIN szakdoga_lab.orders o ON o.customer_id = c.customer_id
+ORDER BY c.city, o.sales_channel;
+
+WITH cities AS (
+    SELECT lower(c.city) AS city
+    FROM szakdoga_lab.customers c
+)
+SELECT DISTINCT city FROM cities ORDER BY city;
 ```
 
-A CTE a kiválasztott oszlopok összes értéke alapján particionál, sorszámoz,
-majd a külső SELECT a sorszám = 1 feltétellel tart meg egy sort csoportonként.
-Megmarad az oszlopok sorrendje és neve; a technikai sorszám nem része a kimenetnek.
-A NULL-értékű ismétlődéseket is összevonja. A sorszámozáshoz nem kell rendezési
-szempont, mert a csoport minden sora azonos kimeneti értékeket képvisel.
-Ez nem az „ügyfelenként legutóbbi rendelés” feladat: ilyen üzleti döntést nem hoz.
+A rendezés hivatkozhat kimeneti névre, sorszámra vagy a kimenetben szereplő
+azonos kifejezésre. A DESC/ASC, NULLS FIRST/LAST és FETCH WITH TIES megmarad.
+Teljes rendezés nélkül a kiválasztott lap és az egyenlő kulcsú sorok sorrendje
+nem garantált; ez az eredeti SQL-re is igaz.
 
-## Első verzió korlátai
+## Megmaradt korlátok és okuk
 
-- Egyetlen, legkülső SELECT, közönséges DISTINCT.
-- Egy sémával és táblamásodnévvel megadott közvetlen tábla.
-- Kizárólag másodnévvel minősített, közvetlen oszlophivatkozások a kimenetben.
-- A meglévő kapcsolati szabályok metaadatellenőrzése: ismert, támogatott
-  beépített oszloptípusok; nincs domain, öröklődés, partíciós tábla vagy RLS.
-- Nincs DISTINCT ON, csillag, JOIN, CTE, halmazművelet, csoportosítás,
-  ablakklauzula, ORDER BY, LIMIT/OFFSET vagy zárolás.
-- Függvényhívást, SQL-értékfüggvényt és alkérdést tartalmazó SQL nem támogatott.
-- Offline, igazolt táblaadatok nélkül nem ajánljuk fel.
+- PostgreSQL 12+ szükséges az AS MATERIALIZED szintaxishoz.
+- A legkülső, közönséges SELECT DISTINCT az alternatíva célpontja.
+  DISTINCT ON más feladat, az egész halmazművelet átírása pedig külön szabály.
+- Az egyszerű oszlopok, függvényhívások és néhány alapművelet nevét megőrizzük.
+  CASE, cast, skalár alkérdés és összetett mezőelérés esetén adj explicit AS nevet,
+  hogy ne találgassuk a PostgreSQL által képzett kimeneti nevet.
+- Csillagkimenetet közvetlen táblákból, teljes és oszlopsorrendet is rögzítő
+  metaadatból bontunk ki. A hozzáférési jogok miatt részleges oszloplista nem elég.
+  NATURAL/USING, származtatott tábla vagy CTE csillagkimenetét nem találgatjuk.
+- Ismeretlen vagy változó eredményű függvények, zárolás, adatot módosító CTE,
+  valamint alkérdéses LIMIT/OFFSET nem támogatott. Az utóbbi áthelyezése
+  megváltoztathatná a névfeloldási környezetet.
+- A beépített függvények szokásos jelentését feltételezzük. Teljesen egyéni
+  operátor- és függvényrendszerre nem állítunk általános egyenértékűséget.
 
-A feltételeket futtatás előtt friss katalógusadatokkal újra ellenőrizzük.
-Az **Ellenőrzés és ismételt mérés** a meglévő eredményellenőrzést és futásidő-
-összehasonlítást használja. Az alternatíva lehet lassabb: a WindowAgg és a
-rendezés költsége miatt gyorsulást előre nem állítunk.
+Explicit oszloplistánál nem kell kulcs- vagy táblatípus-metaadat az átalakításhoz,
+így offline is elkészülhet. Futás előtt az SQL-ből újrageneráljuk az alternatívát.
+Csillagfeloldás esetén friss katalógusadatokból is megismételjük az előállítást.
 
-## Tesztelés
+## Teljesítmény és ellenőrzés
 
-A strukturális tesztek a teljes partíciókulcsot, a szűrés és oszlopnevek
-megőrzését, az ismételt átírás kizárását, a külön alternatíva megjelenítését
-és a friss metaadat-ellenőrzést fedik le. A Windowsos viewmodel-teszt azt is
-ellenőrzi, hogy az alternatíva nem válik a kísérleti változat alapjává.
-
-A CI PostgreSQL 16 konténerben is futtatja a célzott integrációs tesztet:
-EXCEPT ALL mindkét irányban, NULL-ok, ismétlődések, üres eredmény, azonos és
-idézőjeles aliasok, valamint a kimeneti oszlopnevek összehasonlítása.
-A fixture saját, tranzakcióval visszagörgetett sémát használ.
+A materializálás, WindowAgg és rendezés többletmunkát is okozhat: gyorsulást
+előre nem állítunk. Az **Ellenőrzés és ismételt mérés** adja a visszajelzést.
+A PostgreSQL-integrációs tesztek kétirányú EXCEPT ALL-lal ellenőrzik az értékeket
+és ismétlődéseket, külön összevetik az oszlopneveket, és a rendezett/lapozott
+eseteknél a sorok sorrendjét is. NULL-ok, üres eredmény, JOIN, CTE, aggregálás,
+ablakfüggvény, alkérdés, névütközés és teljes metaadatból feloldott csillag szerepel.

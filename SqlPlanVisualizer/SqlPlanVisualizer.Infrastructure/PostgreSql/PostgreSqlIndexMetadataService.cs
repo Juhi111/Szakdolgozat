@@ -68,6 +68,7 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
              'Schema', n.nspname, 'Table', c.relname,
              'RelationKind', c.relkind::text, 'RowSecurity', c.relrowsecurity,
              'HasDescendants', EXISTS (SELECT 1 FROM pg_inherits WHERE inhparent = c.oid),
+            'TotalColumnCount', (SELECT count(*) FROM pg_attribute a WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),
             'Columns', COALESCE((SELECT jsonb_agg(jsonb_build_object(
                 'Name', a.attname, 'TypeSchema', tn.nspname, 'TypeName', t.typname,
                 'DisplayType', format_type(a.atttypid, a.atttypmod), 'IsDomain', t.typtype = 'd',

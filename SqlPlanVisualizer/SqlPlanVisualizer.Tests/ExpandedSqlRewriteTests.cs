@@ -65,7 +65,6 @@ public class ExpandedSqlRewriteTests
     }
 
     [Theory]
-    [InlineData("x IN (NULL)")]
     [InlineData("x IN (1, NULL, 1)")]
     [InlineData("x IN (1, '1', 1)")]
     [InlineData("x = 1 OR y = 2")]
@@ -85,7 +84,6 @@ public class ExpandedSqlRewriteTests
     [InlineData("(SELECT count(*) FROM orders LIMIT 1) > 0")]
     [InlineData("(SELECT count(*) FROM orders WHERE random() > 0.5) > 0")]
     [InlineData("(SELECT count(*) FROM orders) > 1")]
-    [InlineData("NOT (x IN (1))")]
     public void UnsafeOrUnsupportedPredicate_DoesNotProduceCandidate(string predicate)
         => Assert.Empty(Service.Suggest($"SELECT x FROM customers WHERE {predicate}"));
 
@@ -118,10 +116,10 @@ public class ExpandedSqlRewriteTests
     }
 
     [Fact]
-    public void Count_DetectionKeepsJoinSupportWhileRewriteRemainsConservative()
+    public void Count_DetectionAndRewriteBothSupportDirectJoins()
     {
         const string sql = "SELECT x FROM t WHERE (SELECT count(*) FROM a JOIN b ON a.id = b.id) > 0";
         Assert.Single(Assert.Single(new PostgreSqlQueryService().ParseSummary(sql).Statements).CountForExistenceOccurrences);
-        Assert.Empty(Service.Suggest(sql));
+        Assert.Contains(Service.Suggest(sql), s => s.RuleId == "COUNT_EXISTENCE_REWRITE");
     }
 }

@@ -13,7 +13,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
     {
         var e = predicate.AExpr;
         string op = RewriteAst.Op(e);
-        if (op is not ("=" or "<" or "<=" or ">" or ">=")) return null;
+        if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">=")) return null;
         Node left = e!.Lexpr, right = e.Rexpr;
         if (left?.FuncCall is null && right?.FuncCall is not null) { (left, right) = (right, left); op = DateCastRangeRewriteRule.Reverse(op); }
         if (left?.FuncCall is not { } f || RewriteAst.Name(f) is not ("extract" or "date_part") || f.Args.Count != 2 ||
@@ -25,6 +25,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
         return RewriteAst.Expression(op switch
         {
             "=" => $"{column} >= DATE '{start}-01-01' AND {column} < DATE '{end}-01-01'",
+            "<>" => $"{column} < DATE '{start}-01-01' OR {column} >= DATE '{end}-01-01'",
             ">=" => $"{column} >= DATE '{start}-01-01'",
             ">" => $"{column} >= DATE '{end}-01-01'",
             "<" => $"{column} < DATE '{start}-01-01'",

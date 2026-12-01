@@ -19,11 +19,11 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
         {
             var fields = target.ResTarget?.Val?.ColumnRef?.Fields;
             bool star = fields is not null && (fields.Count == 1 && fields[0].AStar is not null ||
-                fields.Count == 2 && fields[0].String?.Sval == relation.Alias?.Aliasname && fields[1].AStar is not null);
+                fields.Count == 2 && fields[0].String?.Sval == Qualifier(relation) && fields[1].AStar is not null);
             if (!star) { projection.TargetList.Add(target.Clone()); continue; }
             foreach (var column in table.Columns)
             {
-                var parsed = RewriteAst.Parse($"SELECT {Quote(relation.Alias!.Aliasname)}.{Quote(column.Name)}");
+                var parsed = RewriteAst.Parse($"SELECT {Quote(Qualifier(relation))}.{Quote(column.Name)}");
                 projection.TargetList.Add(parsed.Stmts[0].Stmt.SelectStmt.TargetList[0]);
             }
         }

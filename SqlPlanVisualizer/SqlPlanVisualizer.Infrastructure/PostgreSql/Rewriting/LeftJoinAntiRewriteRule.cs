@@ -10,10 +10,14 @@ public sealed class LeftJoinAntiRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected override string Explanation => "A LEFT JOIN és az üres jobb oldal keresése helyett NOT EXISTS ellenőrzi, hogy nincs kapcsolódó sor. A kimenetben csak a bal tábla oszlopai szerepelnek.";
     protected override bool Rewrite(SelectStmt s)
     {
-        if (s.DistinctClause.Count != 0 || !Join(s, JoinType.JoinLeft, out var join, out var left, out var right, out _, out var rt) ||
-            s.WhereClause?.NullTest is not { Nulltesttype: NullTestType.IsNull, Argisrow: false } test ||
-            Column(test.Arg, right, rt)?.IsNullable != false) return false;
+        if (s.DistinctClause.Count != 0 || !Join(s, JoinType.JoinLeft, out var join, out var left, out var right, out var lt, out var rt)) return false;
+        var conditions = RewriteAst.Slots(s);
+        int index = conditions.FindIndex(slot => slot.Node.NullTest is { Nulltesttype: NullTestType.IsNull, Argisrow: false } test &&
+            Column(test.Arg, right, rt, false)?.IsNullable == false);
+        if (index < 0 || conditions.Where((_, i) => i != index).Any(slot => !OnlyLeft(slot.Node, left, lt))) return false;
+        var remaining = conditions.Where((_, i) => i != index).Select(slot => slot.Node.Clone()).ToList();
         ReplaceJoin(s, left, right, join.Quals, true);
+        if (remaining.Count > 0) s.WhereClause = RewriteAst.And(remaining.Append(s.WhereClause));
         return true;
     }
 }

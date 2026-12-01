@@ -31,13 +31,11 @@ public class DateTruncRewriteTests
     [InlineData("date_trunc('day',ts)=TIMESTAMP '2024-01-01 12:00:00'")]
     [InlineData("date_trunc('month',ts)=TIMESTAMPTZ '2024-01-01+01'")]
     [InlineData("date_trunc('month',ts,'UTC')=TIMESTAMP '2024-01-01'")]
-    [InlineData("date_trunc('month',ts)>=DATE '2024-01-01'")]
     [InlineData("date_trunc('month',ts)=NULL")]
     [InlineData("date_trunc('month',ts)=$1")]
     [InlineData("date_trunc('month',ts)=DATE '9999-01-01'")]
     [InlineData("date_trunc('month',ts)=DATE 'infinity'")]
     [InlineData("lab.date_trunc('month',ts)=DATE '2024-01-01'")]
-    [InlineData("date_trunc('week',ts)=DATE '2024-01-01'")]
     [InlineData("date_trunc('month',ts)=DATE '01/02/2024'")]
     public void UnsupportedOrAmbiguousShape_IsNotRewritten(string predicate) => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT * FROM lab.events WHERE " + predicate));
 

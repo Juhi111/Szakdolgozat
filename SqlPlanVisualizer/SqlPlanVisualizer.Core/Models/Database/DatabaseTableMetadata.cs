@@ -50,6 +50,7 @@ public sealed class DatabaseKeyMetadata
 
 public sealed class DatabaseTableMetadata
 {
+    public int? TotalColumnCount { get; init; }
     public string RelationKind { get; init; } = "";
     public bool? HasDescendants { get; init; }
     public bool? RowSecurity { get; init; }

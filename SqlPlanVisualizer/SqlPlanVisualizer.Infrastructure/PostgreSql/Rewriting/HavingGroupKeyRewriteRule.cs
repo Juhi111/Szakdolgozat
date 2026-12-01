@@ -16,7 +16,7 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
             var select = scopes[scopeIndex];
-            if (!RewriteAst.Supported(select) || select.GroupClause.Count == 0 || select.GroupClause.Any(n => !RewriteAst.Column(n)) ||
+            if (RewriteAst.DirectRelations(select) is null || select.GroupClause.Count == 0 || select.GroupClause.Any(n => !RewriteAst.Column(n)) ||
                 RewriteAst.Contains(select, n => n is SubLink || n is FuncCall f && RewriteAst.Name(f) is not ("count" or "sum" or "min" or "max" or "avg")))
                 continue;
             var predicates = RewriteAst.Slots(select, having: true);
@@ -25,8 +25,8 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
                 var e = predicates[i].Node.AExpr;
                 if (RewriteAst.Op(e) is not ("=" or "<>" or "<" or "<=" or ">" or ">=")) continue;
                 Node? column = null;
-                if (RewriteAst.Column(e!.Lexpr) && RewriteAst.Integer(e.Rexpr, out _)) column = e.Lexpr;
-                else if (RewriteAst.Column(e.Rexpr) && RewriteAst.Integer(e.Lexpr, out _)) column = e.Rexpr;
+                if (RewriteAst.Column(e!.Lexpr) && RewriteAst.Literal(e.Rexpr)) column = e.Lexpr;
+                else if (RewriteAst.Column(e.Rexpr) && RewriteAst.Literal(e.Lexpr)) column = e.Rexpr;
                 if (column is null || !select.GroupClause.Any(key => RewriteAst.SameColumn(key, column))) continue;
                 var clone = parsed.Clone();
                 var query = RewriteAst.QueryScopes(clone)[scopeIndex];
@@ -42,7 +42,7 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
                 {
                     RuleId = "HAVING_GROUP_KEY_REWRITE", Title = "Csoportosító oszlop szűrése a csoportosítás előtt",
                     OriginalSql = sql, SuggestedSql = deparsed.Value,
-                    Explanation = "Egy csoportosító oszlop egész literállal végzett összehasonlítását áthelyeztük a WHERE részbe. " +
+                    Explanation = "Egy csoportosító oszlop egész vagy szöveg literállal végzett összehasonlítását áthelyeztük a WHERE részbe. " +
                         "A meglévő WHERE zárójelezett AND kapcsolatot kap, a többi HAVING feltétel megmarad. Az optimalizáló ezt már magától is elvégezheti; gyorsulást nem ígérünk. A formázás változhat, a megjegyzések kimaradnak.",
                     Preconditions = "Csak egyszerű, közvetlen oszlopok szerinti GROUP BY és önálló/AND alatti HAVING. " +
                         "ROLLUP/CUBE/GROUPING SETS és összetett OR nem támogatott. Beépített típusokat és tiszta aggregátumokat feltételezünk. " +

@@ -54,21 +54,29 @@ internal static class RewriteAst
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);
     public static bool Supported(SelectStmt? select) => select is not null && select.Op == SetOperation.SetopNone &&
-        select.WithClause is null && select.IntoClause is null && select.LockingClause.Count == 0 &&
+        select.IntoClause is null && select.LockingClause.Count == 0 &&
         select.FromClause.Count == 1 && select.FromClause[0].RangeVar is not null;
     // Each predicate retains its own SELECT scope. A correlated reference is not
     // silently resolved against another scope's table.
     public static List<SelectStmt> QueryScopes(ParseResult parsed)
     {
         var scopes = new List<SelectStmt>();
+        // Never propose changes inside data-modifying CTEs or locking statements.
+        if (Contains(parsed, n => n is CommonTableExpr c && c.Ctequery?.SelectStmt is null ||
+            n is SelectStmt q && (q.IntoClause is not null || q.LockingClause.Count > 0))) return scopes;
         new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
         {
-            if (entry.Node is SelectStmt select && select.WithClause is null && select.IntoClause is null &&
-                select.LockingClause.Count == 0 && select.Op == SetOperation.SetopNone && DirectRelations(select) is not null)
+            if (entry.Node is SelectStmt select && select.Op == SetOperation.SetopNone)
                 scopes.Add(select);
         });
-        // CTE names can shadow unqualified tables, including in nested queries.
-        return Contains(parsed, n => n is SelectStmt { WithClause: not null }) ? new() : scopes;
+        return scopes;
+    }
+
+    public static HashSet<string> CteNames(ParseResult parsed)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        Contains(parsed, n => { if (n is CommonTableExpr c) names.Add(c.Ctename); return false; });
+        return names;
     }
 
     public static List<RangeVar>? DirectRelations(SelectStmt select)
@@ -91,23 +99,24 @@ internal static class RewriteAst
     }
     public static List<(Node Node, Action<Node> Replace)> PredicateSlots(SelectStmt select)
     {
-        var result = Slots(select);
-        void VisitPredicate(Node? node, Action<Node> replace)
+        var result = new List<(Node Node, Action<Node> Replace)>();
+        void Visit(Node? node, Action<Node> replace)
         {
             if (node is null) return;
-            if (node.BoolExpr is { Boolop: BoolExprType.AndExpr } boolean)
-            {
-                for (int i = 0; i < boolean.Args.Count; i++) { int index = i; VisitPredicate(boolean.Args[i], n => boolean.Args[index] = n); }
-            }
-            else result.Add((node, replace));
+            result.Add((node, replace)); // Keep the OR as a candidate for OR -> IN as well.
+            if (node.BoolExpr is { } boolean)
+                for (int i = 0; i < boolean.Args.Count; i++)
+                { int index = i; Visit(boolean.Args[i], n => boolean.Args[index] = n); }
         }
-        void VisitJoin(Node node)
+        void Join(Node node)
         {
             if (node.JoinExpr is not { } join) return;
-            VisitPredicate(join.Quals, n => join.Quals = n);
-            VisitJoin(join.Larg); VisitJoin(join.Rarg);
+            Visit(join.Quals, n => join.Quals = n);
+            Join(join.Larg); Join(join.Rarg);
         }
-        foreach (var from in select.FromClause) VisitJoin(from);
+        Visit(select.WhereClause, n => select.WhereClause = n);
+        Visit(select.HavingClause, n => select.HavingClause = n);
+        foreach (var from in select.FromClause) Join(from);
         return result;
     }
 

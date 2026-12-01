@@ -22,7 +22,7 @@ internal static class CountExistencePattern
         if (!exists && !negate) return false;
         select = link.Subselect?.SelectStmt!;
         if (select is null || select.Op != SetOperation.SetopNone || select.WithClause is not null || select.IntoClause is not null ||
-            select.LockingClause.Count != 0 || select.FromClause.Count == 0 || (forRewrite && !RewriteAst.Supported(select)) ||
+            select.LockingClause.Count != 0 || select.FromClause.Count == 0 || (forRewrite && RewriteAst.DirectRelations(select) is null) ||
             select.TargetList.Count != 1 || select.GroupClause.Count != 0 ||
             select.HavingClause is not null || select.LimitCount is not null || select.LimitOffset is not null ||
             select.DistinctClause.Count != 0 || select.WindowClause.Count != 0 || select.SortClause.Count != 0) return false;
@@ -30,6 +30,7 @@ internal static class CountExistencePattern
         if (function is null || RewriteAst.Name(function) != "count" || !function.AggStar || function.Args.Count != 0 ||
             function.AggDistinct || function.AggWithinGroup || function.AggOrder.Count != 0 || function.AggFilter is not null || function.Over is not null) return false;
         // A korai leállás miatt ne írjunk át függvényhívásos vagy további allekérdezést tartalmazó szűrést.
-        return !forRewrite || select.WhereClause is null || !RewriteAst.Contains(select.WhereClause, n => n is FuncCall or SubLink or TypeCast);
+        return !forRewrite || !select.FromClause.Append(select.WhereClause).Where(n => n is not null)
+            .Any(n => RewriteAst.Contains(n, x => x is FuncCall or SubLink or TypeCast));
     }
 }

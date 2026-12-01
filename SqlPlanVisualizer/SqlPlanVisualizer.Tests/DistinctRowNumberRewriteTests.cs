@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Tests;
 
 public class DistinctRowNumberRewriteTests
 {
-    private static DistinctRowNumberRewriteRule Rule() => new([RelationalRewriteTests.Table("customers")]);
+    private static DistinctRowNumberRewriteRule Rule() => new();
     private const string Sql = "SELECT DISTINCT c.name, c.customer_id FROM lab.customers c WHERE c.customer_id > 0";
 
     [Fact]
@@ -17,9 +17,9 @@ public class DistinctRowNumberRewriteTests
     {
         var suggestion = Assert.Single(Rule().Suggest(Sql));
         Assert.True(suggestion.IsAlternative);
-        Assert.True(suggestion.RequiresRelationalMetadata);
+        Assert.False(suggestion.RequiresRelationalMetadata);
         Assert.Contains("Mérhető alternatíva", suggestion.DisplayName);
-        Assert.Contains("row_number() OVER (PARTITION BY c.name, c.customer_id)", suggestion.SuggestedSql);
+        Assert.Contains("row_number() OVER (PARTITION BY __spv_col_0, __spv_col_1)", suggestion.SuggestedSql);
         Assert.Contains("c.customer_id > 0", suggestion.SuggestedSql);
         Assert.Contains("AS name", suggestion.SuggestedSql);
         Assert.Contains("AS customer_id", suggestion.SuggestedSql);
@@ -43,17 +43,7 @@ public class DistinctRowNumberRewriteTests
     [Theory]
     [InlineData("SELECT DISTINCT ON (c.name) c.name FROM lab.customers c")]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]
-    [InlineData("SELECT DISTINCT lower(c.name) FROM lab.customers c")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c ORDER BY c.name")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c LIMIT 10")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c OFFSET 1")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c GROUP BY c.name")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c WHERE random() > 0.5")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c WHERE EXISTS (SELECT 1)")]
-    [InlineData("WITH x AS (SELECT 1) SELECT DISTINCT c.name FROM lab.customers c")]
-    [InlineData("SELECT DISTINCT c.name FROM lab.customers c JOIN lab.customers d ON c.id=d.id")]
-    [InlineData("SELECT DISTINCT c.name FROM customers c")]
-    [InlineData("SELECT DISTINCT name FROM lab.customers")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c UNION SELECT 'x'")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c; SELECT 1")]
     [InlineData("SELECT c.name FROM lab.customers c")]
@@ -61,13 +51,13 @@ public class DistinctRowNumberRewriteTests
     public void UnsupportedShapes_AreNotRewritten(string sql) => Assert.Empty(Rule().Suggest(sql));
 
     [Fact]
-    public async Task FreshMetadataCheck_RejectsMissingTableAndTamperedSql()
+    public async Task StructuralCheck_DoesNotRequireTableMetadataAndRejectsTamperedSql()
     {
         var metadata = new RelationalRewriteTests.FakeTables();
         var service = new SqlRewriteComparisonService(null!, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         var suggestion = Assert.Single(Rule().Suggest(Sql));
         var check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion, RelationalRewriteTests.Options(), "");
-        Assert.True(check.BlocksExecution);
+        Assert.False(check.BlocksExecution);
         metadata.Items.Add(RelationalRewriteTests.Table("customers"));
         check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion, RelationalRewriteTests.Options(), "");
         Assert.False(check.BlocksExecution);
@@ -87,7 +77,7 @@ public class DistinctRowNumberRewriteTests
             $"INSERT INTO {schema}.customers VALUES (1,1,'A'),(2,1,'A'),(3,NULL,NULL),(4,NULL,NULL),(5,2,'A'),(6,1,NULL),(7,1,'a');", connection, transaction))
             await setup.ExecuteNonQueryAsync();
         var table = RelationalRewriteTests.Table("customers", schema: schema);
-        var rule = new DistinctRowNumberRewriteRule([table]);
+        var rule = new DistinctRowNumberRewriteRule();
         foreach (var projection in new[] { "c.name, c.customer_id", "c.name AS rn, c.customer_id AS rn", "c.name AS \"A B\", c.name AS \"__spv_rn\"", "c.name AS \"a\"\"b\"" })
         foreach (var filter in new[] { "", " WHERE c.customer_id > 0", " WHERE false" })
         {

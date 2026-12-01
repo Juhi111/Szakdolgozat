@@ -85,10 +85,10 @@ public class RelationalRewriteLiveTests
             }
             await Execute($"CREATE TABLE {schema}.child() INHERITS ({schema}.customers)");
             var inherited = await Metadata("customers"); Assert.True(inherited[0].HasDescendants);
-            Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(inherited)).Suggest(cases[2]));
+            Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(inherited)).Suggest(cases[2]).Where(s => !s.IsAlternative));
             await Execute($"ALTER TABLE {schema}.composite ENABLE ROW LEVEL SECURITY");
             var rls = await Metadata("composite"); Assert.True(rls[0].RowSecurity);
-            Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(rls)).Suggest(cases[5]));
+            Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(rls)).Suggest(cases[5]).Where(s => !s.IsAlternative));
         }
         finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }

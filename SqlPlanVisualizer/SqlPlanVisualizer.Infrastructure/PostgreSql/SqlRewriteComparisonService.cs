@@ -86,6 +86,17 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     private async Task<RewriteMetadataCheck> CheckSingleAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options,
         string password, CancellationToken cancellationToken)
     {
+        if (suggestion.RuleId == Rewriting.DistinctRowNumberRewriteRule.Id)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (suggestion.RequiresRelationalMetadata)
+                return await RelationalRewritePreflight.CheckAsync(suggestion, options.Copy(), password, relationalMetadataService, cancellationToken);
+            var match = new Rewriting.DistinctRowNumberRewriteRule().Suggest(suggestion.OriginalSql)
+                .Any(s => s.SuggestedSql == suggestion.SuggestedSql);
+            return new(match ? MetadataCheckStatus.Passed : MetadataCheckStatus.Failed,
+                match ? "Az alternatívát az eredeti SQL-ből újra előállítottuk; eredményellenőrzés és mérés szükséges."
+                    : "A sorszámozásos alternatíva nem állítható elő újra. Kérj új elemzést.");
+        }
         if (suggestion.RequiresRelationalMetadata || Rewriting.RelationalRewriteRule.IsRelationalRule(suggestion.RuleId))
             return await RelationalRewritePreflight.CheckAsync(suggestion, options.Copy(), password, relationalMetadataService, cancellationToken);
         if (suggestion.RuleId == "DATE_TRUNC_RANGE_REWRITE")

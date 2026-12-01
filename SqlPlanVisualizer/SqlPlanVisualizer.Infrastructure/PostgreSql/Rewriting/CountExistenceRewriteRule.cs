@@ -7,7 +7,7 @@ public sealed class CountExistenceRewriteRule : PredicateRewriteRule
     protected override string RuleId => "COUNT_EXISTENCE_REWRITE";
     protected override string Title => "Darabszám helyett létezésvizsgálat";
     protected override string Explanation => "A COUNT(*) összehasonlítása csak a megfelelő sor létezését vizsgálta. EXISTS vagy NOT EXISTS alakot készítettünk, a korrelált szűrés megtartásával.";
-    protected override string Preconditions => "Egyszerű, egy táblás COUNT(*) allekérdezés; nincs GROUP BY, HAVING, LIMIT, OFFSET vagy függvényes szűrés. A szűrés kiértékelése ne okozzon hibát vagy mellékhatást: az EXISTS korábban leállhat.";
+    protected override string Preconditions => "Közvetlen táblákból és JOIN-okból álló COUNT(*) allekérdezés; nincs GROUP BY, HAVING, LIMIT, OFFSET vagy függvényes szűrés. A szűrés kiértékelése ne okozzon hibát vagy mellékhatást: az EXISTS korábban leállhat.";
     protected override Node? Rewrite(Node predicate)
     {
         if (predicate.AExpr is not { } expression || !CountExistencePattern.TryRead(expression, out var select, out bool negate)) return null;

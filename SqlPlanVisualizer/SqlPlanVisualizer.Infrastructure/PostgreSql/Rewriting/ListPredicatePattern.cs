@@ -19,10 +19,13 @@ internal static class ListPredicatePattern
         foreach (var arg in boolean.Args)
         {
             var e = arg.AExpr;
-            if (RewriteAst.Op(e) != "=" || !RewriteAst.Column(e!.Lexpr) || !RewriteAst.Literal(e.Rexpr)) return false;
-            if (column is not null && !RewriteAst.SameColumn(column, e.Lexpr)) return false;
-            column = e.Lexpr;
-            values.Add(e.Rexpr);
+            if (RewriteAst.Op(e) != "=") return false;
+            Node left = e!.Lexpr, right = e.Rexpr;
+            if (RewriteAst.Literal(left) && RewriteAst.Column(right)) (left, right) = (right, left);
+            if (!RewriteAst.Column(left) || !RewriteAst.Literal(right)) return false;
+            if (column is not null && !RewriteAst.SameColumn(column, left)) return false;
+            column = left;
+            values.Add(right);
         }
         return RewriteAst.Homogeneous(values);
     }

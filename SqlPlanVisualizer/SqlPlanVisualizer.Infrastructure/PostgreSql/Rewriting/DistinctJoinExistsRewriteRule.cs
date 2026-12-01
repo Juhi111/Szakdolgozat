@@ -10,7 +10,9 @@ public sealed class DistinctJoinExistsRewriteRule(IEnumerable<DatabaseTableMetad
     protected override string Explanation => "Csak a bal tábla adataira van szükség, teljes elsődleges kulccsal. Az EXISTS elkerüli a jobb oldali találatok miatti ismétlődést, ezért a DISTINCT is elhagyható.";
     protected override bool Rewrite(SelectStmt s)
     {
-        if (!PlainDistinct(s) || s.WhereClause is not null || !Join(s, JoinType.JoinInner, out var join, out var left, out var right, out var lt, out _) || !UniqueProjection(s, left, lt)) return false;
-        ReplaceJoin(s, left, right, join.Quals, false); s.DistinctClause.Clear(); return true;
+        if (!PlainDistinct(s) || !Join(s, JoinType.JoinInner, out var join, out var left, out var right, out var lt, out _) || !UniqueProjection(s, left, lt) || !OnlyLeft(s.WhereClause, left, lt)) return false;
+        var filter = s.WhereClause?.Clone();
+        ReplaceJoin(s, left, right, join.Quals, false);
+        if (filter is not null) s.WhereClause = RewriteAst.And([filter, s.WhereClause]); s.DistinctClause.Clear(); return true;
     }
 }

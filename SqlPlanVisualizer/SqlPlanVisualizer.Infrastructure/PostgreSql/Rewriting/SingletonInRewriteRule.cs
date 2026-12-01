@@ -7,7 +7,16 @@ public sealed class SingletonInRewriteRule : PredicateRewriteRule
     protected override string RuleId => "SINGLETON_IN_REWRITE";
     protected override string Title => "Egyelemű IN-lista egyszerűsítése";
     protected override string Explanation => "Az egyelemű IN-listát =, a NOT IN-listát <> összehasonlításra cseréltük. Ez olvashatósági egyszerűsítés, nem önmagában teljesítményhiba.";
-    protected override string Preconditions => "Egyetlen nem NULL egész vagy szöveg literál és egyszerű oszlop. Allekérdezést, tömböt, paramétert és sorértéket nem írunk át.";
-    protected override Node? Rewrite(Node predicate) => ListPredicatePattern.InList(predicate, out var e, out var values) && values.Count == 1
-        ? RewriteAst.Binary(e.Lexpr, e.Name[0].String.Sval, values[0]) : null;
+    protected override string Preconditions => "Egyetlen literál (NULL is), paraméter vagy ezek explicit típuskonverziója és egyszerű oszlop. A háromértékű logika megmarad. Allekérdezést, tömböt, függvényt és sorértéket nem írunk át.";
+    protected override Node? Rewrite(Node predicate)
+    {
+        var e = predicate.AExpr;
+        if (e?.Kind != A_Expr_Kind.AexprIn || e.Name.Count != 1 ||
+            e.Name[0].String?.Sval is not ("=" or "<>") || !RewriteAst.Column(e.Lexpr) ||
+            e.Rexpr?.List?.Items.Count != 1) return null;
+        var value = e.Rexpr.List.Items[0];
+        bool SimpleValue(Node n) => n.AConst is not null || n.ParamRef is not null ||
+            n.TypeCast is { } cast && (cast.Arg.AConst is not null || cast.Arg.ParamRef is not null);
+        return SimpleValue(value) ? RewriteAst.Binary(e.Lexpr, e.Name[0].String.Sval, value) : null;
+    }
 }

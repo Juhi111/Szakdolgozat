@@ -15,7 +15,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     {
         var e = predicate.AExpr;
         string op = RewriteAst.Op(e);
-        if (op is not ("=" or "<" or "<=" or ">" or ">=")) return null;
+        if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">=")) return null;
         Node left = e!.Lexpr, right = e.Rexpr;
         if (left?.TypeCast?.Arg?.ColumnRef is null && right?.TypeCast?.Arg?.ColumnRef is not null) { (left, right) = (right, left); op = Reverse(op); }
         if (left?.TypeCast is not { } cast || !RewriteAst.Type(cast.TypeName, "date") || !RewriteAst.Column(cast.Arg) ||
@@ -26,6 +26,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         return RewriteAst.Expression(op switch
         {
             "=" => $"{column} >= DATE '{text}' AND {column} < DATE '{end}'",
+            "<>" => $"{column} < DATE '{text}' OR {column} >= DATE '{end}'",
             ">=" => $"{column} >= DATE '{text}'",
             ">" => $"{column} >= DATE '{end}'",
             "<" => $"{column} < DATE '{text}'",

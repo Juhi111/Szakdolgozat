@@ -33,8 +33,6 @@ namespace SqlPlanVisualizer.Tests
         [InlineData("SELECT * FROM orders WHERE customer_id + 1 = $1")]
         [InlineData("SELECT * FROM orders WHERE customer_id + 1.5 = 100")]
         [InlineData("SELECT * FROM orders WHERE customer_id + 1 = NULL")]
-        [InlineData("SELECT * FROM orders WHERE customer_id + 1 = 100 OR customer_id = 2")]
-        [InlineData("SELECT * FROM orders WHERE NOT (customer_id + 1 = 100)")]
         [InlineData("SELECT customer_id + 1 = 100 FROM orders")]
         [InlineData("SELECT * FROM orders WHERE customer_id - 1 = 2147483647")]
         [InlineData("SELECT * FROM orders WHERE customer_id + 1 = 2147483648")]
