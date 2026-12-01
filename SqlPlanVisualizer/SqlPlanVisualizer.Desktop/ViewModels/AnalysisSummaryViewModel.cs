@@ -64,7 +64,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             if (session is not null && comparisonService is not null)
                 RewriteComparison = new RewriteComparisonViewModel(result, RewriteSuggestions, session, comparisonService);
             if (!string.IsNullOrWhiteSpace(AnalyzedStatementSql))
-                Experimental = new ExperimentalRewriteViewModel(AnalyzedStatementSql, RewriteSuggestions.FirstOrDefault(), suggestion =>
+                Experimental = new ExperimentalRewriteViewModel(AnalyzedStatementSql, RewriteSuggestions.FirstOrDefault(s => !s.IsAlternative), suggestion =>
                 {
                     if (RewriteComparison?.IsBusy == true) throw new InvalidOperationException("Várd meg vagy szakítsd meg a folyamatban lévő mérést.");
                     if (sqlAnalysis is not null)
@@ -76,7 +76,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     RewriteSuggestions.Add(suggestion);
                     OnPropertyChanged(nameof(RewriteHeader));
                     if (RewriteComparison is not null) RewriteComparison.SelectedSuggestion = suggestion;
-                }, RewriteSuggestions.FirstOrDefault()?.RemainingFindings ?? result.SqlFindings.ToArray());
+                }, RewriteSuggestions.FirstOrDefault(s => !s.IsAlternative)?.RemainingFindings ?? result.SqlFindings.ToArray());
             SaveResultToPdf = new AsyncRelayCommand(SaveToPdf);
         }
 

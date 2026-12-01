@@ -16,9 +16,9 @@ public class RelationalRewriteTests
     public const string Distinct = "SELECT DISTINCT c.id, c.name FROM lab.customers c";
     public const string Join = "SELECT DISTINCT c.id, c.name FROM lab.customers c JOIN lab.orders o ON o.customer_id = c.id";
     internal static DatabaseTableMetadata Table(string name, bool? nullable = false, bool valid = true, bool deferrable = false,
-        string kind = "r", bool? descendants = false, bool? rls = false, bool defaultOperatorClass = true, string type = "int8", bool composite = false) => new()
+        string kind = "r", bool? descendants = false, bool? rls = false, bool defaultOperatorClass = true, string type = "int8", bool composite = false, string schema = "lab") => new()
     {
-        Schema = "lab", Table = name, RelationKind = kind, HasDescendants = descendants, RowSecurity = rls,
+        Schema = schema, Table = name, RelationKind = kind, HasDescendants = descendants, RowSecurity = rls,
         Columns = [new() { Name = "id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
             new() { Name = "customer_id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
             new() { Name = "name", TypeSchema = "pg_catalog", TypeName = "text", IsNullable = true }],
@@ -28,7 +28,7 @@ public class RelationalRewriteTests
     };
     internal static IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql, params DatabaseTableMetadata[] tables) =>
         new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables.Length == 0 ? [Table("customers"), Table("orders")] : tables)).Suggest(sql)
-            .Where(s => s.RequiresRelationalMetadata).ToArray();
+            .Where(s => s.RequiresRelationalMetadata && !s.IsAlternative).ToArray();
 
     [Theory]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]

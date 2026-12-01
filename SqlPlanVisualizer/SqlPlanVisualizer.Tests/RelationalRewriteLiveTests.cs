@@ -63,7 +63,7 @@ public class RelationalRewriteLiveTests
                 if (emptyRight) await Execute($"TRUNCATE {schema}.orders, {schema}.nullable_orders");
                 foreach (string sql in cases)
                 {
-                    var rewrite = Assert.Single(rules.Suggest(sql));
+                    var rewrite = Assert.Single(rules.Suggest(sql).Where(s => !s.IsAlternative));
                     string rewritten = rewrite.SuggestedSql.TrimEnd().TrimEnd(';');
                     // EXCEPT ALL in both directions checks both values and duplicate multiplicities.
                     await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({sql}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({sql}))) differences", connection);

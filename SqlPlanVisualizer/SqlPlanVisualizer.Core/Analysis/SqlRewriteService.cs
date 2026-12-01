@@ -35,7 +35,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             while (true)
             {
                 var next = _rules.SelectMany(rule => rule.Suggest(current))
-                    .FirstOrDefault(s => s.SuggestedSql != current);
+                    .FirstOrDefault(s => !s.IsAlternative && s.SuggestedSql != current);
                 if (next is null) break;
                 if (next.OriginalSql != current || next.AppliedSteps.Count != 0 || string.IsNullOrWhiteSpace(next.SuggestedSql))
                     throw new InvalidOperationException("Érvénytelen átírási lépés; nem készült közös javaslat.");
@@ -65,8 +65,12 @@ namespace SqlPlanVisualizer.Core.Analysis
             ArgumentNullException.ThrowIfNull(statement);
             if (statement.TextStart is not int start || start < 0 || start > document.Length ||
                 statement.TextLength <= 0 || statement.TextLength > document.Length - start) return [];
-            var combined = SuggestCombined(document.Substring(start, statement.TextLength));
-            return combined is null ? [] : new[] { combined };
+            var sql = document.Substring(start, statement.TextLength);
+            var combined = SuggestCombined(sql);
+            var suggestions = new List<SqlRewriteSuggestion>();
+            if (combined is not null) suggestions.Add(combined);
+            suggestions.AddRange(Suggest(sql).Where(s => s.IsAlternative));
+            return suggestions;
         }
 
         public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)

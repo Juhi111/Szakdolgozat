@@ -21,6 +21,7 @@ public static class SqlRewriteRuleFactory
         new NotInExistsRewriteRule(tables),
         new LeftJoinAntiRewriteRule(tables),
         new RedundantDistinctRewriteRule(tables),
-        new DistinctJoinExistsRewriteRule(tables)
+        new DistinctJoinExistsRewriteRule(tables),
+        new DistinctRowNumberRewriteRule(tables)
     };
 }

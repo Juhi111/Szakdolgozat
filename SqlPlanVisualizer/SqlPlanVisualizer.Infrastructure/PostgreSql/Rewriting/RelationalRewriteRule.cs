@@ -10,12 +10,13 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : ISqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? Array.Empty<DatabaseTableMetadata>();
+    protected virtual bool IsAlternative => false;
     protected abstract string RuleId { get; }
     protected abstract string Title { get; }
     protected abstract string Explanation { get; }
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
-    public static bool IsRelationalRule(string id) => id is "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE";
+    public static bool IsRelationalRule(string id) => id is "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE" or "DISTINCT_ROW_NUMBER_REWRITE";
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
@@ -25,11 +26,11 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         catch (FormatException) { return Array.Empty<SqlRewriteSuggestion>(); }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null) return Array.Empty<SqlRewriteSuggestion>();
         var result = new List<SqlRewriteSuggestion>();
-        var scopes = RewriteAst.QueryScopes(parsed);
+        var scopes = IsAlternative ? new List<SelectStmt> { parsed.Stmts[0].Stmt.SelectStmt } : RewriteAst.QueryScopes(parsed);
         for (int i = 0; i < scopes.Count; i++)
         {
             var candidate = parsed.Clone();
-            var select = RewriteAst.QueryScopes(candidate)[i];
+            var select = IsAlternative ? candidate.Stmts[0].Stmt.SelectStmt : RewriteAst.QueryScopes(candidate)[i];
             if (!Supports(select) || !Rewrite(select)) continue;
             var output = Parser.Deparse(candidate);
             if (output.Error is not null || string.IsNullOrWhiteSpace(output.Value)) continue;
@@ -38,7 +39,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
             result.Add(new SqlRewriteSuggestion
             {
                 RuleId = RuleId, Title = Title, OriginalSql = sql, SuggestedSql = output.Value, Explanation = Explanation,
-                RequiresRelationalMetadata = true,
+                RequiresRelationalMetadata = true, IsAlternative = IsAlternative,
                 Preconditions = "A javaslat az azonosított táblák aktuális kulcs-, típus- és NULL-adataira épül. Futás előtt ezeket újra ellenőrizzük. " +
                     "Csak sémával megadott, közvetlen táblákat és egyszerű oszlophivatkozásokat támogatunk; öröklődést, partíciókat és sorbiztonsági szabályokat nem. " +
                     "Az eredmények sorrendje ORDER BY nélkül nem garantált; LIMIT/OFFSET esetén a kiválasztott sorok is eltérhetnek teljes rendezés nélkül. A gyorsulást külön méréssel ellenőrizd."

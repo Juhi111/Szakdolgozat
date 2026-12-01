@@ -10,6 +10,31 @@ namespace SqlPlanVisualizer.Desktop.Tests
     public class AnalysisSummaryRewriteTests
     {
         [Fact]
+        public void Summary_ShowsRowNumberAlternativeWithoutUsingItAsExperimentalBaseline()
+        {
+            const string sql = "SELECT DISTINCT c.name FROM lab.customers c";
+            var statement = new PostgreSqlQueryService().ParseSummary(sql).Statements[0];
+            var result = CreateResult(statement);
+            var table = new SqlPlanVisualizer.Core.Models.Database.DatabaseTableMetadata
+            {
+                Schema = "lab", Table = "customers", RelationKind = "r", HasDescendants = false, RowSecurity = false,
+                Columns = [new() { Name = "name", TypeName = "text", TypeSchema = "pg_catalog", IsNullable = true }]
+            };
+            result.SetDatabaseMetadata(new(DateTimeOffset.UtcNow, "test",
+                [new(table, Array.Empty<SqlPlanVisualizer.Core.Models.Database.IndexObservation>())], []));
+            var vm = new AnalysisSummaryViewModel(result, sql);
+            var alternative = Assert.Single(vm.RewriteSuggestions);
+            Assert.True(alternative.IsAlternative);
+            Assert.Contains("Mérhető alternatíva", alternative.DisplayName);
+            vm.Experimental!.Options.Single(o => o.Key == "distinct").IsSelected = true;
+            vm.Experimental.Create();
+            var experimental = vm.RewriteSuggestions.Single(s => s.IsExperimental);
+            Assert.Null(experimental.ExperimentalBase);
+            Assert.DoesNotContain("row_number", experimental.SuggestedSql);
+            Assert.Same(alternative, vm.RewriteSuggestions[0]);
+        }
+
+        [Fact]
         public void ExperimentalPanelHasNoUnrelatedOptionsAndKeepsManualAdvice()
         {
             var finding = new SqlAnalysisFinding { RuleId = "LIMIT_WITHOUT_ORDER", Title = "Sorrend", Recommendation = "Válassz rendezést." };
