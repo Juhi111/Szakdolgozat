@@ -74,6 +74,28 @@ public class PracticeWindowTests
             Snapshot(window, "practice-test");
         });
     }
+    [Fact]
+    public void NavigationTracksRecordedAnswersWithoutRevealingCorrectness()
+    {
+        OnSta(window =>
+        {
+            var picker = (ComboBox)window.FindName("ExercisePicker");
+            var progress = (ProgressBar)window.FindName("ProgressBar");
+            var navigation = (WrapPanel)window.FindName("QuestionNavigation");
+            Assert.Equal(16, navigation.Children.Count);
+            Assert.Equal(0, progress.Value);
+            var q = window.Session.Exercises.First(e => e.Kind == "choice");
+            picker.SelectedItem = q;
+            ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
+            Click(window, "SubmitButton");
+            Assert.Equal(1, progress.Value);
+            Assert.Single(navigation.Children.OfType<Button>().Where(b => b.Content.ToString()!.Contains("✓")));
+            Click(window, "UnansweredButton");
+            Assert.Null(window.Session.First(((PracticeExercise)picker.SelectedItem).Id));
+            navigation.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Equal(0, picker.SelectedIndex);
+        });
+    }
     private static void Click(PracticeWindow window, string name)
     {
         var button = (Button)window.FindName(name); Assert.True(button.IsEnabled); button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

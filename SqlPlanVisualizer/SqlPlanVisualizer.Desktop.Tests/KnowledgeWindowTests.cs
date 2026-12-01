@@ -66,6 +66,14 @@ public class KnowledgeWindowTests
                         SaveSnapshot(window, article.Id + "-chart");
                     }
                 }
+                var articleContent = (StackPanel)window.FindName("ArticleContent");
+                var tabs = Descendants(articleContent).OfType<TabControl>().Single();
+                Assert.Equal(3, tabs.Items.Count);
+                tabs.SelectedIndex = 1; Layout(window);
+                Assert.Contains(Descendants(articleContent).OfType<TextBlock>(), t => t.Text == window.ViewModel.SelectedArticle!.Sections[0].Text);
+                tabs.SelectedIndex = 2; Layout(window);
+                Assert.Contains(Descendants(articleContent).OfType<Button>(), b => b.ToolTip is string url && url.StartsWith("https://"));
+                SaveSnapshot(window, "knowledge-sources");
                 Layout(window, 820, 580);
                 window.ViewModel.Search = "missing123"; Layout(window);
                 Assert.Null(window.ViewModel.SelectedExample);

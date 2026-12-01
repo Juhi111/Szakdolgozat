@@ -5,28 +5,46 @@
  Title="Gyakorlótér — EXPLAIN feladatok" Width="1360" Height="900" MinWidth="1000" MinHeight="650"
  Background="#F2F5F9" Foreground="#183047" WindowStartupLocation="CenterOwner">
  <Window.Resources>
-  <Style TargetType="Button"><Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,8,6"/></Style>
+  <Style TargetType="Button">
+   <Setter Property="Padding" Value="12,8"/><Setter Property="Margin" Value="0,0,8,6"/>
+   <Setter Property="Background" Value="#FFFFFF"/><Setter Property="Foreground" Value="#183047"/>
+   <Setter Property="BorderBrush" Value="#BACBD8"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+    <Border x:Name="Surface" CornerRadius="6" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" Padding="{TemplateBinding Padding}">
+     <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#278875"/></Trigger>
+     <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#126C9D"/><Setter TargetName="Surface" Property="BorderThickness" Value="2"/></Trigger>
+     <Trigger Property="IsPressed" Value="True"><Setter TargetName="Surface" Property="Opacity" Value="0.75"/></Trigger>
+     <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Surface" Property="Opacity" Value="0.45"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
  </Window.Resources>
  <Grid Background="#F2F5F9">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <Border Background="#15354B" Padding="20,14"><StackPanel>
    <TextBlock Text="Gyakorlótér" FontSize="26" FontWeight="SemiBold" Foreground="White"/>
-   <TextBlock Text="Olvasd a tervet. Dönts az adatok alapján. Értsd meg a választ." Foreground="#C3DFED" Margin="0,6,0,0"/>
+   <TextBlock Text="Vajon hol történik a legtöbb munka? Fedezd fel a tervet, majd válaszolj." Foreground="#C3DFED" Margin="0,6,0,0"/>
    <TextBlock Text="Offline, szerkesztett mintatervek • Nincs SQL-futtatás • Az eredmény az ablak bezárásáig marad meg" Foreground="#C3DFED" Margin="0,6,0,0"/>
   </StackPanel></Border>
   <StackPanel Grid.Row="1" Margin="16,12,16,0">
    <WrapPanel><Button Content="Új gyakorlás — segítséggel" Click="Guided_Click"/><Button Content="Új tudáspróba — önállóan" Click="Test_Click"/>
     <Button x:Name="FinishButton" Content="Feladatsor lezárása" Click="Finish_Click" IsEnabled="False"/>
    </WrapPanel>
+   <ProgressBar x:Name="ProgressBar" Height="7" Margin="0,4,0,8" Foreground="#278875" Background="#DCE5ED"/>
+   <WrapPanel x:Name="QuestionNavigation" Margin="0,0,0,6"/>
    <TextBlock x:Name="ProgressText" FontWeight="SemiBold" Margin="0,2,0,8"/>
   </StackPanel>
   <TabControl x:Name="MainTabs" Grid.Row="2" Margin="16,0,16,16">
    <TabItem Header="Feladatok"><Grid Margin="10">
     <Grid.ColumnDefinitions><ColumnDefinition Width="390" MinWidth="310"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="480"/></Grid.ColumnDefinitions>
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0"><StackPanel>
-     <TextBlock Text="Feladat kiválasztása" Margin="0,0,0,6"/>
+     <TextBlock Text="Melyik feladatot nézzük?" Margin="0,0,0,6"/>
      <ComboBox x:Name="ExercisePicker" DisplayMemberPath="Title" SelectionChanged="Exercise_Changed" Padding="6" AutomationProperties.Name="Gyakorlófeladat"/>
+     <TextBlock Text="A számozott gombokkal bármelyik feladathoz visszatérhetsz. A ✓ azt jelenti, hogy a válaszodat rögzítettük." FontSize="12" Foreground="#526078" Margin="0,8"/>
      <TextBlock x:Name="QuestionMeta" Margin="0,12,0,6" Foreground="#526078"/>
      <TextBlock x:Name="QuestionTitle" FontSize="22" FontWeight="SemiBold"/>
      <TextBlock x:Name="ContextText" Margin="0,10"/>
@@ -36,14 +54,14 @@
      <StackPanel x:Name="AnswersPanel"/>
      <TextBlock x:Name="NodeAnswerText" Margin="0,8"/>
      <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="Válasz ellenőrzése" Click="Submit_Click"/>
-      <Button x:Name="HintButton" Content="Segítség" Click="Hint_Click"/></WrapPanel>
+      <Button x:Name="HintButton" Content="Kérek egy támpontot" Click="Hint_Click"/></WrapPanel>
      <TextBlock x:Name="HintText" Foreground="#8A590D" Margin="0,6"/>
      <Border x:Name="FeedbackBorder" Background="#FFFFFF" BorderBrush="#CBD6E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8" Visibility="Collapsed"><StackPanel>
       <TextBlock x:Name="FeedbackText"/>
       <Button x:Name="SolutionButton" Content="Megoldás kijelölése a tervben" Click="Solution_Click" Margin="0,12,0,0"/>
       <Button x:Name="ArticleButton" Content="Kapcsolódó tudástári magyarázat ↗" Click="Article_Click" Margin="0,12,0,0"/>
      </StackPanel></Border>
-     <WrapPanel Margin="0,12,0,0"><Button x:Name="PreviousButton" Content="← Előző" Click="Previous_Click"/><Button x:Name="NextButton" Content="Következő →" Click="Next_Click"/></WrapPanel>
+     <WrapPanel Margin="0,12,0,0"><Button x:Name="PreviousButton" Content="← Előző" Click="Previous_Click"/><Button x:Name="NextButton" Content="Következő →" Click="Next_Click"/><Button x:Name="UnansweredButton" Content="Következő megválaszolatlan" Click="Unanswered_Click"/></WrapPanel>
     </StackPanel></ScrollViewer>
     <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#DCE5ED"/>
     <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="200"/></Grid.RowDefinitions>
@@ -52,7 +70,7 @@
       <TabItem x:Name="ComparisonTab" Header="Másik terv"><controls:PlanGraphView x:Name="OtherGraph" ShowDetails="False" IsExercise="True"/></TabItem>
      </TabControl>
      <Border Grid.Row="1" Background="White" CornerRadius="6" Padding="12" Margin="0,10,0,0"><DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="Kijelölt művelet — nyers tervadatok" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
+      <TextBlock DockPanel.Dock="Top" Text="Mit mondanak a kijelölt művelet adatai?" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
       <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
      </DockPanel></Border>
     </Grid>

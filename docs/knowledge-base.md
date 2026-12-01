@@ -75,3 +75,9 @@ A katalógus ellenőrzi az egyedi cikk- és szabályazonosítókat, a példák m
 - Valódi PostgreSQL-teszt: az összes futtatható SQL-példa eredménye egyezik a megjelenített sorokkal (sorrendtől függetlenül).
 - Windows WPF-teszt: valamennyi cikk és példa megjelenítése, keresés, szűrés, újranyitás és szűkebb ablakméret.
 - GitHub Actions Windows-artefaktum: minden cikkhez renderelt PNG, a metrikasávos cikkekhez külön diagramnézet is a `knowledge` könyvtárban, a teszteredmények mellett.
+
+## Olvashatóbb felület
+
+A témalistában rövid bevezető is látszik, a szűrők egy gombbal törölhetők. A cikkekben külön fület kaptak a **Példák és eredmények**, az **Értsd meg a hátterét** és a **Források** részek. A mintatáblák összecsukhatók. A 40 téma és 120 példa változatlanul elérhető; a felület átrendezése nem változtat a magyarázatok szakmai tartalmán.
+
+A saját adatbázisos kipróbáláshoz lásd a [60 lekérdezéses kézi tesztcsomagot](../examples/manual-regression/README.md).

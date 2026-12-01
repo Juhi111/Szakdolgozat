@@ -4,7 +4,7 @@ A `feature/explain-practice` ág a 40 témás tudástár (`feature/interactive-k
 
 Főablak → **Gyakorlótér**. Az ablak újranyitása a meglévő munkamenetet hozza elő.
 
-## Első változat
+## Feladatok és módok
 
 16 beépített feladat, ebből 5 csomópont-kijelölés és 11 feleletválasztás. Az egyik feladat két terv összehasonlítását kéri. Témák: beolvasás, rendezés és lemezhasználat, sorbecslés, bitmap recheck, ismételt keresés, loops, befoglaló idő, költség, kis táblák, index-only scan, buffers, LIMIT, hash batch, workerek, rendezést kiváltó index és JIT.
 
@@ -31,3 +31,13 @@ Core-tesztek: SQL szintaxis, a csomópontos megoldások és tényleges mezők ö
 Windows-tesztek: valódi WPF kattintás az 5 helyes csomópontra, rádiógombos válaszok, mind a 16 feladat, lezárás, visszalépés és vizsgamód. A CI `windows-test-results` csomagjában `knowledge/practice-*.png` képek készülnek a felületről.
 
 A szakmai háttér és a verziózott PostgreSQL-dokumentáció a feladatokhoz kapcsolt tudástári cikkekből érhető el.
+
+## Áttekinthetőbb navigáció
+
+A felső haladássáv a rögzített válaszok arányát mutatja. A számozott gombokkal közvetlenül elérhető minden feladat; a pipa rögzített választ jelent, nem helyes választ. Tudáspróbában így nem szivárog ki az értékelés. A „Következő megválaszolatlan” gomb a sor végéről az elejére is visszalép. A kijelölt művelet fő mutatóit magyarul, egységgel mutatjuk.
+
+## Hol vannak a válaszok?
+
+Egyetlen, fix sorrendű, 16 kérdéses készlet van, két játékmóddal; nem két külön kérdéssor. A `SqlPlanVisualizer.Core/Practice/Content/exercises.json` fájlban az `Answer` a helyes opció azonosítója vagy a tervcsomópont útvonala. Az `Explanation` a megoldás indoklása, az `Options[].Feedback` az egyes választások magyarázata, a `Hint` a segítség. A fájl beágyazott erőforrásként a program része, nem adatbázisból vagy külső szolgáltatásból jön.
+
+A felhasználó első és legutóbbi válaszát a `PracticeSession` memóriabeli szótárai tárolják; a még nem rögzített kijelöléseket a `PracticeWindow` tartja. Nem készül válaszfájl, adatbázisrekord vagy tartós eredménytörténet. Ez helyi tanulási eszköz, nem titkos válaszkulcsú vizsgarendszer.

@@ -56,7 +56,7 @@ public partial class PracticeWindow : Window
         foreach (var option in e.Options)
         {
             var radio = new RadioButton { Content = new TextBlock { Text = option.Text, TextWrapping = TextWrapping.Wrap },
-                GroupName = "PracticeAnswer", Tag = option.Id, Margin = new Thickness(0, 6, 0, 6), IsChecked = _drafts.GetValueOrDefault(e.Id) == option.Id, IsEnabled = !Locked };
+                GroupName = "PracticeAnswer", Tag = option.Id, Padding = new Thickness(10), Background = System.Windows.Media.Brushes.White, Margin = new Thickness(0, 4, 0, 4), IsChecked = _drafts.GetValueOrDefault(e.Id) == option.Id, IsEnabled = !Locked };
             radio.Checked += (_, _) => { if (!_rendering) { _drafts[e.Id] = option.Id; RenderState(); } };
             AnswersPanel.Children.Add(radio);
         }
@@ -78,7 +78,7 @@ public partial class PracticeWindow : Window
         if (node is null) { RawData.Text = "Kattints egy műveletre a tervben."; return; }
         string F(double? x) => x?.ToString("0.###", CultureInfo.InvariantCulture) ?? "nincs adat";
         RawData.Text = (other ? "Másik terv" : "Mintaterv") + " • " + node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName) +
-            $"\nPlan Rows: {F(node.PlanRows)} | Actual Rows: {F(node.ActualRows)} | Actual Loops: {F(node.ActualLoops)}\nActual Total Time: {F(node.ActualTotalTime)} ms | Total Cost: {F(node.TotalCost)}\n" +
+            $"\nBecsült sorok (Plan Rows): {F(node.PlanRows)}\nTényleges sorok / végrehajtás (Actual Rows): {F(node.ActualRows)} | Ismétlések (Loops): {F(node.ActualLoops)}\nIdő / végrehajtás, a gyermekekkel együtt: {F(node.ActualTotalTime)} ms | Becsült költség: {F(node.TotalCost)}\n" +
             string.Join("\n", node.AdditionalProperties.Select(p => p.Key + ": " + p.Value));
     }
     private void RenderState()
@@ -88,6 +88,21 @@ public partial class PracticeWindow : Window
         bool guided = Session.Mode == PracticeMode.Guided;
         ProgressText.Text = $"{(guided ? "Gyakorlás" : "Tudáspróba")} • {Session.Answered} / {Session.Exercises.Count} válasz rögzítve" +
             (Session.IsFinished ? $" • Lezárva: {Session.Score} elsőre helyes válasz" : guided ? " • A pontszám az első választ méri; az újrapróbálkozás tanulásra szolgál." : " • Visszajelzés a végén; a rögzített válasz nem módosítható.");
+        ProgressBar.Maximum = Session.Exercises.Count; ProgressBar.Value = Session.Answered;
+        QuestionNavigation.Children.Clear();
+        for (int i = 0; i < Session.Exercises.Count; i++)
+        {
+            int index = i; var question = Session.Exercises[i];
+            bool answered = Session.First(question.Id) is not null;
+            var button = new Button { Content = $"{i + 1}" + (answered ? " ✓" : ""),
+                ToolTip = question.Title + (answered ? " — válasz rögzítve" : " — még nincs válasz"),
+                Padding = new Thickness(10, 5, 10, 5), MinWidth = 38,
+                FontWeight = i == ExercisePicker.SelectedIndex ? FontWeights.Bold : FontWeights.Normal,
+                Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(i == ExercisePicker.SelectedIndex ? "#C3DFED" : answered ? "#E4F1EB" : "#FFFFFF")! };
+            button.Click += (_, _) => ExercisePicker.SelectedIndex = index;
+            QuestionNavigation.Children.Add(button);
+        }
+        UnansweredButton.IsEnabled = Session.Answered < Session.Exercises.Count;
         var draft = _drafts.GetValueOrDefault(e.Id);
         NodeAnswerText.Visibility = e.Kind == "node" ? Visibility.Visible : Visibility.Collapsed;
         NodeAnswerText.Text = e.Kind != "node" ? "" : draft is null ? "Válaszhoz kattints egy csomópontra a Mintatervben, majd ellenőrizd!" :
@@ -121,6 +136,14 @@ public partial class PracticeWindow : Window
     }
     private void Previous_Click(object sender, RoutedEventArgs e) { if (ExercisePicker.SelectedIndex > 0) ExercisePicker.SelectedIndex--; }
     private void Next_Click(object sender, RoutedEventArgs e) { if (ExercisePicker.SelectedIndex < Session.Exercises.Count - 1) ExercisePicker.SelectedIndex++; }
+    private void Unanswered_Click(object sender, RoutedEventArgs e)
+    {
+        for (int offset = 1; offset <= Session.Exercises.Count; offset++)
+        {
+            int index = (ExercisePicker.SelectedIndex + offset) % Session.Exercises.Count;
+            if (Session.First(Session.Exercises[index].Id) is null) { ExercisePicker.SelectedIndex = index; return; }
+        }
+    }
     private static TextBlock Text(string text, double size = 14) => new() { Text = text, FontSize = size, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 10) };
     private void Finish_Click(object sender, RoutedEventArgs e)
     {

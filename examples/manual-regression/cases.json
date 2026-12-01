@@ -1,0 +1,362 @@
+[
+  {
+    "file": "01.sql",
+    "title": "Összeadás a feltételben",
+    "expect": "A konstans áthelyezhető; az eredménysorok egyezzenek.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "02.sql",
+    "title": "Kivonás és OR",
+    "expect": "Mindkét ágban kereshető aritmetikai átírás.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "03.sql",
+    "title": "Dátumra alakítás",
+    "expect": "Félig nyitott napi tartomány; az esti sor is maradjon meg.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "04.sql",
+    "title": "Dátum kizárása",
+    "expect": "A kizárt nap két oldalán lévő tartomány; NULL továbbra sem találat.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "05.sql",
+    "title": "Év kinyerése",
+    "expect": "Éves tartományra írható, típusalapú ellenőrzéssel.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "06.sql",
+    "title": "Hónap eleje",
+    "expect": "Januári tartomány, nem minden év januárja.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "07.sql",
+    "title": "Negyedév",
+    "expect": "Illeszkedő negyedévhatár.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "08.sql",
+    "title": "Hét",
+    "expect": "Hétfői hétkezdet.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "09.sql",
+    "title": "Egyelemű IN",
+    "expect": "Egyszerű egyenlőség.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "10.sql",
+    "title": "Ismételt IN-elemek",
+    "expect": "Duplikált konstansok kiszűrése.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "11.sql",
+    "title": "OR azonos oszlopon",
+    "expect": "IN-lista lehet belőle.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "12.sql",
+    "title": "LIKE helyettesítő nélkül",
+    "expect": "Típus és kolláció mellett egyenlőségre egyszerűsíthető.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "13.sql",
+    "title": "Logikai CASE",
+    "expect": "IS TRUE; a NULL ág ne változzon.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "14.sql",
+    "title": "Fordított CASE",
+    "expect": "IS NOT TRUE; a NULL sorok is találatok.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "15.sql",
+    "title": "COUNT helyett létezés",
+    "expect": "EXISTS lehetőség; a darabszám nem része a kimenetnek.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "16.sql",
+    "title": "Hiány vizsgálata COUNT-tal",
+    "expect": "NOT EXISTS lehetőség.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "17.sql",
+    "title": "HAVING csoportkulcson",
+    "expect": "Csak a csoportkulcs feltétele kerülhet WHERE-be.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "18.sql",
+    "title": "DISTINCT elsődleges kulcson",
+    "expect": "Metaadat alapján felesleges DISTINCT; külön ROW_NUMBER-alternatíva is lehet.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "19.sql",
+    "title": "DISTINCT JOIN után",
+    "expect": "EXISTS vizsgálata kulcsbizonyítékkal; külön rangsorolós alternatíva.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "20.sql",
+    "title": "Bal oldali összekapcsolásból hiány",
+    "expect": "NOT EXISTS, a bal oldali feltétel megmarad.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "21.sql",
+    "title": "NOT IN nem NULL kulcsokkal",
+    "expect": "NOT NULL metaadatok alapján NOT EXISTS lehetséges.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "22.sql",
+    "title": "DISTINCT ismétlődő értékekkel",
+    "expect": "ROW_NUMBER alternatíva: NULL egyszer szerepel.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "23.sql",
+    "title": "DISTINCT kifejezéssel",
+    "expect": "A kifejezés eredményén történjen az egyedivé tétel.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "24.sql",
+    "title": "DISTINCT CTE-ből",
+    "expect": "Meglévő CTE megőrzése.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "25.sql",
+    "title": "DISTINCT alkérdésből",
+    "expect": "Az UNION ALL és a külső DISTINCT külön szerepet kap.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "26.sql",
+    "title": "DISTINCT csoportosítással",
+    "expect": "GROUP BY és HAVING megmarad.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "27.sql",
+    "title": "DISTINCT lapozással",
+    "expect": "Ugyanaz a rendezett oldalméret és oszlopnév.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "28.sql",
+    "title": "DISTINCT csillaggal",
+    "expect": "A csillag kibontásához teljes oszlopmetaadat kell.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "29.sql",
+    "title": "DISTINCT ablakfüggvénnyel",
+    "expect": "Az eredeti ablakfüggvény is megmarad.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "30.sql",
+    "title": "Technikai névütközés",
+    "expect": "Az alias ne térítse el a rendezést.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "31.sql",
+    "title": "CTE-ben lévő aritmetika",
+    "expect": "A belső SELECT is átírható.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "32.sql",
+    "title": "UNION-ágak",
+    "expect": "Mindkét SELECT-blokk felismerhető.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "33.sql",
+    "title": "NOT alatti feltétel",
+    "expect": "Az egyszerűsítés ne fordítsa meg a logikát.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "34.sql",
+    "title": "Üres eredmény",
+    "expect": "0 sor nem bizonyít általános egyenértékűséget.",
+    "kind": "Átírás / megfigyelés"
+  },
+  {
+    "file": "35.sql",
+    "title": "DISTINCT ON",
+    "expect": "Nem közönséges DISTINCT; ne készüljön általános ROW_NUMBER-csere.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "36.sql",
+    "title": "Változó függvény",
+    "expect": "Ne ajánljon automatikus DISTINCT–ROW_NUMBER átírást.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "37.sql",
+    "title": "Nullable NOT IN",
+    "expect": "A belső NULL miatt az eredmény üres; nem cserélhető vakon NOT EXISTS-re.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "38.sql",
+    "title": "CTE azonos nevű fizikai táblával",
+    "expect": "A fizikai customers kulcsa itt nem bizonyít egyediséget.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "39.sql",
+    "title": "Nem illeszkedő hónaphatár",
+    "expect": "Ne alkalmazza a január elsejére szánt tartománycserét.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "40.sql",
+    "title": "Időzónás oszlop",
+    "expect": "A munkamenet időzónája számít; egyszerű timestamp-szabály ne írja át.",
+    "kind": "Védőkorlát"
+  },
+  {
+    "file": "41.sql",
+    "title": "BETWEEN nap végén",
+    "expect": "A 12002-es esti sor kimarad. Szándékot kell tisztázni.",
+    "kind": "Oktatási megfigyelés"
+  },
+  {
+    "file": "42.sql",
+    "title": "Teljes január",
+    "expect": "Hasonlítsd a BETWEEN példához: a 12002-es sor bekerül.",
+    "kind": "Összehasonlító pár"
+  },
+  {
+    "file": "43.sql",
+    "title": "Kisbetűs keresés",
+    "expect": "Kísérleti elhagyása megváltoztatja az eredményt.",
+    "kind": "Kísérleti átírás"
+  },
+  {
+    "file": "44.sql",
+    "title": "Részszöveg keresés",
+    "expect": "A kezdő % eltávolítása más keresést jelent.",
+    "kind": "Kísérleti átírás"
+  },
+  {
+    "file": "45.sql",
+    "title": "Minden oszlop",
+    "expect": "A megadott oszlopokra szűkítés kimeneti szerkezetet változtat.",
+    "kind": "Kísérleti átírás"
+  },
+  {
+    "file": "46.sql",
+    "title": "DISTINCT elhagyása",
+    "expect": "A kísérleti elhagyás után ismétlődő sorok várhatók.",
+    "kind": "Kísérleti átírás"
+  },
+  {
+    "file": "47.sql",
+    "title": "Korreláló kimeneti alkérdés",
+    "expect": "SubPlan loops és idő, SQL–terv kapcsolat.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "48.sql",
+    "title": "Index nélküli korreláció",
+    "expect": "Ismételt beolvasás és eldobott sorok; a terv választása adatfüggő.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "49.sql",
+    "title": "Rendezés",
+    "expect": "Sort vagy más választott stratégia, top-N lehetőség.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "50.sql",
+    "title": "Nagyobb rendezett kimenet",
+    "expect": "Hasonlítsd a LIMIT-es tervhez; kis adaton nem feltétlenül használ lemezt.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "51.sql",
+    "title": "Aggregálás",
+    "expect": "Aggregate és Sort, befoglaló idők nem összeadhatók.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "52.sql",
+    "title": "Materializált CTE",
+    "expect": "CTE Scan és külső szűrés, PostgreSQL 12+.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "53.sql",
+    "title": "Beolvasás nagy hányadon",
+    "expect": "Seq Scan is lehet helyes választás; ne legyen önmagában hiba.",
+    "kind": "Negatív kontroll"
+  },
+  {
+    "file": "54.sql",
+    "title": "Részleges index feltétele",
+    "expect": "A részleges index választható; használata nem garantált.",
+    "kind": "Tervmegfigyelés"
+  },
+  {
+    "file": "55.sql",
+    "title": "NULL különbözőség",
+    "expect": "A NULL városok kimaradnak.",
+    "kind": "Összehasonlító pár"
+  },
+  {
+    "file": "56.sql",
+    "title": "NULL is különböző",
+    "expect": "A NULL városok is bekerülnek; nem automatikusan egyenértékű csere.",
+    "kind": "Összehasonlító pár"
+  },
+  {
+    "file": "57.sql",
+    "title": "COUNT oszlop és csillag",
+    "expect": "COUNT(city) nem számolja a NULL-t.",
+    "kind": "Oktatási megfigyelés"
+  },
+  {
+    "file": "58.sql",
+    "title": "LEFT JOIN utólagos szűrése",
+    "expect": "A pár nélküli ügyfelek eltűnnek.",
+    "kind": "Összehasonlító pár"
+  },
+  {
+    "file": "59.sql",
+    "title": "LEFT JOIN kapcsolati szűrése",
+    "expect": "A pár nélküli ügyfelek megmaradnak; eltérő jelentés.",
+    "kind": "Összehasonlító pár"
+  },
+  {
+    "file": "60.sql",
+    "title": "Hosszabb IN-lista",
+    "expect": "Tervezési időt is nézd; ANY-ra cserélve nem garantált gyorsulás.",
+    "kind": "Oktatási megfigyelés"
+  }
+]

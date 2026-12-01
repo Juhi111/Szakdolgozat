@@ -31,6 +31,7 @@ public partial class KnowledgeWindow : Window
     { Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 9) };
     private static Border Card(UIElement content, string color = "#FFFFFF") => new()
     { Child = content, Background = Brush(color), BorderBrush = Brush("#DCE5ED"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 14) };
+    private void ClearSearch_Click(object sender, RoutedEventArgs e) { ViewModel.Search = ""; ViewModel.Category = "Minden téma"; }
     private void RenderArticle()
     {
         ArticleContent.Children.Clear();
@@ -39,13 +40,21 @@ public partial class KnowledgeWindow : Window
         var a = ViewModel.SelectedArticle;
         if (a is null) { ArticleContent.Children.Add(Card(Text("Nincs megjeleníthető cikk. Módosítsd a keresést vagy válassz más kategóriát.", 18))); return; }
         var intro = new StackPanel();
-        intro.Children.Add(Text(a.Category.ToUpperInvariant(), 12));
+        intro.Children.Add(Text(a.Category, 12));
         intro.Children.Add(Text(a.Title, 25, true)); intro.Children.Add(Text(a.Summary, 16));
-        intro.Children.Add(Card(Text(a.Risk, 13, true), "#FFF4DC"));
+        intro.Children.Add(Text("Amire figyelj: " + a.Risk, 13, true));
         intro.Children.Add(Text(a.Examples.Any(e => e.Visual is "plan" or "estimate")
             ? "Szemléltető, szerkesztett adatok • Nem valódi mérési eredmények • A váltás nem futtat SQL-t"
             : "PostgreSQL-lel ellenőrzött mintasorok • Nem a saját adatbázisod adatai • A váltás nem futtat SQL-t", 12));
         ArticleContent.Children.Add(Card(intro));
+        var tabs = new TabControl { Margin = new Thickness(0, 0, 0, 14) };
+        var examples = new StackPanel { Margin = new Thickness(12) };
+        var background = new StackPanel { Margin = new Thickness(12) };
+        var reading = new StackPanel { Margin = new Thickness(12) };
+        tabs.Items.Add(new TabItem { Header = "Példák és eredmények", Content = examples });
+        tabs.Items.Add(new TabItem { Header = "Értsd meg a hátterét", Content = background });
+        tabs.Items.Add(new TabItem { Header = "Források", Content = reading });
+        ArticleContent.Children.Add(tabs);
         if (a.Inputs.Length > 0)
         {
             var inputs = new System.Windows.Controls.Primitives.UniformGrid { Columns = Math.Min(2, a.Inputs.Length) };
@@ -53,9 +62,9 @@ public partial class KnowledgeWindow : Window
             {
                 var card = Card(Table(input)); card.Margin = new Thickness(0, 0, 8, 14); inputs.Children.Add(card);
             }
-            ArticleContent.Children.Add(inputs);
+            examples.Children.Add(new Expander { Header = "Milyen adatokból indulunk?", Content = inputs, IsExpanded = true, Margin = new Thickness(0, 0, 0, 12) });
         }
-        var controls = new StackPanel(); controls.Children.Add(Text("Nézd meg lépésenként", 19, true));
+        var controls = new StackPanel(); controls.Children.Add(Text("Próbáld végiggondolni: mit ad vissza a lekérdezés?", 19, true));
         var selector = new ComboBox { DisplayMemberPath = "Title", Padding = new Thickness(8), Margin = new Thickness(0, 6, 0, 12) };
         selector.SetBinding(ItemsControl.ItemsSourceProperty, "SelectedArticle.Examples");
         selector.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedItemProperty, new System.Windows.Data.Binding("SelectedExample") { Mode = System.Windows.Data.BindingMode.TwoWay });
@@ -66,11 +75,11 @@ public partial class KnowledgeWindow : Window
         var next = new Button { Content = "Következő példa →" }; next.SetBinding(IsEnabledProperty, "CanNext"); next.Click += (_, _) => ViewModel.Move(1);
         var steps = Text(""); steps.SetBinding(TextBlock.TextProperty, "StepText");
         nav.Children.Add(prev); nav.Children.Add(next); nav.Children.Add(steps); controls.Children.Add(nav);
-        ArticleContent.Children.Add(Card(controls, "#EAF3F7"));
-        ArticleContent.Children.Add(Card(_example)); RenderExample();
+        examples.Children.Add(Card(controls, "#EAF3F7"));
+        examples.Children.Add(Card(_example)); RenderExample();
         foreach (var section in a.Sections)
         {
-            var panel = new StackPanel(); panel.Children.Add(Text(section.Title, 18, true)); panel.Children.Add(Text(section.Text)); ArticleContent.Children.Add(Card(panel));
+            var panel = new StackPanel(); panel.Children.Add(Text(section.Title, 18, true)); panel.Children.Add(Text(section.Text)); background.Children.Add(Card(panel));
         }
         var sources = new StackPanel(); sources.Children.Add(Text("Források — továbbolvasás", 18, true));
         foreach (var source in a.Sources)
@@ -79,7 +88,7 @@ public partial class KnowledgeWindow : Window
             button.Click += (_, _) => OpenSource(source.Url); sources.Children.Add(button);
         }
         sources.Children.Add(Text("A hivatkozások a böngészőben nyílnak meg. A cikk és a példák internet nélkül is használhatók.", 12));
-        ArticleContent.Children.Add(Card(sources));
+        reading.Children.Add(Card(sources));
     }
     private void RenderExample()
     {
