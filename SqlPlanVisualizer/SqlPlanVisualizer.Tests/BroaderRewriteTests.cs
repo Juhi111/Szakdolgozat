@@ -94,7 +94,7 @@ public class BroaderRewriteTests
         var suggestion = Assert.Single(new DistinctRowNumberRewriteRule([complete]).Suggest(sql));
         Assert.True(suggestion.RequiresRelationalMetadata);
         Assert.Contains("SELECT t.name, t.id", suggestion.SuggestedSql);
-        Assert.Contains("ORDER BY __spv_col_1", suggestion.SuggestedSql);
+        Assert.Contains("ORDER BY __spv_ranked.__spv_col_1", suggestion.SuggestedSql);
     }
 
     [Theory]

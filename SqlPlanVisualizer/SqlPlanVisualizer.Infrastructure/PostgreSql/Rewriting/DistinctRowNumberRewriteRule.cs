@@ -124,6 +124,6 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
         return Parser.Deparse(parsed).Value ?? "";
     }
-    private static Node Column(int index) => RewriteAst.Parse($"SELECT {Quote($"__spv_col_{index}")}").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+    private static Node Column(int index) => RewriteAst.Parse($"SELECT __spv_ranked.{Quote($"__spv_col_{index}")}").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
 }

@@ -61,6 +61,7 @@ public class BroaderRewriteLiveTests
             string[] queries =
             [
                 $"SELECT DISTINCT c.name,o.customer_id FROM {schema}.customers c LEFT JOIN {schema}.orders o ON o.customer_id=c.id",
+                $"SELECT DISTINCT name AS \"__spv_col_1\",customer_id AS x FROM {schema}.customers ORDER BY x,1 NULLS LAST",
                 $"SELECT DISTINCT lower(name) AS n FROM {schema}.customers ORDER BY n DESC NULLS LAST LIMIT 3 OFFSET 1",
                 $"SELECT DISTINCT lower(name) FROM {schema}.customers ORDER BY lower(name)",
                 $"SELECT DISTINCT name,customer_id FROM {schema}.customers ORDER BY 2,1 NULLS LAST FETCH FIRST 3 ROWS WITH TIES",
