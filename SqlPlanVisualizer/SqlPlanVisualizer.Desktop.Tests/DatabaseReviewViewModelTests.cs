@@ -11,7 +11,7 @@ public class DatabaseReviewViewModelTests
     {
         var session = new DatabaseSession(); session.Set(new() { Database = "test", Schema = "lab", Username = "reader" }, "");
         var service = new FakeReview();
-        var vm = new DatabaseReviewViewModel(session, "other", service);
+        var vm = new DatabaseReviewViewModel(session, "other", service, available: true);
         Assert.Equal(0, service.Calls);
         await vm.LoadAsync();
         Assert.Equal("other", service.Schema);
@@ -26,8 +26,17 @@ public class DatabaseReviewViewModelTests
     [Fact]
     public async Task NoConnectionDoesNotCallReviewService()
     {
-        var service = new FakeReview(); var vm = new DatabaseReviewViewModel(null, null, service);
+        var service = new FakeReview(); var vm = new DatabaseReviewViewModel(null, null, service, available: true);
         await vm.LoadAsync(); Assert.Equal(0, service.Calls);
+    }
+    [Fact]
+    public async Task DisabledFeatureDoesNotCallServiceEvenWithConnection()
+    {
+        var session = new DatabaseSession(); session.Set(new() { Database = "test", Schema = "lab", Username = "reader" }, "");
+        var service = new FakeReview();
+        var vm = new DatabaseReviewViewModel(session, "lab", service);
+        await vm.LoadAsync();
+        Assert.False(vm.CanStart); Assert.Equal(0, service.Calls);
     }
     private sealed class FakeReview : IDatabaseReviewService
     {

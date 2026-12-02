@@ -10,6 +10,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public sealed class DatabaseReviewViewModel : ViewModelBase
 {
     private readonly DatabaseSession? _session;
+    private readonly bool _available;
     private readonly IDatabaseReviewService _service;
     private CancellationTokenSource? _cancellation;
     private bool _busy;
@@ -17,13 +18,14 @@ public sealed class DatabaseReviewViewModel : ViewModelBase
     private string _status = "A vizsgálat külön indítható. Egy séma legfeljebb 64 táblájának katalógusait, indexeit, kulcsait és tárolt statisztikáit olvassa. Nagy sémán ez időt és szerverterhelést jelenthet. Nem olvassa végig a táblák adatsorait.";
     public string Schema { get; set; }
     public bool IsBusy { get => _busy; private set { _busy = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); } }
-    public bool CanStart => Configuration.FeatureAvailability.GeneralDatabaseReview && !IsBusy;
+    public bool CanStart => _available && !IsBusy;
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public IndexAssessmentSnapshot? Report { get => _report; private set { _report = value; OnPropertyChanged(); } }
     public ICommand StartCommand { get; }
     public ICommand CancelCommand { get; }
-    public DatabaseReviewViewModel(DatabaseSession? session, string? schema, IDatabaseReviewService? service = null)
+    public DatabaseReviewViewModel(DatabaseSession? session, string? schema, IDatabaseReviewService? service = null, bool? available = null)
     {
+        _available = available ?? Configuration.FeatureAvailability.GeneralDatabaseReview;
         _session = session; _service = service ?? new PostgreSqlDatabaseReviewService();
         Schema = !string.IsNullOrWhiteSpace(schema) ? schema : session?.HasConfiguration == true ? session.GetConnectionDetails().Options.Schema : "public";
         StartCommand = new AsyncRelayCommand(LoadAsync);
