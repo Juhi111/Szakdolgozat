@@ -10,34 +10,57 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : ISqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? Array.Empty<DatabaseTableMetadata>();
-    protected abstract string RuleId { get; }
-    protected abstract string Title { get; }
-    protected abstract string Explanation { get; }
+    protected abstract string RuleId
+    {
+        get;
+    }
+    protected abstract string Title
+    {
+        get;
+    }
+    protected abstract string Explanation
+    {
+        get;
+    }
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
     public static bool IsRelationalRule(string id) => id is "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE";
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
-        if (_tables.Count == 0) return Array.Empty<SqlRewriteSuggestion>();
+        if (_tables.Count == 0)
+            return Array.Empty<SqlRewriteSuggestion>();
         ParseResult parsed;
-        try { parsed = RewriteAst.Parse(sql); }
+        try
+        {
+            parsed = RewriteAst.Parse(sql);
+        }
         catch (FormatException) { return Array.Empty<SqlRewriteSuggestion>(); }
-        if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null) return Array.Empty<SqlRewriteSuggestion>();
+        if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
+            return Array.Empty<SqlRewriteSuggestion>();
         var result = new List<SqlRewriteSuggestion>();
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int i = 0; i < scopes.Count; i++)
         {
             var candidate = parsed.Clone();
             var select = RewriteAst.QueryScopes(candidate)[i];
-            if (!Supports(select) || !Rewrite(select)) continue;
+            if (!Supports(select) || !Rewrite(select))
+                continue;
             var output = Parser.Deparse(candidate);
-            if (output.Error is not null || string.IsNullOrWhiteSpace(output.Value)) continue;
-            try { RewriteAst.Parse(output.Value); }
+            if (output.Error is not null || string.IsNullOrWhiteSpace(output.Value))
+                continue;
+            try
+            {
+                RewriteAst.Parse(output.Value);
+            }
             catch (FormatException) { continue; }
             result.Add(new SqlRewriteSuggestion
             {
-                RuleId = RuleId, Title = Title, OriginalSql = sql, SuggestedSql = output.Value, Explanation = Explanation,
+                RuleId = RuleId,
+                Title = Title,
+                OriginalSql = sql,
+                SuggestedSql = output.Value,
+                Explanation = Explanation,
                 RequiresRelationalMetadata = true,
                 Preconditions = "A javaslat az azonosított táblák aktuális kulcs-, típus- és NULL-adataira épül. Futás előtt ezeket újra ellenőrizzük. " +
                     "Csak sémával megadott, közvetlen táblákat és egyszerű oszlophivatkozásokat támogatunk; öröklődést, partíciókat és sorbiztonsági szabályokat nem. " +
@@ -70,7 +93,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected DatabaseTableMetadata? Table(RangeVar? relation)
     {
         if (relation is null || string.IsNullOrEmpty(relation.Schemaname) || !string.IsNullOrEmpty(relation.Catalogname) ||
-            relation.Alias?.Colnames.Count > 0) return null;
+            relation.Alias?.Colnames.Count > 0)
+            return null;
         var matches = _tables.Where(t => t.Schema == relation.Schemaname && t.Table == relation.Relname).ToArray();
         return matches.Length == 1 && matches[0] is { RelationKind: "r", HasDescendants: false, RowSecurity: false } ? matches[0] : null;
     }
@@ -81,7 +105,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
-        if (!RewriteAst.Column(node)) return null;
+        if (!RewriteAst.Column(node))
+            return null;
         var parts = node!.ColumnRef.Fields.Select(f => f.String.Sval).ToArray();
         bool matches = parts.Length == 1 && unqualified ||
             parts.Length == 2 && parts[0] == Qualifier(relation) ||
@@ -90,7 +115,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     }
     protected static bool OnlyLeft(Node? node, RangeVar relation, DatabaseTableMetadata table)
     {
-        if (node is null) return true;
+        if (node is null)
+            return true;
         return !RewriteAst.Contains(node, n => n is FuncCall or SubLink or TypeCast ||
             n is ColumnRef c && Column(new Node { ColumnRef = c }, relation, table, false) is null);
     }
@@ -102,7 +128,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static bool UniqueProjection(SelectStmt s, RangeVar relation, DatabaseTableMetadata table)
     {
-        if (!Projection(s, relation, table)) return false;
+        if (!Projection(s, relation, table))
+            return false;
         var projected = s.TargetList.Select(n => Column(n.ResTarget.Val, relation, table)!.Name).ToHashSet();
         return table.Keys.Any(key => key.Kind == "p" && key.Validated && !key.Deferrable && key.Columns.Count > 0 &&
             key.Columns.All(name => projected.Contains(name) && table.Columns.Any(c => c.Name == name && KeyType(c) && c.IsNullable == false)) &&
@@ -114,29 +141,47 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected bool Join(SelectStmt s, JoinType kind, out JoinExpr join, out RangeVar left, out RangeVar right,
         out DatabaseTableMetadata leftTable, out DatabaseTableMetadata rightTable)
     {
-        join = s.FromClause[0].JoinExpr!; left = null!; right = null!; leftTable = null!; rightTable = null!;
+        join = s.FromClause[0].JoinExpr!;
+        left = null!;
+        right = null!;
+        leftTable = null!;
+        rightTable = null!;
         if (join is null || join.Jointype != kind || join.IsNatural || join.Alias is not null || join.UsingClause.Count != 0 ||
             join.Larg?.RangeVar is not { } l || join.Rarg?.RangeVar is not { } r || Table(l) is not { } lt || Table(r) is not { } rt ||
-            Qualifier(l) == Qualifier(r) || join.Quals?.AExpr is not { } predicate || RewriteAst.Op(predicate) != "=") return false;
-        var a = Column(predicate.Lexpr, l, lt, false); var b = Column(predicate.Rexpr, r, rt, false);
-        if (a is null || b is null) { a = Column(predicate.Rexpr, l, lt, false); b = Column(predicate.Lexpr, r, rt, false); }
-        if (!SameEqualityType(a, b)) return false;
-        left = l; right = r; leftTable = lt; rightTable = rt;
+            Qualifier(l) == Qualifier(r) || join.Quals?.AExpr is not { } predicate || RewriteAst.Op(predicate) != "=")
+            return false;
+        var a = Column(predicate.Lexpr, l, lt, false);
+        var b = Column(predicate.Rexpr, r, rt, false);
+        if (a is null || b is null)
+        {
+            a = Column(predicate.Rexpr, l, lt, false);
+            b = Column(predicate.Lexpr, r, rt, false);
+        }
+        if (!SameEqualityType(a, b))
+            return false;
+        left = l;
+        right = r;
+        leftTable = lt;
+        rightTable = rt;
         return Projection(s, left, leftTable) && s.TargetList.All(t => OnlyLeft(t.ResTarget.Val, l, lt));
     }
 
     protected static Node Exists(RangeVar relation, Node predicate, bool negated)
     {
         var query = RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt;
-        query.FromClause.Add(new Node { RangeVar = relation.Clone() }); query.WhereClause = predicate.Clone();
+        query.FromClause.Add(new Node { RangeVar = relation.Clone() });
+        query.WhereClause = predicate.Clone();
         var exists = new Node { SubLink = new SubLink { SubLinkType = SubLinkType.ExistsSublink, Subselect = new Node { SelectStmt = query } } };
-        if (!negated) return exists;
-        var not = new BoolExpr { Boolop = BoolExprType.NotExpr }; not.Args.Add(exists);
+        if (!negated)
+            return exists;
+        var not = new BoolExpr { Boolop = BoolExprType.NotExpr };
+        not.Args.Add(exists);
         return new Node { BoolExpr = not };
     }
     protected static void ReplaceJoin(SelectStmt s, RangeVar left, RangeVar right, Node predicate, bool negated)
     {
-        s.FromClause.Clear(); s.FromClause.Add(new Node { RangeVar = left.Clone() });
+        s.FromClause.Clear();
+        s.FromClause.Add(new Node { RangeVar = left.Clone() });
         s.WhereClause = Exists(right, predicate, negated);
     }
 }

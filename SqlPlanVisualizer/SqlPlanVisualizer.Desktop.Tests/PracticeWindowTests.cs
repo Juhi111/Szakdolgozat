@@ -19,12 +19,14 @@ public class PracticeWindowTests
         {
             var picker = (ComboBox)window.FindName("ExercisePicker");
             var graph = (PlanGraphView)window.FindName("Graph");
-            Assert.True(graph.IsExercise); Assert.False(graph.ShowDetails);
+            Assert.True(graph.IsExercise);
+            Assert.False(graph.ShowDetails);
             Assert.DoesNotContain(Descendants(graph).OfType<Button>(), b => b.Content is StackPanel && b.ToolTip is string);
             Snapshot(window, "practice-start");
             foreach (var q in window.Session.Exercises)
             {
-                picker.SelectedItem = q; Layout(window);
+                picker.SelectedItem = q;
+                Layout(window);
                 Assert.Equal(q.Question, ((TextBlock)window.FindName("QuestionText")).Text);
                 Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
                 if (q.Kind == "node")
@@ -41,12 +43,15 @@ public class PracticeWindowTests
                     var choices = ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>();
                     choices.Single(r => (string)r.Tag == q.Answer).IsChecked = true;
                 }
-                Click(window, "SubmitButton"); Layout(window);
+                Click(window, "SubmitButton");
+                Layout(window);
                 Assert.Contains(q.Explanation, ((TextBlock)window.FindName("FeedbackText")).Text);
-                if (q.ComparisonPlan is not null) Snapshot(window, "practice-comparison");
+                if (q.ComparisonPlan is not null)
+                    Snapshot(window, "practice-comparison");
             }
             Assert.Equal(16, window.Session.Score);
-            Click(window, "FinishButton"); Layout(window);
+            Click(window, "FinishButton");
+            Layout(window);
             Assert.True(window.Session.IsFinished);
             Assert.True(((TabItem)window.FindName("ResultsTab")).IsEnabled);
             Snapshot(window, "practice-results");
@@ -62,14 +67,19 @@ public class PracticeWindowTests
             Assert.Equal(PracticeMode.Test, window.Session.Mode);
             Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("HintButton")).Visibility);
             var picker = (ComboBox)window.FindName("ExercisePicker");
-            var q = window.Session.Exercises.First(e => e.Kind == "choice"); picker.SelectedItem = q; Layout(window);
+            var q = window.Session.Exercises.First(e => e.Kind == "choice");
+            picker.SelectedItem = q;
+            Layout(window);
             ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
-            Click(window, "SubmitButton"); Layout(window);
+            Click(window, "SubmitButton");
+            Layout(window);
             Assert.DoesNotContain(q.Explanation, ((TextBlock)window.FindName("FeedbackText")).Text);
             Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("ArticleButton")).Visibility);
             Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
             Assert.All(((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>(), r => Assert.False(r.IsEnabled));
-            picker.SelectedIndex = 0; picker.SelectedItem = q; Layout(window);
+            picker.SelectedIndex = 0;
+            picker.SelectedItem = q;
+            Layout(window);
             Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
             Snapshot(window, "practice-test");
         });
@@ -98,7 +108,9 @@ public class PracticeWindowTests
     }
     private static void Click(PracticeWindow window, string name)
     {
-        var button = (Button)window.FindName(name); Assert.True(button.IsEnabled); button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var button = (Button)window.FindName(name);
+        Assert.True(button.IsEnabled);
+        button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
     private static void OnSta(Action<PracticeWindow> action)
     {
@@ -106,38 +118,63 @@ public class PracticeWindowTests
         var thread = new Thread(() =>
         {
             PracticeWindow? window = null;
-            try { window = new(); Layout(window); action(window); Layout(window, 1000, 650); }
+            try
+            {
+                window = new();
+                Layout(window);
+                action(window);
+                Layout(window, 1000, 650);
+            }
             catch (Exception ex) { error = ex; }
             finally
             {
                 if (window is not null)
                 {
-                    foreach (var q in window.Session.Exercises.Where(q => window.Session.First(q.Id) is null)) window.Session.Submit(q.Id, q.Answer);
-                    window.Session.Finish(); window.Close();
+                    foreach (var q in window.Session.Exercises.Where(q => window.Session.First(q.Id) is null))
+                        window.Session.Submit(q.Id, q.Answer);
+                    window.Session.Finish();
+                    window.Close();
                 }
             }
         });
-        thread.SetApartmentState(ApartmentState.STA); thread.Start(); Assert.True(thread.Join(TimeSpan.FromSeconds(90)));
-        if (error is not null) throw error;
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(90)));
+        if (error is not null)
+            throw error;
     }
     private static void Layout(PracticeWindow w, double width = 1360, double height = 900)
     {
-        var root = (FrameworkElement)w.Content; root.Measure(new Size(width, height)); root.Arrange(new Rect(0, 0, width, height)); root.UpdateLayout();
+        var root = (FrameworkElement)w.Content;
+        root.Measure(new Size(width, height));
+        root.Arrange(new Rect(0, 0, width, height));
+        root.UpdateLayout();
         w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         root.UpdateLayout();
     }
     private static void Snapshot(PracticeWindow w, string name)
     {
-        var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE"); if (workspace is null) return;
+        var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
+        if (workspace is null)
+            return;
         var root = (FrameworkElement)w.Content;
-        var bitmap = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32); bitmap.Render(root);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        var dir = Path.Combine(workspace, "TestResults", "Windows", "knowledge"); Directory.CreateDirectory(dir);
-        using var file = File.Create(Path.Combine(dir, name + ".png")); encoder.Save(file);
+        var bitmap = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        var dir = Path.Combine(workspace, "TestResults", "Windows", "knowledge");
+        Directory.CreateDirectory(dir);
+        using var file = File.Create(Path.Combine(dir, name + ".png"));
+        encoder.Save(file);
     }
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {
         for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        { var child = VisualTreeHelper.GetChild(parent, i); yield return child; foreach (var item in Descendants(child)) yield return item; }
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            yield return child;
+            foreach (var item in Descendants(child))
+                yield return item;
+        }
     }
 }

@@ -26,7 +26,11 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public string ProfileName
         {
             get => _profileName;
-            set { _profileName = value; OnPropertyChanged(); }
+            set
+            {
+                _profileName = value;
+                OnPropertyChanged();
+            }
         }
 
         public DatabaseConnectionProfile? SelectedProfile
@@ -107,7 +111,9 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
             catch (ArgumentException ex)
             {
-                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex); StatusMessage = ex.Message; }
+                DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
+                StatusMessage = ex.Message;
+            }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);

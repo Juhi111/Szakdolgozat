@@ -16,31 +16,39 @@ public sealed class LikeLiteralRewriteRule : PredicateRewriteRule
     protected override Node? Rewrite(Node predicate)
     {
         var e = predicate.AExpr;
-        if (e?.Kind != A_Expr_Kind.AexprLike || e.Name.Count != 1 || !SupportedOperand(e.Lexpr)) return null;
+        if (e?.Kind != A_Expr_Kind.AexprLike || e.Name.Count != 1 || !SupportedOperand(e.Lexpr))
+            return null;
         string? op = e.Name[0].String?.Sval;
-        if (op is not ("~~" or "!~~")) return null;
+        if (op is not ("~~" or "!~~"))
+            return null;
         Node patternNode = e.Rexpr;
         string escape = "\\";
         if (patternNode?.FuncCall is { } f)
         {
             if (f.Funcname.Count != 2 || f.Funcname[0].String?.Sval != "pg_catalog" || RewriteAst.Name(f) != "like_escape" ||
-                f.Args.Count != 2 || !RewriteAst.Text(f.Args[1], out escape)) return null;
+                f.Args.Count != 2 || !RewriteAst.Text(f.Args[1], out escape))
+                return null;
             patternNode = f.Args[0];
         }
-        if (!RewriteAst.Text(patternNode, out string pattern)) return null;
+        if (!RewriteAst.Text(patternNode, out string pattern))
+            return null;
         var escapes = escape.EnumerateRunes().ToArray();
-        if (escapes.Length > 1) return null;
+        if (escapes.Length > 1)
+            return null;
         var runes = pattern.EnumerateRunes().ToArray();
         var literal = new StringBuilder();
         for (int i = 0; i < runes.Length; i++)
         {
             if (escapes.Length == 1 && runes[i] == escapes[0])
             {
-                if (++i == runes.Length) return null;
+                if (++i == runes.Length)
+                    return null;
                 literal.Append(runes[i]);
             }
-            else if (runes[i].Value is '%' or '_') return null;
-            else literal.Append(runes[i]);
+            else if (runes[i].Value is '%' or '_')
+                return null;
+            else
+                literal.Append(runes[i]);
         }
         var constant = patternNode!.Clone();
         constant.AConst.Sval.Sval = literal.ToString();

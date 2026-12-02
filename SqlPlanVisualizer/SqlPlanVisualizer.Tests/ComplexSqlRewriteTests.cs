@@ -29,7 +29,8 @@ public class ComplexSqlRewriteTests
             var suggestion = Engine().SuggestCombined(examples[i]);
             Assert.NotNull(suggestion);
             Assert.True(suggestion.AppliedSteps.Count >= 2);
-            foreach (string text in expected[i]) Assert.Contains(text, suggestion.SuggestedSql);
+            foreach (string text in expected[i])
+                Assert.Contains(text, suggestion.SuggestedSql);
             Assert.DoesNotContain("::date >=", suggestion.SuggestedSql);
             Assert.DoesNotContain("extract(", suggestion.SuggestedSql);
             Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);

@@ -9,20 +9,28 @@ public sealed record PlanNodeBar(string Label, string Metrics, double Width, boo
 public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyList<PlanNodeBar> Bars)
 {
     public string Key { get; init; } = "";
-    public double WorkWeight { get; init; }
-    public bool IsStructuralChange { get; init; }
+    public double WorkWeight
+    {
+        get; init;
+    }
+    public bool IsStructuralChange
+    {
+        get; init;
+    }
     private static double Work(PlanNode n) => Time(n) is double t && n.ActualLoops is double loops && loops >= 0 && double.IsFinite(t * loops) ? t * loops : 0;
     private static string N(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
     private static IEnumerable<PlanNode> Walk(PlanNode node)
     {
         yield return node;
         foreach (var child in node.Children)
-            foreach (var descendant in Walk(child)) yield return descendant;
+            foreach (var descendant in Walk(child))
+                yield return descendant;
     }
     private static double? Time(PlanNode node) => node.ActualTotalTime is double t && double.IsFinite(t) && t >= 0 ? t : null;
     public static IReadOnlyList<PlanChangeCard> Create(PlanNode before, PlanNode after)
     {
-        var a = Walk(before).ToArray(); var b = Walk(after).ToArray();
+        var a = Walk(before).ToArray();
+        var b = Walk(after).ToArray();
         double max = a.Concat(b).Select(n => Time(n) ?? 0).DefaultIfEmpty(0).Max();
         var left = a.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());
         var right = b.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());

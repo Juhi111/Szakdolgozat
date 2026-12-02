@@ -19,17 +19,32 @@ public class VisualizationRepairTests
     [Fact]
     public void WorkComparison_RejectsAmbiguousAndChangedPredicates()
     {
-        PlanNode Scan() => new() { NodeType = "Seq Scan", RelationName = "events", ActualLoops = 1, ActualTotalTime = 10 };
+        PlanNode Scan() => new()
+        {
+            NodeType = "Seq Scan",
+            RelationName = "events",
+            ActualLoops = 1,
+            ActualTotalTime = 10
+        };
         var a = new PlanNode { NodeType = "Append", Children = [Scan(), Scan()] };
         Assert.Contains("nem találtunk", PlanWorkComparison.Describe(a, a));
-        var old = Scan(); var changed = Scan(); changed.AdditionalProperties["Filter"] = System.Text.Json.JsonSerializer.SerializeToElement("id > 2");
+        var old = Scan();
+        var changed = Scan();
+        changed.AdditionalProperties["Filter"] = System.Text.Json.JsonSerializer.SerializeToElement("id > 2");
         Assert.Contains("nem találtunk", PlanWorkComparison.Describe(old, changed));
         Assert.Contains("nem adhatók össze", PlanWorkComparison.Describe(old, old));
     }
     [Fact]
     public void Narrative_DoesNotInventMissingMetricsAndRecognizesUnexecutedNode()
     {
-        Assert.Contains("Mért sorszám nincs", PlanNodeNarrative.Describe(new() { NodeType = "Sort" }));
-        Assert.Contains("nem futott le", PlanNodeNarrative.Describe(new() { NodeType = "Sort", ActualLoops = 0 }));
+        Assert.Contains("Mért sorszám nincs", PlanNodeNarrative.Describe(new()
+        {
+            NodeType = "Sort"
+        }));
+        Assert.Contains("nem futott le", PlanNodeNarrative.Describe(new()
+        {
+            NodeType = "Sort",
+            ActualLoops = 0
+        }));
     }
 }

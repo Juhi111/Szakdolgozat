@@ -13,13 +13,19 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
     {
         var e = predicate.AExpr;
         string op = RewriteAst.Op(e);
-        if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">=")) return null;
+        if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
+            return null;
         Node left = e!.Lexpr, right = e.Rexpr;
-        if (left?.FuncCall is null && right?.FuncCall is not null) { (left, right) = (right, left); op = DateCastRangeRewriteRule.Reverse(op); }
+        if (left?.FuncCall is null && right?.FuncCall is not null)
+        {
+            (left, right) = (right, left);
+            op = DateCastRangeRewriteRule.Reverse(op);
+        }
         if (left?.FuncCall is not { } f || RewriteAst.Name(f) is not ("extract" or "date_part") || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 ||
             !RewriteAst.Text(f.Args[0], out var part) || !part.Equals("year", StringComparison.OrdinalIgnoreCase) ||
-            !RewriteAst.Column(f.Args[1]) || !RewriteAst.Integer(right, out int year) || year < 1 || year > 9998) return null;
+            !RewriteAst.Column(f.Args[1]) || !RewriteAst.Integer(right, out int year) || year < 1 || year > 9998)
+            return null;
         string column = RewriteAst.ColumnSql(f.Args[1]);
         string start = year.ToString("D4", CultureInfo.InvariantCulture), end = (year + 1).ToString("D4", CultureInfo.InvariantCulture);
         return RewriteAst.Expression(op switch

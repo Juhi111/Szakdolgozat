@@ -1,4 +1,4 @@
-﻿namespace SqlPlanVisualizer.Core.Enums
+namespace SqlPlanVisualizer.Core.Enums
 {
     public enum DatabaseTlsMode
     {

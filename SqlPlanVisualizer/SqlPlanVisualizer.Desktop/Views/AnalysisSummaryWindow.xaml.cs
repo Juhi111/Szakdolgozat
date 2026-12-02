@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views
@@ -20,7 +20,11 @@ namespace SqlPlanVisualizer.Desktop.Views
 
         private void OpenRewrites_Click(object sender, RoutedEventArgs e)
         {
-            if (_rewriteWindow is not null) { _rewriteWindow.Activate(); return; }
+            if (_rewriteWindow is not null)
+            {
+                _rewriteWindow.Activate();
+                return;
+            }
             _rewriteWindow = new SqlRewriteWindow((AnalysisSummaryViewModel)DataContext) { Owner = this };
             _rewriteWindow.Closed += (_, _) => _rewriteWindow = null;
             _rewriteWindow.Show();
@@ -28,7 +32,11 @@ namespace SqlPlanVisualizer.Desktop.Views
 
         private void OpenIndexes_Click(object sender, RoutedEventArgs e)
         {
-            if (_indexWindow is not null) { _indexWindow.Activate(); return; }
+            if (_indexWindow is not null)
+            {
+                _indexWindow.Activate();
+                return;
+            }
             _indexWindow = new IndexMetadataWindow(((AnalysisSummaryViewModel)DataContext).IndexMetadata) { Owner = this };
             _indexWindow.Closed += (_, _) => _indexWindow = null;
             _indexWindow.Show();

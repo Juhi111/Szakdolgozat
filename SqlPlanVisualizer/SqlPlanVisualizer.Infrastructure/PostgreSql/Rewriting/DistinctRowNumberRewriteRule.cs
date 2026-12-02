@@ -13,39 +13,52 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ParseResult parsed;
-        try { parsed = RewriteAst.Parse(sql); }
+        try
+        {
+            parsed = RewriteAst.Parse(sql);
+        }
         catch (FormatException) { return []; }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is not { } original ||
-            RewriteAst.QueryScopes(parsed).Count == 0 || !PlainDistinct(original)) return [];
+            RewriteAst.QueryScopes(parsed).Count == 0 || !PlainDistinct(original))
+            return [];
         if (new[] { original.LimitCount, original.LimitOffset }.Any(n => n is not null &&
-            RewriteAst.Contains(n, x => x is SubLink))) return [];
+            RewriteAst.Contains(n, x => x is SubLink)))
+            return [];
         bool metadata = original.TargetList.Any(t => t.ResTarget?.Val?.ColumnRef?.Fields.LastOrDefault()?.AStar is not null);
         if (metadata)
         {
             original = original.Clone();
-            if (!DistinctStarExpansion.Expand(original, _tables, RewriteAst.CteNames(parsed))) return [];
+            if (!DistinctStarExpansion.Expand(original, _tables, RewriteAst.CteNames(parsed)))
+                return [];
         }
         var names = original.TargetList.Select(t => OutputName(t.ResTarget)).ToArray();
-        if (names.Length == 0 || names.Any(n => n is null)) return [];
+        if (names.Length == 0 || names.Any(n => n is null))
+            return [];
         // Star expansion needs complete, scope-aware output metadata, not just accessible columns.
         if (original.TargetList.Any(t => t.ResTarget is null ||
-            RewriteAst.Contains(t.ResTarget.Val, n => n is A_Star))) return [];
+            RewriteAst.Contains(t.ResTarget.Val, n => n is A_Star)))
+            return [];
         // Do not turn volatile samples/side effects into an alleged equivalent alternative.
-        if (RewriteAst.Contains(parsed, n => n is FuncCall f && !SafeFunction(f))) return [];
+        if (RewriteAst.Contains(parsed, n => n is FuncCall f && !SafeFunction(f)))
+            return [];
 
         var orders = new List<Node>();
         foreach (var item in original.SortClause)
         {
-            if (item.SortBy is not { } sort) return [];
+            if (item.SortBy is not { } sort)
+                return [];
             int index = SortIndex(sort.Node, original, names!);
-            if (index < 0) return [];
+            if (index < 0)
+                return [];
             var copy = item.Clone();
             copy.SortBy.Node = Column(index);
             orders.Add(copy);
         }
         var input = original.Clone();
-        input.DistinctClause.Clear(); input.SortClause.Clear();
-        input.LimitCount = null; input.LimitOffset = null;
+        input.DistinctClause.Clear();
+        input.SortClause.Clear();
+        input.LimitCount = null;
+        input.LimitOffset = null;
         input.LimitOption = RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt.LimitOption;
         var cols = string.Join(", ", Enumerable.Range(0, names.Length).Select(i => Quote($"__spv_col_{i}")));
         var output = string.Join(", ", names.Select((name, i) => $"{Quote($"__spv_col_{i}")} AS {Quote(name!)}"));
@@ -59,11 +72,16 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         replacement.LimitOffset = original.LimitOffset?.Clone();
         replacement.LimitOption = original.LimitOption;
         var generated = Parser.Deparse(candidate);
-        if (generated.Error is not null || string.IsNullOrWhiteSpace(generated.Value)) return [];
+        if (generated.Error is not null || string.IsNullOrWhiteSpace(generated.Value))
+            return [];
         RewriteAst.Parse(generated.Value);
         return [new SqlRewriteSuggestion
         {
-            RuleId = Id, IsAlternative = true, RequiresRelationalMetadata = metadata, OriginalSql = sql, SuggestedSql = generated.Value,
+            RuleId = Id,
+            IsAlternative = true,
+            RequiresRelationalMetadata = metadata,
+            OriginalSql = sql,
+            SuggestedSql = generated.Value,
             Title = "DISTINCT helyett sorszámozás – mérhető alternatíva",
             Explanation = "Az első CTE megőrzi a lekérdezés JOIN-jait, szűréseit, csoportosítását, alkérdéseit és kimeneti kifejezéseit. " +
                 "A materializált köztes eredményben minden kimeneti értéket egyszer számítunk ki. A következő lépés minden kimeneti oszlop együttes értéke alapján sorszámoz; " +
@@ -93,26 +111,36 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
 
     private static string? OutputName(ResTarget? target)
     {
-        if (target is null) return null;
-        if (!string.IsNullOrEmpty(target.Name)) return target.Name;
+        if (target is null)
+            return null;
+        if (!string.IsNullOrEmpty(target.Name))
+            return target.Name;
         var value = target.Val;
-        if (RewriteAst.Column(value)) return value.ColumnRef.Fields.Last().String.Sval;
-        if (value?.FuncCall is { } function) return function.Funcname.LastOrDefault()?.String?.Sval;
-        if (value?.AExpr?.Kind == A_Expr_Kind.AexprNullif) return "nullif";
-        if (value?.AConst is not null || value?.AExpr is not null || value?.BoolExpr is not null) return "?column?";
-        if (value?.CoalesceExpr is not null) return "coalesce";
+        if (RewriteAst.Column(value))
+            return value.ColumnRef.Fields.Last().String.Sval;
+        if (value?.FuncCall is { } function)
+            return function.Funcname.LastOrDefault()?.String?.Sval;
+        if (value?.AExpr?.Kind == A_Expr_Kind.AexprNullif)
+            return "nullif";
+        if (value?.AConst is not null || value?.AExpr is not null || value?.BoolExpr is not null)
+            return "?column?";
+        if (value?.CoalesceExpr is not null)
+            return "coalesce";
         // Casts, CASE, sublinks and composite fields have PostgreSQL-specific implicit naming.
         return null;
     }
 
     private static int SortIndex(Node expression, SelectStmt original, string?[] names)
     {
-        if (RewriteAst.Integer(expression, out int ordinal)) return ordinal >= 1 && ordinal <= names.Length ? ordinal - 1 : -1;
+        if (RewriteAst.Integer(expression, out int ordinal))
+            return ordinal >= 1 && ordinal <= names.Length ? ordinal - 1 : -1;
         if (expression.ColumnRef is { Fields.Count: 1 } c && c.Fields[0].String is { } alias)
         {
             var matches = Enumerable.Range(0, names.Length).Where(i => names[i] == alias.Sval).ToArray();
-            if (matches.Length == 1) return matches[0];
-            if (matches.Length > 1) return -1;
+            if (matches.Length == 1)
+                return matches[0];
+            if (matches.Length > 1)
+                return -1;
         }
         string key = ExpressionSql(expression);
         return original.TargetList.Select((t, i) => (t, i)).Where(x => ExpressionSql(x.t.ResTarget.Val) == key)

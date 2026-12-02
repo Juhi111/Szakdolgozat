@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
@@ -24,7 +24,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private static int? FindLeftTargetOffset(SelectStmt select)
         {
             var current = select;
-            
+
             while (current.Larg != null)
                 current = current.Larg;
 

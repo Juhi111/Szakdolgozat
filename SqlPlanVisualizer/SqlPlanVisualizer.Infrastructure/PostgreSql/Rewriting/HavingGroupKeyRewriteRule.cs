@@ -10,7 +10,8 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
         var parsed = RewriteAst.Parse(sql);
-        if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null) return Array.Empty<SqlRewriteSuggestion>();
+        if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
+            return Array.Empty<SqlRewriteSuggestion>();
         var result = new List<SqlRewriteSuggestion>();
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
@@ -23,11 +24,15 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
             for (int i = 0; i < predicates.Count; i++)
             {
                 var e = predicates[i].Node.AExpr;
-                if (RewriteAst.Op(e) is not ("=" or "<>" or "<" or "<=" or ">" or ">=")) continue;
+                if (RewriteAst.Op(e) is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
+                    continue;
                 Node? column = null;
-                if (RewriteAst.Column(e!.Lexpr) && RewriteAst.Literal(e.Rexpr)) column = e.Lexpr;
-                else if (RewriteAst.Column(e.Rexpr) && RewriteAst.Literal(e.Lexpr)) column = e.Rexpr;
-                if (column is null || !select.GroupClause.Any(key => RewriteAst.SameColumn(key, column))) continue;
+                if (RewriteAst.Column(e!.Lexpr) && RewriteAst.Literal(e.Rexpr))
+                    column = e.Lexpr;
+                else if (RewriteAst.Column(e.Rexpr) && RewriteAst.Literal(e.Lexpr))
+                    column = e.Rexpr;
+                if (column is null || !select.GroupClause.Any(key => RewriteAst.SameColumn(key, column)))
+                    continue;
                 var clone = parsed.Clone();
                 var query = RewriteAst.QueryScopes(clone)[scopeIndex];
                 var slots = RewriteAst.Slots(query, having: true);
@@ -36,12 +41,15 @@ public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
                 query.HavingClause = remaining.Count == 0 ? null : RewriteAst.And(remaining);
                 query.WhereClause = query.WhereClause is null ? moved : RewriteAst.And(new[] { query.WhereClause, moved });
                 var deparsed = Parser.Deparse(clone);
-                if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value)) continue;
+                if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
+                    continue;
                 RewriteAst.Parse(deparsed.Value);
                 result.Add(new SqlRewriteSuggestion
                 {
-                    RuleId = "HAVING_GROUP_KEY_REWRITE", Title = "Csoportosító oszlop szűrése a csoportosítás előtt",
-                    OriginalSql = sql, SuggestedSql = deparsed.Value,
+                    RuleId = "HAVING_GROUP_KEY_REWRITE",
+                    Title = "Csoportosító oszlop szűrése a csoportosítás előtt",
+                    OriginalSql = sql,
+                    SuggestedSql = deparsed.Value,
                     Explanation = "Egy csoportosító oszlop egész vagy szöveg literállal végzett összehasonlítását áthelyeztük a WHERE részbe. " +
                         "A meglévő WHERE zárójelezett AND kapcsolatot kap, a többi HAVING feltétel megmarad. Az optimalizáló ezt már magától is elvégezheti; gyorsulást nem ígérünk. A formázás változhat, a megjegyzések kimaradnak.",
                     Preconditions = "Csak egyszerű, közvetlen oszlopok szerinti GROUP BY és önálló/AND alatti HAVING. " +

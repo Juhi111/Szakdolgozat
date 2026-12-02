@@ -1,4 +1,4 @@
-﻿using Npgsql;
+using Npgsql;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models.Database;
 

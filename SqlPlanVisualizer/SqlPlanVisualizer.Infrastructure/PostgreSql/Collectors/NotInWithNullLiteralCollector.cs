@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
@@ -10,7 +10,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
 
         protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
-        {            
+        {
             if (expression.Kind != A_Expr_Kind.AexprIn)
                 return;
 
@@ -25,7 +25,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             foreach (var item in items)
             {
                 var constant = item.AConst;
-                
+
                 if (constant is null || !constant.Isnull)
                     continue;
 
@@ -35,7 +35,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                     SourceOffset = constant.Location >= 0
                         ? constant.Location
                         : expression.Location >= 0 ? expression.Location : null
-                });                
+                });
                 break;
             }
         }

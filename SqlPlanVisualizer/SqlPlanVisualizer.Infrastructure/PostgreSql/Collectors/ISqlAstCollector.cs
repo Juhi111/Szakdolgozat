@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using System;
 using System.Collections.Generic;

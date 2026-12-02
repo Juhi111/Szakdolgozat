@@ -11,7 +11,8 @@ public class MetadataContextTests
     private static PlanNode Node(string table, string? schema = "lab")
     {
         var node = new PlanNode { NodeType = "Seq Scan", RelationName = table };
-        if (schema is not null) node.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement(schema);
+        if (schema is not null)
+            node.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement(schema);
         return node;
     }
     private static CombinedAnalysisResult Result(PlanNode node, string rule) => new(new StatementPlanPair(new SqlStatementSummary { StatementIndex = 1 }, new ExecutionPlan(1, node)), [], [new(node) { RuleId = rule }]);
@@ -40,7 +41,8 @@ public class MetadataContextTests
     {
         var table = new DatabaseTableMetadata { Schema = "lab", Table = "customers", Statistics = new() { Pages = pages, AllVisiblePages = visible } };
         var text = Assert.Single(MetadataContextEvaluator.Evaluate(table, Result(Node("customers"), "HIGH_HEAP_FETCHES"))).Description;
-        Assert.Equal(ratio, text.Contains("%")); Assert.DoesNotContain("NaN", text);
+        Assert.Equal(ratio, text.Contains("%"));
+        Assert.DoesNotContain("NaN", text);
     }
 
     [Fact]

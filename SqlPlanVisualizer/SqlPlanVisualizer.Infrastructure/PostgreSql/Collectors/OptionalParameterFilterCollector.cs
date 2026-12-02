@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
@@ -12,20 +12,20 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(BoolExpr expression, AstVisitContext context, SqlStatementSummary summary)
-        {            
-            if (expression.Boolop != BoolExprType.OrExpr || expression.Args.Count != 2)            
+        {
+            if (expression.Boolop != BoolExprType.OrExpr || expression.Args.Count != 2)
                 return;
-            
-            
+
+
             AstClause clause = contextResolver.GetClause(context);
 
-            if (clause != AstClause.Where && clause != AstClause.JoinOn)            
-                return;            
-            
-            if (!TryMatch(expression.Args[0], expression.Args[1], out int parameterNumber, out string columnName, out string? qualifier) && 
-                !TryMatch(expression.Args[1], expression.Args[0], out parameterNumber, out columnName, out qualifier))            
+            if (clause != AstClause.Where && clause != AstClause.JoinOn)
                 return;
-            
+
+            if (!TryMatch(expression.Args[0], expression.Args[1], out int parameterNumber, out string columnName, out string? qualifier) &&
+                !TryMatch(expression.Args[1], expression.Args[0], out parameterNumber, out columnName, out qualifier))
+                return;
+
 
             summary.OptionalParameterFilters.Add(
                 new OptionalParameterFilterOccurrence
@@ -44,31 +44,31 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             parameterNumber = 0;
             columnName = string.Empty;
             qualifier = null;
-            
+
             var nullTest = nullBranch.NullTest;
 
-            if (nullTest is null ||  nullTest.Nulltesttype != NullTestType.IsNull)            
-                return false;            
+            if (nullTest is null || nullTest.Nulltesttype != NullTestType.IsNull)
+                return false;
 
             var nullParameter = nullTest.Arg?.ParamRef;
 
             if (nullParameter is null || nullParameter.Number < 1)
                 return false;
-            
+
             var comparison = comparisonBranch.AExpr;
 
-            if (comparison is null || comparison.Kind != A_Expr_Kind.AexprOp || comparison.Name.Count != 1 || comparison.Name[0].String?.Sval != "=")            
-                return false;            
+            if (comparison is null || comparison.Kind != A_Expr_Kind.AexprOp || comparison.Name.Count != 1 || comparison.Name[0].String?.Sval != "=")
+                return false;
 
             ColumnRef column;
             ParamRef comparedParameter;
-            
+
             if (comparison.Lexpr?.ColumnRef is ColumnRef leftColumn && comparison.Rexpr?.ParamRef is ParamRef rightParameter)
             {
                 column = leftColumn;
                 comparedParameter = rightParameter;
             }
-            
+
             else if (comparison.Rexpr?.ColumnRef is ColumnRef rightColumn && comparison.Lexpr?.ParamRef is ParamRef leftParameter)
             {
                 column = rightColumn;
@@ -78,12 +78,12 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             {
                 return false;
             }
-            
+
             if (nullParameter.Number != comparedParameter.Number)
                 return false;
 
-            if (!AstColumnReferenceReader.TryRead(column, out columnName, out qualifier))            
-                return false;           
+            if (!AstColumnReferenceReader.TryRead(column, out columnName, out qualifier))
+                return false;
 
             parameterNumber = nullParameter.Number;
             return true;

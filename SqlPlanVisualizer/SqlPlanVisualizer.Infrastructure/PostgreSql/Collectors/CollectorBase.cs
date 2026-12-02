@@ -1,4 +1,4 @@
-﻿using Google.Protobuf;
+using Google.Protobuf;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         {
 
             ArgumentNullException.ThrowIfNull(nameof(entry));
-            ArgumentNullException.ThrowIfNull(nameof(summary));         
+            ArgumentNullException.ThrowIfNull(nameof(summary));
 
             if (entry.Node is not TNode node)
                 return;

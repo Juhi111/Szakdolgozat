@@ -10,14 +10,19 @@ public class HavingFilterWithHighRemovalRule : ICombinedAnalysisRule
         ArgumentNullException.ThrowIfNull(analysis);
         var query = analysis.Pair.Statement.TopLevelQuery;
         if (query is null || query.IsSetOperation || !query.HasGroupBy || query.HasDistinct ||
-            !query.HasOnlyDirectRelations || query.Relations.Count != 1) return Array.Empty<CombinedAnalysisFinding>();
+            !query.HasOnlyDirectRelations || query.Relations.Count != 1)
+            return Array.Empty<CombinedAnalysisFinding>();
         PlanNode? aggregate = analysis.Pair.Plan.Root;
-        if (aggregate.NodeType == "Limit") aggregate = PlanShape.OuterChild(aggregate);
-        if (query.HasOrderBy && aggregate?.NodeType == "Sort") aggregate = PlanShape.OuterChild(aggregate);
-        if (aggregate?.NodeType != "Aggregate") return Array.Empty<CombinedAnalysisFinding>();
+        if (aggregate.NodeType == "Limit")
+            aggregate = PlanShape.OuterChild(aggregate);
+        if (query.HasOrderBy && aggregate?.NodeType == "Sort")
+            aggregate = PlanShape.OuterChild(aggregate);
+        if (aggregate?.NodeType != "Aggregate")
+            return Array.Empty<CombinedAnalysisFinding>();
         var input = PlanShape.OuterChild(aggregate);
         var scan = input is null ? null : PlanShape.SingleRelationScan(input);
-        if (scan is null || !PlanFilterMatcher.MatchesRelation(scan, query.Relations[0])) return Array.Empty<CombinedAnalysisFinding>();
+        if (scan is null || !PlanFilterMatcher.MatchesRelation(scan, query.Relations[0]))
+            return Array.Empty<CombinedAnalysisFinding>();
         var finding = analysis.PlanFindings.FirstOrDefault(f => f.RuleId == "HIGH_FILTER_REMOVAL" && ReferenceEquals(f.Node, aggregate));
         if (finding is null || !query.Predicates.Any(p => p.RuleId == "ROW_FILTER_IN_HAVING" && aggregate.FilterExpressionSignatures.Contains(p.Signature)))
             return Array.Empty<CombinedAnalysisFinding>();

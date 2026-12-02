@@ -13,7 +13,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             if (jit is { ValueKind: System.Text.Json.JsonValueKind.Object } value &&
                 value.TryGetProperty("Timing", out var timing) && timing.ValueKind == System.Text.Json.JsonValueKind.Object &&
                 timing.TryGetProperty("Total", out var total) && total.ValueKind == System.Text.Json.JsonValueKind.Number &&
-                total.TryGetDouble(out double ms) && double.IsFinite(ms) && ms >= 0) return ms;
+                total.TryGetDouble(out double ms) && double.IsFinite(ms) && ms >= 0)
+                return ms;
             return null;
         }
         private readonly PostgreSqlPlanParser _parser = new();

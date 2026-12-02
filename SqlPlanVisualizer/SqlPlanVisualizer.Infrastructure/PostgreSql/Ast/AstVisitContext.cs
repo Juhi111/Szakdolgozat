@@ -1,4 +1,4 @@
-﻿using Google.Protobuf;
+using Google.Protobuf;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
 {
@@ -37,36 +37,57 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// <summary>
         /// Az SQL-utasítás egytől induló sorszáma.
         /// </summary>
-        public int StatementIndex { get; }
+        public int StatementIndex
+        {
+            get;
+        }
 
         /// <summary>
         /// A szülő kontextusa; a bejárás gyökerénél null.
         /// </summary>
-        public AstVisitContext? Parent { get; }
+        public AstVisitContext? Parent
+        {
+            get;
+        }
 
         /// <summary>
         /// A csomópontot tartalmazó szülői mező neve, ha ismert.
         /// </summary>
-        public string? FieldName { get; }
+        public string? FieldName
+        {
+            get;
+        }
 
         /// <summary>
         /// A csomópont nullától induló listaindexe; listaindex hiányában null.
         /// </summary>
-        public int? ItemIndex { get; }
+        public int? ItemIndex
+        {
+            get;
+        }
 
         /// <summary>
         /// A csomópont .NET-típusa, ha ismert.
         /// </summary>
-        public Type? NodeType { get; }
+        public Type? NodeType
+        {
+            get;
+        }
 
         /// <summary>
         /// A csomópont mélysége a bejárásban; a gyökér mélysége nulla.
         /// </summary>
-        public int Depth { get; }
+        public int Depth
+        {
+            get;
+        }
 
         /// <summary>
         /// A kontextushoz tartozó Protobuf-csomópont, ha megadták.
         /// </summary>
-        public IMessage? Node { get; }
+        public IMessage? Node
+        {
+            get;
+        }
     }
 }

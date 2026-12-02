@@ -1,4 +1,4 @@
-﻿namespace SqlPlanVisualizer.Infrastructure.FileSystem
+namespace SqlPlanVisualizer.Infrastructure.FileSystem
 {
     /// <summary>
     /// Szöveges fájlok tartalmának aszinkron beolvasását végzi.

@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
@@ -46,18 +46,18 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
             bool insideJoinOn = false;
 
             while (current != null)
-            {                
+            {
                 if (current.NodeType == typeof(SelectStmt))
                     return AstClause.Unknown;
 
                 var parent = current.Parent;
-                
+
                 if (parent?.NodeType == typeof(JoinExpr) &&
                     current.FieldName == "quals")
                 {
                     insideJoinOn = true;
                 }
-                
+
                 if (parent?.NodeType == typeof(SelectStmt))
                 {
                     if (insideJoinOn && current.FieldName == "from_clause")

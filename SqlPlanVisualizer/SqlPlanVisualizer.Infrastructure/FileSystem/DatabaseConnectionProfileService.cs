@@ -33,7 +33,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         public async Task<List<DatabaseConnectionProfile>> LoadAsync()
         {
             await _gate.WaitAsync();
-            try { return await ReadAsync(); }
+            try
+            {
+                return await ReadAsync();
+            }
             finally { _gate.Release(); }
         }
 
@@ -82,7 +85,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         private async Task<List<DatabaseConnectionProfile>> ReadAsync()
         {
             string json;
-            try { json = await File.ReadAllTextAsync(_path); }
+            try
+            {
+                json = await File.ReadAllTextAsync(_path);
+            }
             catch (FileNotFoundException) { return new(); }
             catch (DirectoryNotFoundException) { return new(); }
 
@@ -95,7 +101,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var profile in file.Profiles)
             {
-                try { Validate(profile); }
+                try
+                {
+                    Validate(profile);
+                }
                 catch (ArgumentException ex) { throw new JsonException("Hibás kapcsolati profil a fájlban.", ex); }
 
                 profile.Name = profile.Name.Trim();
@@ -119,7 +128,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             }
             finally
             {
-                try { File.Delete(temporaryPath); }
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
@@ -144,8 +156,14 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
 
         private sealed class ProfileFile
         {
-            public required int FormatVersion { get; set; }
-            public required List<DatabaseConnectionProfile> Profiles { get; set; }
+            public required int FormatVersion
+            {
+                get; set;
+            }
+            public required List<DatabaseConnectionProfile> Profiles
+            {
+                get; set;
+            }
         }
     }
 }

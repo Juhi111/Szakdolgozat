@@ -11,7 +11,8 @@ public sealed class DateTruncCollector : CollectorBase<FuncCall>
     {
         if (new AstContextResolver().GetClause(context) is not (AstClause.Where or AstClause.JoinOn) ||
             RewriteAst.Name(function) != "date_trunc" || function.Args.Count is < 2 or > 3 ||
-            !RewriteAst.Text(function.Args[0], out var part) || !RewriteAst.Column(function.Args[1])) return;
+            !RewriteAst.Text(function.Args[0], out var part) || !RewriteAst.Column(function.Args[1]))
+            return;
         summary.DateTruncOccurrences.Add(new(part, RewriteAst.ColumnSql(function.Args[1]), function.Location >= 0 ? function.Location : null));
     }
 }

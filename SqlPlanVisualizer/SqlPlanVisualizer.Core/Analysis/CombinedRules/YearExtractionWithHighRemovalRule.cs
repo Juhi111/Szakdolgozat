@@ -7,5 +7,7 @@ public sealed class YearExtractionWithHighRemovalRule : PredicateWithHighRemoval
         "Év szerinti szűrés mellett sok sor kiesett",
         "Dátum vagy időbélyeg esetén vizsgáld meg, kifejezhető-e a feltétel az eredeti oszlopra megadott tartománnyal. Vedd " +
             "figyelembe az időzónát, az összehasonlítás irányát és a határértékeket. Intervallumértékre ez nem általános " +
-            "helyettesítő. Az eredmény azonosságát és az indexhasználat, illetve a futási idő változását is ellenőrizd.") { }
+            "helyettesítő. Az eredmény azonosságát és az indexhasználat, illetve a futási idő változását is ellenőrizd.")
+    {
+    }
 }

@@ -4,20 +4,44 @@ namespace SqlPlanVisualizer.Core.Models.Database;
 
 public sealed record IndexAssessmentItem(string Table, string Title, string Description)
 {
-    public string? RuleId { get; init; }
-    public string? SuggestedSql { get; init; }
-    public FindingAssessment? Assessment { get; init; }
+    public string? RuleId
+    {
+        get; init;
+    }
+    public string? SuggestedSql
+    {
+        get; init;
+    }
+    public FindingAssessment? Assessment
+    {
+        get; init;
+    }
 }
 
 /// <summary>Az adott elemzéshez lekért metaadatok megállapításainak változatlan pillanatképe.</summary>
 public sealed class IndexAssessmentSnapshot
 {
     public const string NotChecked = "Az adatbázis kiegészítő adatait nem ellenőriztük. Az indexekre vonatkozó általános javaslatok alkalmazása előtt kérd le a metaadatokat.";
-    public DateTimeOffset CapturedAt { get; }
-    public string Source { get; }
-    public IReadOnlyList<IndexAssessmentItem> Items { get; }
-    public IReadOnlyList<string> Notices { get; }
-    public IReadOnlyList<string> Evidence { get; }
+    public DateTimeOffset CapturedAt
+    {
+        get;
+    }
+    public string Source
+    {
+        get;
+    }
+    public IReadOnlyList<IndexAssessmentItem> Items
+    {
+        get;
+    }
+    public IReadOnlyList<string> Notices
+    {
+        get;
+    }
+    public IReadOnlyList<string> Evidence
+    {
+        get;
+    }
     [JsonIgnore] public string SourceText => $"{Source}; lekérve: {CapturedAt:yyyy.MM.dd. HH:mm:ss zzz}. A terv és a metaadat külön időpontban készült; az indexek azóta változhattak.";
     [JsonIgnore] public string Guidance => "Az alábbi adatbázisadatok pontosítják az általános javaslatokat. Meglévő jelölt esetén előbb annak alkalmazhatóságát vizsgáld meg. A lehetséges illeszkedés nem bizonyít indexhasználatot vagy gyorsulást.";
 
@@ -27,14 +51,24 @@ public sealed class IndexAssessmentSnapshot
         if (source is null || items is null || notices is null || items.Any(i => i is null) || notices.Any(n => n is null))
             throw new System.Text.Json.JsonException("Hiányos indexértékelési pillanatkép.");
         Evidence = Array.AsReadOnly((evidence ?? Array.Empty<string>()).ToArray());
-        CapturedAt = capturedAt; Source = source;
-        Items = Array.AsReadOnly(items.ToArray()); Notices = Array.AsReadOnly(notices.ToArray());
+        CapturedAt = capturedAt;
+        Source = source;
+        Items = Array.AsReadOnly(items.ToArray());
+        Notices = Array.AsReadOnly(notices.ToArray());
     }
 
     private static string ScopeDescription(DatabaseTableMetadata table)
     {
         static string Flag(bool? value) => value is null ? "ismeretlen" : value.Value ? "igen" : "nem";
-        string kind = table.RelationKind switch { "r" => "tábla", "p" => "particionált tábla", "v" => "nézet", "m" => "materializált nézet", "f" => "külső tábla", _ => "ismeretlen" };
+        string kind = table.RelationKind switch
+        {
+            "r" => "tábla",
+            "p" => "particionált tábla",
+            "v" => "nézet",
+            "m" => "materializált nézet",
+            "f" => "külső tábla",
+            _ => "ismeretlen"
+        };
         return $"{table.DisplayName}: típus: {kind}; vannak leszármazottak: {Flag(table.HasDescendants)}; sorbiztonság bekapcsolva: {Flag(table.RowSecurity)}";
     }
 

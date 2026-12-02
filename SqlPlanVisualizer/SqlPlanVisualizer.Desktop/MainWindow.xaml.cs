@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Windows;
 
 namespace SqlPlanVisualizer.Desktop
-{    
+{
     public partial class MainWindow : Window
     {
         private void PracticeMenuItem_Click(object sender, RoutedEventArgs e) => PracticeWindowService.Open(this);
@@ -79,7 +79,8 @@ namespace SqlPlanVisualizer.Desktop
         /// </summary>
         /// <param name="sender">Az eseményt kiváltó vezérlő.</param>
         /// <param name="e">A kijelölés változásának adatai.</param>
-        private void SuggestionsListView_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e){
+        private void SuggestionsListView_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+        {
             if (SuggestionsListView.SelectedItem is not SqlAnalysisFinding finding)
             {
                 return;
@@ -100,7 +101,7 @@ namespace SqlPlanVisualizer.Desktop
 
             int lineStart = SqlTextBox.GetCharacterIndexFromLineIndex(lineIndex);
             string lineText = SqlTextBox.GetLineText(lineIndex);
-            
+
             int lineLength = lineText.TrimEnd('\r', '\n').Length;
 
             SqlTextBox.Focus();

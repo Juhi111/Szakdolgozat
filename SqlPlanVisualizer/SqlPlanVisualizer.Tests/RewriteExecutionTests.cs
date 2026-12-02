@@ -68,7 +68,8 @@ public sealed class RewriteExecutionTests
         {
             var report = await service.RunAsync(options, password, a, b);
             Assert.Equal(status, report.ResultCheck.Status);
-            if (count is not null) Assert.Equal(count, report.ResultCheck.OriginalRows);
+            if (count is not null)
+                Assert.Equal(count, report.ResultCheck.OriginalRows);
             Assert.Equal(5, report.Benchmark.Samples.Count);
             Assert.Equal(new[] { true, false, true, false, true }, report.Benchmark.Samples.Select(s => s.OriginalFirst));
             Assert.Single(new PostgreSqlPlanService().ParsePlans(report.OriginalPlanJson));
@@ -105,6 +106,14 @@ public sealed class RewriteExecutionTests
     private static (DatabaseConnectionOptions Options, string Password) Connection()
     {
         var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!);
-        return (new() { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = "public", TlsMode = DatabaseTlsMode.Disable }, builder.Password ?? "");
+        return (new()
+        {
+            Host = builder.Host!,
+            Port = builder.Port,
+            Database = builder.Database!,
+            Username = builder.Username!,
+            Schema = "public",
+            TlsMode = DatabaseTlsMode.Disable
+        }, builder.Password ?? "");
     }
 }

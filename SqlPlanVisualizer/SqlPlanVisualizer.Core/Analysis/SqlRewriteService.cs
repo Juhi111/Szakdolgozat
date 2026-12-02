@@ -17,12 +17,8 @@ namespace SqlPlanVisualizer.Core.Analysis
         /// <summary>A kiválasztott utasítás szövegét emeli ki az elemzett dokumentumból.</summary>
         public IReadOnlyList<SqlRewriteSuggestion> SuggestStatement(string document, SqlStatementSummary statement)
         {
-            ArgumentNullException.ThrowIfNull(document);
-            ArgumentNullException.ThrowIfNull(statement);
-            if (statement.TextStart is not int start || start < 0 || start > document.Length ||
-                statement.TextLength <= 0 || statement.TextLength > document.Length - start)
-                return Array.Empty<SqlRewriteSuggestion>();
-            return Suggest(document.Substring(start, statement.TextLength));
+            var sql = GetStatementSql(document, statement);
+            return sql is null ? [] : Suggest(sql);
         }
 
         /// <summary>Az egymásra építhető átírásokat egy közös változatba gyűjti. Minden lépés az előző eredményét vizsgálja újra.</summary>
@@ -36,7 +32,8 @@ namespace SqlPlanVisualizer.Core.Analysis
             {
                 var next = _rules.SelectMany(rule => rule.Suggest(current))
                     .FirstOrDefault(s => !s.IsAlternative && s.SuggestedSql != current);
-                if (next is null) break;
+                if (next is null)
+                    break;
                 if (next.OriginalSql != current || next.AppliedSteps.Count != 0 || string.IsNullOrWhiteSpace(next.SuggestedSql))
                     throw new InvalidOperationException("Érvénytelen átírási lépés; nem készült közös javaslat.");
                 if (!visited.Add(next.SuggestedSql))
@@ -46,13 +43,16 @@ namespace SqlPlanVisualizer.Core.Analysis
                 steps.Add(next);
                 current = next.SuggestedSql;
             }
-            if (steps.Count == 0) return null;
-            if (steps.Count == 1) return steps[0];
+            if (steps.Count == 0)
+                return null;
+            if (steps.Count == 1)
+                return steps[0];
             return new SqlRewriteSuggestion
             {
                 RuleId = SqlRewriteSuggestion.CombinedRuleId,
                 Title = $"Összevont SQL-javaslat – {steps.Count} módosítás",
-                OriginalSql = sql, SuggestedSql = current,
+                OriginalSql = sql,
+                SuggestedSql = current,
                 AppliedSteps = steps.AsReadOnly(),
                 Explanation = string.Join("\n\n", steps.Select((step, i) => $"{i + 1}. {step.Title}\n{step.Explanation}")),
                 Preconditions = string.Join("\n\n", steps.Select(s => s.Preconditions).Distinct())
@@ -61,16 +61,24 @@ namespace SqlPlanVisualizer.Core.Analysis
 
         public IReadOnlyList<SqlRewriteSuggestion> SuggestCombinedStatement(string document, SqlStatementSummary statement)
         {
+            var sql = GetStatementSql(document, statement);
+            if (sql is null) return [];
+            var combined = SuggestCombined(sql);
+            var suggestions = new List<SqlRewriteSuggestion>();
+            if (combined is not null)
+                suggestions.Add(combined);
+            suggestions.AddRange(Suggest(sql).Where(s => s.IsAlternative));
+            return suggestions;
+        }
+
+        private static string? GetStatementSql(string document, SqlStatementSummary statement)
+        {
             ArgumentNullException.ThrowIfNull(document);
             ArgumentNullException.ThrowIfNull(statement);
             if (statement.TextStart is not int start || start < 0 || start > document.Length ||
-                statement.TextLength <= 0 || statement.TextLength > document.Length - start) return [];
-            var sql = document.Substring(start, statement.TextLength);
-            var combined = SuggestCombined(sql);
-            var suggestions = new List<SqlRewriteSuggestion>();
-            if (combined is not null) suggestions.Add(combined);
-            suggestions.AddRange(Suggest(sql).Where(s => s.IsAlternative));
-            return suggestions;
+                statement.TextLength <= 0 || statement.TextLength > document.Length - start)
+                return null;
+            return document.Substring(start, statement.TextLength);
         }
 
         public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)

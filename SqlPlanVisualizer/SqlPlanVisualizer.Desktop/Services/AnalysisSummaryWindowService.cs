@@ -21,7 +21,11 @@ namespace SqlPlanVisualizer.Desktop.Services
         {
             ArgumentNullException.ThrowIfNull(result);
 
-            if (_lastWindow is not null && ReferenceEquals(_lastViewModel?.Result, result)) { _lastWindow.Activate(); return; }
+            if (_lastWindow is not null && ReferenceEquals(_lastViewModel?.Result, result))
+            {
+                _lastWindow.Activate();
+                return;
+            }
             var viewModel = ReferenceEquals(_lastViewModel?.Result, result) ? _lastViewModel! : new AnalysisSummaryViewModel(result, analyzedSql, session, comparisonService, sqlAnalysis);
             _lastViewModel = viewModel;
             var window = new AnalysisSummaryWindow(viewModel)

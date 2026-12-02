@@ -1,4 +1,4 @@
-﻿using Google.Protobuf;
+using Google.Protobuf;
 using Google.Protobuf.Reflection;
 using System.Collections;
 
@@ -19,24 +19,27 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// <param name="visit">Az egyes bejárási bejegyzéseken végrehajtandó művelet.</param>
         /// <exception cref="ArgumentNullException">A gyökér vagy a végrehajtandó művelet null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Az utasítás sorszáma kisebb egynél.</exception>
-        public void Walk(IMessage root, int statementIndex, Action<AstVisitEntry> visit) { 
+        public void Walk(IMessage root, int statementIndex, Action<AstVisitEntry> visit)
+        {
 
-            if(visit is null || root is null)
+            if (visit is null || root is null)
                 throw new ArgumentNullException(visit is null ? nameof(visit) : nameof(root));
-            
+
             var context = new AstVisitContext(statementIndex, node: root);
 
             Stack<AstVisitEntry> stack = new Stack<AstVisitEntry>();
 
             stack.Push(new AstVisitEntry(root, context));
 
-            while (stack.Count > 0) {
+            while (stack.Count > 0)
+            {
 
                 var item = stack.Pop();
                 visit(item);
 
                 var children = GetChildren(item);
-                for (int i = children.Count - 1; i >= 0; i--) {
+                for (int i = children.Count - 1; i >= 0; i--)
+                {
                     stack.Push(children[i]);
                 }
 
@@ -49,11 +52,13 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// </summary>
         /// <param name="parent">A vizsgált szülő bejárási bejegyzése.</param>
         /// <returns>A közvetlen gyermekek bejárási bejegyzései, a listaelemek sorrendjét megtartva.</returns>
-        private List<AstVisitEntry> GetChildren(AstVisitEntry parent) {
+        private List<AstVisitEntry> GetChildren(AstVisitEntry parent)
+        {
 
             List<AstVisitEntry> children = new();
 
-            foreach (var field in parent.Node.Descriptor.Fields.InFieldNumberOrder()) {
+            foreach (var field in parent.Node.Descriptor.Fields.InFieldNumberOrder())
+            {
                 if (field.FieldType != FieldType.Message)
                     continue;
 
@@ -77,7 +82,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
                         }
                     }
                 }
-                else if(value is IMessage child){
+                else if (value is IMessage child)
+                {
 
                     var childContext = new AstVisitContext(parent.Context.StatementIndex, parent.Context, field.Name, node: child);
                     children.Add(new AstVisitEntry(child, childContext));

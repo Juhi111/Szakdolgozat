@@ -1,13 +1,19 @@
 namespace SqlPlanVisualizer.Core.Analysis;
 
-public enum RuleCategory { PerformanceOpportunity, QuerySemantics, Information }
+public enum RuleCategory
+{
+    PerformanceOpportunity, QuerySemantics, Information
+}
 public sealed record RuleDescriptor(string RuleId, RuleCategory Category, string Detection, string Suppression,
     string RewriteConditions, string PlanEvidence, string DocumentationUrl);
 
 /// <summary>Az új szabálycsomag ellenőrizhető szerződései. A régi szabályok leírása fokozatosan migrálható ide.</summary>
 public static class RuleCatalog
 {
-    public static IReadOnlyList<RuleDescriptor> Entries { get; } = Array.AsReadOnly(new RuleDescriptor[]
+    public static IReadOnlyList<RuleDescriptor> Entries
+    {
+        get;
+    } = Array.AsReadOnly(new RuleDescriptor[]
     {
         new("TIMESTAMP_BETWEEN_BOUNDARY", RuleCategory.QuerySemantics,
             "WHERE/ON közönséges BETWEEN, közvetlen oszlop vagy explicit időbélyeg-cast, ISO dátumos felső határ.", "Explicit date/bármely más bal oldali cast, kifejezés, NOT BETWEEN, dinamikus vagy időpontot tartalmazó felső határ kimarad. Az ismeretlen oszloptípus feltételes szöveget kap.",

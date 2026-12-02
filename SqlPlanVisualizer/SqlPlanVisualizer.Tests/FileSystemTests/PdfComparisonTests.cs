@@ -20,15 +20,17 @@ public class PdfComparisonTests
         try
         {
             var comparison = CreateComparison(measured);
-            if (measured) comparison = comparison with
-            {
-                Execution = new(new(ResultCheckStatus.MatchingRows, "A sorok és ismétlődéseik megegyeztek.", 5, 5),
+            if (measured)
+                comparison = comparison with
+                {
+                    Execution = new(new(ResultCheckStatus.MatchingRows, "A sorok és ismétlődéseik megegyeztek.", 5, 5),
                     new QueryBenchmark([new(1, true, 20, 1), new(2, false, 30, 2), new(3, true, 100, 3)]), "", "", DateTimeOffset.UtcNow)
-            };
-            if (comparison.Execution is { } execution) comparison = comparison with
-            {
-                StepMeasurements = [new(1, "Próbalépés – szűrés átírása", comparison.Suggestion.OriginalSql, comparison.Suggestion.SuggestedSql, execution)]
-            };
+                };
+            if (comparison.Execution is { } execution)
+                comparison = comparison with
+                {
+                    StepMeasurements = [new(1, "Próbalépés – szűrés átírása", comparison.Suggestion.OriginalSql, comparison.Suggestion.SuggestedSql, execution)]
+                };
             string path = Path.Combine(directory, "comparison.pdf");
             new PdfService().SaveResultToPdf(comparison.Original, path, comparison, detailed);
             var bytes = File.ReadAllBytes(path);
@@ -61,20 +63,46 @@ public class PdfComparisonTests
 
     private static SqlRewriteComparison CreateComparison(bool measured)
     {
-        var origin = new PlanOrigin { Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual,
-            Host = "localhost", Port = 5432, Database = "szakdoga_teszt", Schema = "szakdoga_lab", Username = "reader",
-            CapturedAt = new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero), StatementIndex = 1 };
+        var origin = new PlanOrigin
+        {
+            Source = PlanSourceKind.Database,
+            Mode = PlanCaptureMode.Actual,
+            Host = "localhost",
+            Port = 5432,
+            Database = "szakdoga_teszt",
+            Schema = "szakdoga_lab",
+            Username = "reader",
+            CapturedAt = new DateTimeOffset(2026, 11, 22, 10, 0, 0, TimeSpan.Zero),
+            StatementIndex = 1
+        };
         var original = new CombinedAnalysisResult(new StatementPlanPair(new SqlStatementSummary { StatementIndex = 1 },
             new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders", TotalCost = 12000, ActualRows = 5 })
-            { Origin = origin, ExecutionTime = 29.96, PlanningTime = 0.34 }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
+            {
+                Origin = origin,
+                ExecutionTime = 29.96,
+                PlanningTime = 0.34
+            }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
         var root = new PlanNode { NodeType = "Index Scan", RelationName = "orders", TotalCost = 8.5, ActualRows = measured ? 5 : null };
-        var plan = new ExecutionPlan(1, root) { Origin = origin with { Mode = measured ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated,
-            CapturedAt = origin.CapturedAt.AddMinutes(1) }, ExecutionTime = measured ? 0.06 : null, PlanningTime = measured ? 0.2 : null };
+        var plan = new ExecutionPlan(1, root)
+        {
+            Origin = origin with
+            {
+                Mode = measured ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated,
+                CapturedAt = origin.CapturedAt.AddMinutes(1)
+            },
+            ExecutionTime = measured ? 0.06 : null,
+            PlanningTime = measured ? 0.2 : null
+        };
         string sql = "SELECT order_id, customer_id FROM szakdoga_lab.orders WHERE customer_id + 1 = 101;";
-        var suggestion = new SqlRewriteSuggestion { RuleId = "ARITHMETIC_EQUALITY_REWRITE", Title = "Összeadás áthelyezése",
+        var suggestion = new SqlRewriteSuggestion
+        {
+            RuleId = "ARITHMETIC_EQUALITY_REWRITE",
+            Title = "Összeadás áthelyezése",
             OriginalSql = sql + "\n" + string.Join("\n", Enumerable.Repeat("-- Hosszú SQL: árvíztűrő tükörfúrógép, megőrzött megjegyzés.", 40)),
             SuggestedSql = "SELECT order_id, customer_id FROM szakdoga_lab.orders WHERE customer_id = 100;",
-            Explanation = "Az oszlopon végzett összeadást a konstans oldalra helyeztük.", Preconditions = "Ellenőrizd az adattípust és a túlcsordulás lehetőségét." };
+            Explanation = "Az oszlopon végzett összeadást a konstans oldalra helyeztük.",
+            Preconditions = "Ellenőrizd az adattípust és a túlcsordulás lehetőségét."
+        };
         var finding = new PlanAnalysisFinding(root) { Title = "Teszt megállapítás", Description = string.Join(" ", Enumerable.Repeat("Hosszú magyar leírás több oldalon. Árvíztűrő tükörfúrógép.", 80)), Recommendation = "Ellenőrizd az eredményeket." };
         return new(original, suggestion, plan, Array.Empty<SqlAnalysisFinding>(), new[] { finding })
         {

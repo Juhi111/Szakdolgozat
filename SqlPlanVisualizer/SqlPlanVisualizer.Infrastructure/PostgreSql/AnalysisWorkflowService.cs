@@ -55,14 +55,16 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
 
     public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result)
     {
-        if (result.DatabaseMetadata is null) return new PostgreSqlMetadataService();
+        if (result.DatabaseMetadata is null)
+            return new PostgreSqlMetadataService();
         var origin = result.Pair.Plan.Origin!;
         var source = new DatabaseConnectionOptions { Host = origin.Host!, Port = origin.Port!.Value, Database = origin.Database!, Schema = origin.Schema!, Username = origin.Username! };
         var data = result.DatabaseMetadata.Tables.ToDictionary(t => new DatabaseTableReference(t.Metadata.Schema, t.Metadata.Table), t => (DatabaseTableMetadata?)t.Metadata);
         foreach (var group in result.DatabaseMetadata.Tables.GroupBy(t => t.Metadata.Table))
         {
             var resolved = group.FirstOrDefault(t => t.Metadata.Schema == "pg_catalog") ?? group.FirstOrDefault(t => t.Metadata.Schema == source.Schema);
-            if (resolved is not null) data[new(null, group.Key)] = resolved.Metadata;
+            if (resolved is not null)
+                data[new(null, group.Key)] = resolved.Metadata;
         }
         return new AnalysisMetadataSnapshotReader(source, data, capturedAt: result.DatabaseMetadata.CapturedAt);
     }

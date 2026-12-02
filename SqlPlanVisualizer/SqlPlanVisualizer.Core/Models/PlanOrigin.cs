@@ -2,24 +2,66 @@ using System.Text.Json.Serialization;
 
 namespace SqlPlanVisualizer.Core.Models;
 
-public enum PlanSourceKind { Unknown, JsonFile, Database }
-public enum PlanCaptureMode { Unknown, Estimated, Actual }
+public enum PlanSourceKind
+{
+    Unknown, JsonFile, Database
+}
+public enum PlanCaptureMode
+{
+    Unknown, Estimated, Actual
+}
 
 /// <summary>Változatlan pillanatkép a terv forrásáról. Nem tartalmaz jelszót vagy connection stringet.</summary>
 public sealed record PlanOrigin
 {
-    public PlanSourceKind Source { get; init; }
-    public PlanCaptureMode Mode { get; init; }
-    public DateTimeOffset CapturedAt { get; init; }
-    public string? FileName { get; init; }
-    public string? SqlText { get; init; }
-    public string? DocumentHash { get; init; }
-    public int? StatementIndex { get; init; }
-    public string? Host { get; init; }
-    public int? Port { get; init; }
-    public string? Database { get; init; }
-    public string? Schema { get; init; }
-    public string? Username { get; init; }
+    public PlanSourceKind Source
+    {
+        get; init;
+    }
+    public PlanCaptureMode Mode
+    {
+        get; init;
+    }
+    public DateTimeOffset CapturedAt
+    {
+        get; init;
+    }
+    public string? FileName
+    {
+        get; init;
+    }
+    public string? SqlText
+    {
+        get; init;
+    }
+    public string? DocumentHash
+    {
+        get; init;
+    }
+    public int? StatementIndex
+    {
+        get; init;
+    }
+    public string? Host
+    {
+        get; init;
+    }
+    public int? Port
+    {
+        get; init;
+    }
+    public string? Database
+    {
+        get; init;
+    }
+    public string? Schema
+    {
+        get; init;
+    }
+    public string? Username
+    {
+        get; init;
+    }
 
     [JsonIgnore]
     public string Description => Source switch

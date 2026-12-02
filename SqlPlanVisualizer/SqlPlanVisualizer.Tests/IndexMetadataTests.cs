@@ -11,7 +11,13 @@ public class IndexMetadataTests
 {
     private static DatabaseIndexMetadata Index(DatabaseIndexElement[] keys, bool valid = true, string? predicate = null) => new()
     {
-        Name = "idx_test", Method = "btree", IsValid = valid, IsReady = true, IsLive = true, Predicate = predicate, Elements = keys.ToList()
+        Name = "idx_test",
+        Method = "btree",
+        IsValid = valid,
+        IsReady = true,
+        IsLive = true,
+        Predicate = predicate,
+        Elements = keys.ToList()
     };
     private static DatabaseTableMetadata Table(params DatabaseIndexMetadata[] indexes) => new() { Schema = "lab", Table = "customers", Indexes = indexes.ToList() };
     private static PlanNode Root() => new() { NodeType = "Seq Scan", RelationName = "customers", AdditionalProperties = { ["Schema"] = JsonSerializer.SerializeToElement("lab") } };
@@ -70,9 +76,11 @@ public class IndexMetadataTests
     [Fact]
     public void BitmapChild_InheritsOnlyExactRelationAndSchema()
     {
-        var root = Root(); root.NodeType = "Bitmap Heap Scan";
+        var root = Root();
+        root.NodeType = "Bitmap Heap Scan";
         var child = new PlanNode { NodeType = "Bitmap Index Scan", ActualLoops = 0 };
-        child.AdditionalProperties["Index Name"] = JsonSerializer.SerializeToElement("idx_test"); root.Children.Add(child);
+        child.AdditionalProperties["Index Name"] = JsonSerializer.SerializeToElement("idx_test");
+        root.Children.Add(child);
         var observations = IndexMetadataAnalysisService.Evaluate(Table(Index([])), "SELECT * FROM lab.customers", root);
         Assert.Contains(observations, o => o.Title == "A tervben szereplő index" && o.Description.Contains("nem bizonyítja"));
         root.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement("elsewhere");
@@ -98,18 +106,38 @@ public class IndexMetadataTests
     {
         public int Calls;
         public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password, DatabaseTableReference table, CancellationToken cancellationToken = default)
-        { Calls++; return Task.FromResult<DatabaseTableMetadata?>(null); }
+        {
+            Calls++;
+            return Task.FromResult<DatabaseTableMetadata?>(null);
+        }
     }
-    private static CombinedAnalysisResult Result(PlanSourceKind kind = PlanSourceKind.Database) => new(new(new() { StatementIndex = 1 }, new(1, Root())
-    { Origin = new() { Source = kind, Host = "localhost", Port = 5432, Database = "db", Schema = "public", Username = "u", StatementIndex = 1, SqlText = "SELECT * FROM lab.customers" } }), [], []);
+    private static CombinedAnalysisResult Result(PlanSourceKind kind = PlanSourceKind.Database) => new(new(new()
+    {
+        StatementIndex = 1
+    }, new(1, Root())
+    {
+        Origin = new()
+        {
+            Source = kind,
+            Host = "localhost",
+            Port = 5432,
+            Database = "db",
+            Schema = "public",
+            Username = "u",
+            StatementIndex = 1,
+            SqlText = "SELECT * FROM lab.customers"
+        }
+    }), [], []);
     private static DatabaseConnectionOptions Options() => new() { Database = "db", Username = "u" };
 
     [Fact]
     public async Task FilePlanAndDifferentConnection_AreRejectedBeforeDatabaseAccess()
     {
-        var fake = new FakeService(); var service = new IndexMetadataAnalysisService(fake);
+        var fake = new FakeService();
+        var service = new IndexMetadataAnalysisService(fake);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.LoadAsync(Result(PlanSourceKind.JsonFile), Options(), ""));
-        var options = Options(); options.Database = "other";
+        var options = Options();
+        options.Database = "other";
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.LoadAsync(Result(), options, ""));
         Assert.Equal(0, fake.Calls);
     }
@@ -118,7 +146,8 @@ public class IndexMetadataTests
     public async Task MissingMetadata_IsNotReportedAsNoIndexes()
     {
         var report = await new IndexMetadataAnalysisService(new FakeService()).LoadAsync(Result(), Options(), "");
-        Assert.Empty(report.Tables); Assert.Contains("nem érhető el", Assert.Single(report.Notices));
+        Assert.Empty(report.Tables);
+        Assert.Contains("nem érhető el", Assert.Single(report.Notices));
     }
 
     [Fact]

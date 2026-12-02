@@ -1,4 +1,4 @@
-﻿namespace SqlPlanVisualizer.Desktop.Services
+namespace SqlPlanVisualizer.Desktop.Services
 {
     public class FileDialogService : IInputFileDialogService
     {

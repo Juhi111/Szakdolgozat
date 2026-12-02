@@ -1,4 +1,4 @@
-﻿using Google.Protobuf;
+using Google.Protobuf;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
 {
@@ -25,11 +25,17 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// <summary>
         /// A bejárt Protobuf-csomópont.
         /// </summary>
-        public IMessage Node { get; }
+        public IMessage Node
+        {
+            get;
+        }
 
         /// <summary>
         /// A csomóponthoz tartozó bejárási kontextus.
         /// </summary>
-        public AstVisitContext Context { get; }
+        public AstVisitContext Context
+        {
+            get;
+        }
     }
 }

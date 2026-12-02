@@ -20,7 +20,11 @@ public class EvidenceRulesLiveTests
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         string schema = "evidence_" + Guid.NewGuid().ToString("N");
-        async Task Execute(string sql) { await using var cmd = new NpgsqlCommand(sql, connection); await cmd.ExecuteNonQueryAsync(); }
+        async Task Execute(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, connection);
+            await cmd.ExecuteNonQueryAsync();
+        }
         try
         {
             await Execute($"""

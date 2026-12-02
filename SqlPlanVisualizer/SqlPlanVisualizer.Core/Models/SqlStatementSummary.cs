@@ -13,7 +13,10 @@ namespace SqlPlanVisualizer.Core.Models
         public List<PredicateSimplificationOccurrence> PredicateSimplifications { get; } = new();
         public List<DateTruncOccurrence> DateTruncOccurrences { get; } = new();
         public List<CorrelatedScalarOccurrence> CorrelatedScalarOccurrences { get; } = new();
-        public int StatementIndex { get; set; }
+        public int StatementIndex
+        {
+            get; set;
+        }
         public string StatementType { get; set; } = string.Empty;
         public bool HasWildcardProjection => WildcardProjections.Count > 0;
         public List<WildcardProjectionOccurrence> WildcardProjections { get; set; } = new();
@@ -37,8 +40,17 @@ namespace SqlPlanVisualizer.Core.Models
         public List<UnionDeduplicationOccurrence> UnionDeduplications { get; } = new();
         public List<NaturalJoinOccurrence> NaturalJoins { get; } = new();
         public List<RandomOrderingOccurrence> RandomOrderings { get; } = new();
-        public int? TextStart { get; set; }
-        public int TextLength { get; set; }
-        public SqlQueryBlockSummary? TopLevelQuery { get; set; }
+        public int? TextStart
+        {
+            get; set;
+        }
+        public int TextLength
+        {
+            get; set;
+        }
+        public SqlQueryBlockSummary? TopLevelQuery
+        {
+            get; set;
+        }
     }
 }

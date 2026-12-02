@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Analysis.Rules;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
@@ -12,7 +12,7 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
         [Fact]
         public void Analyze_MultipleStatements_CollectsAllFindings()
         {
-            
+
             var firstStatement = new SqlStatementSummary
             {
                 StatementIndex = 1,
@@ -45,11 +45,11 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
                     new SelectStarRule()
                 });
 
-            
+
             var findings = service.Analyze(
                 new[] { firstStatement, secondStatement });
 
-            
+
             Assert.Collection(
                 findings,
                 first =>

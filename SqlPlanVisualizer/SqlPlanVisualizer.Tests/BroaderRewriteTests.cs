@@ -86,8 +86,13 @@ public class BroaderRewriteTests
     [Fact]
     public void Stars_RequireCompleteOrderedMetadata()
     {
-        var complete = new DatabaseTableMetadata { Schema = "lab", Table = "t", TotalColumnCount = 2,
-            Columns = [new() { Name = "name" }, new() { Name = "id" }] };
+        var complete = new DatabaseTableMetadata
+        {
+            Schema = "lab",
+            Table = "t",
+            TotalColumnCount = 2,
+            Columns = [new() { Name = "name" }, new() { Name = "id" }]
+        };
         var partial = new DatabaseTableMetadata { Schema = "lab", Table = "t", TotalColumnCount = 3, Columns = complete.Columns };
         const string sql = "SELECT DISTINCT t.* FROM lab.t t ORDER BY 2";
         Assert.Empty(new DistinctRowNumberRewriteRule([partial]).Suggest(sql));

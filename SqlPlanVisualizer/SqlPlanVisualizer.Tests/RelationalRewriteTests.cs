@@ -17,15 +17,29 @@ public class RelationalRewriteTests
     public const string Join = "SELECT DISTINCT c.id, c.name FROM lab.customers c JOIN lab.orders o ON o.customer_id = c.id";
     internal static DatabaseTableMetadata Table(string name, bool? nullable = false, bool valid = true, bool deferrable = false,
         string kind = "r", bool? descendants = false, bool? rls = false, bool defaultOperatorClass = true, string type = "int8", bool composite = false, string schema = "lab") => new()
-    {
-        Schema = schema, Table = name, RelationKind = kind, HasDescendants = descendants, RowSecurity = rls,
-        Columns = [new() { Name = "id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
-            new() { Name = "customer_id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
-            new() { Name = "name", TypeSchema = "pg_catalog", TypeName = "text", IsNullable = true }],
-        Keys = [new() { Name = "pk", Kind = "p", Validated = true, Deferrable = deferrable, Columns = composite ? ["id", "customer_id"] : ["id"], IndexName = "pk" }],
-        Indexes = [new() { Name = "pk", IsPrimary = true, IsUnique = true, IsValid = valid, IsLive = true, IsReady = true, Method = "btree",
-            HasDefaultOperatorClasses = defaultOperatorClass, Elements = composite ? [new() { Position = 1, Column = "id" }, new() { Position = 2, Column = "customer_id" }] : [new() { Position = 1, Column = "id" }] }]
-    };
+        {
+            Schema = schema,
+            Table = name,
+            RelationKind = kind,
+            HasDescendants = descendants,
+            RowSecurity = rls,
+            Columns = [new() { Name = "id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
+                new() { Name = "customer_id", TypeSchema = "pg_catalog", TypeName = type, IsNullable = nullable },
+                new() { Name = "name", TypeSchema = "pg_catalog", TypeName = "text", IsNullable = true }],
+            Keys = [new() { Name = "pk", Kind = "p", Validated = true, Deferrable = deferrable, Columns = composite ? ["id", "customer_id"] : ["id"], IndexName = "pk" }],
+            Indexes = [new()
+            {
+                Name = "pk",
+                IsPrimary = true,
+                IsUnique = true,
+                IsValid = valid,
+                IsLive = true,
+                IsReady = true,
+                Method = "btree",
+                HasDefaultOperatorClasses = defaultOperatorClass,
+                Elements = composite ? [new() { Position = 1, Column = "id" }, new() { Position = 2, Column = "customer_id" }] : [new() { Position = 1, Column = "id" }]
+            }]
+        };
     internal static IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql, params DatabaseTableMetadata[] tables) =>
         new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables.Length == 0 ? [Table("customers"), Table("orders")] : tables)).Suggest(sql)
             .Where(s => s.RequiresRelationalMetadata && !s.IsAlternative).ToArray();
@@ -47,7 +61,9 @@ public class RelationalRewriteTests
     public void SupportedCases_CreateSeparateSqlAndReparse(string sql, string id)
     {
         var suggestion = Assert.Single(Suggest(sql));
-        Assert.Equal(id, suggestion.RuleId); Assert.Equal(sql, suggestion.OriginalSql); Assert.NotEqual(sql, suggestion.SuggestedSql);
+        Assert.Equal(id, suggestion.RuleId);
+        Assert.Equal(sql, suggestion.OriginalSql);
+        Assert.NotEqual(sql, suggestion.SuggestedSql);
         Assert.True(new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql).IsSuccess);
         Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).Suggest(sql).Where(s => !s.IsAlternative));
     }
@@ -124,13 +140,16 @@ public class RelationalRewriteTests
     public void TableReferences_IgnoreUnqualifiedCteAndIncludeOptimizerRemovedTable()
     {
         var refs = RelationalRewriteRule.TableReferences("WITH x AS (SELECT c.id FROM lab.customers c) SELECT * FROM x LEFT JOIN lab.orders o ON true");
-        Assert.Equal(2, refs.Count); Assert.Contains(new DatabaseTableReference("lab", "orders"), refs);
+        Assert.Equal(2, refs.Count);
+        Assert.Contains(new DatabaseTableReference("lab", "orders"), refs);
     }
 
     internal static DatabaseConnectionOptions Options() => new() { Database = "test", Username = "reader", Schema = "lab" };
     internal static CombinedAnalysisResult Original(string sql) => new(new StatementPlanPair(new SqlStatementSummary { StatementIndex = 1 },
         new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "customers" })
-        { Origin = new PlanOrigin { Source = PlanSourceKind.Database, SqlText = sql, StatementIndex = 1, Host = "localhost", Port = 5432, Database = "test", Schema = "lab", Username = "reader" } }), [], []);
+        {
+            Origin = new PlanOrigin { Source = PlanSourceKind.Database, SqlText = sql, StatementIndex = 1, Host = "localhost", Port = 5432, Database = "test", Schema = "lab", Username = "reader" }
+        }), [], []);
 
     [Theory]
     [InlineData("missing")]
@@ -141,13 +160,23 @@ public class RelationalRewriteTests
     public async Task FreshPreflight_BlocksChangedOrUnknownMetadata(string change)
     {
         string sql = change == "deferrable" ? Distinct : NotIn;
-        var suggestion = Assert.Single(Suggest(sql)); var fake = new FakeExplain();
+        var suggestion = Assert.Single(Suggest(sql));
+        var fake = new FakeExplain();
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
-        if (change == "missing") metadata.Items.Clear();
-        if (change == "nullable") metadata.Items[1] = Table("orders", true);
-        if (change == "deferrable") metadata.Items[0] = Table("customers", deferrable: true);
-        if (change == "timeout") metadata.Throw = true;
-        if (change == "changed_sql") suggestion = suggestion with { SuggestedSql = "SELECT 1", RequiresRelationalMetadata = false };
+        if (change == "missing")
+            metadata.Items.Clear();
+        if (change == "nullable")
+            metadata.Items[1] = Table("orders", true);
+        if (change == "deferrable")
+            metadata.Items[0] = Table("customers", deferrable: true);
+        if (change == "timeout")
+            metadata.Throw = true;
+        if (change == "changed_sql")
+            suggestion = suggestion with
+            {
+                SuggestedSql = "SELECT 1",
+                RequiresRelationalMetadata = false
+            };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(sql), suggestion, Options(), "", false));
         Assert.Equal(0, fake.Calls);
@@ -156,10 +185,13 @@ public class RelationalRewriteTests
     [Fact]
     public async Task FreshPreflight_ValidatesAllTablesBeforeExecuting()
     {
-        var fake = new FakeExplain(); var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
+        var fake = new FakeExplain();
+        var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         var comparison = await service.CompareAsync(Original(NotIn), Assert.Single(Suggest(NotIn)), Options(), "", false);
-        Assert.Equal(MetadataCheckStatus.Passed, comparison.MetadataCheck.Status); Assert.Equal(2, metadata.Calls); Assert.Equal(1, fake.Calls);
+        Assert.Equal(MetadataCheckStatus.Passed, comparison.MetadataCheck.Status);
+        Assert.Equal(2, metadata.Calls);
+        Assert.Equal(1, fake.Calls);
     }
 
     [Theory]
@@ -178,11 +210,14 @@ public class RelationalRewriteTests
     [Fact]
     public async Task CancelledPreflight_DoesNotRunExplain()
     {
-        var fake = new FakeExplain(); var tables = new FakeTables { Items = [Table("customers"), Table("orders")] };
+        var fake = new FakeExplain();
+        var tables = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: tables);
-        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CompareAsync(Original(NotIn), Assert.Single(Suggest(NotIn)), Options(), "", false, cancellation.Token));
-        Assert.Equal(0, tables.Calls); Assert.Equal(0, fake.Calls);
+        Assert.Equal(0, tables.Calls);
+        Assert.Equal(0, fake.Calls);
     }
 
     internal sealed class FakeTables : IDatabaseIndexMetadataService
@@ -190,13 +225,22 @@ public class RelationalRewriteTests
         public List<DatabaseTableMetadata> Items = [];
         public bool Throw; public int Calls;
         public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions o, string p, DatabaseTableReference t, CancellationToken cancellationToken = default)
-        { cancellationToken.ThrowIfCancellationRequested(); Calls++; if (Throw) throw new TimeoutException(); return Task.FromResult(Items.SingleOrDefault(i => i.Schema == t.Schema && i.Table == t.Table)); }
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls++;
+            if (Throw)
+                throw new TimeoutException();
+            return Task.FromResult(Items.SingleOrDefault(i => i.Schema == t.Schema && i.Table == t.Table));
+        }
     }
     private sealed class FakeExplain : IDatabaseExplainService
     {
         public int Calls;
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default)
-        { Calls++; return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]"); }
+        {
+            Calls++;
+            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
+        }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(o, p, sql, cancellationToken);
     }
 }

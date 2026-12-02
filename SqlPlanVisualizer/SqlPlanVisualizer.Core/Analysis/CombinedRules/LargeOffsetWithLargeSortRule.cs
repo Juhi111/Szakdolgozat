@@ -14,7 +14,8 @@ public class LargeOffsetWithLargeSortRule : ICombinedAnalysisRule
             return Array.Empty<CombinedAnalysisFinding>();
         var sql = analysis.SqlFindings.FirstOrDefault(f => f.RuleId == "LARGE_OFFSET" && f.SourceOffset == offset);
         var plan = analysis.PlanFindings.FirstOrDefault(f => f.RuleId == "LARGE_SORT_FOR_LIMIT" && ReferenceEquals(f.Node, root));
-        if (sql is null || plan is null) return Array.Empty<CombinedAnalysisFinding>();
+        if (sql is null || plan is null)
+            return Array.Empty<CombinedAnalysisFinding>();
         return new[]
         {
             new CombinedAnalysisFinding

@@ -45,7 +45,7 @@ public class RewritePresentationTests
         var check = new QueryResultCheck(ResultCheckStatus.MatchingRows, "Egyező sorok", 0, 0);
         Assert.Contains("üres eredményt", check.Description);
         Assert.DoesNotContain("Egyező sorok", check.Description);
-        var benchmark = new QueryBenchmark([new(1,true,100,10),new(2,false,100,10),new(3,true,100,10)]);
+        var benchmark = new QueryBenchmark([new(1, true, 100, 10), new(2, false, 100, 10), new(3, true, 100, 10)]);
         Assert.Contains("nem ítélhető meg", benchmark.Assess(check));
         Assert.DoesNotContain("kedvezőbbnek", benchmark.Assess(check));
     }
@@ -53,7 +53,7 @@ public class RewritePresentationTests
     [Fact]
     public void RoundedZeroDifference_DoesNotSayZeroPercentSlower()
     {
-        var benchmark = new QueryBenchmark([new(1,true,40.035,40.044),new(2,false,40.035,40.044),new(3,true,40.035,40.044)]);
+        var benchmark = new QueryBenchmark([new(1, true, 40.035, 40.044), new(2, false, 40.035, 40.044), new(3, true, 40.035, 40.044)]);
         string text = benchmark.Assess(new(ResultCheckStatus.MatchingRows, "", 100, 100));
         Assert.Contains("lényegében azonos", text);
         Assert.DoesNotContain("lassabb", text);

@@ -30,11 +30,13 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         if (suggestion.IsExperimental)
         {
             var regenerated = Rewriting.ExperimentalRewriteService.Create(suggestion.OriginalSql, suggestion.ExperimentalBase, suggestion.ExperimentalChoices, suggestion.ExperimentalColumns);
-            if (regenerated.SuggestedSql != suggestion.SuggestedSql) throw new InvalidOperationException("A kísérleti változat nem állítható elő újra. Készíts új előnézetet.");
+            if (regenerated.SuggestedSql != suggestion.SuggestedSql)
+                throw new InvalidOperationException("A kísérleti változat nem állítható elő újra. Készíts új előnézetet.");
             if (suggestion.ExperimentalBase is { } baseline)
             {
                 var baseCheck = await CheckMetadataAsync(original, baseline, options, password, cancellationToken);
-                if (baseCheck.BlocksExecution) return baseCheck;
+                if (baseCheck.BlocksExecution)
+                    return baseCheck;
             }
             return RewriteMetadataCheck.NotChecked("Kísérleti módosítások: az eredmény megváltozhat; az automatikus alapváltozat feltételeit külön ellenőriztük, ha volt ilyen.");
         }
@@ -47,14 +49,16 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         string password, CancellationToken token)
     {
         static RewriteMetadataCheck Invalid() => new(MetadataCheckStatus.Failed, "Az összevont javaslat lépései nem igazolhatók. Készíts új elemzést.");
-        if (suggestion.AppliedSteps.Count is < 2 or > 256) return Invalid();
+        if (suggestion.AppliedSteps.Count is < 2 or > 256)
+            return Invalid();
         string current = suggestion.OriginalSql;
         var checks = new List<RewriteMetadataCheck>();
         var rules = Rewriting.SqlRewriteRuleFactory.CreateDefault();
         foreach (var step in suggestion.AppliedSteps)
         {
             token.ThrowIfCancellationRequested();
-            if (step.OriginalSql != current || step.AppliedSteps.Count != 0 || step.SuggestedSql == current) return Invalid();
+            if (step.OriginalSql != current || step.AppliedSteps.Count != 0 || step.SuggestedSql == current)
+                return Invalid();
             SqlRewriteSuggestion verified = step;
             // A kapcsolati szabályt a friss katalógusos ellenőrzés generálja újra.
             if (!Rewriting.RelationalRewriteRule.IsRelationalRule(step.RuleId))
@@ -63,7 +67,8 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
                 {
                     var match = rules.SelectMany(r => r.Suggest(current))
                         .FirstOrDefault(s => s.RuleId == step.RuleId && s.SuggestedSql == step.SuggestedSql);
-                    if (match is null) return Invalid();
+                    if (match is null)
+                        return Invalid();
                     verified = match; // A tárolt metaadatfeltétel helyett az újra feloldott oszlopot ellenőrizzük.
                 }
                 catch (FormatException) { return Invalid(); }
@@ -71,10 +76,14 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             var check = await CheckSingleAsync(verified, options, password, token);
             checks.Add(check);
             if (check.BlocksExecution)
-                return check with { Message = $"A(z) {checks.Count}. módosítás nem alkalmazható ({step.Title}). {check.Message}" };
+                return check with
+                {
+                    Message = $"A(z) {checks.Count}. módosítás nem alkalmazható ({step.Title}). {check.Message}"
+                };
             current = verified.SuggestedSql;
         }
-        if (current != suggestion.SuggestedSql) return Invalid();
+        if (current != suggestion.SuggestedSql)
+            return Invalid();
         bool allPassed = checks.All(c => c.Status == MetadataCheckStatus.Passed);
         return new(allPassed ? MetadataCheckStatus.Passed : MetadataCheckStatus.Unknown,
             $"Az összevont javaslat {checks.Count} lépését ellenőriztük. " +
@@ -105,14 +114,17 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             {
                 var regenerated = new Rewriting.DateTruncRangeRewriteRule().Suggest(suggestion.OriginalSql)
                     .FirstOrDefault(s => s.SuggestedSql == suggestion.SuggestedSql);
-                if (regenerated is null) return new(MetadataCheckStatus.Failed, "A dátumcsonkolás javaslata nem állítható elő újra. Készíts új elemzést.");
+                if (regenerated is null)
+                    return new(MetadataCheckStatus.Failed, "A dátumcsonkolás javaslata nem állítható elő újra. Készíts új elemzést.");
                 suggestion = regenerated;
             }
             catch (FormatException) { return new(MetadataCheckStatus.Failed, "A javaslat eredeti SQL-je nem dolgozható fel."); }
         }
         var requirement = suggestion.MetadataRequirement;
-        if (requirement is null) return RewriteMetadataCheck.NotChecked("Ehhez a javaslathoz nincs feloldható, támogatott típusfeltétel.");
-        if (metadataService is null) return requirement.Type == RewriteTypeRequirement.Timestamp ? RewriteMetadataEvaluator.Evaluate(requirement.Type, null) : RewriteMetadataCheck.NotChecked("A metaadat-szolgáltatás nem érhető el.");
+        if (requirement is null)
+            return RewriteMetadataCheck.NotChecked("Ehhez a javaslathoz nincs feloldható, támogatott típusfeltétel.");
+        if (metadataService is null)
+            return requirement.Type == RewriteTypeRequirement.Timestamp ? RewriteMetadataEvaluator.Evaluate(requirement.Type, null) : RewriteMetadataCheck.NotChecked("A metaadat-szolgáltatás nem érhető el.");
         var snapshot = options.Copy();
         try
         {
@@ -127,7 +139,8 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (requirement.Type == RewriteTypeRequirement.Timestamp) return RewriteMetadataEvaluator.Evaluate(requirement.Type, null);
+            if (requirement.Type == RewriteTypeRequirement.Timestamp)
+                return RewriteMetadataEvaluator.Evaluate(requirement.Type, null);
             return RewriteMetadataCheck.NotChecked("A metaadat-lekérés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat; a típusfeltétel ismeretlen maradt.");
         }
     }
@@ -138,14 +151,16 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
         ArgumentNullException.ThrowIfNull(suggestion);
-        if (executionService is null) throw new InvalidOperationException("A lépésenkénti mérési szolgáltatás nem érhető el.");
+        if (executionService is null)
+            throw new InvalidOperationException("A lépésenkénti mérési szolgáltatás nem érhető el.");
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(10));
         var token = deadline.Token;
         var snapshot = options.Copy();
         var check = await CheckMetadataAsync(original, suggestion, snapshot, password, token);
-        if (check.BlocksExecution) throw new RewriteMetadataException(check);
+        if (check.BlocksExecution)
+            throw new RewriteMetadataException(check);
         var results = new List<RewriteStepMeasurement>();
         foreach (var step in Rewriting.ExperimentalRewriteService.MeasurementSteps(suggestion))
         {
@@ -166,16 +181,24 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         ValidateSource(original, suggestion, snapshot);
         cancellationToken.ThrowIfCancellationRequested();
         var metadataCheck = await CheckMetadataAsync(original, suggestion, snapshot, password, cancellationToken);
-        if (metadataCheck.BlocksExecution) throw new RewriteMetadataException(metadataCheck);
+        if (metadataCheck.BlocksExecution)
+            throw new RewriteMetadataException(metadataCheck);
         var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);
         if (!summary.IsSuccess || summary.Statements.Count != 1 || summary.Statements[0].StatementType != "SELECT")
             throw new InvalidOperationException("A javaslatnak egyetlen érvényes SELECT utasítást kell tartalmaznia.");
         var origin = new PlanOrigin
         {
-            Source = PlanSourceKind.Database, Mode = analyze ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated,
-            CapturedAt = DateTimeOffset.UtcNow, SqlText = suggestion.SuggestedSql,
-            DocumentHash = PlanOriginMatcher.HashDocument(suggestion.SuggestedSql), StatementIndex = 1,
-            Host = snapshot.Host, Port = snapshot.Port, Database = snapshot.Database, Schema = snapshot.Schema, Username = snapshot.Username
+            Source = PlanSourceKind.Database,
+            Mode = analyze ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated,
+            CapturedAt = DateTimeOffset.UtcNow,
+            SqlText = suggestion.SuggestedSql,
+            DocumentHash = PlanOriginMatcher.HashDocument(suggestion.SuggestedSql),
+            StatementIndex = 1,
+            Host = snapshot.Host,
+            Port = snapshot.Port,
+            Database = snapshot.Database,
+            Schema = snapshot.Schema,
+            Username = snapshot.Username
         };
         RewriteExecutionReport? execution = null;
         string json;
@@ -191,17 +214,27 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
                 : await explainService.GetEstimatedPlanAsync(snapshot, password, suggestion.SuggestedSql, cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
-        if (execution is not null) origin = origin with { CapturedAt = execution.CapturedAt };
+        if (execution is not null)
+            origin = origin with
+            {
+                CapturedAt = execution.CapturedAt
+            };
         var plans = new PostgreSqlPlanService().ParsePlans(json, origin);
         if (plans.Count != 1)
             throw new InvalidOperationException("A javaslat lekérése nem pontosan egy tervet adott vissza.");
         var sqlFindings = sqlAnalysis.Analyze(summary.Statements);
         var planFindings = planAnalysis.AnalyzePlans(plans);
         ExecutionPlan? measuredOriginal = execution is null ? null : new PostgreSqlPlanService().ParsePlans(execution.OriginalPlanJson,
-            original.Pair.Plan.Origin! with { Mode = PlanCaptureMode.Actual, CapturedAt = execution.CapturedAt }).Single();
+            original.Pair.Plan.Origin! with
+            {
+                Mode = PlanCaptureMode.Actual,
+                CapturedAt = execution.CapturedAt
+            }).Single();
         return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings)
         {
-            MetadataCheck = metadataCheck, Execution = execution, MeasuredOriginalPlan = measuredOriginal,
+            MetadataCheck = metadataCheck,
+            Execution = execution,
+            MeasuredOriginalPlan = measuredOriginal,
             MeasuredOriginalFindings = measuredOriginal is null ? null : planAnalysis.AnalyzePlans([measuredOriginal])
         };
     }

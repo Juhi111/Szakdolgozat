@@ -10,12 +10,16 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
     protected override string Explanation => "A változat azt vizsgálja, hiányzik-e a kapcsolódó sor. Mindkét összehasonlított oszlop tiltja a NULL értéket, így az egyszerű NOT IN feltétel átalakítható.";
     protected override bool Supports(SelectStmt s)
     {
-        var shape = s.Clone(); shape.SortClause.Clear(); shape.LimitCount = null; shape.LimitOffset = null;
+        var shape = s.Clone();
+        shape.SortClause.Clear();
+        shape.LimitCount = null;
+        shape.LimitOffset = null;
         return Simple(shape);
     }
     protected override bool Rewrite(SelectStmt s)
     {
-        if (s.FromClause[0].RangeVar is not { } outer || Table(outer) is not { } ot || !Projection(s, outer, ot)) return false;
+        if (s.FromClause[0].RangeVar is not { } outer || Table(outer) is not { } ot || !Projection(s, outer, ot))
+            return false;
         foreach (var slot in RewriteAst.PredicateSlots(s))
         {
             if (slot.Node.BoolExpr is not { Boolop: BoolExprType.NotExpr } not || not.Args.Count != 1 ||
@@ -23,11 +27,15 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
                 link.Subselect?.SelectStmt is not { } inner || !Simple(inner) || inner.WithClause is not null ||
                 inner.DistinctClause.Count != 0 || inner.TargetList.Count != 1 ||
                 inner.FromClause[0].RangeVar is not { } relation || Table(relation) is not { } it ||
-                Qualifier(outer) == Qualifier(relation) || !OnlyInnerFilter(inner.WhereClause)) continue;
-            var left = Column(link.Testexpr, outer, ot); var right = Column(inner.TargetList[0].ResTarget?.Val, relation, it);
-            if (!SameEqualityType(left, right) || left!.IsNullable != false || right!.IsNullable != false) continue;
+                Qualifier(outer) == Qualifier(relation) || !OnlyInnerFilter(inner.WhereClause))
+                continue;
+            var left = Column(link.Testexpr, outer, ot);
+            var right = Column(inner.TargetList[0].ResTarget?.Val, relation, it);
+            if (!SameEqualityType(left, right) || left!.IsNullable != false || right!.IsNullable != false)
+                continue;
             var predicate = RewriteAst.Binary(QualifiedColumn(relation, right.Name), "=", QualifiedColumn(outer, left.Name));
-            if (inner.WhereClause is not null) predicate = RewriteAst.And([inner.WhereClause.Clone(), predicate]);
+            if (inner.WhereClause is not null)
+                predicate = RewriteAst.And([inner.WhereClause.Clone(), predicate]);
             slot.Replace(Exists(relation, predicate, true));
             return true;
         }

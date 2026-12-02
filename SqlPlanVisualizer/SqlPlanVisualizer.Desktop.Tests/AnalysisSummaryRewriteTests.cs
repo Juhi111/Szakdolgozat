@@ -46,7 +46,11 @@ namespace SqlPlanVisualizer.Desktop.Tests
             var result = CreateResult(statement);
             var table = new SqlPlanVisualizer.Core.Models.Database.DatabaseTableMetadata
             {
-                Schema = "lab", Table = "customers", RelationKind = "r", HasDescendants = false, RowSecurity = false,
+                Schema = "lab",
+                Table = "customers",
+                RelationKind = "r",
+                HasDescendants = false,
+                RowSecurity = false,
                 Columns = [new() { Name = "name", TypeName = "text", TypeSchema = "pg_catalog", IsNullable = true }]
             };
             result.SetDatabaseMetadata(new(DateTimeOffset.UtcNow, "test",
@@ -158,7 +162,11 @@ namespace SqlPlanVisualizer.Desktop.Tests
             var tables = new[] { "customers", "orders" }.Select(name => new SqlPlanVisualizer.Core.Models.Database.TableIndexReport(
                 new SqlPlanVisualizer.Core.Models.Database.DatabaseTableMetadata
                 {
-                    Schema = "lab", Table = name, RelationKind = "r", HasDescendants = false, RowSecurity = false,
+                    Schema = "lab",
+                    Table = name,
+                    RelationKind = "r",
+                    HasDescendants = false,
+                    RowSecurity = false,
                     Columns = [new() { Name = "id", TypeName = "int8", TypeSchema = "pg_catalog", IsNullable = false }]
                 }, Array.Empty<SqlPlanVisualizer.Core.Models.Database.IndexObservation>())).ToArray();
             result.SetDatabaseMetadata(new(DateTimeOffset.UtcNow, "test", tables, []));

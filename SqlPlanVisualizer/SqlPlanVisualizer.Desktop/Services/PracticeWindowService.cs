@@ -8,11 +8,14 @@ public static class PracticeWindowService
         var existing = Application.Current?.Windows.OfType<PracticeWindow>().FirstOrDefault();
         if (existing is not null)
         {
-            if (existing.WindowState == WindowState.Minimized) existing.WindowState = WindowState.Normal;
-            existing.Activate(); return;
+            if (existing.WindowState == WindowState.Minimized)
+                existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            return;
         }
         var window = new PracticeWindow();
-        if (owner?.IsVisible == true) window.Owner = owner;
+        if (owner?.IsVisible == true)
+            window.Owner = owner;
         window.Show();
     }
 }

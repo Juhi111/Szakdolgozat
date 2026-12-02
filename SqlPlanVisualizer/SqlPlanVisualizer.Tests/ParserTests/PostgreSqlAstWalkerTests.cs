@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using Xunit;
 
@@ -24,7 +24,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
 
             Assert.Contains(visited, entry => entry.Node is PgSqlParser.SelectStmt);
 
-            Assert.Contains(visited, entry =>  entry.Node is PgSqlParser.ColumnRef);
+            Assert.Contains(visited, entry => entry.Node is PgSqlParser.ColumnRef);
 
             Assert.All(visited.Skip(1), entry =>
             {

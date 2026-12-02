@@ -15,9 +15,18 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private readonly UserSettingsService settingsService = new();
         private readonly AnalysisHistoryService historyService = new();
         private readonly PdfExportService pdfExportService = new();
-        public ICommand ExportPdfCommand { get; }
-        public ICommand DeleteSelectedCommand { get; }
-        public ICommand DeleteAllCommand { get; }
+        public ICommand ExportPdfCommand
+        {
+            get;
+        }
+        public ICommand DeleteSelectedCommand
+        {
+            get;
+        }
+        public ICommand DeleteAllCommand
+        {
+            get;
+        }
         private LoadedHistoryEntry? selectedEntry;
         private string statusMessage = "Előzmények betöltése…";
 

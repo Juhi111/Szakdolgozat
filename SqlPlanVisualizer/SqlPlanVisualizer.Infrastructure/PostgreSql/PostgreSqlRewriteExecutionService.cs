@@ -21,7 +21,8 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
     public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (measurementPairs is not (3 or 5)) throw new ArgumentOutOfRangeException(nameof(measurementPairs));
+        if (measurementPairs is not (3 or 5))
+            throw new ArgumentOutOfRangeException(nameof(measurementPairs));
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
@@ -65,7 +66,8 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             var second = await ReadPlanAsync(originalFirst ? suggested : original, connection, transaction, token);
             var before = originalFirst ? first : second;
             var after = originalFirst ? second : first;
-            originalPlans.Add(before); suggestedPlans.Add(after);
+            originalPlans.Add(before);
+            suggestedPlans.Add(after);
             samples.Add(new(round, originalFirst, before.Time, after.Time));
         }
         var benchmark = new QueryBenchmark(samples);
@@ -132,7 +134,8 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
     private static async Task<(string Json, double Time)> ReadPlanAsync(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
         await using var command = new NpgsqlCommand("EXPLAIN (ANALYZE, BUFFERS, VERBOSE, SETTINGS, FORMAT JSON)\n" + sql, connection, transaction);
-        if (await command.ExecuteScalarAsync(token) is not string json) throw new InvalidOperationException("Nem érkezett végrehajtási terv.");
+        if (await command.ExecuteScalarAsync(token) is not string json)
+            throw new InvalidOperationException("Nem érkezett végrehajtási terv.");
         var plan = new PostgreSqlPlanService().ParsePlans(json).Single();
         if (plan.ExecutionTime is not double time || !double.IsFinite(time) || time < 0)
             throw new InvalidOperationException("A mérési kör nem adott érvényes futásidőt.");

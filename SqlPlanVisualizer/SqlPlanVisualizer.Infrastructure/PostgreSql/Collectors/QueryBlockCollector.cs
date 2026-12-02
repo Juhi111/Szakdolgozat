@@ -59,7 +59,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         {
             if (function is null || function.Args.Count != 0 || function.Over is not null ||
                 function.AggStar || function.AggDistinct || function.AggWithinGroup ||
-                function.AggOrder.Count != 0 || function.AggFilter is not null) return false;
+                function.AggOrder.Count != 0 || function.AggFilter is not null)
+                return false;
             var names = function.Funcname.Select(n => n.String?.Sval).ToArray();
             return names.SequenceEqual(new[] { "random" }) || names.SequenceEqual(new[] { "pg_catalog", "random" });
         }

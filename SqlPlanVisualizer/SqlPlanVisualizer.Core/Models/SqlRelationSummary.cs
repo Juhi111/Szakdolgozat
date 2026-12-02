@@ -1,4 +1,4 @@
-﻿namespace SqlPlanVisualizer.Core.Models
+namespace SqlPlanVisualizer.Core.Models
 {
     /// <summary>
     /// Egy lekérdezés közvetlen táblahivatkozását írja le.
@@ -6,7 +6,13 @@
     public class SqlRelationSummary
     {
         public string RelationName { get; init; } = string.Empty;
-        public string? SchemaName { get; init; }
-        public string? Alias { get; init; }
+        public string? SchemaName
+        {
+            get; init;
+        }
+        public string? Alias
+        {
+            get; init;
+        }
     }
 }

@@ -5,7 +5,8 @@ public static class PlanTimingAnalysis
 {
     public static IEnumerable<PlanAnalysisFinding> Analyze(ExecutionPlan plan)
     {
-        if (plan.ExecutionTime is not double execution || !double.IsFinite(execution) || execution <= 0) yield break;
+        if (plan.ExecutionTime is not double execution || !double.IsFinite(execution) || execution <= 0)
+            yield break;
         if (plan.PlanningTime is double planning && double.IsFinite(planning) && planning >= 10 &&
             double.IsFinite(planning + execution) && planning / (planning + execution) >= 0.25)
             yield return Create(plan, "HIGH_PLANNING_SHARE", "A tervezés az idő jelentős részét igényli",
@@ -23,7 +24,15 @@ public static class PlanTimingAnalysis
 
     private static PlanAnalysisFinding Create(ExecutionPlan p, string id, string title, string description, string recommendation, double time, string field) => new(p.Root)
     {
-        PlanIndex = p.PlanIndex, RuleId = id, Title = title, Description = description, Recommendation = recommendation,
-        Assessment = new() { NodePath = "1", Evidence = [new(EvidenceSource.MeasuredPlan, field, time, "ms"), new(EvidenceSource.MeasuredPlan, "Execution Time", p.ExecutionTime, "ms")] }
+        PlanIndex = p.PlanIndex,
+        RuleId = id,
+        Title = title,
+        Description = description,
+        Recommendation = recommendation,
+        Assessment = new()
+        {
+            NodePath = "1",
+            Evidence = [new(EvidenceSource.MeasuredPlan, field, time, "ms"), new(EvidenceSource.MeasuredPlan, "Execution Time", p.ExecutionTime, "ms")]
+        }
     };
 }

@@ -12,7 +12,8 @@ public class DatabaseReviewTests
         string connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!;
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         string schema = "review_" + Guid.NewGuid().ToString("N");
-        await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
         try
         {
             await using var setup = new NpgsqlCommand($"CREATE SCHEMA {schema}; CREATE TABLE {schema}.a_parent(id integer PRIMARY KEY); CREATE TABLE {schema}.b_child(parent_id integer REFERENCES {schema}.a_parent(id)); " + string.Join(" ", Enumerable.Range(1, 65).Select(i => $"CREATE TABLE {schema}.t{i:000}(id integer);")), connection);

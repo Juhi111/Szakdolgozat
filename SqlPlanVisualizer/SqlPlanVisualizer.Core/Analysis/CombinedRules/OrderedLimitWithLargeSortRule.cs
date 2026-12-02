@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules

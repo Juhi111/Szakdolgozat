@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models.Occurrences;
+using SqlPlanVisualizer.Core.Models.Occurrences;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
@@ -12,7 +12,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
-        {            
+        {
             if (expression.Kind != A_Expr_Kind.AexprOp)
                 return;
 
@@ -21,14 +21,14 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             string? operatorName = expression.Name[0].String?.Sval;
 
-            if (operatorName != "+" && operatorName != "-" && operatorName != "*" && operatorName != "/")            
-                return;            
-            
+            if (operatorName != "+" && operatorName != "-" && operatorName != "*" && operatorName != "/")
+                return;
+
             AstClause clause = contextResolver.GetClause(context);
 
-            if (clause != AstClause.Where && clause != AstClause.JoinOn)            
+            if (clause != AstClause.Where && clause != AstClause.JoinOn)
                 return;
-            
+
             ColumnRef column;
             long constantValue;
             bool isColumnOnLeft;
@@ -48,10 +48,10 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             {
                 return;
             }
-            
-            if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))            
+
+            if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))
                 return;
-            
+
             summary.ArithmeticOnColumnOccurrences.Add(
                 new ArithmeticOnColumnOccurrence
                 {

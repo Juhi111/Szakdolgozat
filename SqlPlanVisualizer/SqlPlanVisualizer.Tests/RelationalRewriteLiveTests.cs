@@ -16,14 +16,20 @@ public class RelationalRewriteLiveTests
         var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!);
         string schema = "rewrite_" + Guid.NewGuid().ToString("N");
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-        await using var connection = new NpgsqlConnection(builder.ConnectionString); await connection.OpenAsync();
-        async Task Execute(string sql) { await using var cmd = new NpgsqlCommand(sql, connection); await cmd.ExecuteNonQueryAsync(); }
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync();
+        async Task Execute(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, connection);
+            await cmd.ExecuteNonQueryAsync();
+        }
         async Task<List<DatabaseTableMetadata>> Metadata(params string[] names)
         {
             var refs = names.Select(n => new DatabaseTableReference(schema, n)).ToArray();
             var snapshot = await new PostgreSqlIndexMetadataService().LoadSnapshotAsync(options, builder.Password ?? "", refs);
             var tables = new List<DatabaseTableMetadata>();
-            foreach (var reference in refs) tables.Add((await snapshot.GetTableAsync(options, "", reference))!);
+            foreach (var reference in refs)
+                tables.Add((await snapshot.GetTableAsync(options, "", reference))!);
             Assert.All(tables, t => { Assert.NotNull(t); Assert.Equal("r", t.RelationKind); });
             return tables;
         }
@@ -60,7 +66,8 @@ public class RelationalRewriteLiveTests
             ];
             foreach (bool emptyRight in new[] { false, true })
             {
-                if (emptyRight) await Execute($"TRUNCATE {schema}.orders, {schema}.nullable_orders");
+                if (emptyRight)
+                    await Execute($"TRUNCATE {schema}.orders, {schema}.nullable_orders");
                 foreach (string sql in cases)
                 {
                     var rewrite = Assert.Single(rules.Suggest(sql).Where(s => !s.IsAlternative));
@@ -84,10 +91,12 @@ public class RelationalRewriteLiveTests
                 Assert.Null(column!.IsNullable);
             }
             await Execute($"CREATE TABLE {schema}.child() INHERITS ({schema}.customers)");
-            var inherited = await Metadata("customers"); Assert.True(inherited[0].HasDescendants);
+            var inherited = await Metadata("customers");
+            Assert.True(inherited[0].HasDescendants);
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(inherited)).Suggest(cases[2]).Where(s => !s.IsAlternative));
             await Execute($"ALTER TABLE {schema}.composite ENABLE ROW LEVEL SECURITY");
-            var rls = await Metadata("composite"); Assert.True(rls[0].RowSecurity);
+            var rls = await Metadata("composite");
+            Assert.True(rls[0].RowSecurity);
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(rls)).Suggest(cases[5]).Where(s => !s.IsAlternative));
         }
         finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }

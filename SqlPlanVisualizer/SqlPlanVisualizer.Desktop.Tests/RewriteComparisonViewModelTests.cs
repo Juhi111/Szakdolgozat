@@ -17,8 +17,20 @@ public class RewriteComparisonViewModelTests
         session.Set(new DatabaseConnectionOptions { Host = "localhost", Database = "test", Username = "reader", Schema = "lab" }, "secret");
         var suggestion = new SqlRewriteSuggestion { MetadataRequirement = new(new("lab", "t", "x"), RewriteTypeRequirement.DateOrTimestamp), RuleId = "test", Title = "test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 2", Explanation = "test", Preconditions = "test" };
         var original = new CombinedAnalysisResult(new StatementPlanPair(new SqlStatementSummary { StatementIndex = 1 },
-            new ExecutionPlan(1, new PlanNode()) { Origin = new PlanOrigin { Source = PlanSourceKind.Database, SqlText = "SELECT 1",
-                StatementIndex = 1, Host = "localhost", Port = 5432, Database = "test", Username = "reader", Schema = "lab" } }),
+            new ExecutionPlan(1, new PlanNode())
+            {
+                Origin = new PlanOrigin
+                {
+                    Source = PlanSourceKind.Database,
+                    SqlText = "SELECT 1",
+                    StatementIndex = 1,
+                    Host = "localhost",
+                    Port = 5432,
+                    Database = "test",
+                    Username = "reader",
+                    Schema = "lab"
+                }
+            }),
             Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
         return new RewriteComparisonViewModel(original, new[] { suggestion }, session,
             new SqlRewriteComparisonService(fake, new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata, executionService: execution), confirm);
@@ -113,9 +125,25 @@ public class RewriteComparisonViewModelTests
         var suggestion = new SqlRewriteService(SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting.SqlRewriteRuleFactory.CreateDefault())
             .SuggestCombined("SELECT x FROM lab.t WHERE x IN (1, 1) AND y IN (2)")!;
         var options = new DatabaseConnectionOptions { Host = "localhost", Database = "test", Schema = "lab", Username = "reader" };
-        var session = new DatabaseSession(); session.Set(options, "");
-        var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, new())
-        { Origin = new() { Source = PlanSourceKind.Database, SqlText = suggestion.OriginalSql, StatementIndex = 1, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username } }), [], []);
+        var session = new DatabaseSession();
+        session.Set(options, "");
+        var original = new CombinedAnalysisResult(new(new()
+        {
+            StatementIndex = 1
+        }, new(1, new())
+        {
+            Origin = new()
+            {
+                Source = PlanSourceKind.Database,
+                SqlText = suggestion.OriginalSql,
+                StatementIndex = 1,
+                Host = options.Host,
+                Port = options.Port,
+                Database = options.Database,
+                Schema = options.Schema,
+                Username = options.Username
+            }
+        }), [], []);
         var vm = new RewriteComparisonViewModel(original, [suggestion], session,
             new SqlRewriteComparisonService(new FakeExplain(), new([]), new([]), executionService: new FakeExecution()), () => true, _ => confirmed);
         Assert.False(vm.CanMeasureSteps);
@@ -139,7 +167,11 @@ public class RewriteComparisonViewModelTests
         var first = vm.SelectedSuggestion!;
         await vm.FetchAsync(true);
         var firstResult = vm.Comparison;
-        var second = first with { SuggestedSql = "SELECT 3", Title = "Második" };
+        var second = first with
+        {
+            SuggestedSql = "SELECT 3",
+            Title = "Második"
+        };
         vm.SelectedSuggestion = second;
         Assert.Same(firstResult, vm.Comparison);
         Assert.Contains("Korábbi", vm.DisplayedResultLabel);
@@ -157,7 +189,10 @@ public class RewriteComparisonViewModelTests
     }
     private sealed class SwitchableExecution : IRewriteExecutionService
     {
-        public bool Fail { get; set; }
+        public bool Fail
+        {
+            get; set;
+        }
         public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
             => Fail ? Task.FromException<RewriteExecutionReport>(new InvalidOperationException("test failure")) : new FakeExecution().RunAsync(options, password, originalSql, suggestedSql, cancellationToken);
     }
@@ -181,10 +216,16 @@ public class RewriteComparisonViewModelTests
 
     private sealed class FakeExplain : IDatabaseExplainService
     {
-        public int Calls { get; private set; }
+        public int Calls
+        {
+            get; private set;
+        }
         public TaskCompletionSource<string> Response { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { Calls++; return Response.Task.WaitAsync(cancellationToken); }
+        {
+            Calls++;
+            return Response.Task.WaitAsync(cancellationToken);
+        }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) =>
             GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }

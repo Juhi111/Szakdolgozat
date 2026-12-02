@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
         [Theory]
         [InlineData("SELECT lower(email) FROM customers;", AstClause.SelectList)]
         [InlineData("SELECT email FROM customers WHERE lower(email) = 'test';", AstClause.Where)]
-        [InlineData("SELECT a.id FROM customers a JOIN customers b ON lower(a.email) = b.email;",AstClause.JoinOn)]
+        [InlineData("SELECT a.id FROM customers a JOIN customers b ON lower(a.email) = b.email;", AstClause.JoinOn)]
         [InlineData("SELECT customer_id FROM customers WHERE customer_id IN (SELECT lower(email) FROM orders);", AstClause.SelectList)]
         public void GetClause_FunctionCall_ReturnsNearestSelectClause(string sql, AstClause expectedClause)
         {

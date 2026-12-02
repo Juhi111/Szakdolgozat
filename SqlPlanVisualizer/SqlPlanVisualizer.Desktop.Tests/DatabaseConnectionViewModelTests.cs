@@ -72,7 +72,10 @@ namespace SqlPlanVisualizer.Desktop.Tests
 
         private sealed class FakeConnectionService : IDatabaseConnectionService
         {
-            public string? LastPassword { get; private set; }
+            public string? LastPassword
+            {
+                get; private set;
+            }
             public Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
             {
                 LastPassword = password;

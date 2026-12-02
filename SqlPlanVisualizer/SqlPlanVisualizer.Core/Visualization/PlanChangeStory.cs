@@ -7,7 +7,13 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
 {
     public static IReadOnlyList<PlanChangeStory> Create(PlanNode original, PlanNode suggested)
     {
-        static IEnumerable<PlanNode> Walk(PlanNode n) { yield return n; foreach (var c in n.Children) foreach (var d in Walk(c)) yield return d; }
+        static IEnumerable<PlanNode> Walk(PlanNode n)
+        {
+            yield return n;
+            foreach (var c in n.Children)
+                foreach (var d in Walk(c))
+                    yield return d;
+        }
         static string Group(PlanNode n) => n.NodeType.Contains("Scan") && n.RelationName is { Length: > 0 } name
             ? "Tábla: " + name : n.NodeType is "Nested Loop" or "Hash Join" or "Merge Join" ? "Táblák összekapcsolása"
             : n.NodeType.Contains("Sort") ? "Rendezés" : n.NodeType;
@@ -16,9 +22,11 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
         var b = Walk(suggested).GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
         return a.Keys.Union(b.Keys).Select(key =>
         {
-            var left = a.GetValueOrDefault(key) ?? []; var right = b.GetValueOrDefault(key) ?? [];
+            var left = a.GetValueOrDefault(key) ?? [];
+            var right = b.GetValueOrDefault(key) ?? [];
             string before = Describe(left), after = Describe(right);
-            if (before == after) return null;
+            if (before == after)
+                return null;
             string title = key.StartsWith("Tábla: ") ? $"Másként olvassuk a(z) {key[7..]} táblát"
                 : key == "Táblák összekapcsolása" ? "Megváltozott a táblák összekapcsolásának módja"
                 : key == "Rendezés" ? "Megváltozott a rendezési munka szerkezete"

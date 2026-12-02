@@ -20,8 +20,17 @@ namespace SqlPlanVisualizer.Core.Analysis
         }
 
         public string NodePath { get; init; } = "1";
-        public PlanNode Node { get; }
-        public int PlanIndex { get; }
-        public PlanAnalysisContext? Parent { get; }
+        public PlanNode Node
+        {
+            get;
+        }
+        public int PlanIndex
+        {
+            get;
+        }
+        public PlanAnalysisContext? Parent
+        {
+            get;
+        }
     }
 }

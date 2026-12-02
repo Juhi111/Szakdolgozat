@@ -14,10 +14,13 @@ public partial class PdfService
         column.Item().Background(Colors.Amber.Lighten4).Padding(10).Text(result.EquivalenceStatus);
         Field(column, "Mérési következtetés", result.PerformanceAssessment);
         Field(column, "Értékelés", result.TimingAssessment);
-        if (result.Suggestion.HasRemainingAnalysis) Field(column, "A javaslat formai elemzése", result.Suggestion.RemainingFindingsText);
-        if (result.Suggestion.AppliedSteps.Count > 0) Field(column, "Elvégzett módosítások", result.Suggestion.AppliedChanges);
+        if (result.Suggestion.HasRemainingAnalysis)
+            Field(column, "A javaslat formai elemzése", result.Suggestion.RemainingFindingsText);
+        if (result.Suggestion.AppliedSteps.Count > 0)
+            Field(column, "Elvégzett módosítások", result.Suggestion.AppliedChanges);
         Field(column, "Mi változott?", result.Suggestion.BriefExplanation);
-        if (result.Suggestion.HasDetailedExplanation) Field(column, "Az átírás részletes magyarázata", result.Suggestion.Explanation);
+        if (result.Suggestion.HasDetailedExplanation)
+            Field(column, "Az átírás részletes magyarázata", result.Suggestion.Explanation);
         Field(column, "Alkalmazási feltételek", result.Suggestion.Preconditions);
         Field(column, "Metaadat-ellenőrzés a tervlekéréskor", result.MetadataCheck.Description);
         SectionTitle(column, "Eredeti SQL");
@@ -52,7 +55,8 @@ public partial class PdfService
                 Row("Maximum", FormatTime(benchmark.Samples.Max(s => s.OriginalMilliseconds)), FormatTime(benchmark.Samples.Max(s => s.SuggestedMilliseconds)));
                 Row("Mérési körök", benchmark.Samples.Count.ToString(), benchmark.Samples.Count.ToString());
             }
-            else Row("Végrehajtási idő", FormatTime(before.ExecutionTime), FormatTime(after.ExecutionTime));
+            else
+                Row("Végrehajtási idő", FormatTime(before.ExecutionTime), FormatTime(after.ExecutionTime));
             Row("Gyökér becsült teljes költsége", Metric(before.Root.TotalCost), Metric(after.Root.TotalCost));
             Row("Gyökér tényleges sorai / végrehajtás", Metric(before.Root.ActualRows), Metric(after.Root.ActualRows));
             Row("SQL-találatok száma", result.Original.SqlFindings.Count.ToString(), result.SqlFindings.Count.ToString());
@@ -101,7 +105,9 @@ public partial class PdfService
             Card(column, $"Javasolt terv találata: {finding.Title}", body =>
             {
                 Field(body, "Művelet", finding.Node.NodeType + " " + finding.Node.RelationName);
-                Field(body, "Röviden", finding.Brief); Field(body, "Következő lépés", finding.NextStep); Field(body, "Részletek", finding.Description);
+                Field(body, "Röviden", finding.Brief);
+                Field(body, "Következő lépés", finding.NextStep);
+                Field(body, "Részletek", finding.Description);
                 Field(body, "Javaslat", finding.Recommendation);
             });
     }

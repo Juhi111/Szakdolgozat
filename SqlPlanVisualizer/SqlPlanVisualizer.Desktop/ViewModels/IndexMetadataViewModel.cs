@@ -16,18 +16,45 @@ public sealed class IndexMetadataViewModel : ViewModelBase
     private string _status = "Itt láthatók az elemzéshez felhasznált adatbázisadatok. Frissítésre csak akkor van szükség, ha közben megváltoztak.";
     public IndexMetadataViewModel(CombinedAnalysisResult result, DatabaseSession? session)
     {
-        _result = result; _session = result.IsOffline ? null : session; _report = result.DatabaseMetadata;
+        _result = result;
+        _session = result.IsOffline ? null : session;
+        _report = result.DatabaseMetadata;
         LoadCommand = new AsyncRelayCommand(LoadAsync);
     }
-    public ICommand LoadCommand { get; }
-    public IndexMetadataReport? Report { get => _report; private set { _report = value; OnPropertyChanged(); } }
-    public string StatusMessage { get => _status; private set { _status = value; OnPropertyChanged(); } }
+    public ICommand LoadCommand
+    {
+        get;
+    }
+    public IndexMetadataReport? Report
+    {
+        get => _report; private set
+        {
+            _report = value;
+            OnPropertyChanged();
+        }
+    }
+    public string StatusMessage
+    {
+        get => _status; private set
+        {
+            _status = value;
+            OnPropertyChanged();
+        }
+    }
     public void Cancel() => _cancellation?.Cancel();
     private async Task LoadAsync()
     {
-        if (_result.IsOffline) { StatusMessage = "Offline eredményből nem kérünk le adatbázis-metaadatokat."; return; }
+        if (_result.IsOffline)
+        {
+            StatusMessage = "Offline eredményből nem kérünk le adatbázis-metaadatokat.";
+            return;
+        }
         // A legutóbbi sikeres pillanatkép megmarad sikertelen frissítés esetén.
-        if (_session?.HasConfiguration != true) { StatusMessage = "Válassz adatbázis-kapcsolatot, majd kérd le a tervet."; return; }
+        if (_session?.HasConfiguration != true)
+        {
+            StatusMessage = "Válassz adatbázis-kapcsolatot, majd kérd le a tervet.";
+            return;
+        }
         using var cancellation = new CancellationTokenSource();
         _cancellation = cancellation;
         StatusMessage = "Az adatbázisadatok frissítése…";
@@ -43,7 +70,9 @@ public sealed class IndexMetadataViewModel : ViewModelBase
         catch (OperationCanceledException) { StatusMessage = "A lekérést megszakítottuk."; }
         catch (InvalidOperationException ex) { StatusMessage = ex.Message; }
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException or ArgumentException or System.Text.Json.JsonException)
-        { StatusMessage = "A metaadatok nem tölthetők be. Ellenőrizd a kapcsolatot, a jogosultságokat és a szerver támogatását (PostgreSQL 15 vagy újabb)."; }
+        {
+            StatusMessage = "A metaadatok nem tölthetők be. Ellenőrizd a kapcsolatot, a jogosultságokat és a szerver támogatását (PostgreSQL 15 vagy újabb).";
+        }
         finally { _cancellation = null; }
     }
 }

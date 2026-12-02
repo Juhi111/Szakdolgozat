@@ -8,11 +8,16 @@ public partial class MainViewModel
         get
         {
             var plan = SelectedSummaryPlan ?? _loadedPlans.FirstOrDefault();
-            if (plan is null || !PlanRoots.Contains(plan.Root)) return null;
+            if (plan is null || !PlanRoots.Contains(plan.Root))
+                return null;
             if (_analyzedSqlText == SqlText && _summaryPair is { } pair && ReferenceEquals(pair.Plan, plan) &&
-                ReferenceEquals(pair.Statement, SelectedSummaryStatement) && _preparedResults.TryGetValue(plan, out var result)) return result;
+                ReferenceEquals(pair.Statement, SelectedSummaryStatement) && _preparedResults.TryGetValue(plan, out var result))
+                return result;
             // Before explicit pairing, show only findings tied to this exact plan; do not infer an SQL link.
-            return new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [],
+            return new CombinedAnalysisResult(new(new()
+            {
+                StatementIndex = 1
+            }, plan), [],
                 PlanSuggestions.Where(f => f.PlanIndex == plan.PlanIndex));
         }
     }

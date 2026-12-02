@@ -18,7 +18,8 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
     public async Task<AnalysisMetadataSnapshotReader> LoadSnapshotAsync(DatabaseConnectionOptions options, string password,
         IEnumerable<DatabaseTableReference> tables, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options); ArgumentNullException.ThrowIfNull(password);
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
         var snapshot = options.Copy();
         var references = tables.Distinct().Take(64).ToArray();
@@ -29,7 +30,8 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
             await setup.ExecuteNonQueryAsync(cancellationToken);
         await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)", connection, transaction))
         {
-            path.Parameters.AddWithValue(snapshot.Schema); await path.ExecuteScalarAsync(cancellationToken);
+            path.Parameters.AddWithValue(snapshot.Schema);
+            await path.ExecuteScalarAsync(cancellationToken);
         }
         const string settingsSql = "SELECT jsonb_object_agg(name, current_setting(name, true))::text FROM unnest(ARRAY['server_version','work_mem','hash_mem_multiplier','max_parallel_workers_per_gather','max_parallel_workers','max_worker_processes','effective_cache_size','random_page_cost','seq_page_cost','default_statistics_target','TimeZone','DateStyle','track_counts','track_io_timing']) AS setting(name)";
         await using var settingsCommand = new NpgsqlCommand(settingsSql, connection, transaction);
@@ -48,7 +50,11 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
                 command.Parameters.AddWithValue(PostgreSqlMetadataService.RelationName(new(reference.Schema, reference.Table, "")));
                 var value = await command.ExecuteScalarAsync(cancellationToken);
                 var table = value is string json ? JsonSerializer.Deserialize<DatabaseTableMetadata>(json) : null;
-                if (table is not null) { table.Settings = settings; table.Extensions = extensions; }
+                if (table is not null)
+                {
+                    table.Settings = settings;
+                    table.Extensions = extensions;
+                }
                 data[reference] = table;
                 await transaction.ReleaseAsync("metadata_table", cancellationToken);
             }
@@ -56,7 +62,8 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 await transaction.RollbackAsync("metadata_table", cancellationToken);
-                data[reference] = null; errors.Add($"{reference.Schema}.{reference.Table}: az adatbázisadatok nem érhetők el. Az elemzés ezek nélkül folytatódik.");
+                data[reference] = null;
+                errors.Add($"{reference.Schema}.{reference.Table}: az adatbázisadatok nem érhetők el. Az elemzés ezek nélkül folytatódik.");
             }
         }
         return new(snapshot, data, errors);

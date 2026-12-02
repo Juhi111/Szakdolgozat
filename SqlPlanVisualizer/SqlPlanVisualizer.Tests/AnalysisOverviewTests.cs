@@ -12,11 +12,22 @@ public class AnalysisOverviewTests
     public void SameRuleOnThreeNodes_IsOneCardWithAllMetricsAndPaths()
     {
         var root = new PlanNode { NodeType = "Sort" };
-        root.Children.Add(new() { NodeType = "Seq Scan", RelationName = "a" });
-        root.Children.Add(new() { NodeType = "Seq Scan", RelationName = "b" });
+        root.Children.Add(new()
+        {
+            NodeType = "Seq Scan",
+            RelationName = "a"
+        });
+        root.Children.Add(new()
+        {
+            NodeType = "Seq Scan",
+            RelationName = "b"
+        });
         var findings = new[] { root, root.Children[0], root.Children[1] }.Select((node, i) => new PlanAnalysisFinding(node)
         {
-            RuleId = "ROW_ESTIMATE_MISMATCH", Title = "Becslés", Description = $"Egyedi mért érték: {i}", Recommendation = "Ellenőrzés"
+            RuleId = "ROW_ESTIMATE_MISMATCH",
+            Title = "Becslés",
+            Description = $"Egyedi mért érték: {i}",
+            Recommendation = "Ellenőrzés"
         }).ToArray();
         var result = Result(root, [], findings);
         var entry = new AnalysisHistoryMapper().Map(result, false, null, null);
@@ -38,9 +49,14 @@ public class AnalysisOverviewTests
         var result = Result(root, [new() { RuleId = "FUNCTION_ON_COLUMN", Title = "Függvény", Description = "lower(a.email)" }], [plan, unrelated]);
         result.CombinedFindings.Add(new()
         {
-            RuleId = "FUNCTION_FILTER_WITH_HIGH_REMOVAL", RelatedSqlRuleId = "FUNCTION_ON_COLUMN", Title = "Kapcsolat",
-            SqlObservation = "lower(a.email)", PlanObservation = "azonos szöveg", Description = "A teljes szűrésre vonatkozik.",
-            Recommendation = "Mérd meg.", RelatedPlanFinding = plan
+            RuleId = "FUNCTION_FILTER_WITH_HIGH_REMOVAL",
+            RelatedSqlRuleId = "FUNCTION_ON_COLUMN",
+            Title = "Kapcsolat",
+            SqlObservation = "lower(a.email)",
+            PlanObservation = "azonos szöveg",
+            Description = "A teljes szűrésre vonatkozik.",
+            Recommendation = "Mérd meg.",
+            RelatedPlanFinding = plan
         });
         var cards = AnalysisOverview.Create(new AnalysisHistoryMapper().Map(result, false, null, null));
         Assert.Equal(2, cards.Count);
@@ -67,10 +83,13 @@ public class AnalysisOverviewTests
     [Fact]
     public void DuplicateIdentity_IsCollapsedButDifferentMetricsArePreserved()
     {
-        var entry = new AnalysisHistoryEntry { PlanFindings =
+        var entry = new AnalysisHistoryEntry
+        {
+            PlanFindings =
         [new() { RuleId = "X", EvidenceKey = "X:1", Description = "a" },
-         new() { RuleId = "X", EvidenceKey = "X:1", Description = "a" },
-         new() { RuleId = "X", EvidenceKey = "X:1", Description = "b" }] };
+            new() { RuleId = "X", EvidenceKey = "X:1", Description = "a" },
+            new() { RuleId = "X", EvidenceKey = "X:1", Description = "b" }]
+        };
         Assert.Equal(2, Assert.Single(AnalysisOverview.Create(entry)).Evidence.Count);
     }
 
@@ -84,5 +103,8 @@ public class AnalysisOverviewTests
     }
 
     private static CombinedAnalysisResult Result(PlanNode root, IEnumerable<SqlAnalysisFinding> sql, IEnumerable<PlanAnalysisFinding> plan) =>
-        new(new(new() { StatementIndex = 1 }, new(1, root)), sql, plan);
+        new(new(new()
+        {
+            StatementIndex = 1
+        }, new(1, root)), sql, plan);
 }

@@ -109,9 +109,15 @@ public class CombinedSqlRewriteTests
         var suggestion = Engine().SuggestCombined("SELECT x FROM lab.t WHERE x + 1 = 2 AND y + 2 = 3")!;
         var explain = new FakeExplain();
         var service = Service(explain, new());
-        var changed = suggestion with { SuggestedSql = "SELECT 42" };
+        var changed = suggestion with
+        {
+            SuggestedSql = "SELECT 42"
+        };
         await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(changed), changed, Options(), "", false));
-        changed = suggestion with { AppliedSteps = suggestion.AppliedSteps.Reverse().ToArray() };
+        changed = suggestion with
+        {
+            AppliedSteps = suggestion.AppliedSteps.Reverse().ToArray()
+        };
         await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(changed), changed, Options(), "", false));
         Assert.Equal(0, explain.Calls);
     }
@@ -121,12 +127,30 @@ public class CombinedSqlRewriteTests
         public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql) => [new() { RuleId = "flip", Title = "flip", OriginalSql = sql, SuggestedSql = sql == "a" ? "b" : "a", Explanation = "", Preconditions = "" }];
     }
     private static DatabaseConnectionOptions Options() => new() { Database = "db", Username = "reader", Schema = "lab" };
-    private static CombinedAnalysisResult Original(SqlRewriteSuggestion suggestion) => new(new(new() { StatementIndex = 1 }, new(1, new())
-        { Origin = new() { Source = PlanSourceKind.Database, SqlText = suggestion.OriginalSql, StatementIndex = 1, Host = "localhost", Port = 5432, Database = "db", Username = "reader", Schema = "lab" } }), [], []);
+    private static CombinedAnalysisResult Original(SqlRewriteSuggestion suggestion) => new(new(new()
+    {
+        StatementIndex = 1
+    }, new(1, new())
+    {
+        Origin = new()
+        {
+            Source = PlanSourceKind.Database,
+            SqlText = suggestion.OriginalSql,
+            StatementIndex = 1,
+            Host = "localhost",
+            Port = 5432,
+            Database = "db",
+            Username = "reader",
+            Schema = "lab"
+        }
+    }), [], []);
     private static SqlRewriteComparisonService Service(FakeExplain explain, FakeMetadata metadata) => new(explain, new([]), new([]), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
-        public string? FailColumn { get; init; }
+        public string? FailColumn
+        {
+            get; init;
+        }
         public List<string> Columns { get; } = [];
         public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
         {
@@ -137,10 +161,20 @@ public class CombinedSqlRewriteTests
     }
     private sealed class FakeExplain : IDatabaseExplainService
     {
-        public int Calls { get; private set; }
-        public string? Sql { get; private set; }
+        public int Calls
+        {
+            get; private set;
+        }
+        public string? Sql
+        {
+            get; private set;
+        }
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { Calls++; Sql = sql; return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]"); }
+        {
+            Calls++;
+            Sql = sql;
+            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]");
+        }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

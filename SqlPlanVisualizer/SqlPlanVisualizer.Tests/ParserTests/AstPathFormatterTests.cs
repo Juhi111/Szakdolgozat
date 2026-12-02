@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using Xunit;
 
 namespace SqlPlanVisualizer.Tests.ParserTests

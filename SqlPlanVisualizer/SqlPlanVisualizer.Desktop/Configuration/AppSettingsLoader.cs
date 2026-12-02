@@ -1,4 +1,4 @@
-﻿using System.IO;
+using System.IO;
 using System.Text.Json;
 
 namespace SqlPlanVisualizer.Desktop.Configuration
@@ -20,7 +20,9 @@ namespace SqlPlanVisualizer.Desktop.Configuration
             var settings = JsonSerializer.Deserialize<AppSettings>(json)
                 ?? throw new JsonException("A konfiguráció nem lehet null.");
 
-            var rowSettings = settings.PlanAnalysis?.RowEstimateMismatch;
+            var planSettings = settings.PlanAnalysis
+                ?? throw new JsonException("Hiányzó konfigurációs szakasz.");
+            var rowSettings = planSettings.RowEstimateMismatch;
             var sqlSettings = settings.SqlAnalysis;
 
             if (rowSettings is null || sqlSettings is null)
@@ -35,7 +37,7 @@ namespace SqlPlanVisualizer.Desktop.Configuration
             if (sqlSettings.LargeOffsetThreshold <= 0)
                 throw new JsonException("A LargeOffsetThreshold értékének pozitívnak kell lennie.");
 
-            var filterSettings = settings.PlanAnalysis.HighFilterRemoval;
+            var filterSettings = planSettings.HighFilterRemoval;
 
             if (filterSettings is null)
                 throw new JsonException("Hiányzik a HighFilterRemoval konfiguráció.");
@@ -50,7 +52,7 @@ namespace SqlPlanVisualizer.Desktop.Configuration
                 throw new JsonException("A RemovalRatioThreshold értékének 0-nál nagyobbnak és legfeljebb 1-nek kell lennie.");
             }
 
-            var heapSettings = settings.PlanAnalysis.HighHeapFetches;
+            var heapSettings = planSettings.HighHeapFetches;
 
             if (heapSettings is null)
                 throw new JsonException("Hiányzik a HighHeapFetches konfiguráció.");
@@ -60,7 +62,7 @@ namespace SqlPlanVisualizer.Desktop.Configuration
                 throw new JsonException("A MinimumHeapFetches értékének pozitív, véges számnak kell lennie.");
             }
 
-            var repeatedScanSettings = settings.PlanAnalysis.RepeatedSequentialScan;
+            var repeatedScanSettings = planSettings.RepeatedSequentialScan;
 
             if (repeatedScanSettings is null)
                 throw new JsonException("Hiányzik a RepeatedSequentialScan konfiguráció.");
@@ -74,7 +76,7 @@ namespace SqlPlanVisualizer.Desktop.Configuration
                 throw new JsonException("A MinimumExaminedRows értékének pozitív, véges számnak kell lennie.");
             }
 
-            var sortLimitSettings = settings.PlanAnalysis.LargeSortForLimit;
+            var sortLimitSettings = planSettings.LargeSortForLimit;
 
             if (sortLimitSettings is null)
                 throw new JsonException("Hiányzik a LargeSortForLimit konfiguráció.");

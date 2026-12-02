@@ -4,8 +4,14 @@ namespace SqlPlanVisualizer.Core.Analysis;
 public sealed record OverviewEvidence(string Label, string Description, string Recommendation);
 public sealed record OverviewItem(string Title, string Brief, string NextStep)
 {
-    public string? RuleId { get; init; }
-    public bool IsSqlObservation { get; init; }
+    public string? RuleId
+    {
+        get; init;
+    }
+    public bool IsSqlObservation
+    {
+        get; init;
+    }
     public List<OverviewEvidence> Evidence { get; } = new();
     public IReadOnlyList<string> DetailRecommendations => Evidence.Select(e => e.Recommendation.Trim())
         .Where(text => text.Length > 0 && text != NextStep.Trim()).Distinct().ToArray();
@@ -36,7 +42,8 @@ public static class AnalysisOverview
             var first = group.First();
             var item = first.RelatedSqlRuleId is { } sqlRule && sqlGroups.TryGetValue(sqlRule, out var sqlItem)
                 ? sqlItem : new OverviewItem(first.Title, first.Brief, first.NextStep) { RuleId = first.RuleId };
-            if (!result.Contains(item)) result.Add(item);
+            if (!result.Contains(item))
+                result.Add(item);
             foreach (var finding in group)
             {
                 // Régi előzménynél csak egyértelmű, egyetlen megfigyelést fedhet le a szöveges egyezés.
@@ -44,7 +51,8 @@ public static class AnalysisOverview
                     ? p.EvidenceKey == key
                     : !string.IsNullOrWhiteSpace(finding.PlanObservation) && p.Description == finding.PlanObservation).ToArray();
                 if (finding.RelatedPlanKey is not null || matches.Length == 1)
-                    foreach (var match in matches) covered.Add(match);
+                    foreach (var match in matches)
+                        covered.Add(match);
                 var exactMatches = finding.RelatedPlanKey is not null || matches.Length == 1 ? matches : [];
                 var detail = string.Join("\n\n", new[] { finding.SqlObservation, finding.PlanObservation, finding.Description }
                     .Concat(exactMatches.Select(p => p.Description)).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct());
@@ -71,7 +79,8 @@ public static class AnalysisOverview
     {
         var seen = new HashSet<(string Key, string Description, string Recommendation)>();
         foreach (var finding in findings)
-            if (finding.EvidenceKey is null || seen.Add((finding.EvidenceKey, finding.Description, finding.Recommendation))) yield return finding;
+            if (finding.EvidenceKey is null || seen.Add((finding.EvidenceKey, finding.Description, finding.Recommendation)))
+                yield return finding;
     }
 
     private static string NodeLabel(HistoryFinding finding, string prefix)

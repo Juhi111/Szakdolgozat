@@ -10,9 +10,11 @@ public sealed class DuplicateInRewriteRule : PredicateRewriteRule
     protected override string Preconditions => "Csak homogén, nem NULL egész vagy szöveg literálok. A szövegeket pontosan, kis- és nagybetűk megkülönböztetésével hasonlítjuk; kolláció alapján nem vonunk össze eltérő szövegeket.";
     protected override Node? Rewrite(Node predicate)
     {
-        if (!ListPredicatePattern.InList(predicate, out var e, out var values)) return null;
+        if (!ListPredicatePattern.InList(predicate, out var e, out var values))
+            return null;
         var distinct = values.DistinctBy(RewriteAst.LiteralKey).ToList();
-        if (distinct.Count == values.Count) return null;
+        if (distinct.Count == values.Count)
+            return null;
         var result = predicate.Clone();
         result.AExpr.Rexpr.List.Items.Clear();
         result.AExpr.Rexpr.List.Items.Add(distinct.Select(n => n.Clone()));

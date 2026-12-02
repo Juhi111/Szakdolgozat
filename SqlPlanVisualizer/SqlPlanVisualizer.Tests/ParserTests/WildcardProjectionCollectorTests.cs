@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 using Google.Protobuf;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
         [Fact]
         public void Collect_NestedSelects_ReturnsBothWildcards()
         {
-            string sql ="SELECT o.* FROM orders o WHERE order_id IN (SELECT a.* FROM archived_orders a);";
+            string sql = "SELECT o.* FROM orders o WHERE order_id IN (SELECT a.* FROM archived_orders a);";
 
             var parsed = new PostgreSqlQueryParser().Parse(sql);
             var statement = Assert.Single(parsed.Stmts);

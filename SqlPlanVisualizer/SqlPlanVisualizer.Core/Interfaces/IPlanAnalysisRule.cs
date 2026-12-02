@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Interfaces

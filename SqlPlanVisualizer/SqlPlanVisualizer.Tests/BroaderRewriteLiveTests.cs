@@ -17,7 +17,11 @@ public class BroaderRewriteLiveTests
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         string schema = "wide_" + Guid.NewGuid().ToString("N");
-        async Task Exec(string sql) { await using var cmd = new NpgsqlCommand(sql, connection); await cmd.ExecuteNonQueryAsync(); }
+        async Task Exec(string sql)
+        {
+            await using var cmd = new NpgsqlCommand(sql, connection);
+            await cmd.ExecuteNonQueryAsync();
+        }
         async Task Equal(string original, string rewrite, bool ordered = false)
         {
             rewrite = rewrite.TrimEnd().TrimEnd(';');
@@ -29,12 +33,15 @@ public class BroaderRewriteLiveTests
                 await using var reader = await cmd.ExecuteReaderAsync();
                 var names = Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
                 var rows = new List<string>();
-                while (await reader.ReadAsync()) rows.Add(string.Join("|", Enumerable.Range(0, reader.FieldCount).Select(i => reader.IsDBNull(i) ? "<NULL>" : Convert.ToString(reader.GetValue(i), System.Globalization.CultureInfo.InvariantCulture))));
+                while (await reader.ReadAsync())
+                    rows.Add(string.Join("|", Enumerable.Range(0, reader.FieldCount).Select(i => reader.IsDBNull(i) ? "<NULL>" : Convert.ToString(reader.GetValue(i), System.Globalization.CultureInfo.InvariantCulture))));
                 return (names, rows.ToArray());
             }
-            var a = await Read(original); var b = await Read(rewrite);
+            var a = await Read(original);
+            var b = await Read(rewrite);
             Assert.Equal(a.Names, b.Names);
-            if (ordered) Assert.Equal(a.Rows, b.Rows);
+            if (ordered)
+                Assert.Equal(a.Rows, b.Rows);
         }
         try
         {
@@ -51,10 +58,11 @@ public class BroaderRewriteLiveTests
                   (NULL,NULL,NULL,NULL),(6,'inf',true,'infinity'),(7,'negative',false,'-infinity');
                 """);
             var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-            var references = new[] { "customers", "orders", "t" }.Select(n => new DatabaseTableReference(schema,n)).ToArray();
+            var references = new[] { "customers", "orders", "t" }.Select(n => new DatabaseTableReference(schema, n)).ToArray();
             var snapshot = await new PostgreSqlIndexMetadataService().LoadSnapshotAsync(options, builder.Password ?? "", references);
             var tables = new List<DatabaseTableMetadata>();
-            foreach (var reference in references) tables.Add((await snapshot.GetTableAsync(options, "", reference))!);
+            foreach (var reference in references)
+                tables.Add((await snapshot.GetTableAsync(options, "", reference))!);
             Assert.All(tables, t => Assert.Equal(t.Columns.Count, t.TotalColumnCount));
             var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables));
             var distinct = new DistinctRowNumberRewriteRule(tables);
@@ -98,13 +106,14 @@ public class BroaderRewriteLiveTests
                 $"SELECT DISTINCT c.id FROM {schema}.customers c JOIN {schema}.orders o ON c.id=o.customer_id WHERE c.id>1",
                 $"WITH q AS (SELECT 1) SELECT DISTINCT id FROM {schema}.customers"
             };
-            foreach (int yes in new[] { 0,1 }) foreach (int expected in new[] { 0,1 })
-                cases.Add($"SELECT * FROM {schema}.t WHERE NOT(CASE WHEN flag THEN {yes} ELSE {1-yes} END={expected})");
+            foreach (int yes in new[] { 0, 1 })
+                foreach (int expected in new[] { 0, 1 })
+                    cases.Add($"SELECT * FROM {schema}.t WHERE NOT(CASE WHEN flag THEN {yes} ELSE {1 - yes} END={expected})");
             foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
             {
                 cases.Add($"SELECT * FROM {schema}.t WHERE ts::date {op} DATE '2024-01-01'");
                 cases.Add($"SELECT * FROM {schema}.t WHERE extract(year FROM ts) {op} 2024");
-                foreach (var (part, boundary) in new[] { ("year","2024-01-01"), ("quarter","2024-04-01"), ("month","2024-01-01"), ("week","2024-01-01"), ("day","2024-01-01"), ("hour","2024-01-01 12:00:00"), ("minute","2024-01-01 12:00:00"), ("second","2024-01-01 12:00:00") })
+                foreach (var (part, boundary) in new[] { ("year", "2024-01-01"), ("quarter", "2024-04-01"), ("month", "2024-01-01"), ("week", "2024-01-01"), ("day", "2024-01-01"), ("hour", "2024-01-01 12:00:00"), ("minute", "2024-01-01 12:00:00"), ("second", "2024-01-01 12:00:00") })
                     cases.Add($"SELECT * FROM {schema}.t WHERE NOT(date_trunc('{part}',ts) {op} TIMESTAMP '{boundary}')");
             }
             foreach (var sql in cases)

@@ -20,7 +20,8 @@ namespace SqlPlanVisualizer.Core.Analysis
             foreach (var plan in plans)
             {
                 var nodeFindings = Analyze(new[] { plan.Root });
-                foreach (var finding in nodeFindings) finding.PlanIndex = plan.PlanIndex;
+                foreach (var finding in nodeFindings)
+                    finding.PlanIndex = plan.PlanIndex;
                 findings.AddRange(nodeFindings);
                 findings.AddRange(PlanTimingAnalysis.Analyze(plan));
             }
@@ -62,7 +63,10 @@ namespace SqlPlanVisualizer.Core.Analysis
                     for (int i = node.Children.Count - 1; i >= 0; i--)
                     {
                         var childContext = new PlanAnalysisContext(
-                            node.Children[i], context.PlanIndex, context) { NodePath = $"{context.NodePath}.{i + 1}" };
+                            node.Children[i], context.PlanIndex, context)
+                        {
+                            NodePath = $"{context.NodePath}.{i + 1}"
+                        };
 
                         stack.Push(childContext);
                     }

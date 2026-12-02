@@ -1,4 +1,4 @@
-﻿using Npgsql;
+using Npgsql;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
 

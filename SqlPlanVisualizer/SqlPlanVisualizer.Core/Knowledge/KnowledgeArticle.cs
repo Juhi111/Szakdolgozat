@@ -20,7 +20,10 @@ public sealed record KnowledgeMetric(string Label, double Value);
 public sealed class KnowledgeRow
 {
     public string[] Values { get; init; } = [];
-    public bool Highlight { get; init; }
+    public bool Highlight
+    {
+        get; init;
+    }
 }
 public sealed class KnowledgeTable
 {
@@ -36,9 +39,18 @@ public sealed class KnowledgeExample
     public string Change { get; init; } = "";
     public KnowledgeTable Result { get; init; } = new();
     public string Visual { get; init; } = "table";
-    public bool IncludesWholeDay { get; init; }
-    public double EstimatedRows { get; init; }
-    public double ActualRows { get; init; }
+    public bool IncludesWholeDay
+    {
+        get; init;
+    }
+    public double EstimatedRows
+    {
+        get; init;
+    }
+    public double ActualRows
+    {
+        get; init;
+    }
     public string MetricTitle { get; init; } = "";
     public string MetricUnit { get; init; } = "";
     public KnowledgeMetric[] Metrics { get; init; } = [];

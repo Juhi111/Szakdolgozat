@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +25,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
             columnName = string.Empty;
             qualifier = null;
 
-            ArgumentNullException.ThrowIfNull(nameof(column));            
+            ArgumentNullException.ThrowIfNull(nameof(column));
 
             if (column.Fields.Count == 0)
                 return false;
@@ -33,15 +33,15 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
             var parts = new List<string>();
 
             foreach (var field in column.Fields)
-            {                
+            {
                 if (field.String is null)
                     return false;
 
                 parts.Add(field.String.Sval);
             }
-            
+
             columnName = parts[parts.Count - 1];
-            
+
             if (parts.Count > 1)
             {
                 qualifier = string.Join(

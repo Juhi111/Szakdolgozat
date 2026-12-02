@@ -14,17 +14,20 @@ public partial class SqlRewriteWindow : Window
     }
     private void Graph_PlanChanged(object? sender, EventArgs e)
     {
-        if (NodeComparisonTitle is null) return;
+        if (NodeComparisonTitle is null)
+            return;
         NodeComparisonPanel.Visibility = Visibility.Collapsed;
         SelectionViewTab.IsEnabled = false;
-        if (ComparisonViews.SelectedItem == SelectionViewTab) ComparisonViews.SelectedItem = PlansViewTab;
+        if (ComparisonViews.SelectedItem == SelectionViewTab)
+            ComparisonViews.SelectedItem = PlansViewTab;
         NodeComparisonTitle.Text = "Kiválasztott művelet változása";
         NodeComparisonExplanation.Text = "Válassz egy műveletet a két terv valamelyikében.";
         NodeComparisonMetrics.Text = "";
     }
     private void HighlightedChanges_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
     {
-        if (HighlightedChanges.SelectedItem is null || OriginalGraph is null || SuggestedGraph is null) return;
+        if (HighlightedChanges.SelectedItem is null || OriginalGraph is null || SuggestedGraph is null)
+            return;
         OriginalGraph.FocusComparisonNodes([]);
         SuggestedGraph.FocusComparisonNodes([]);
         Graph_PlanChanged(sender, EventArgs.Empty);
@@ -32,7 +35,8 @@ public partial class SqlRewriteWindow : Window
     }
     private void Graph_NodeChosen(object? sender, EventArgs e)
     {
-        if (OriginalGraph.Result is null || SuggestedGraph.Result is null || sender is not SqlPlanVisualizer.Desktop.Controls.PlanGraphView view || view.SelectedNode is null) return;
+        if (OriginalGraph.Result is null || SuggestedGraph.Result is null || sender is not SqlPlanVisualizer.Desktop.Controls.PlanGraphView view || view.SelectedNode is null)
+            return;
         HighlightedChanges.SelectedItem = null;
         var comparison = SqlPlanVisualizer.Core.Visualization.PlanNodeComparison.Compare(OriginalGraph.Result.Pair.Plan.Root, SuggestedGraph.Result.Pair.Plan.Root, view.SelectedNode, ReferenceEquals(view, OriginalGraph));
         OriginalGraph.FocusComparisonNodes(comparison.Original);
@@ -45,7 +49,8 @@ public partial class SqlRewriteWindow : Window
     }
     private void Story_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: SqlPlanVisualizer.Core.Visualization.PlanChangeStory story }) return;
+        if (sender is not FrameworkElement { DataContext: SqlPlanVisualizer.Core.Visualization.PlanChangeStory story })
+            return;
         HighlightedChanges.SelectedItem = null;
         ComparisonViews.SelectedItem = PlansViewTab;
         OriginalGraph.UpdateLayout();

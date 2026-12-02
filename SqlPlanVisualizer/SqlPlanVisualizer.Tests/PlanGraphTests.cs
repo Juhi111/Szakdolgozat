@@ -14,11 +14,13 @@ public class PlanGraphTests
         Assert.Equal(4, graph.Nodes.Count);
         Assert.Equal(3, graph.Edges.Count);
         Assert.Contains(graph.Nodes, n => n.Path == "1.2.1");
-        foreach (var edge in graph.Edges) Assert.True(edge.Child.Y > edge.Parent.Y + PlanGraph.CardHeight);
+        foreach (var edge in graph.Edges)
+            Assert.True(edge.Child.Y > edge.Parent.Y + PlanGraph.CardHeight);
         foreach (var level in graph.Nodes.GroupBy(n => n.Y))
         {
             var sorted = level.OrderBy(n => n.X).ToArray();
-            for (int i = 1; i < sorted.Length; i++) Assert.True(sorted[i].X >= sorted[i - 1].X + PlanGraph.CardWidth);
+            for (int i = 1; i < sorted.Length; i++)
+                Assert.True(sorted[i].X >= sorted[i - 1].X + PlanGraph.CardWidth);
         }
     }
 
@@ -37,8 +39,12 @@ public class PlanGraphTests
     [Fact]
     public void SingleUnknownNode_StillHasUsableLayoutAndHonestExplanation()
     {
-        var graph = PlanGraph.Build(new() { NodeType = "Future Operator" });
-        Assert.Single(graph.Nodes); Assert.Empty(graph.Edges);
+        var graph = PlanGraph.Build(new()
+        {
+            NodeType = "Future Operator"
+        });
+        Assert.Single(graph.Nodes);
+        Assert.Empty(graph.Edges);
         Assert.True(graph.Width > PlanGraph.CardWidth);
         Assert.Contains("még nincs", PlanOperatorGuide.Describe("Future Operator"));
     }

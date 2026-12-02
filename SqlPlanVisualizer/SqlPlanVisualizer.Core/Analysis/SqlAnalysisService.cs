@@ -14,7 +14,7 @@ namespace SqlPlanVisualizer.Core.Analysis
         /// <exception cref="ArgumentNullException">A szabálygyűjtemény null.</exception>
         public SqlAnalysisService(IEnumerable<ISqlAnalysisRule> rules)
         {
-            if(rules is null)
+            if (rules is null)
                 throw new ArgumentNullException(nameof(rules));
             _rules = rules.ToList();
         }
@@ -26,22 +26,28 @@ namespace SqlPlanVisualizer.Core.Analysis
         /// <param name="statements">Az elemzendő SQL-utasítások összefoglalói.</param>
         /// <returns>A szabályok által előállított találatok listája.</returns>
         /// <exception cref="ArgumentNullException">Az utasításgyűjtemény null.</exception>
-        public List<SqlAnalysisFinding> Analyze(IEnumerable<SqlStatementSummary> statements) {
-            if(statements is null)
+        public List<SqlAnalysisFinding> Analyze(IEnumerable<SqlStatementSummary> statements)
+        {
+            if (statements is null)
                 throw new ArgumentNullException(nameof(statements));
 
             List<SqlAnalysisFinding> findings = new List<SqlAnalysisFinding>();
-            
-                foreach (var statement in statements) {
-                    foreach (var rule in _rules) { 
-                        foreach (var finding in rule.Analyze(statement))
+
+            foreach (var statement in statements)
+            {
+                foreach (var rule in _rules)
+                {
+                    foreach (var finding in rule.Analyze(statement))
+                    {
+                        finding.Assessment ??= new FindingAssessment
                         {
-                            finding.Assessment ??= new FindingAssessment { SourceOffset = finding.SourceOffset,
-                                Evidence = [new(EvidenceSource.SqlSyntax, finding.Description)] };
-                            findings.Add(finding);
-                        }
+                            SourceOffset = finding.SourceOffset,
+                            Evidence = [new(EvidenceSource.SqlSyntax, finding.Description)]
+                        };
+                        findings.Add(finding);
                     }
-                }            
+                }
+            }
             return findings;
         }
     }

@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
 {
@@ -11,8 +11,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// <param name="context">A csomópont kontextusa.</param>
         /// <returns>Az útvonalelemek „ / ” jellel elválasztva, vagy üres szöveg, ha nincs mezőnév.</returns>
         /// <exception cref="ArgumentNullException">A kontextus null.</exception>
-        public string Format(AstVisitContext context) {
-            ArgumentNullException.ThrowIfNull(nameof(context));            
+        public string Format(AstVisitContext context)
+        {
+            ArgumentNullException.ThrowIfNull(nameof(context));
 
             Stack<string> pathSegments = new();
             AstVisitContext? current = context;

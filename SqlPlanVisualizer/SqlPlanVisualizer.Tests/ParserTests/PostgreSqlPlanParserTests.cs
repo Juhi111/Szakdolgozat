@@ -1,4 +1,4 @@
-﻿using Xunit;
+using Xunit;
 using System.Text.Json;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -8,7 +8,8 @@ namespace SqlPlanVisualizer.Tests.ParserTests
     {
         //helyes Explain JSON tesztelése
         [Fact]
-        public void Parse_ValidNestedPlan_ReturnsPlanWithChild() {
+        public void Parse_ValidNestedPlan_ReturnsPlanWithChild()
+        {
 
             var testJson = "[{\"Plan\":{\"Node Type\": \"Aggregate\",\"Plans\":[{\"Node Type\": \"Seq Scan\", \"Relation Name\": \"orders\"}]}}]";
             var testParser = new PostgreSqlPlanParser();
@@ -25,7 +26,8 @@ namespace SqlPlanVisualizer.Tests.ParserTests
 
         //helytelen Explain JSON tesztelése, ahol a child node hiányzik a Node Type mezőből
         [Fact]
-        public void Parse_ChildWithoutNodeType_ThrowsJsonException() {
+        public void Parse_ChildWithoutNodeType_ThrowsJsonException()
+        {
 
             var testJson = "[{\"Plan\": {\"Node Type\": \"Aggregate\",\"Plans\": [{\"Relation Name\": \"orders\"}]}}]";
             var testParser = new PostgreSqlPlanParser();

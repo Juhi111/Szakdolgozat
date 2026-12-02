@@ -20,7 +20,11 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
             var fields = target.ResTarget?.Val?.ColumnRef?.Fields;
             bool star = fields is not null && (fields.Count == 1 && fields[0].AStar is not null ||
                 fields.Count == 2 && fields[0].String?.Sval == Qualifier(relation) && fields[1].AStar is not null);
-            if (!star) { projection.TargetList.Add(target.Clone()); continue; }
+            if (!star)
+            {
+                projection.TargetList.Add(target.Clone());
+                continue;
+            }
             foreach (var column in table.Columns)
             {
                 var parsed = RewriteAst.Parse($"SELECT {Quote(Qualifier(relation))}.{Quote(column.Name)}");
@@ -34,7 +38,9 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
 
     protected override bool Rewrite(SelectStmt s)
     {
-        if (!PlainDistinct(s) || s.FromClause[0].RangeVar is not { } relation || Table(relation) is not { } table || !HasUniqueProjection(s, relation, table)) return false;
-        s.DistinctClause.Clear(); return true;
+        if (!PlainDistinct(s) || s.FromClause[0].RangeVar is not { } relation || Table(relation) is not { } table || !HasUniqueProjection(s, relation, table))
+            return false;
+        s.DistinctClause.Clear();
+        return true;
     }
 }

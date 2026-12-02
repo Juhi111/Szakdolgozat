@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Core.Interfaces
 {

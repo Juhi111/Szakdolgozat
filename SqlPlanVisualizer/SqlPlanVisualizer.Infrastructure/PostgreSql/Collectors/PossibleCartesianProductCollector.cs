@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
 
         protected override void CollectNode(SelectStmt select, AstVisitContext context, SqlStatementSummary summary)
-        {            
+        {
             if (select.Op != SetOperation.SetopNone)
                 return;
 

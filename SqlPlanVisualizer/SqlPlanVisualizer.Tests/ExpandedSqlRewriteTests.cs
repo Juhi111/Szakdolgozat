@@ -36,7 +36,11 @@ public class ExpandedSqlRewriteTests
     {
         string sql = $"SELECT x FROM customers WHERE {predicate} ORDER BY x LIMIT 10";
         var findings = Service.Suggest(sql);
-        if (id == "NONE") { Assert.Empty(findings); return; }
+        if (id == "NONE")
+        {
+            Assert.Empty(findings);
+            return;
+        }
         var result = Assert.Single(findings);
         Assert.Equal(id, result.RuleId);
         Assert.Equal(sql, result.OriginalSql);
@@ -58,7 +62,11 @@ public class ExpandedSqlRewriteTests
         string sql = $"SELECT c.customer_id FROM customers c WHERE (SELECT count(*) FROM orders o WHERE o.customer_id = c.customer_id) {comparison}";
         var result = Assert.Single(Service.Suggest(sql));
         var where = Parser.Parse(result.SuggestedSql).Value!.Stmts[0].Stmt.SelectStmt.WhereClause;
-        if (negate) { Assert.Equal(BoolExprType.NotExpr, where.BoolExpr.Boolop); where = Assert.Single(where.BoolExpr.Args); }
+        if (negate)
+        {
+            Assert.Equal(BoolExprType.NotExpr, where.BoolExpr.Boolop);
+            where = Assert.Single(where.BoolExpr.Args);
+        }
         Assert.Equal(SubLinkType.ExistsSublink, where.SubLink.SubLinkType);
         Assert.Contains("o.customer_id = c.customer_id", result.SuggestedSql);
         Assert.Single(Assert.Single(new PostgreSqlQueryService().ParseSummary(sql).Statements).CountForExistenceOccurrences);

@@ -8,11 +8,17 @@ public partial class PdfService
     private static void ComposeIndexAssessment(ColumnDescriptor column, IndexAssessmentSnapshot? snapshot)
     {
         SectionTitle(column, "Adatbázis alapján pontosított javaslatok – eredeti terv");
-        if (snapshot is null) { column.Item().Text(IndexAssessmentSnapshot.NotChecked); return; }
+        if (snapshot is null)
+        {
+            column.Item().Text(IndexAssessmentSnapshot.NotChecked);
+            return;
+        }
         column.Item().Text(snapshot.SourceText);
         column.Item().Text(snapshot.Guidance);
-        foreach (var notice in snapshot.Notices) column.Item().Text(notice);
-        if (snapshot.Items.Count == 0) column.Item().Text("Nem keletkezett indexillesztési megállapítás. Ez nem jelenti, hogy nincs megfelelő index.");
+        foreach (var notice in snapshot.Notices)
+            column.Item().Text(notice);
+        if (snapshot.Items.Count == 0)
+            column.Item().Text("Nem keletkezett indexillesztési megállapítás. Ez nem jelenti, hogy nincs megfelelő index.");
         foreach (var item in snapshot.Items)
             Card(column, item.Table + " – " + item.Title, body => Field(body, "Értékelés és javaslat", item.Description));
     }

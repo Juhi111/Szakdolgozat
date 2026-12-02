@@ -44,7 +44,8 @@ internal static class RewriteAst
     public static Node And(IEnumerable<Node> nodes)
     {
         var list = nodes.ToList();
-        if (list.Count == 1) return list[0];
+        if (list.Count == 1)
+            return list[0];
         var expression = new BoolExpr { Boolop = BoolExprType.AndExpr };
         expression.Args.Add(list);
         return new Node { BoolExpr = expression };
@@ -63,7 +64,8 @@ internal static class RewriteAst
         var scopes = new List<SelectStmt>();
         // Never propose changes inside data-modifying CTEs or locking statements.
         if (Contains(parsed, n => n is CommonTableExpr c && c.Ctequery?.SelectStmt is null ||
-            n is SelectStmt q && (q.IntoClause is not null || q.LockingClause.Count > 0))) return scopes;
+            n is SelectStmt q && (q.IntoClause is not null || q.LockingClause.Count > 0)))
+            return scopes;
         new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
         {
             if (entry.Node is SelectStmt select && select.Op == SetOperation.SetopNone)
@@ -85,7 +87,10 @@ internal static class RewriteAst
         bool Visit(Node node)
         {
             if (node.RangeVar is { } relation && relation.Alias?.Colnames.Count is not > 0)
-            { relations.Add(relation); return true; }
+            {
+                relations.Add(relation);
+                return true;
+            }
             return node.JoinExpr is { Alias: null, IsNatural: false } join && join.UsingClause.Count == 0 && Visit(join.Larg) && Visit(join.Rarg);
         }
         return select.FromClause.Count > 0 && select.FromClause.All(Visit) ? relations : null;
@@ -102,21 +107,28 @@ internal static class RewriteAst
         var result = new List<(Node Node, Action<Node> Replace)>();
         void Visit(Node? node, Action<Node> replace)
         {
-            if (node is null) return;
+            if (node is null)
+                return;
             result.Add((node, replace)); // Keep the OR as a candidate for OR -> IN as well.
             if (node.BoolExpr is { } boolean)
                 for (int i = 0; i < boolean.Args.Count; i++)
-                { int index = i; Visit(boolean.Args[i], n => boolean.Args[index] = n); }
+                {
+                    int index = i;
+                    Visit(boolean.Args[i], n => boolean.Args[index] = n);
+                }
         }
         void Join(Node node)
         {
-            if (node.JoinExpr is not { } join) return;
+            if (node.JoinExpr is not { } join)
+                return;
             Visit(join.Quals, n => join.Quals = n);
-            Join(join.Larg); Join(join.Rarg);
+            Join(join.Larg);
+            Join(join.Rarg);
         }
         Visit(select.WhereClause, n => select.WhereClause = n);
         Visit(select.HavingClause, n => select.HavingClause = n);
-        foreach (var from in select.FromClause) Join(from);
+        foreach (var from in select.FromClause)
+            Join(from);
         return result;
     }
 
@@ -125,15 +137,23 @@ internal static class RewriteAst
         var result = new List<(Node, Action<Node>)>();
         void Visit(Node? node, Action<Node> replace)
         {
-            if (node is null) return;
+            if (node is null)
+                return;
             if (node.BoolExpr is { Boolop: BoolExprType.AndExpr } boolean)
             {
-                for (int i = 0; i < boolean.Args.Count; i++) { int index = i; Visit(boolean.Args[i], n => boolean.Args[index] = n); }
+                for (int i = 0; i < boolean.Args.Count; i++)
+                {
+                    int index = i;
+                    Visit(boolean.Args[i], n => boolean.Args[index] = n);
+                }
             }
-            else result.Add((node, replace));
+            else
+                result.Add((node, replace));
         }
-        if (having) Visit(select.HavingClause, n => select.HavingClause = n);
-        else Visit(select.WhereClause, n => select.WhereClause = n);
+        if (having)
+            Visit(select.HavingClause, n => select.HavingClause = n);
+        else
+            Visit(select.WhereClause, n => select.WhereClause = n);
         return result;
     }
 }

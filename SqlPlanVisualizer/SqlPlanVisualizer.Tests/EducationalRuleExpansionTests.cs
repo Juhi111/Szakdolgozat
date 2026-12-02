@@ -95,15 +95,23 @@ public class EducationalRuleExpansionTests
     }
 
     [Theory]
-    [InlineData(null, 100d, 6000)] [InlineData(0d, 100d, 6000)]
-    [InlineData(1d, 100d, 6000)] [InlineData(2d, 20000d, 6000)]
-    [InlineData(2d, null, 6000)] [InlineData(2d, -1d, 6000)]
+    [InlineData(null, 100d, 6000)]
+    [InlineData(0d, 100d, 6000)]
+    [InlineData(1d, 100d, 6000)]
+    [InlineData(2d, 20000d, 6000)]
+    [InlineData(2d, null, 6000)]
+    [InlineData(2d, -1d, 6000)]
     public void Cte_NoEvidenceOrSmallEffectDoesNotWarn(double? loops, double? rows, double removed)
         => Assert.Empty(new HighFilterRemovalRule(10000, .8).Analyze(Cte(loops, rows, removed)));
 
     private static DatabaseIndexMetadata Index(string method = "gin", string extension = "pg_trgm", bool valid = true, string? predicate = null) => new()
     {
-        Name = "search_index", Method = method, IsValid = valid, IsReady = true, IsLive = true, Predicate = predicate,
+        Name = "search_index",
+        Method = method,
+        IsValid = valid,
+        IsReady = true,
+        IsLive = true,
+        Predicate = predicate,
         Elements = [new() { Position = 1, Column = "name", OperatorClassName = method == "gin" ? "gin_trgm_ops" : "gist_trgm_ops", OperatorClassExtension = extension }]
     };
     private static List<IndexObservation> Trigram(string sql, DatabaseIndexMetadata? index = null, PlanNode? plan = null)
@@ -125,23 +133,24 @@ public class EducationalRuleExpansionTests
     public void Trigram_OnlyMatchesSupportedExpression(string sql, int count) => Assert.Equal(count, Trigram(sql).Count);
 
     [Theory]
-    [InlineData("gin")] [InlineData("gist")]
+    [InlineData("gin")]
+    [InlineData("gist")]
     public void Trigram_ConfirmsOperatorClassOwnershipAndExplainsPartialIndex(string method)
     {
         var plan = new PlanNode { NodeType = "Index Scan", RelationName = "people" };
         plan.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement("public");
         plan.AdditionalProperties["Index Name"] = JsonSerializer.SerializeToElement("search_index");
-        var f = Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%anna%'", Index(method, predicate:"active"), plan));
+        var f = Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%anna%'", Index(method, predicate: "active"), plan));
         Assert.Contains("részleges", f.Description);
         Assert.Contains("nem bizonyít tényleges futást", f.Description);
         Assert.Equal(1, f.Assessment!.Evidence.Last().Value);
         Assert.Equal(0, Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%anna%'", Index(method, "other"))).Assessment!.Evidence.Last().Value);
-        Assert.Equal(0, Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%anna%'", Index(method, valid:false))).Assessment!.Evidence.Last().Value);
+        Assert.Equal(0, Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%anna%'", Index(method, valid: false))).Assessment!.Evidence.Last().Value);
     }
 
     [Fact]
     public void ShortPatternDoesNotPromiseAnIndexBenefit()
-        => Assert.Contains("konzervatív előszűrés", Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%ab%'" )).Description);
+        => Assert.Contains("konzervatív előszűrés", Assert.Single(Trigram("SELECT * FROM people WHERE name LIKE '%ab%'")).Description);
 
     [Theory]
     [InlineData(9.99, 20, 0, 0)]
@@ -151,5 +160,10 @@ public class EducationalRuleExpansionTests
     [InlineData(0, 51, 10, 0)]
     [InlineData(0, 20, 21, 0)]
     public void Timing_RequiresAbsoluteAndRelativeThreshold(double planning, double execution, double jit, int count)
-        => Assert.Equal(count, PlanTimingAnalysis.Analyze(new(1, new()) { PlanningTime = planning, ExecutionTime = execution, JitTime = jit }).Count());
+        => Assert.Equal(count, PlanTimingAnalysis.Analyze(new(1, new())
+        {
+            PlanningTime = planning,
+            ExecutionTime = execution,
+            JitTime = jit
+        }).Count());
 }

@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Analysis.PlanRules;
 using SqlPlanVisualizer.Core.Models;
@@ -80,8 +80,10 @@ namespace SqlPlanVisualizer.Tests.PlanRuleTests
         {
             var node = new PlanNode
             {
-                NodeType = "Seq Scan", PlanRows = estimated,
-                ActualRows = 0, ActualLoops = loops
+                NodeType = "Seq Scan",
+                PlanRows = estimated,
+                ActualRows = 0,
+                ActualLoops = loops
             };
             node.AdditionalProperties["Parent Relationship"] = JsonSerializer.SerializeToElement("Outer");
             var parent = new PlanAnalysisContext(new PlanNode { NodeType = "Limit", ActualLoops = 1 }, 1);

@@ -17,8 +17,12 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             Name = name,
             Options = new DatabaseConnectionOptions
             {
-                Host = "localhost", Port = 5433, Database = "szakdoga_teszt", Username = "tester",
-                Schema = "szakdoga_lab", TlsMode = DatabaseTlsMode.Disable
+                Host = "localhost",
+                Port = 5433,
+                Database = "szakdoga_teszt",
+                Username = "tester",
+                Schema = "szakdoga_lab",
+                TlsMode = DatabaseTlsMode.Disable
             }
         };
 

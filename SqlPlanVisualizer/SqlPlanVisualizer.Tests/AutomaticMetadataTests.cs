@@ -18,7 +18,8 @@ public class AutomaticMetadataTests
         var table = new DatabaseTableMetadata { Schema = "lab", Table = "t", Columns = [new() { Name = "id", TypeName = "int8", TypeSchema = "pg_catalog", DisplayType = "bigint", IsNullable = false }] };
         var reader = new AnalysisMetadataSnapshotReader(options, new Dictionary<DatabaseTableReference, DatabaseTableMetadata?> { [new("lab", "t")] = table });
         var column = await reader.GetColumnAsync(options, "", new("lab", "t", "id"));
-        Assert.Equal("int8", column!.TypeName); Assert.False(column.IsNullable);
+        Assert.Equal("int8", column!.TypeName);
+        Assert.False(column.IsNullable);
         Assert.Null(await reader.GetColumnAsync(options, "", new("lab", "t", "missing")));
         options.Database = "other";
         await Assert.ThrowsAsync<InvalidOperationException>(() => reader.GetColumnAsync(options, "", new("lab", "t", "id")));
@@ -46,7 +47,8 @@ public class AutomaticMetadataTests
         {
             Assert.True(FindingTextCatalog.Contains(id), id);
             var text = FindingTextCatalog.Get(id, "", "");
-            Assert.InRange(text.Summary.Length, 10, 320); Assert.InRange(text.NextStep.Length, 10, 320);
+            Assert.InRange(text.Summary.Length, 10, 320);
+            Assert.InRange(text.NextStep.Length, 10, 320);
         }
     }
 
@@ -54,7 +56,8 @@ public class AutomaticMetadataTests
     public void UnknownRule_KeepsOriginalText()
     {
         var text = FindingTextCatalog.Get("CUSTOM", "original", "next");
-        Assert.Equal("original", text.Summary); Assert.Equal("next", text.NextStep);
+        Assert.Equal("original", text.Summary);
+        Assert.Equal("next", text.NextStep);
     }
 
     [PostgreSqlMetadataFact]
@@ -63,7 +66,8 @@ public class AutomaticMetadataTests
         string connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!;
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = "meta_test_" + Guid.NewGuid().ToString("N"), TlsMode = DatabaseTlsMode.Disable };
-        await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
         string schema = options.Schema; // Generated only by this test; never user-provided SQL.
         try
         {
@@ -82,11 +86,15 @@ public class AutomaticMetadataTests
             var table = await snapshot.GetTableAsync(options, "", new(schema, "sample"));
             Assert.NotNull(table);
             Assert.Equal(4, table.Columns.Count);
-            Assert.Contains(table.Keys, k => k.Kind == "f"); Assert.Contains(table.Keys, k => k.Kind == "c");
+            Assert.Contains(table.Keys, k => k.Kind == "f");
+            Assert.Contains(table.Keys, k => k.Kind == "c");
             Assert.Contains(table.Indexes, i => i.Name == "sample_email" && i.Predicate is not null && i.Elements.Any(e => e.Included));
-            Assert.NotEmpty(table.ExtendedStatistics); Assert.NotEmpty(table.ColumnStatistics);
-            Assert.True(table.Statistics.TotalBytes > 0); Assert.Equal(100d, table.Statistics.EstimatedRows);
-            Assert.Contains("work_mem", table.Settings.Keys); Assert.Contains("plpgsql", table.Extensions);
+            Assert.NotEmpty(table.ExtendedStatistics);
+            Assert.NotEmpty(table.ColumnStatistics);
+            Assert.True(table.Statistics.TotalBytes > 0);
+            Assert.Equal(100d, table.Statistics.EstimatedRows);
+            Assert.Contains("work_mem", table.Settings.Keys);
+            Assert.Contains("plpgsql", table.Extensions);
             Assert.False(table.Columns.Single(c => c.Name == "id").IsNullable);
             Assert.Null(await snapshot.GetTableAsync(options, "", new(schema, "missing")));
             Assert.Equal("varchar", (await snapshot.GetColumnAsync(options, "", new(schema, "sample", "email")))!.TypeName);
@@ -99,7 +107,8 @@ public class AutomaticMetadataTests
         string connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!;
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         string suffix = Guid.NewGuid().ToString("N"), schema = "allowed_" + suffix, hidden = "hidden_" + suffix, role = "reader_" + suffix;
-        await using var connection = new NpgsqlConnection(connectionString); await connection.OpenAsync();
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
         try
         {
             await using var setup = new NpgsqlCommand($"CREATE ROLE {role} LOGIN; CREATE SCHEMA {schema}; CREATE SCHEMA {hidden}; CREATE TABLE {schema}.t (id integer, secret text); CREATE TABLE {hidden}.t(id integer); GRANT USAGE ON SCHEMA {schema} TO {role}; GRANT SELECT(id) ON {schema}.t TO {role};", connection);

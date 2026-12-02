@@ -48,7 +48,10 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             finally
             {
                 // Egy takarítási hiba ne fedje el az eredeti mentési hibát.
-                try { File.Delete(temporaryPath); }
+                try
+                {
+                    File.Delete(temporaryPath);
+                }
                 catch (IOException) { }
                 catch (UnauthorizedAccessException) { }
             }
@@ -100,24 +103,29 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                         {
                             Field(body, "Röviden", item.Brief);
                             Field(body, "Következő lépés", item.NextStep);
-                            if (includeTechnicalDetails) foreach (var evidence in item.Evidence)
-                            {
-                                Field(body, evidence.Label, evidence.Description);
-                            }
-                            if (includeTechnicalDetails) foreach (var recommendation in item.DetailRecommendations)
-                                Field(body, "Részletes javaslat és feltételek", recommendation);
+                            if (includeTechnicalDetails)
+                                foreach (var evidence in item.Evidence)
+                                {
+                                    Field(body, evidence.Label, evidence.Description);
+                                }
+                            if (includeTechnicalDetails)
+                                foreach (var recommendation in item.DetailRecommendations)
+                                    Field(body, "Részletes javaslat és feltételek", recommendation);
                         });
                     if (includeTechnicalDetails)
                     {
                         ComposeIndexAssessment(column, result.IndexAssessment);
                         ComposeMetadataEvidence(column, result.IndexAssessment);
                     }
-                    else column.Item().Text("Rövid riport. A teljes megfigyelések és adatbázisadatok a részletes technikai exportban érhetők el.").FontSize(9);
+                    else
+                        column.Item().Text("Rövid riport. A teljes megfigyelések és adatbázisadatok a részletes technikai exportban érhetők el.").FontSize(9);
                     if (comparison is not null)
                     {
                         column.Item().PageBreak();
-                        if (includeTechnicalDetails) ComposeComparison(column, comparison);
-                        else ComposeCompactComparison(column, comparison);
+                        if (includeTechnicalDetails)
+                            ComposeComparison(column, comparison);
+                        else
+                            ComposeCompactComparison(column, comparison);
                     }
                 });
                 page.Footer().PaddingTop(12).AlignRight().Text(text =>

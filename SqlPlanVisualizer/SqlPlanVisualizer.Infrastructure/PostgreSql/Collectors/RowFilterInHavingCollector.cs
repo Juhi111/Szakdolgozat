@@ -1,4 +1,4 @@
-﻿using System.Linq;
+using System.Linq;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;

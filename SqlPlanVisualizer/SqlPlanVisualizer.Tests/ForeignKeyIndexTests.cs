@@ -9,17 +9,29 @@ public class ForeignKeyIndexTests
 {
     private static DatabaseTableMetadata Table(List<DatabaseIndexMetadata>? indexes = null) => new()
     {
-        Schema = "lab", Table = "orders", RelationKind = "r", HasDescendants = false,
-        Keys = [new() { Name = "fk_customer", Kind = "f", Columns = ["tenant", "customer"] }], Indexes = indexes ?? []
+        Schema = "lab",
+        Table = "orders",
+        RelationKind = "r",
+        HasDescendants = false,
+        Keys = [new() { Name = "fk_customer", Kind = "f", Columns = ["tenant", "customer"] }],
+        Indexes = indexes ?? []
     };
     private static DatabaseIndexMetadata Index(string[] columns, string? predicate = null, bool valid = true, bool included = false) => new()
     {
-        Method = "btree", IsLive = true, IsReady = true, IsValid = valid, HasDefaultOperatorClasses = true, Predicate = predicate,
+        Method = "btree",
+        IsLive = true,
+        IsReady = true,
+        IsValid = valid,
+        HasDefaultOperatorClasses = true,
+        Predicate = predicate,
         Elements = columns.Select((c, p) => new DatabaseIndexElement { Column = c, Definition = c, Position = p + 1, Included = included }).ToList()
     };
     [Theory]
-    [InlineData("tenant,customer", false)] [InlineData("customer,tenant,other", false)]
-    [InlineData("other,tenant,customer", true)] [InlineData("customer", true)] [InlineData("tenant,tenant", true)]
+    [InlineData("tenant,customer", false)]
+    [InlineData("customer,tenant,other", false)]
+    [InlineData("other,tenant,customer", true)]
+    [InlineData("customer", true)]
+    [InlineData("tenant,tenant", true)]
     public void ExistingIndex_MustCoverAllFkColumnsInLeadingKeys(string columns, bool warn)
         => Assert.Equal(warn, ForeignKeyIndexAnalysis.Evaluate(Table([Index(columns.Split(','))]), new()).Any());
 
@@ -33,15 +45,29 @@ public class ForeignKeyIndexTests
     [Fact]
     public void UnknownTableScope_IsSkipped()
     {
-        Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(new() { Keys = Table().Keys }, new()));
-        Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(new() { RelationKind = "p", HasDescendants = false, Keys = Table().Keys }, new()));
+        Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(new()
+        {
+            Keys = Table().Keys
+        }, new()));
+        Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(new()
+        {
+            RelationKind = "p",
+            HasDescendants = false,
+            Keys = Table().Keys
+        }, new()));
     }
 
     [Fact]
     public void DdlIsQuotedAndSavedAsAdvisoryEvidence()
     {
-        var table = new DatabaseTableMetadata { Schema = "odd\"schema", Table = "order", RelationKind = "r", HasDescendants = false,
-            Keys = [new() { Kind = "f", Columns = ["customer\"id"] }] };
+        var table = new DatabaseTableMetadata
+        {
+            Schema = "odd\"schema",
+            Table = "order",
+            RelationKind = "r",
+            HasDescendants = false,
+            Keys = [new() { Kind = "f", Columns = ["customer\"id"] }]
+        };
         var item = Assert.Single(ForeignKeyIndexAnalysis.Evaluate(table, new()));
         Assert.Equal("CREATE INDEX ON \"odd\"\"schema\".\"order\" (\"customer\"\"id\");", item.SuggestedSql);
         var snapshot = IndexAssessmentSnapshot.Capture(new(DateTimeOffset.UtcNow, "test", [new(table, [item])], []));

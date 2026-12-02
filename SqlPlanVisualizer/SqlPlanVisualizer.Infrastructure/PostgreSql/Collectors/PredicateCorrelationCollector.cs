@@ -21,23 +21,29 @@ public class PredicateCorrelationCollector : ISqlAstCollector
         var query = summary.TopLevelQuery;
         if (query is null || query.IsSetOperation || !query.HasOnlyDirectRelations || query.Relations.Count != 1 ||
             entry.Node is not (FuncCall or A_Expr or TypeCast or BoolExpr or CaseExpr) ||
-            resolver.GetClause(entry.Context) is not (AstClause.Where or AstClause.Having)) return;
+            resolver.GetClause(entry.Context) is not (AstClause.Where or AstClause.Having))
+            return;
 
         var select = resolver.FindSelectContext(entry.Context);
         for (var ancestor = select?.Parent; ancestor is not null; ancestor = ancestor.Parent)
-            if (ancestor.Node is SelectStmt) return;
-        if (select is null) return;
+            if (ancestor.Node is SelectStmt)
+                return;
+        if (select is null)
+            return;
 
         string? signature = ExpressionFingerprint.Read(entry.Node, query.Relations[0]);
-        if (signature is null) return;
+        if (signature is null)
+            return;
 
         // A szabályok felismerési feltételei egy helyen maradnak: a meglévő collectorokban.
         var detected = new SqlStatementSummary();
-        foreach (var recognizer in recognizers) recognizer.Collect(entry, detected);
+        foreach (var recognizer in recognizers)
+            recognizer.Collect(entry, detected);
         void Add(bool present, string id)
         {
             var predicate = new SqlPredicateSummary(id, signature);
-            if (present && !query.Predicates.Contains(predicate)) query.Predicates.Add(predicate);
+            if (present && !query.Predicates.Contains(predicate))
+                query.Predicates.Add(predicate);
         }
         Add(detected.FunctionOnColumnOccurrences.Count > 0, "FUNCTION_ON_COLUMN");
         Add(detected.LikeOccurrences.Any(o => o.HasLeadingWildcard), "LEADING_WILDCARD_SEARCH");

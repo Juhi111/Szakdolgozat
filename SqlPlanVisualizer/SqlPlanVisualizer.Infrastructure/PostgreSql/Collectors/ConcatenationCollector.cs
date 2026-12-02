@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
@@ -19,11 +19,11 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             AstClause clause = contextResolver.GetClause(context);
 
-            if (clause != AstClause.Where && clause != AstClause.JoinOn)            
+            if (clause != AstClause.Where && clause != AstClause.JoinOn)
                 return;
-           
-            if (context.Parent?.Parent?.Node is A_Expr parentExpression && IsConcatenation(parentExpression) && (ReferenceEquals(parentExpression.Lexpr?.AExpr, expression) || ReferenceEquals(parentExpression.Rexpr?.AExpr, expression)))            
-                return;            
+
+            if (context.Parent?.Parent?.Node is A_Expr parentExpression && IsConcatenation(parentExpression) && (ReferenceEquals(parentExpression.Lexpr?.AExpr, expression) || ReferenceEquals(parentExpression.Rexpr?.AExpr, expression)))
+                return;
 
             if (!TryReadColumns(expression, out var columns))
                 return;
@@ -83,9 +83,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
                 var constant = node.AConst;
 
-                if (constant != null && !constant.Isnull && constant.Sval != null)                
+                if (constant != null && !constant.Isnull && constant.Sval != null)
                     continue;
-              
+
                 return false;
             }
 

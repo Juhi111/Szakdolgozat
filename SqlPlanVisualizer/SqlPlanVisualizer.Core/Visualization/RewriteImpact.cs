@@ -3,7 +3,10 @@ namespace SqlPlanVisualizer.Core.Visualization;
 
 public sealed record RewriteImpact(RewriteStepMeasurement Step, double SavedMilliseconds, double? SavedPercent, bool Checked)
 {
-    public double BarWidth { get; init; }
+    public double BarWidth
+    {
+        get; init;
+    }
     public bool IsReduction => SavedMilliseconds >= 0;
     public string ChangeLabel => $"{(IsReduction ? "−" : "+")}{Math.Abs(SavedMilliseconds):N3} ms";
     public string Title => $"{Step.Index}. {Step.Title}";
@@ -22,7 +25,8 @@ public sealed record RewriteImpact(RewriteStepMeasurement Step, double SavedMill
     public static string Summary(IEnumerable<RewriteStepMeasurement> steps)
     {
         var impacts = Create(steps);
-        if (impacts.Count == 0) return "Még nincs módosításonkénti mérés. A ‘Módosítások külön mérése’ gombbal vizsgálhatod meg, melyik lépés mennyit változtatott az előző változathoz képest.";
+        if (impacts.Count == 0)
+            return "Még nincs módosításonkénti mérés. A ‘Módosítások külön mérése’ gombbal vizsgálhatod meg, melyik lépés mennyit változtatott az előző változathoz képest.";
         var best = impacts.FirstOrDefault(i => i.Checked && i.SavedMilliseconds > 0);
         return (best is null ? "Nincs ellenőrzött, nem üres eredményű lépés, amely mért időcsökkenést mutatott. " :
             $"A legnagyobb mért mediáncsökkenés: {best.Title} – {best.SavedMilliseconds:N3} ms az előző változathoz képest. Ez önmagában nem bizonyít tartós előnyt; nézd meg a mérési szóródást is. ") +

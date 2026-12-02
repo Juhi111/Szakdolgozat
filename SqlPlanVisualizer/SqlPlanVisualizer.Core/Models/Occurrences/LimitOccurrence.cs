@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -8,9 +8,18 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
 {
     public class LimitOccurrence
     {
-        public long RowLimit { get; set; }
-        public bool HasOrderBy { get; set; }
+        public long RowLimit
+        {
+            get; set;
+        }
+        public bool HasOrderBy
+        {
+            get; set;
+        }
         public string Location { get; set; } = string.Empty;
-        public int? SourceOffset { get; set; }
+        public int? SourceOffset
+        {
+            get; set;
+        }
     }
 }

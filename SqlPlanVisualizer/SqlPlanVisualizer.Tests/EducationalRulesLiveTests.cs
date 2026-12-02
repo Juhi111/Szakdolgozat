@@ -17,7 +17,11 @@ public class EducationalRulesLiveTests
         await using var connection = new NpgsqlConnection(b.ConnectionString);
         await connection.OpenAsync();
         string schema = "educational_" + Guid.NewGuid().ToString("N");
-        async Task Execute(string sql) { await using var c = new NpgsqlCommand(sql, connection); await c.ExecuteNonQueryAsync(); }
+        async Task Execute(string sql)
+        {
+            await using var c = new NpgsqlCommand(sql, connection);
+            await c.ExecuteNonQueryAsync();
+        }
         try
         {
             await Execute($"""
@@ -39,7 +43,11 @@ public class EducationalRulesLiveTests
             // Install into this disposable test schema only when absent; leave any pre-existing extension untouched.
             await using var ext = new NpgsqlCommand("SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='pg_trgm'", connection);
             string? extensionSchema = await ext.ExecuteScalarAsync() as string;
-            if (extensionSchema is null) { await Execute($"CREATE EXTENSION pg_trgm SCHEMA {schema}"); extensionSchema = schema; }
+            if (extensionSchema is null)
+            {
+                await Execute($"CREATE EXTENSION pg_trgm SCHEMA {schema}");
+                extensionSchema = schema;
+            }
             string quotedExtensionSchema = '"' + extensionSchema.Replace("\"", "\"\"") + '"';
             await Execute($"CREATE INDEX names_trgm ON {schema}.people USING gin(name {quotedExtensionSchema}.gin_trgm_ops)");
             table = await reader.GetTableAsync(options, b.Password ?? "", new(schema, "people"));

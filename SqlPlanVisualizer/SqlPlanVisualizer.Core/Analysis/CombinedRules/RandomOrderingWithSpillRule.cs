@@ -10,13 +10,15 @@ public class RandomOrderingWithSpillRule : ICombinedAnalysisRule
     {
         ArgumentNullException.ThrowIfNull(analysis);
         var query = analysis.Pair.Statement.TopLevelQuery;
-        if (query is null || query.IsSetOperation || !query.OrdersByRandom) return Array.Empty<CombinedAnalysisFinding>();
+        if (query is null || query.IsSetOperation || !query.OrdersByRandom)
+            return Array.Empty<CombinedAnalysisFinding>();
         var sort = PlanShape.TopSort(analysis.Pair.Plan.Root);
         if (sort is null || !sort.AdditionalProperties.TryGetValue("Sort Key", out var keys) || keys.ValueKind != JsonValueKind.Array ||
             !keys.EnumerateArray().Any(k => k.ValueKind == JsonValueKind.String && k.GetString()?.Trim() is "random()" or "(random())"))
             return Array.Empty<CombinedAnalysisFinding>();
         var finding = analysis.PlanFindings.FirstOrDefault(f => f.RuleId == "SORT_SPILL" && ReferenceEquals(f.Node, sort));
-        if (finding is null) return Array.Empty<CombinedAnalysisFinding>();
+        if (finding is null)
+            return Array.Empty<CombinedAnalysisFinding>();
         return new[]
         {
             new CombinedAnalysisFinding

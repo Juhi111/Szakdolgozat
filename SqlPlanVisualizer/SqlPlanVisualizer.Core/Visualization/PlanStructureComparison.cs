@@ -12,13 +12,21 @@ public static class PlanStructureComparison
     public static Dictionary<string, int> Counts(PlanNode root)
     {
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
-        var nodes = new Stack<PlanNode>(); nodes.Push(root);
-        while (nodes.TryPop(out var node)) { string key = Key(node); result[key] = result.GetValueOrDefault(key) + 1; foreach (var child in node.Children) nodes.Push(child); }
+        var nodes = new Stack<PlanNode>();
+        nodes.Push(root);
+        while (nodes.TryPop(out var node))
+        {
+            string key = Key(node);
+            result[key] = result.GetValueOrDefault(key) + 1;
+            foreach (var child in node.Children)
+                nodes.Push(child);
+        }
         return result;
     }
     public static HashSet<string> ChangedKeys(PlanNode before, PlanNode after)
     {
-        var a = Counts(before); var b = Counts(after);
+        var a = Counts(before);
+        var b = Counts(after);
         return a.Keys.Union(b.Keys).Where(key => a.GetValueOrDefault(key) != b.GetValueOrDefault(key)).ToHashSet(StringComparer.Ordinal);
     }
 }

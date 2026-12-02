@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 using System.Text.Json;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Dtos
@@ -10,31 +10,55 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Dtos
     public class PostgreSqlPlanNodeDto
     {
         [JsonPropertyName("Node Type")]
-        public string? NodeType { get; set; }
+        public string? NodeType
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Relation Name")]
-        public string? RelationName { get; set; }
+        public string? RelationName
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Plans")]
         public List<PostgreSqlPlanNodeDto> Plans { get; set; } = new();
 
         [JsonPropertyName("Plan Rows")]
-        public double? PlanRows { get; set; }
+        public double? PlanRows
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Actual Rows")]
-        public double? ActualRows { get; set; }
+        public double? ActualRows
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Startup Cost")]
-        public double? StartupCost { get; set; }
+        public double? StartupCost
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Total Cost")]
-        public double? TotalCost { get; set; }
+        public double? TotalCost
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Actual Total Time")]
-        public double? ActualTotalTime { get; set; }
+        public double? ActualTotalTime
+        {
+            get; set;
+        }
 
         [JsonPropertyName("Actual Loops")]
-        public double? ActualLoops { get; set; }        
+        public double? ActualLoops
+        {
+            get; set;
+        }
         [JsonExtensionData]
         public Dictionary<string, JsonElement> AdditionalProperties { get; set; } = new();
     }

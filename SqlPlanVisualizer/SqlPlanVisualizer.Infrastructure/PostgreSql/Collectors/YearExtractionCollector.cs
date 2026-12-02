@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
@@ -71,7 +71,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         {
             comparisonOperator = string.Empty;
             isExtractionOnLeft = false;
-            
+
             if (context.Parent?.Parent?.Node is not A_Expr comparison)
                 return false;
 

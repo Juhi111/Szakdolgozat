@@ -42,8 +42,11 @@ public class KnowledgeCatalogTests
         Assert.True(KnowledgeCatalog.Articles.Sum(a => a.Examples.Length) >= 120);
         foreach (var article in KnowledgeCatalog.Articles)
         {
-            Assert.NotEmpty(article.Title); Assert.NotEmpty(article.Summary); Assert.NotEmpty(article.Risk);
-            Assert.True(article.Sections.Length >= 3); Assert.True(article.Examples.Length >= 2);
+            Assert.NotEmpty(article.Title);
+            Assert.NotEmpty(article.Summary);
+            Assert.NotEmpty(article.Risk);
+            Assert.True(article.Sections.Length >= 3);
+            Assert.True(article.Examples.Length >= 2);
             Assert.All(article.Sources, s => Assert.StartsWith("https://", s.Url));
             foreach (var example in article.Examples.Where(e => e.Visual is "table" or "timeline"))
             {
@@ -87,7 +90,8 @@ public class KnowledgeCatalogTests
             INSERT INTO customers VALUES (1,'Anna'),(2,'Béla'),(3,'Csilla');
             INSERT INTO orders VALUES (11,1,'paid'),(12,2,'new');
             INSERT INTO events VALUES (1,'2024-01-31 00:00'),(2,'2024-01-31 12:00'),(3,'2024-02-01 00:00');
-            """, connection, transaction)) await setup.ExecuteNonQueryAsync();
+            """, connection, transaction))
+            await setup.ExecuteNonQueryAsync();
         foreach (var example in KnowledgeCatalog.Articles.SelectMany(a => a.Examples).Where(e => e.Visual is "table" or "timeline"))
         {
             await using var command = new NpgsqlCommand(example.Sql, connection, transaction);
@@ -96,7 +100,8 @@ public class KnowledgeCatalogTests
             while (await reader.ReadAsync())
             {
                 var values = new List<string>();
-                for (int i = 0; i < reader.FieldCount; i++) values.Add(reader.IsDBNull(i) ? "NULL" : reader.GetValue(i) is DateTime date ? date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture)!);
+                for (int i = 0; i < reader.FieldCount; i++)
+                    values.Add(reader.IsDBNull(i) ? "NULL" : reader.GetValue(i) is DateTime date ? date.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture) : Convert.ToString(reader.GetValue(i), CultureInfo.InvariantCulture)!);
                 rows.Add(string.Join("|", values));
             }
             Assert.Equal(example.Result.Columns.Length, reader.FieldCount);

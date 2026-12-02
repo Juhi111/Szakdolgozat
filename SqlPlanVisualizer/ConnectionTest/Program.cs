@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Enums;
+using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 

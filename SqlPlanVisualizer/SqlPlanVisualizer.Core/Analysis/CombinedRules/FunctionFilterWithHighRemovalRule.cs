@@ -7,5 +7,7 @@ public sealed class FunctionFilterWithHighRemovalRule : PredicateWithHighRemoval
         "Függvénnyel átalakított értékre keresés mellett sok sor kiesett",
         "Nézd meg a teljes szűrés feltételeit és a művelet idejét. Gyakori keresésnél vizsgáld meg a függvényes kifejezéshez " +
             "illeszkedő kifejezésindexet: ez az átalakított értékre épített index. A hatását a teljes lekérdezéssel mérd meg, mert " +
-            "több feltétel együtt határozza meg a tervet.") { }
+            "több feltétel együtt határozza meg a tervet.")
+    {
+    }
 }

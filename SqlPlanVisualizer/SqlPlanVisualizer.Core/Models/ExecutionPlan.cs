@@ -16,13 +16,31 @@ namespace SqlPlanVisualizer.Core.Models
             Root = root;
         }
 
-        public int PlanIndex { get; }
-        public PlanNode Root { get; }
-        public PlanOrigin? Origin { get; init; }
+        public int PlanIndex
+        {
+            get;
+        }
+        public PlanNode Root
+        {
+            get;
+        }
+        public PlanOrigin? Origin
+        {
+            get; init;
+        }
 
         // A tervhez tartozó időadatok ezredmásodpercben, ha szerepelnek a JSON-ban.
-        public double? PlanningTime { get; init; }
-        public double? JitTime { get; init; }
-        public double? ExecutionTime { get; init; }
+        public double? PlanningTime
+        {
+            get; init;
+        }
+        public double? JitTime
+        {
+            get; init;
+        }
+        public double? ExecutionTime
+        {
+            get; init;
+        }
     }
 }

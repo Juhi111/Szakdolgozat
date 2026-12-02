@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 
 namespace SqlPlanVisualizer.Core.Models.Occurrences
 {
@@ -6,6 +6,9 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
     {
         public List<string> Relations { get; set; } = new();
         public string Location { get; set; } = string.Empty;
-        public int? SourceOffset { get; set; }
+        public int? SourceOffset
+        {
+            get; set;
+        }
     }
 }

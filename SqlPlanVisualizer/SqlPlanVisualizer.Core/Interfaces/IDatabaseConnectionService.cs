@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Core.Models.Database;
 using System;
 using System.Collections.Generic;
 using System.Linq;

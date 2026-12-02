@@ -172,39 +172,54 @@ public sealed class ExplainCommandTests
     [InlineData(2, true)]
     public async Task OneClickAnalysis_RoutesModeAndStopsOnFailedPlan(int mode, bool actual)
     {
-        var service = new FakeExplainService(); var vm = Create(service); vm.AnalysisMode = mode;
+        var service = new FakeExplainService();
+        var vm = Create(service);
+        vm.AnalysisMode = mode;
         await vm.PrepareSqlAsync();
         var completion = ExecuteAsync(vm.AnalyzeCommand);
-        Assert.True(vm.IsAnalyzing); Assert.Equal(actual, service.Actual); Assert.False(vm.CanChooseAnalysisMode);
+        Assert.True(vm.IsAnalyzing);
+        Assert.Equal(actual, service.Actual);
+        Assert.False(vm.CanChooseAnalysisMode);
         service.Response.SetException(new PostgresException("test failure", "ERROR", "ERROR", "42P01"));
         await completion;
-        Assert.Empty(vm.PlanRoots); Assert.Empty(vm.PlansForSummary); Assert.False(vm.IsAnalyzing);
+        Assert.Empty(vm.PlanRoots);
+        Assert.Empty(vm.PlansForSummary);
+        Assert.False(vm.IsAnalyzing);
     }
 
     [Fact]
     public async Task FileAnalysis_DoesNotExecuteSqlEvenWithConnection()
     {
-        var service = new FakeExplainService(); var vm = Create(service); vm.IsOffline = true;
+        var service = new FakeExplainService();
+        var vm = Create(service);
+        vm.IsOffline = true;
         await ExecuteAsync(vm.AnalyzeCommand);
-        Assert.Equal(0, service.Calls); Assert.Single(vm.StatementsForSummary);
+        Assert.Equal(0, service.Calls);
+        Assert.Single(vm.StatementsForSummary);
     }
 
     [Fact]
     public async Task OneClickAnalysis_DiscardsPlanAfterSqlChanges()
     {
-        var service = new FakeExplainService(); var vm = Create(service); vm.AnalysisMode = 1;
+        var service = new FakeExplainService();
+        var vm = Create(service);
+        vm.AnalysisMode = 1;
         await vm.PrepareSqlAsync();
         var completion = ExecuteAsync(vm.AnalyzeCommand);
-        vm.SqlText = "SELECT 2"; service.Response.SetResult(PlanJson);
+        vm.SqlText = "SELECT 2";
+        service.Response.SetResult(PlanJson);
         await completion;
-        Assert.Empty(vm.PlanRoots); Assert.Empty(vm.PlansForSummary); Assert.False(vm.IsAnalyzing);
+        Assert.Empty(vm.PlanRoots);
+        Assert.Empty(vm.PlansForSummary);
+        Assert.False(vm.IsAnalyzing);
     }
 
     [Fact]
     public async Task LocalPreparation_PopulatesStatementsWithoutDatabaseAndPreservesSelection()
     {
         var service = new FakeExplainService();
-        var vm = Create(service); vm.IsOffline = true;
+        var vm = Create(service);
+        vm.IsOffline = true;
         vm.SqlText = "SELECT * FROM customers; SELECT 2;";
         await Task.WhenAll(vm.PrepareSqlAsync(), vm.PrepareSqlAsync());
         Assert.Equal(2, vm.StatementsForSummary.Count);
@@ -244,7 +259,13 @@ public sealed class ExplainCommandTests
         vm.PlansForSummary.Add(new(2, root));
         Assert.True(vm.ShowPlanSelector);
         vm.PlansForSummary.Clear();
-        vm.PlansForSummary.Add(new(1, root) { Origin = new() { Source = SqlPlanVisualizer.Core.Models.PlanSourceKind.Database } });
+        vm.PlansForSummary.Add(new(1, root)
+        {
+            Origin = new()
+            {
+                Source = SqlPlanVisualizer.Core.Models.PlanSourceKind.Database
+            }
+        });
         Assert.False(vm.ShowPlanSelector);
     }
 
@@ -263,7 +284,11 @@ public sealed class ExplainCommandTests
     public async Task SqlFileLoading_UsesInjectedReaderAndPreparesStatements()
     {
         var reader = new MemoryReader();
-        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with { TextReader = reader, FileDialogs = new MemoryDialogs() };
+        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with
+        {
+            TextReader = reader,
+            FileDialogs = new MemoryDialogs()
+        };
         var vm = new MainViewModel(new DatabaseSession(), new FakeExplainService(), dependencies);
         await ExecuteAsync(vm.OpenSqlCommand);
         Assert.Equal("memory.sql", reader.Path);
@@ -278,7 +303,12 @@ public sealed class ExplainCommandTests
     {
         var windows = new RecordingWindows();
         string json = measured ? PlanJson : "[{\"Plan\":{\"Node Type\":\"Result\",\"Plan Rows\":1,\"Total Cost\":0.01}}]";
-        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with { TextReader = new JsonReader(json), FileDialogs = new JsonDialogs(), SummaryWindows = windows };
+        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with
+        {
+            TextReader = new JsonReader(json),
+            FileDialogs = new JsonDialogs(),
+            SummaryWindows = windows
+        };
         var service = new FakeExplainService();
         var vm = new MainViewModel(new DatabaseSession(), service, dependencies) { IsOffline = true };
         await ExecuteAsync(vm.OpenJsonCommand);
@@ -287,21 +317,38 @@ public sealed class ExplainCommandTests
         Assert.Equal(0, windows.Result!.Pair.Statement.StatementIndex);
         Assert.Empty(windows.Result.SqlFindings);
         Assert.Equal(0, service.Calls);
-        if (!measured) Assert.Null(windows.Result.Pair.Plan.Root.ActualTotalTime);
+        if (!measured)
+            Assert.Null(windows.Result.Pair.Plan.Root.ActualTotalTime);
     }
-    private sealed class JsonReader(string json) : ITextFileReader { public Task<string> ReadAsync(string path) => Task.FromResult(json); }
-    private sealed class JsonDialogs : IInputFileDialogService { public string? SelectSqlFile() => null; public string? SelectJsonFile() => "plan.json"; }
+    private sealed class JsonReader(string json) : ITextFileReader
+    {
+        public Task<string> ReadAsync(string path) => Task.FromResult(json);
+    }
+    private sealed class JsonDialogs : IInputFileDialogService
+    {
+        public string? SelectSqlFile() => null; public string? SelectJsonFile() => "plan.json";
+    }
     private sealed class RecordingWindows : IAnalysisSummaryWindowService
     {
         public bool ConfirmFilePair(int statementIndex, int planIndex) => true;
-        public SqlPlanVisualizer.Core.Models.CombinedAnalysisResult? Result { get; private set; }
+        public SqlPlanVisualizer.Core.Models.CombinedAnalysisResult? Result
+        {
+            get; private set;
+        }
         public void Show(SqlPlanVisualizer.Core.Models.CombinedAnalysisResult result, string? analyzedSql = null, DatabaseSession? session = null, SqlPlanVisualizer.Infrastructure.PostgreSql.SqlRewriteComparisonService? comparisonService = null, SqlPlanVisualizer.Core.Analysis.SqlAnalysisService? sqlAnalysis = null) => Result = result;
     }
 
     private sealed class MemoryReader : ITextFileReader
     {
-        public string? Path { get; private set; }
-        public Task<string> ReadAsync(string path) { Path = path; return Task.FromResult("SELECT 1; SELECT 2;"); }
+        public string? Path
+        {
+            get; private set;
+        }
+        public Task<string> ReadAsync(string path)
+        {
+            Path = path;
+            return Task.FromResult("SELECT 1; SELECT 2;");
+        }
     }
 
     private sealed class MemoryDialogs : IInputFileDialogService
@@ -340,9 +387,11 @@ public sealed class ExplainCommandTests
     [Fact]
     public async Task OfflineBlocksExplicitDatabaseCommandsAndSwitchClearsPlans()
     {
-        var service = new FakeExplainService(); var vm = Create(service);
+        var service = new FakeExplainService();
+        var vm = Create(service);
         Assert.Equal(2, vm.AnalysisMode);
-        vm.EstimatedOnly = true; Assert.Equal(1, vm.AnalysisMode);
+        vm.EstimatedOnly = true;
+        Assert.Equal(1, vm.AnalysisMode);
         vm.PlansForSummary.Add(new(1, new()));
         vm.IsOffline = true;
         Assert.Empty(vm.PlansForSummary);
@@ -360,11 +409,23 @@ public sealed class ExplainCommandTests
     [Fact]
     public async Task OfflineSummaryCannotUseConfiguredSessionOrAutoReview()
     {
-        var windows = new RecordingWindows(); var service = new FakeExplainService();
-        var session = new DatabaseSession(); session.Set(new() { Database = "test", Username = "test" }, "");
-        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with { TextReader = new JsonReader(PlanJson), FileDialogs = new JsonDialogs(), SummaryWindows = windows };
+        var windows = new RecordingWindows();
+        var service = new FakeExplainService();
+        var session = new DatabaseSession();
+        session.Set(new()
+        {
+            Database = "test",
+            Username = "test"
+        }, "");
+        var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with
+        {
+            TextReader = new JsonReader(PlanJson),
+            FileDialogs = new JsonDialogs(),
+            SummaryWindows = windows
+        };
         var vm = new MainViewModel(session, service, dependencies) { IsOffline = true, GeneralDatabaseReviewEnabled = true };
-        await ExecuteAsync(vm.OpenJsonCommand); await ExecuteAsync(vm.AnalyzeCommand);
+        await ExecuteAsync(vm.OpenJsonCommand);
+        await ExecuteAsync(vm.AnalyzeCommand);
         Assert.True(windows.Result!.IsOffline);
         Assert.False(windows.Result.GeneralReviewRequested);
         var resultVm = new AnalysisSummaryViewModel(windows.Result, session: session);
@@ -377,15 +438,24 @@ public sealed class ExplainCommandTests
     [Fact]
     public async Task OfflineSqlAndJsonDoNotCreateDatabaseComparisonEvenWithAutoReviewEnabled()
     {
-        var windows = new RecordingWindows(); var service = new FakeExplainService();
-        var session = new DatabaseSession(); session.Set(new() { Database = "test", Username = "test" }, "");
+        var windows = new RecordingWindows();
+        var service = new FakeExplainService();
+        var session = new DatabaseSession();
+        session.Set(new()
+        {
+            Database = "test",
+            Username = "test"
+        }, "");
         var dependencies = MainViewModelDependencies.Create(AppSettingsLoader.Load()) with
         {
-            TextReader = new JsonReader(PlanJson), FileDialogs = new JsonDialogs(), SummaryWindows = windows,
+            TextReader = new JsonReader(PlanJson),
+            FileDialogs = new JsonDialogs(),
+            SummaryWindows = windows,
             CreateComparison = (_, _) => throw new Exception("Offline must not create database services")
         };
         var vm = new MainViewModel(session, service, dependencies) { IsOffline = true, SqlText = "SELECT 1", GeneralDatabaseReviewEnabled = true };
-        await ExecuteAsync(vm.OpenJsonCommand); await ExecuteAsync(vm.AnalyzeCommand);
+        await ExecuteAsync(vm.OpenJsonCommand);
+        await ExecuteAsync(vm.AnalyzeCommand);
         Assert.NotNull(windows.Result);
         Assert.True(windows.Result!.IsOffline);
         Assert.False(windows.Result.GeneralReviewRequested);
@@ -412,9 +482,18 @@ public sealed class ExplainCommandTests
     private sealed class FakeExplainService : IDatabaseExplainService
     {
         public TaskCompletionSource<string> Response { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public bool Actual { get; private set; }
-        public string? Sql { get; private set; }
-        public int Calls { get; private set; }
+        public bool Actual
+        {
+            get; private set;
+        }
+        public string? Sql
+        {
+            get; private set;
+        }
+        public int Calls
+        {
+            get; private set;
+        }
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => Fetch(false, sql);
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => Fetch(true, sql);
         private Task<string> Fetch(bool actual, string sql)

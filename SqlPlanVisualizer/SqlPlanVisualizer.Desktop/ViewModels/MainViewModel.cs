@@ -54,7 +54,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         // A megjelenített SQL-szöveg és állapotüzenet háttérmezői.
         private string sqlText = string.Empty;
-        private string statusMessage = "Nincs betöltött fájl";       
+        private string statusMessage = "Nincs betöltött fájl";
 
         /// <summary>
         /// Az SQL- és JSON-fájlok kiválasztására szolgáló ablakokat nyitja meg.
@@ -76,13 +76,34 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         #region properties and commands
         // A felület parancsai: SQL-elemzés, SQL- és JSON-betöltés, valamint felületürítés.
-        public ICommand AnalyzeCommand { get; }
-        public ICommand OpenSqlCommand { get; }
-        public ICommand OpenJsonCommand { get; }
-        public ICommand DeleteContent { get; }
-        public ICommand CreateSummaryCommand { get; }
-        public ICommand FetchEstimatedPlanCommand { get; }
-        public ICommand FetchActualPlanCommand { get; }
+        public ICommand AnalyzeCommand
+        {
+            get;
+        }
+        public ICommand OpenSqlCommand
+        {
+            get;
+        }
+        public ICommand OpenJsonCommand
+        {
+            get;
+        }
+        public ICommand DeleteContent
+        {
+            get;
+        }
+        public ICommand CreateSummaryCommand
+        {
+            get;
+        }
+        public ICommand FetchEstimatedPlanCommand
+        {
+            get;
+        }
+        public ICommand FetchActualPlanCommand
+        {
+            get;
+        }
 
         public bool IsFetchingExplain
         {
@@ -133,9 +154,14 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// A kijelölt tervcsomópont, amelynek adatai a részletező panelen jelennek meg.
         /// Változásáról értesíti a felületet.
         /// </summary>
-        public PlanNode? SelectedNode {
-            get { return _selectedNode;}
-            set {
+        public PlanNode? SelectedNode
+        {
+            get
+            {
+                return _selectedNode;
+            }
+            set
+            {
                 if (value == _selectedNode)
                     return;
                 _selectedNode = value;
@@ -175,8 +201,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         public string StatusMessage
         {
-            get { return statusMessage; }
-            set {
+            get
+            {
+                return statusMessage;
+            }
+            set
+            {
                 if (value == statusMessage)
                     return;
                 statusMessage = value;
@@ -190,7 +220,10 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         public List<PlanNode> PlanRoots
         {
-            get { return _planRoots; }
+            get
+            {
+                return _planRoots;
+            }
             set
             {
                 if (value == _planRoots)
@@ -276,7 +309,9 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(SelectedPlanOriginText));
                 OnPropertyChanged(nameof(ShowPlanSelector));
-                OnPropertyChanged(nameof(PlanSelectionText)); OnPropertyChanged(nameof(InputGuidance)); OnPropertyChanged(nameof(CanCreateSummary));
+                OnPropertyChanged(nameof(PlanSelectionText));
+                OnPropertyChanged(nameof(InputGuidance));
+                OnPropertyChanged(nameof(CanCreateSummary));
                 ClearSummaryPair();
                 SelectOriginalStatement();
                 OnPropertyChanged(nameof(VisualizationResult));
@@ -292,17 +327,21 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
         private void SelectPlanForStatement()
         {
-            if (SelectedSummaryStatement is not { } statement) return;
+            if (SelectedSummaryStatement is not { } statement)
+                return;
             var matching = PlansForSummary.Where(p => MatchesCurrentSource(statement, p)).ToArray();
             if (matching.Length == 1)
             {
                 // Ne változtassuk vissza az SQL-kiválasztást a korábban lekért terv alapján.
                 _selectedSummaryPlan = matching[0];
             }
-            else if (SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database) _selectedSummaryPlan = null;
+            else if (SelectedSummaryPlan?.Origin?.Source == PlanSourceKind.Database)
+                _selectedSummaryPlan = null;
             OnPropertyChanged(nameof(SelectedSummaryPlan));
             OnPropertyChanged(nameof(SelectedPlanOriginText));
-            OnPropertyChanged(nameof(PlanSelectionText)); OnPropertyChanged(nameof(InputGuidance)); OnPropertyChanged(nameof(CanCreateSummary));
+            OnPropertyChanged(nameof(PlanSelectionText));
+            OnPropertyChanged(nameof(InputGuidance));
+            OnPropertyChanged(nameof(CanCreateSummary));
         }
 
         public string SelectedPlanOriginText => SelectedSummaryPlan?.Origin?.Description ?? "A terv eredete nem ismert.";
@@ -350,7 +389,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private async Task CreateSummaryAsync(bool fromWorkflow = false)
         {
-            if (IsAnalyzing && !fromWorkflow) return;
+            if (IsAnalyzing && !fromWorkflow)
+                return;
             if (SelectedSummaryStatement is null || SelectedSummaryPlan is null)
             {
                 ReportMessage("Az összegzéshez válassz SQL-utasítást és végrehajtási tervet.");
@@ -376,7 +416,10 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 !ReferenceEquals(_summaryPair?.Plan, SelectedSummaryPlan))
             {
                 if (!_summaryWindowService.ConfirmFilePair(SelectedSummaryStatement.StatementIndex, SelectedSummaryPlan.PlanIndex))
-                { ReportMessage("Válaszd ki az összetartozó SQL-t és tervet az SQL–terv párosítás fülön."); return; }
+                {
+                    ReportMessage("Válaszd ki az összetartozó SQL-t és tervet az SQL–terv párosítás fülön.");
+                    return;
+                }
             }
             _summaryPair = new StatementPlanPair(SelectedSummaryStatement, SelectedSummaryPlan);
 
@@ -390,7 +433,9 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
             OnPropertyChanged(nameof(SummaryStatus));
 
-            result.IsOffline = IsOffline; result.GeneralReviewRequested = Configuration.FeatureAvailability.GeneralDatabaseReview && !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+            result.IsOffline = IsOffline;
+            result.GeneralReviewRequested = Configuration.FeatureAvailability.GeneralDatabaseReview && !IsOffline && GeneralDatabaseReviewEnabled;
+            result.GeneralReviewSchema = GeneralReviewSchema;
             RememberSummary(() => _summaryWindowService.Show(result, sqlSnapshot, result.IsOffline ? null : _databaseSession, result.IsOffline ? null : _createComparison(_databaseExplainService, result), _analysisService));
 
             await SaveHistoryAsync(result, sqlSnapshot, jsonSnapshot);
@@ -408,7 +453,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             Messages.Clear();
             SelectedNode = null;
             StatusMessage = "Nincs betöltött fájl";
-            PlanRoots = new List<PlanNode>();            
+            PlanRoots = new List<PlanNode>();
             SqlText = string.Empty;
             StatementsForSummary.Clear();
             SelectedSummaryStatement = null;
@@ -429,8 +474,10 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// <summary>Előkészíti az utasításlistát és az SQL-találatokat, adatbázis-futtatás nélkül. A változatlan SQL eredményét újrahasználja.</summary>
         public Task PrepareSqlAsync()
         {
-            if (_analyzedSqlText == SqlText) return Task.CompletedTask;
-            if (_sqlPreparationVersion == _sqlDocumentVersion && _sqlPreparationTask is { IsCompleted: false }) return _sqlPreparationTask;
+            if (_analyzedSqlText == SqlText)
+                return Task.CompletedTask;
+            if (_sqlPreparationVersion == _sqlDocumentVersion && _sqlPreparationTask is { IsCompleted: false })
+                return _sqlPreparationTask;
             _sqlPreparationVersion = _sqlDocumentVersion;
             return _sqlPreparationTask = PrepareSqlCoreAsync();
         }
@@ -438,7 +485,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private async Task PrepareSqlCoreAsync()
         {
             string sql = SqlText;
-            if (_analyzedSqlText == sql) return;
+            if (_analyzedSqlText == sql)
+                return;
             int version = _sqlDocumentVersion;
             int? selectedIndex = SelectedSummaryStatement?.StatementIndex;
             _analyzedSqlText = null;
@@ -446,12 +494,14 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             StatementsForSummary.Clear();
             SelectedSummaryStatement = null;
             _preparedResults.Clear();
-                OnPropertyChanged(nameof(VisualizationResult));
-            if (string.IsNullOrWhiteSpace(sql)) return;
+            OnPropertyChanged(nameof(VisualizationResult));
+            if (string.IsNullOrWhiteSpace(sql))
+                return;
             try
             {
                 var result = await _workflow.AnalyzeSqlAsync(sql);
-                if (version != _sqlDocumentVersion) return;
+                if (version != _sqlDocumentVersion)
+                    return;
                 if (!result.Summary.IsSuccess)
                 {
                     ReportMessage($"Hiba az SQL feldolgozásakor: {result.Summary.ErrorMessage}");
@@ -459,9 +509,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 }
                 _analyzedSqlText = sql;
                 foreach (var statement in result.Summary.Statements)
-                    if (statement.StatementType == "SELECT") StatementsForSummary.Add(statement);
-                    else ReportMessage($"A(z) {statement.StatementIndex}. utasítás kimaradt ({statement.StatementType}). Csak SELECT utasításokat elemzünk.");
-                foreach (var finding in result.Findings) Suggestions.Add(finding);
+                    if (statement.StatementType == "SELECT")
+                        StatementsForSummary.Add(statement);
+                    else
+                        ReportMessage($"A(z) {statement.StatementIndex}. utasítás kimaradt ({statement.StatementType}). Csak SELECT utasításokat elemzünk.");
+                foreach (var finding in result.Findings)
+                    Suggestions.Add(finding);
                 SelectedSummaryStatement = StatementsForSummary.FirstOrDefault(s => s.StatementIndex == selectedIndex)
                     ?? (StatementsForSummary.Count == 1 ? StatementsForSummary[0] : null);
                 ReportMessage($"SQL-elemzés elkészült. Utasítások: {StatementsForSummary.Count}. Találatok: {Suggestions.Count}.");
@@ -469,7 +522,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             catch (Exception ex)
             {
                 DiagnosticLog.Default.Write("MainViewModel", ex);
-                if (version == _sqlDocumentVersion) ReportMessage($"Az SQL elemzése nem sikerült: {ex.Message}");
+                if (version == _sqlDocumentVersion)
+                    ReportMessage($"Az SQL elemzése nem sikerült: {ex.Message}");
             }
         }
 
@@ -482,11 +536,15 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             PlanSuggestions.Clear();
             PlansForSummary.Clear();
             SelectedSummaryPlan = null;
-            if (plans.Length == 0) return;
+            if (plans.Length == 0)
+                return;
             var findings = await _workflow.AnalyzePlansAsync(plans);
-            if (planVersion != _planDocumentVersion) return;
-            foreach (var plan in plans) PlansForSummary.Add(plan);
-            foreach (var finding in findings) PlanSuggestions.Add(finding);
+            if (planVersion != _planDocumentVersion)
+                return;
+            foreach (var plan in plans)
+                PlansForSummary.Add(plan);
+            foreach (var finding in findings)
+                PlanSuggestions.Add(finding);
             var selectedStatement = SelectedSummaryStatement;
             var planToSelect = previousPlan is not null && PlansForSummary.Contains(previousPlan) ? previousPlan
                 : PlansForSummary.Count == 1 ? PlansForSummary[0] : null;
@@ -504,10 +562,11 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// A betöltés eredményét és az esetleges fájlhozzáférési hibát az állapotsorban jelzi.
         /// </summary>
         /// <returns>A fájlbetöltés befejezését jelző feladat.</returns>
-        private async Task OpenSqlAsync() {
-            
+        private async Task OpenSqlAsync()
+        {
+
             var path = _fileDialogService.SelectSqlFile();
-            if (path is null) 
+            if (path is null)
                 return;
 
             _sqlDocumentVersion++;
@@ -523,7 +582,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 StatusMessage = "SQL-fájl betöltése…";
                 int version = _sqlDocumentVersion;
                 string content = await _textFileReader.ReadAsync(path);
-                if (version != _sqlDocumentVersion) return;
+                if (version != _sqlDocumentVersion)
+                    return;
                 if (string.IsNullOrWhiteSpace(content))
                 {
                     StatusMessage = "A kiválasztott SQL-fájl üres vagy csak üres karaktereket tartalmaz.";
@@ -532,7 +592,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 {
                     SqlText = content;
                     await PrepareSqlAsync();
-                }              
+                }
 
             }
             catch (UnauthorizedAccessException ex)
@@ -540,7 +600,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 DiagnosticLog.Default.Write("MainViewModel", ex);
                 StatusMessage = $"Nincs jogosultság a fájl olvasásához: {ex.Message}";
             }
-            catch(IOException ex)
+            catch (IOException ex)
             {
                 StatusMessage = $"Nem sikerült beolvasni a fájlt: {ex.Message}";
             }
@@ -552,7 +612,11 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private async Task OpenJsonAsync()
         {
-            if (!IsOffline || !CanChooseAnalysisMode) { ReportMessage("EXPLAIN JSON betöltéséhez válts Offline módra."); return; }
+            if (!IsOffline || !CanChooseAnalysisMode)
+            {
+                ReportMessage("EXPLAIN JSON betöltéséhez válts Offline módra.");
+                return;
+            }
             var path = _fileDialogService.SelectJsonFile();
 
             if (path is null)
@@ -592,7 +656,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// Frissíti az állapotsort, és időbélyeggel hozzáadja az üzenetet a naplóhoz.
         /// </summary>
         /// <param name="message">A megjelenítendő és naplózandó üzenet.</param>
-        private void ReportMessage(string message) { 
+        private void ReportMessage(string message)
+        {
             StatusMessage = message;
             Messages.Add($"[{DateTime.Now:HH:mm:ss}] {message}");
         }
@@ -670,8 +735,13 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         /// </summary>
         private async Task<bool> FetchPlanAsync(bool analyze, bool fromWorkflow = false)
         {
-            if (IsOffline) { ReportMessage("Offline módban nincs adatbázis-lekérés. Tölts be EXPLAIN JSON-fájlt."); return false; }
-            if (IsAnalyzing && !fromWorkflow) return false;
+            if (IsOffline)
+            {
+                ReportMessage("Offline módban nincs adatbázis-lekérés. Tölts be EXPLAIN JSON-fájlt.");
+                return false;
+            }
+            if (IsAnalyzing && !fromWorkflow)
+                return false;
             if (_isFetchingExplain)
                 return false;
 

@@ -1,4 +1,4 @@
-﻿using System.Windows;
+using System.Windows;
 using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views

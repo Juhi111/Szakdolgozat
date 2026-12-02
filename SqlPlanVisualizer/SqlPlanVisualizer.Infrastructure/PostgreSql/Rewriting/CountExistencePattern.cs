@@ -14,21 +14,32 @@ internal static class CountExistencePattern
         if (left?.SubLink is null && right?.SubLink is not null)
         {
             (left, right) = (right, left);
-            op = op switch { ">" => "<", "<" => ">", ">=" => "<=", "<=" => ">=", _ => op };
+            op = op switch
+            {
+                ">" => "<",
+                "<" => ">",
+                ">=" => "<=",
+                "<=" => ">=",
+                _ => op
+            };
         }
-        if (left?.SubLink is not { SubLinkType: SubLinkType.ExprSublink } link || !RewriteAst.Integer(right, out int value)) return false;
+        if (left?.SubLink is not { SubLinkType: SubLinkType.ExprSublink } link || !RewriteAst.Integer(right, out int value))
+            return false;
         bool exists = (value == 0 && op is ">" or "<>" or "!=") || (value == 1 && op == ">=");
         negate = (value == 0 && op is "=" or "<=") || (value == 1 && op == "<");
-        if (!exists && !negate) return false;
+        if (!exists && !negate)
+            return false;
         select = link.Subselect?.SelectStmt!;
         if (select is null || select.Op != SetOperation.SetopNone || select.WithClause is not null || select.IntoClause is not null ||
             select.LockingClause.Count != 0 || select.FromClause.Count == 0 || (forRewrite && RewriteAst.DirectRelations(select) is null) ||
             select.TargetList.Count != 1 || select.GroupClause.Count != 0 ||
             select.HavingClause is not null || select.LimitCount is not null || select.LimitOffset is not null ||
-            select.DistinctClause.Count != 0 || select.WindowClause.Count != 0 || select.SortClause.Count != 0) return false;
+            select.DistinctClause.Count != 0 || select.WindowClause.Count != 0 || select.SortClause.Count != 0)
+            return false;
         var function = select.TargetList[0].ResTarget?.Val?.FuncCall;
         if (function is null || RewriteAst.Name(function) != "count" || !function.AggStar || function.Args.Count != 0 ||
-            function.AggDistinct || function.AggWithinGroup || function.AggOrder.Count != 0 || function.AggFilter is not null || function.Over is not null) return false;
+            function.AggDistinct || function.AggWithinGroup || function.AggOrder.Count != 0 || function.AggFilter is not null || function.Over is not null)
+            return false;
         // A korai leállás miatt ne írjunk át függvényhívásos vagy további allekérdezést tartalmazó szűrést.
         return !forRewrite || !select.FromClause.Append(select.WhereClause).Where(n => n is not null)
             .Any(n => RewriteAst.Contains(n, x => x is FuncCall or SubLink or TypeCast));

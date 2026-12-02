@@ -26,8 +26,10 @@ public class IndexAssessmentSnapshotTests
     [Fact]
     public void Snapshot_DoesNotChangeWhenReportOrResultIsRefreshed()
     {
-        var report = Report(); var snapshot = IndexAssessmentSnapshot.Capture(report);
-        var result = Result(); result.SetIndexAssessment(snapshot);
+        var report = Report();
+        var snapshot = IndexAssessmentSnapshot.Capture(report);
+        var result = Result();
+        result.SetIndexAssessment(snapshot);
         var entry = new AnalysisHistoryMapper().Map(result, false, null, null);
         report.Tables[0].Metadata.Indexes.Clear();
         result.SetIndexAssessment(new(DateTimeOffset.Now, "new", [], []));
@@ -50,7 +52,8 @@ public class IndexAssessmentSnapshotTests
         string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         try
         {
-            var service = new AnalysisHistoryService(); var result = Result();
+            var service = new AnalysisHistoryService();
+            var result = Result();
             var legacy = new AnalysisHistoryMapper().Map(result, false, null, null);
             Assert.Null((await service.LoadAsync(await service.SaveAsync(legacy, directory))).IndexAssessment);
             result.SetIndexAssessment(IndexAssessmentSnapshot.Capture(Report()));
@@ -77,16 +80,21 @@ public class IndexAssessmentSnapshotTests
     [InlineData(true)]
     public void Pdf_ExportsWithAndWithoutSnapshot(bool withMetadata)
     {
-        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N")); Directory.CreateDirectory(directory);
+        string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
         try
         {
             var result = Result();
-            if (withMetadata) result.SetIndexAssessment(IndexAssessmentSnapshot.Capture(Report()));
+            if (withMetadata)
+                result.SetIndexAssessment(IndexAssessmentSnapshot.Capture(Report()));
             string path = Path.Combine(directory, "index-summary.pdf");
             new PdfService().SaveResultToPdf(result, path);
             Assert.True(new FileInfo(path).Length > 1000);
             if (Environment.GetEnvironmentVariable("SQLPLAN_PDF_REVIEW_DIR") is string output)
-            { Directory.CreateDirectory(output); File.Copy(path, Path.Combine(output, withMetadata ? "index-aware.pdf" : "index-unchecked.pdf"), true); }
+            {
+                Directory.CreateDirectory(output);
+                File.Copy(path, Path.Combine(output, withMetadata ? "index-aware.pdf" : "index-unchecked.pdf"), true);
+            }
         }
         finally { Directory.Delete(directory, true); }
     }

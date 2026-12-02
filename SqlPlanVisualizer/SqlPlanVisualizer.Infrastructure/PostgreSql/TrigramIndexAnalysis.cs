@@ -13,7 +13,8 @@ internal static class TrigramIndexAnalysis
         Func<ColumnRef, bool> matchesColumn, HashSet<string> planIndexes)
     {
         var result = new List<IndexObservation>();
-        if (select.WhereClause is null) return result;
+        if (select.WhereClause is null)
+            return result;
         var seen = new HashSet<string>(StringComparer.Ordinal);
         new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
         {
@@ -21,9 +22,11 @@ internal static class TrigramIndexAnalysis
                 e.Name.Count != 1 || e.Name[0].String?.Sval is not ("~~" or "~~*") ||
                 e.Lexpr?.ColumnRef is not { } col || !matchesColumn(col) ||
                 !RewriteAst.Text(e.Rexpr, out var pattern) || pattern.Length == 0 ||
-                pattern[0] is not ('%' or '_') || pattern.Contains('\\')) return;
+                pattern[0] is not ('%' or '_') || pattern.Contains('\\'))
+                return;
             string name = col.Fields.Last().String.Sval;
-            if (!seen.Add(name + "\0" + pattern)) return;
+            if (!seen.Add(name + "\0" + pattern))
+                return;
             bool usefulRun = Regex.IsMatch(pattern, @"[\p{L}\p{N}]{3}", RegexOptions.CultureInvariant);
             var candidates = table.Indexes.Where(i => i.IsUsable && i.Method is "gin" or "gist" &&
                 i.Elements.Any(k => !k.Included && k.Column == name && k.OperatorClassExtension == "pg_trgm" &&
@@ -42,9 +45,12 @@ internal static class TrigramIndexAnalysis
                 "Ellenőrizd a kollációt, az index feltételét és a mért tervet. Az index tárhelyet és írási többletmunkát igényel; létrehozását nem hajtjuk végre.")
             {
                 RuleId = "TRIGRAM_SEARCH_CANDIDATE",
-                Assessment = new() { SourceOffset = e.Location >= 0 ? e.Location : null,
+                Assessment = new()
+                {
+                    SourceOffset = e.Location >= 0 ? e.Location : null,
                     Evidence = [new(EvidenceSource.SqlSyntax, "Kezdő helyettesítő karakteres LIKE/ILIKE"),
-                        new(EvidenceSource.DatabaseMetadata, "Használható, pg_trgm-hez tartozó indexjelöltek", candidates.Count)] }
+                        new(EvidenceSource.DatabaseMetadata, "Használható, pg_trgm-hez tartozó indexjelöltek", candidates.Count)]
+                }
             });
         });
         return result;

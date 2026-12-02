@@ -49,7 +49,8 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
         command.Parameters.AddWithValue(RelationName(column));
         command.Parameters.AddWithValue(column.Column);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        if (!await reader.ReadAsync(cancellationToken)) return null;
+        if (!await reader.ReadAsync(cancellationToken))
+            return null;
         return new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4),
             reader.GetString(5), reader.GetBoolean(6), reader.IsDBNull(7) ? null : reader.GetBoolean(7));
     }

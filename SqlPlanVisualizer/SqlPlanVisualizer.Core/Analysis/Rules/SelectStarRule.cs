@@ -1,11 +1,12 @@
-﻿using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class SelectStarRule : ISqlAnalysisRule
     {
-        public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement) {
+        public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
+        {
             if (statement is null)
             {
                 throw new ArgumentNullException(nameof(statement));

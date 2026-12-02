@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
         protected override void CollectNode(SelectStmt selectStatement, AstVisitContext context, SqlStatementSummary summary)
         {
-            if (context.Parent is null || context.Parent.Parent is not null || context.FieldName != "select_stmt")            
+            if (context.Parent is null || context.Parent.Parent is not null || context.FieldName != "select_stmt")
                 return;
 
             var limitConstant = selectStatement.LimitCount?.AConst;

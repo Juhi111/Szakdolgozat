@@ -61,29 +61,39 @@ public static class MetadataContextEvaluator
         }
         var predicateIds = new HashSet<string>(sqlIds);
         predicateIds.UnionWith(localIds);
-        foreach (var observation in PredicateColumns(table, result, predicateIds)) yield return observation;
+        foreach (var observation in PredicateColumns(table, result, predicateIds))
+            yield return observation;
     }
 
     private static IEnumerable<IndexObservation> PredicateColumns(DatabaseTableMetadata table, CombinedAnalysisResult result, HashSet<string> ids)
     {
         var sql = result.Pair.Plan.Origin?.SqlText;
-        if (string.IsNullOrWhiteSpace(sql)) yield break;
+        if (string.IsNullOrWhiteSpace(sql))
+            yield break;
         SelectStmt? select;
-        try { var parsed = RewriteAst.Parse(sql); select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null; }
+        try
+        {
+            var parsed = RewriteAst.Parse(sql);
+            select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
+        }
         catch (FormatException) { yield break; }
-        if (!RewriteAst.Supported(select) || select!.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink)) yield break;
+        if (!RewriteAst.Supported(select) || select!.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))
+            yield break;
         var relation = select.FromClause[0].RangeVar;
         // Do not guess which schema an unqualified name resolves to.
-        if (relation.Schemaname != table.Schema || relation.Relname != table.Table || relation.Alias?.Colnames.Count > 0) yield break;
+        if (relation.Schemaname != table.Schema || relation.Relname != table.Table || relation.Alias?.Colnames.Count > 0)
+            yield break;
         if (ids.Contains("LEADING_WILDCARD_SEARCH"))
             yield return new("Részszöveges keresés", table.Extensions.Contains("pg_trgm")
                 ? "A pg_trgm bővítmény telepítve van. Ez még nem jelent megfelelő trigram indexet: az index definíciójának és a keresési feltételnek is illeszkednie kell."
                 : "A pg_trgm bővítményt nem találtuk. Gyakori részszöveges keresésnél megvizsgálható a használata; telepítést és indexkészítést nem végzünk automatikusan.");
-        if (!ids.Overlaps(new[] { "HIGH_FILTER_REMOVAL", "FUNCTION_ON_COLUMN", "CAST_ON_COLUMN", "DATE_CAST_IN_PREDICATE", "YEAR_EXTRACTION_IN_PREDICATE", "TEXT_CAST_IN_PREDICATE", "LEADING_WILDCARD_SEARCH", "OPTIONAL_PARAMETER_FILTER", "ARITHMETIC_ON_COLUMN" })) yield break;
+        if (!ids.Overlaps(new[] { "HIGH_FILTER_REMOVAL", "FUNCTION_ON_COLUMN", "CAST_ON_COLUMN", "DATE_CAST_IN_PREDICATE", "YEAR_EXTRACTION_IN_PREDICATE", "TEXT_CAST_IN_PREDICATE", "LEADING_WILDCARD_SEARCH", "OPTIONAL_PARAMETER_FILTER", "ARITHMETIC_ON_COLUMN" }))
+            yield break;
         var names = new HashSet<string>();
         new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
         {
-            if (entry.Node is not ColumnRef c || c.Fields.Any(f => f.String is null)) return;
+            if (entry.Node is not ColumnRef c || c.Fields.Any(f => f.String is null))
+                return;
             if (c.Fields.Count == 1 || c.Fields.Count == 2 && c.Fields[0].String.Sval == (relation.Alias?.Aliasname ?? relation.Relname))
                 names.Add(c.Fields.Last().String.Sval);
         });

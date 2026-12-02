@@ -8,7 +8,8 @@ public static class RewriteMetadataEvaluator
     {
         if (requirement == RewriteTypeRequirement.Timestamp && (column is null || column.IsDomain || column.TypeSchema != "pg_catalog"))
             return new(MetadataCheckStatus.Failed, "A dátumcsonkolás átírásához igazolt beépített timestamp oszlop szükséges. Ismeretlen típusnál nem futtatjuk a javaslatot.", column);
-        if (column is null) return RewriteMetadataCheck.NotChecked("Az oszlop nem található, vagy nincs hozzá olvasási jogosultság.");
+        if (column is null)
+            return RewriteMetadataCheck.NotChecked("Az oszlop nem található, vagy nincs hozzá olvasási jogosultság.");
         if (column.IsDomain || column.TypeSchema != "pg_catalog")
             return new(MetadataCheckStatus.Unknown, "Domain vagy egyéni típus: az alkalmazhatóság külön ellenőrzést igényel.", column);
         bool supported = requirement switch

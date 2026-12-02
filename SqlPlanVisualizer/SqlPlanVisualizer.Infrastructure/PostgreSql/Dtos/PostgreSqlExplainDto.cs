@@ -9,12 +9,24 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Dtos
     public class PostgreSqlExplainDto
     {
         [JsonPropertyName("Plan")]
-        public PostgreSqlPlanNodeDto? Plan { get; set; }
+        public PostgreSqlPlanNodeDto? Plan
+        {
+            get; set;
+        }
         [JsonPropertyName("JIT")]
-        public System.Text.Json.JsonElement? Jit { get; set; }
+        public System.Text.Json.JsonElement? Jit
+        {
+            get; set;
+        }
         [JsonPropertyName("Planning Time")]
-        public double? PlanningTime { get; set; }
+        public double? PlanningTime
+        {
+            get; set;
+        }
         [JsonPropertyName("Execution Time")]
-        public double? ExecutionTime { get; set; }
+        public double? ExecutionTime
+        {
+            get; set;
+        }
     }
 }

@@ -37,7 +37,8 @@ public class DistinctRowNumberRewriteTests
         var both = engine.SuggestCombinedStatement(RelationalRewriteTests.Distinct,
             new SqlStatementSummary { StatementIndex = 1, TextStart = 0, TextLength = RelationalRewriteTests.Distinct.Length });
         Assert.Equal(2, both.Count);
-        Assert.False(both[0].IsAlternative); Assert.True(both[1].IsAlternative);
+        Assert.False(both[0].IsAlternative);
+        Assert.True(both[1].IsAlternative);
     }
 
     [Theory]
@@ -61,7 +62,10 @@ public class DistinctRowNumberRewriteTests
         metadata.Items.Add(RelationalRewriteTests.Table("customers"));
         check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion, RelationalRewriteTests.Options(), "");
         Assert.False(check.BlocksExecution);
-        check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion with { SuggestedSql = "SELECT 1" }, RelationalRewriteTests.Options(), "");
+        check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion with
+        {
+            SuggestedSql = "SELECT 1"
+        }, RelationalRewriteTests.Options(), "");
         Assert.True(check.BlocksExecution);
     }
 
@@ -79,20 +83,20 @@ public class DistinctRowNumberRewriteTests
         var table = RelationalRewriteTests.Table("customers", schema: schema);
         var rule = new DistinctRowNumberRewriteRule();
         foreach (var projection in new[] { "c.name, c.customer_id", "c.name AS rn, c.customer_id AS rn", "c.name AS \"A B\", c.name AS \"__spv_rn\"", "c.name AS \"a\"\"b\"" })
-        foreach (var filter in new[] { "", " WHERE c.customer_id > 0", " WHERE false" })
-        {
-            var original = $"SELECT DISTINCT {projection} FROM {schema}.customers c{filter}";
-            var rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql.TrimEnd().TrimEnd(';');
-            await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) d", connection, transaction);
-            Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
-            async Task<string[]> Names(string sql)
+            foreach (var filter in new[] { "", " WHERE c.customer_id > 0", " WHERE false" })
             {
-                await using var cmd = new NpgsqlCommand(sql, connection, transaction);
-                await using var reader = await cmd.ExecuteReaderAsync();
-                return Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
+                var original = $"SELECT DISTINCT {projection} FROM {schema}.customers c{filter}";
+                var rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql.TrimEnd().TrimEnd(';');
+                await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) d", connection, transaction);
+                Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
+                async Task<string[]> Names(string sql)
+                {
+                    await using var cmd = new NpgsqlCommand(sql, connection, transaction);
+                    await using var reader = await cmd.ExecuteReaderAsync();
+                    return Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
+                }
+                Assert.Equal(await Names(original), await Names(rewritten));
             }
-            Assert.Equal(await Names(original), await Names(rewritten));
-        }
         await transaction.RollbackAsync();
     }
 }

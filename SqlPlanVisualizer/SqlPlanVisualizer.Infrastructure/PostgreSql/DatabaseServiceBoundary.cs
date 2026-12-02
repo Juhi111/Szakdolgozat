@@ -12,7 +12,10 @@ public static class DatabaseServiceBoundary
 
     private static async Task<T> Run<T>(Func<Task<T>> operation, CancellationToken token)
     {
-        try { return await operation(); }
+        try
+        {
+            return await operation();
+        }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
         {

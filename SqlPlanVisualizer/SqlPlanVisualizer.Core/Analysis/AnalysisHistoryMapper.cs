@@ -21,7 +21,8 @@ namespace SqlPlanVisualizer.Core.Analysis
             pending.Push((analysis.Pair.Plan.Root, "1"));
             while (pending.TryPop(out var item))
             {
-                if (!paths.TryAdd(item.Node, item.Path)) continue;
+                if (!paths.TryAdd(item.Node, item.Path))
+                    continue;
                 for (int i = item.Node.Children.Count - 1; i >= 0; i--)
                     pending.Push((item.Node.Children[i], $"{item.Path}.{i + 1}"));
             }
@@ -31,7 +32,10 @@ namespace SqlPlanVisualizer.Core.Analysis
             {
                 IsOffline = analysis.IsOffline,
                 PlanOrigin = analysis.Pair.Plan.Origin is { } origin
-                    ? origin with { SqlText = includeSourceFiles ? origin.SqlText : null }
+                    ? origin with
+                    {
+                        SqlText = includeSourceFiles ? origin.SqlText : null
+                    }
                     : null,
                 IndexAssessment = analysis.IndexAssessment,
                 StatementIndex = analysis.Pair.Statement.StatementIndex,

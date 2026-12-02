@@ -31,8 +31,14 @@ public class RewriteMetadataTests
     public void MissingDomainAndCustomTypes_RemainUnknown()
     {
         Assert.Equal(MetadataCheckStatus.Unknown, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Text, null).Status);
-        Assert.Equal(MetadataCheckStatus.Unknown, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Text, Column("text") with { IsDomain = true }).Status);
-        Assert.Equal(MetadataCheckStatus.Unknown, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Text, Column("text") with { TypeSchema = "custom" }).Status);
+        Assert.Equal(MetadataCheckStatus.Unknown, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Text, Column("text") with
+        {
+            IsDomain = true
+        }).Status);
+        Assert.Equal(MetadataCheckStatus.Unknown, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Text, Column("text") with
+        {
+            TypeSchema = "custom"
+        }).Status);
     }
 
     [Theory]
@@ -106,23 +112,54 @@ public class RewriteMetadataTests
     private static DatabaseConnectionOptions Options() => new() { Host = "localhost", Database = "db", Username = "reader", Schema = "lab" };
     private static SqlRewriteSuggestion Suggestion() => Assert.Single(new YearRangeRewriteRule().Suggest("SELECT x FROM lab.customers WHERE EXTRACT(YEAR FROM x) = 2020"));
     private static CombinedAnalysisResult Original(SqlRewriteSuggestion suggestion) => new(new StatementPlanPair(new SqlStatementSummary { StatementIndex = 1 },
-        new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" }) { Origin = new PlanOrigin { Source = PlanSourceKind.Database, SqlText = suggestion.OriginalSql,
-            StatementIndex = 1, Host = "localhost", Port = 5432, Database = "db", Username = "reader", Schema = "lab" } }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
+        new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" })
+        {
+            Origin = new PlanOrigin
+            {
+                Source = PlanSourceKind.Database,
+                SqlText = suggestion.OriginalSql,
+                StatementIndex = 1,
+                Host = "localhost",
+                Port = 5432,
+                Database = "db",
+                Username = "reader",
+                Schema = "lab"
+            }
+        }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
     private static SqlRewriteComparisonService Service(FakeExplain explain, FakeMetadata metadata) => new(explain,
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
-        public DatabaseColumnMetadata? Value { get; set; }
-        public Exception? Error { get; set; }
-        public int Calls { get; private set; }
+        public DatabaseColumnMetadata? Value
+        {
+            get; set;
+        }
+        public Exception? Error
+        {
+            get; set;
+        }
+        public int Calls
+        {
+            get; private set;
+        }
         public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
-        { cancellationToken.ThrowIfCancellationRequested(); Calls++; return Error is null ? Task.FromResult(Value) : Task.FromException<DatabaseColumnMetadata?>(Error); }
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Calls++;
+            return Error is null ? Task.FromResult(Value) : Task.FromException<DatabaseColumnMetadata?>(Error);
+        }
     }
     private sealed class FakeExplain : IDatabaseExplainService
     {
-        public int Calls { get; private set; }
+        public int Calls
+        {
+            get; private set;
+        }
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { Calls++; return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]"); }
+        {
+            Calls++;
+            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]");
+        }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

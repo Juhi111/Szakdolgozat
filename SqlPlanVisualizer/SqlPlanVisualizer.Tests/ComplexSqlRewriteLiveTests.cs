@@ -18,7 +18,11 @@ public class ComplexSqlRewriteLiveTests
         await connection.OpenAsync();
         string schema = "complex_" + Guid.NewGuid().ToString("N");
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-        async Task Execute(string sql) { await using var command = new NpgsqlCommand(sql, connection); await command.ExecuteNonQueryAsync(); }
+        async Task Execute(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
         async Task Equal(string original, string changed)
         {
             await using var command = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({changed})) UNION ALL (({changed}) EXCEPT ALL ({original}))) differences", connection);
@@ -62,26 +66,32 @@ public class ComplexSqlRewriteLiveTests
             {
                 string sql = examples[i].Replace("szakdoga_lab", schema);
                 // Exercise the grouped result as well as the uploaded OFFSET that returns an empty set here.
-                if (i == 3) sql = sql.Replace("OFFSET 20000", "OFFSET 0");
+                if (i == 3)
+                    sql = sql.Replace("OFFSET 20000", "OFFSET 0");
                 var suggestion = engine.SuggestCombined(sql)!;
-                if (i == 0) { Assert.Equal(6, suggestion.AppliedSteps.Count); Assert.DoesNotContain("DISTINCT", suggestion.SuggestedSql); }
+                if (i == 0)
+                {
+                    Assert.Equal(6, suggestion.AppliedSteps.Count);
+                    Assert.DoesNotContain("DISTINCT", suggestion.SuggestedSql);
+                }
                 if (i == 1)
                 {
                     // random() intentionally remains; compare stable values and multiplicity, not random numbers.
                     await Equal($"SELECT customer_id,first_name,last_name,email FROM ({sql}) q", $"SELECT customer_id,first_name,last_name,email FROM ({suggestion.SuggestedSql}) q");
                 }
-                else await Equal(sql, suggestion.SuggestedSql);
+                else
+                    await Equal(sql, suggestion.SuggestedSql);
             }
             foreach (string zone in new[] { "UTC", "Europe/Budapest", "America/New_York" })
             {
                 await Execute($"SET TIME ZONE '{zone}'");
                 foreach (string column in new[] { "d", "t", "z" })
-                foreach (string op in new[] { "=", "<", "<=", ">", ">=" })
-                foreach (string expression in new[] { $"{column}::date {op} DATE '2024-02-29'", $"DATE '2024-02-29' {op} {column}::date", $"EXTRACT(YEAR FROM {column}) {op} 2024", $"2024 {op} EXTRACT(YEAR FROM {column})" })
-                {
-                    string sql = $"SELECT * FROM {schema}.dates WHERE {expression}";
-                    await Equal(sql, engine.SuggestCombined(sql)!.SuggestedSql);
-                }
+                    foreach (string op in new[] { "=", "<", "<=", ">", ">=" })
+                        foreach (string expression in new[] { $"{column}::date {op} DATE '2024-02-29'", $"DATE '2024-02-29' {op} {column}::date", $"EXTRACT(YEAR FROM {column}) {op} 2024", $"2024 {op} EXTRACT(YEAR FROM {column})" })
+                        {
+                            string sql = $"SELECT * FROM {schema}.dates WHERE {expression}";
+                            await Equal(sql, engine.SuggestCombined(sql)!.SuggestedSql);
+                        }
             }
             string booleanSql = $"SELECT * FROM {schema}.dates WHERE CASE WHEN flag THEN 1 ELSE 0 END = 1";
             await Equal(booleanSql, engine.SuggestCombined(booleanSql)!.SuggestedSql);

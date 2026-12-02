@@ -20,9 +20,18 @@ public sealed class PlanOriginTests
         Assert.True(PlanOriginMatcher.Matches(origin, Document, second));
         Assert.False(PlanOriginMatcher.Matches(origin, Document, statements[0]));
         Assert.False(PlanOriginMatcher.Matches(origin, Document + " ", second));
-        Assert.False(PlanOriginMatcher.Matches(origin with { SqlText = "SELECT 2" }, Document, second));
-        Assert.False(PlanOriginMatcher.Matches(origin with { Source = PlanSourceKind.JsonFile }, Document, second));
-        Assert.False(PlanOriginMatcher.Matches(origin with { SqlText = null }, Document, second));
+        Assert.False(PlanOriginMatcher.Matches(origin with
+        {
+            SqlText = "SELECT 2"
+        }, Document, second));
+        Assert.False(PlanOriginMatcher.Matches(origin with
+        {
+            Source = PlanSourceKind.JsonFile
+        }, Document, second));
+        Assert.False(PlanOriginMatcher.Matches(origin with
+        {
+            SqlText = null
+        }, Document, second));
         Assert.False(PlanOriginMatcher.Matches(null, Document, second));
         second.TextLength = int.MaxValue;
         Assert.False(PlanOriginMatcher.Matches(origin, Document, second));
@@ -80,6 +89,10 @@ public sealed class PlanOriginTests
         StatementIndex = statement.StatementIndex,
         SqlText = document.Substring(statement.TextStart!.Value, statement.TextLength),
         DocumentHash = PlanOriginMatcher.HashDocument(document),
-        Host = "localhost", Port = 5432, Database = "test", Schema = "lab", Username = "tester"
+        Host = "localhost",
+        Port = 5432,
+        Database = "test",
+        Schema = "lab",
+        Username = "tester"
     };
 }

@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models.Occurrences;
+using SqlPlanVisualizer.Core.Models.Occurrences;
 using System.Collections.Generic;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(TypeCast typeCast, AstVisitContext context, SqlStatementSummary summary)
-        {            
+        {
             AstClause clause = contextResolver.GetClause(context);
 
             if (clause != AstClause.Where &&
@@ -21,18 +21,18 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             {
                 return;
             }
-            
+
             var column = typeCast.Arg?.ColumnRef;
 
             if (column is null)
                 return;
 
-            if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))            
+            if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))
                 return;
 
-            if (!TryReadTargetTypeName(typeCast, out string targetTypeName))            
-                return;            
-            
+            if (!TryReadTargetTypeName(typeCast, out string targetTypeName))
+                return;
+
             summary.CastOnColumnOccurrences.Add(
                 new CastOnColumnOccurrence
                 {
@@ -45,7 +45,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                     IsTextCast = (targetTypeName == "text" || targetTypeName == "pg_catalog.text") && typeCast.TypeName.ArrayBounds.Count == 0 && !typeCast.TypeName.PctType && !typeCast.TypeName.Setof,
                 }
             );
-        }       
+        }
 
         private static bool TryReadTargetTypeName(TypeCast typeCast, out string targetTypeName)
         {

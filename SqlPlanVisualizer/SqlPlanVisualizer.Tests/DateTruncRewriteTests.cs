@@ -62,14 +62,20 @@ public class DateTruncRewriteTests
     }
 
     [Theory]
-    [InlineData("missing-service", false)] [InlineData("missing-column", true)]
-    [InlineData("timeout", true)] [InlineData("timestamptz", true)] [InlineData("timestamp", true)]
+    [InlineData("missing-service", false)]
+    [InlineData("missing-column", true)]
+    [InlineData("timeout", true)]
+    [InlineData("timestamptz", true)]
+    [InlineData("timestamp", true)]
     public async Task DateTruncPreflight_BlocksUnknownOrWrongTypeBeforeExplain(string type, bool hasService)
     {
         const string sql = "SELECT * FROM lab.events WHERE date_trunc('month',ts)=DATE '2024-01-01'";
         var suggestion = Assert.Single(new DateTruncRangeRewriteRule().Suggest(sql));
         // Even a missing requirement in a stored candidate must be regenerated, not trusted.
-        suggestion = suggestion with { MetadataRequirement = null };
+        suggestion = suggestion with
+        {
+            MetadataRequirement = null
+        };
         var fake = new FakeExplain();
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), hasService ? new FakeMetadata(type) : null);
         var original = RelationalRewriteTests.Original(sql);
@@ -92,9 +98,15 @@ public class DateTruncRewriteTests
     }
     private sealed class FakeExplain : SqlPlanVisualizer.Core.Interfaces.IDatabaseExplainService
     {
-        public int Calls { get; private set; }
+        public int Calls
+        {
+            get; private set;
+        }
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { Calls++; return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]"); }
+        {
+            Calls++;
+            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
+        }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

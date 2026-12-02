@@ -59,7 +59,8 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             }
             finally
             {
-                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, recursive: true);
             }
         }
 
@@ -84,7 +85,8 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             }
             finally
             {
-                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
+                if (Directory.Exists(directory))
+                    Directory.Delete(directory, recursive: true);
             }
         }
     }

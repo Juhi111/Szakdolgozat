@@ -7,5 +7,7 @@ public sealed class LikeWithoutWildcardWithHighRemovalRule : PredicateWithHighRe
         "Teljes szövegegyezés keresése mellett sok sor kiesett",
         "Ellenőrizd, pontos egyezés-e a cél, és milyen index segítheti azt. A LIKE mintájának escape-kezelése, az adattípus és " +
             "az összehasonlítási szabályok is számítanak; az ILIKE a kis- és nagybetűket is másként kezeli, mint egy egyszerű = " +
-            "feltétel. Csak azonos jelentésű feltételre cserélj, és a gyorsulást mérd meg.") { }
+            "feltétel. Csak azonos jelentésű feltételre cserélj, és a gyorsulást mérd meg.")
+    {
+    }
 }

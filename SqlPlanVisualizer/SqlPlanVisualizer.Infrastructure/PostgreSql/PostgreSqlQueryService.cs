@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -44,7 +44,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             try
             {
                 var summary = new SqlParseSummary();
-                var result = _parser.Parse(sql);                
+                var result = _parser.Parse(sql);
 
                 if (result.Stmts.Count == 0)
                 {

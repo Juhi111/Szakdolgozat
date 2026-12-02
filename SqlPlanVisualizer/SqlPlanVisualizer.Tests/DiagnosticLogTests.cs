@@ -27,7 +27,10 @@ public class DiagnosticLogTests
     public void UnwritablePath_DoesNotReplaceOriginalError()
     {
         string file = Path.GetTempFileName();
-        try { new DiagnosticLog(file).Write("Test", new Exception("private")); }
+        try
+        {
+            new DiagnosticLog(file).Write("Test", new Exception("private"));
+        }
         finally { File.Delete(file); }
     }
 

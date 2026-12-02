@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
@@ -15,7 +15,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             CaseExpr expression,
             AstVisitContext context,
             SqlStatementSummary summary)
-        {            
+        {
             AstClause clause = contextResolver.GetClause(context);
 
             if (clause != AstClause.Where && clause != AstClause.JoinOn)
@@ -30,7 +30,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             if (when is null)
                 return;
-            
+
             var condition = when.Expr?.AExpr;
 
             if (!IsEquality(condition))
@@ -52,7 +52,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             {
                 return;
             }
-            
+
             if (!TryReadColumn(when.Result, out string thenColumn) ||
                 !TryReadColumn(expression.Defresult, out string elseColumn))
             {

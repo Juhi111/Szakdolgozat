@@ -65,10 +65,16 @@ public class ExperimentalRewriteTests
     public async Task PreflightRejectsTamperedExperimentalSql()
     {
         const string sql = "SELECT DISTINCT * FROM customers";
-        var suggestion = ExperimentalRewriteService.Create(sql, null, ["distinct"]) with { SuggestedSql = "SELECT 123" };
+        var suggestion = ExperimentalRewriteService.Create(sql, null, ["distinct"]) with
+        {
+            SuggestedSql = "SELECT 123"
+        };
         var options = new SqlPlanVisualizer.Core.Models.Database.DatabaseConnectionOptions { Database = "test", Username = "reader" };
         var plan = new ExecutionPlan(1, new()) { Origin = new() { Source = PlanSourceKind.Database, SqlText = sql, StatementIndex = 1, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username } };
-        var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], []);
+        var original = new CombinedAnalysisResult(new(new()
+        {
+            StatementIndex = 1
+        }, plan), [], []);
         var service = new SqlPlanVisualizer.Infrastructure.PostgreSql.SqlRewriteComparisonService(null!, null!, null!);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckMetadataAsync(original, suggestion, options, ""));
     }
@@ -77,7 +83,10 @@ public class ExperimentalRewriteTests
     {
         var suggestion = ExperimentalRewriteService.Create("SELECT DISTINCT * FROM customers", null, ["distinct"]);
         var plan = new ExecutionPlan(1, new());
-        var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], []);
+        var original = new CombinedAnalysisResult(new(new()
+        {
+            StatementIndex = 1
+        }, plan), [], []);
         var comparison = new SqlRewriteComparison(original, suggestion, plan, [], []) { Execution = new(new(ResultCheckStatus.Different, "Eltérő sorok", 1, 2), new(Enumerable.Range(1, 3).Select(i => new BenchmarkSample(i, true, 10, 1))), "", "", DateTimeOffset.UtcNow) };
         Assert.StartsWith("Az eredmény megváltozott", comparison.EquivalenceStatus);
         Assert.Contains("Kísérleti", comparison.PerformanceAssessment);
@@ -90,7 +99,10 @@ public class ExperimentalRewriteTests
         var repeated = new PlanNode { NodeType = "Index Scan", ActualTotalTime = .1, ActualLoops = 1000 };
         var root = new PlanNode { NodeType = "Aggregate", ActualTotalTime = 100, ActualLoops = 1, Children = [small, repeated] };
         var plan = new ExecutionPlan(1, root);
-        var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], []);
+        var original = new CombinedAnalysisResult(new(new()
+        {
+            StatementIndex = 1
+        }, plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "X", Title = "X", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
         var comparison = new SqlRewriteComparison(original, suggestion, plan, [], []);
         Assert.DoesNotContain(comparison.HighlightedPlanChanges, c => c.Key == "Bitmap Index Scan");

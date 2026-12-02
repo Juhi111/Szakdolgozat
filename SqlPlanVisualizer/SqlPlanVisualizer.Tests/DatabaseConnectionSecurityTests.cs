@@ -18,7 +18,11 @@ public class DatabaseConnectionSecurityTests
     [InlineData("db.example.com", true)]
     [InlineData("localhost,db.example.com", true)]
     public void DisabledTls_WarnsExceptForKnownLoopback(string host, bool expected) =>
-        Assert.Equal(expected, DatabaseConnectionSecurity.NeedsTlsWarning(new() { Host = host, TlsMode = DatabaseTlsMode.Disable }));
+        Assert.Equal(expected, DatabaseConnectionSecurity.NeedsTlsWarning(new()
+        {
+            Host = host,
+            TlsMode = DatabaseTlsMode.Disable
+        }));
 
     [Fact]
     public void VerifiedTls_DoesNotWarn() => Assert.False(DatabaseConnectionSecurity.NeedsTlsWarning(new() { Host = "db.example.com", TlsMode = DatabaseTlsMode.VerifyFull }));

@@ -84,7 +84,7 @@ namespace SqlPlanVisualizer.Desktop.Views
         private async void UseConnectionButton_Click(object sender, RoutedEventArgs e)
         {
             await RunConnectionActionAsync(useConnection: true);
-        }        
+        }
 
         private async Task RunConnectionActionAsync(bool useConnection)
         {
@@ -102,7 +102,8 @@ namespace SqlPlanVisualizer.Desktop.Views
                     "Az SQL, az eredmények és a kapcsolati forgalom ezen a kapcsolaton nincs TLS-sel védve. " +
                     "Használj teljes tanúsítvány-ellenőrzést, vagy ellenőrzött védett hálózati csatornát. Folytatod?",
                     "Titkosítás nélküli kapcsolat", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
-                if (answer != MessageBoxResult.Yes) return;
+                if (answer != MessageBoxResult.Yes)
+                    return;
             }
 
             using var cancellation = new CancellationTokenSource();

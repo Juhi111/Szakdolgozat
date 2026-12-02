@@ -1,4 +1,4 @@
-﻿using PgSqlParser;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
@@ -19,8 +19,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             string? operatorName = expression.Name[0].String?.Sval;
 
-            if (operatorName != "=" && operatorName != "<>" && operatorName != "!=")            
-                return;            
+            if (operatorName != "=" && operatorName != "<>" && operatorName != "!=")
+                return;
 
             bool leftIsNull = expression.Lexpr?.AConst?.Isnull == true;
 

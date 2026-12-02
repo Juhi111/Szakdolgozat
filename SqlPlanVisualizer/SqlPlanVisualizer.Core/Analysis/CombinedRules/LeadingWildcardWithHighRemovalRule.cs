@@ -7,5 +7,7 @@ public sealed class LeadingWildcardWithHighRemovalRule : PredicateWithHighRemova
         "Helyettesítő karakterrel kezdődő keresés mellett sok sor kiesett",
         "Ellenőrizd, szükséges-e a helyettesítő karakter a keresési minta elején. Elhagyása megváltoztatja a találatokat. " +
             "Gyakori részszövegkeresésnél vizsgáld meg a pg_trgm alapú index lehetőségét; a hatás a mintától is függ. Az eredmény " +
-            "azonosságát és a teljes lekérdezés futási idejét is ellenőrizd.") { }
+            "azonosságát és a teljes lekérdezés futási idejét is ellenőrizd.")
+    {
+    }
 }

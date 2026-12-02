@@ -46,13 +46,17 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             var pair = new StatementPlanPair(new SqlStatementSummary { StatementIndex = 3, StatementType = "SELECT" }, plan);
             var sqlFinding = new SqlAnalysisFinding
             {
-                StatementIndex = 3, RuleId = "FUNCTION_ON_COLUMN", Title = "Függvény az oszlopon",
+                StatementIndex = 3,
+                RuleId = "FUNCTION_ON_COLUMN",
+                Title = "Függvény az oszlopon",
                 Description = "A WHERE feltételben a lower(email) kifejezés szerepel.",
                 Recommendation = "Ellenőrizd, szükséges-e a kisbetűsítés, és mérd meg a megfelelő kifejezésindex hatását."
             };
             var planFinding = new PlanAnalysisFinding(node)
             {
-                PlanIndex = 2, RuleId = "HIGH_FILTER_REMOVAL", Title = "Sok kiszűrt sor",
+                PlanIndex = 2,
+                RuleId = "HIGH_FILTER_REMOVAL",
+                Title = "Sok kiszűrt sor",
                 Description = "A customers tábla olvasásakor 49 999 sor kiesett, és egy sor maradt meg.",
                 Recommendation = "Vizsgáld meg a szűrés szelektivitását és a művelet futási idejét."
             };
@@ -63,7 +67,8 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             {
                 result.CombinedFindings.Add(new CombinedAnalysisFinding
                 {
-                    RuleId = "FUNCTION_FILTER_WITH_HIGH_REMOVAL", Title = "Függvényes szűrés sok eldobott sorral",
+                    RuleId = "FUNCTION_FILTER_WITH_HIGH_REMOVAL",
+                    Title = "Függvényes szűrés sok eldobott sorral",
                     SqlObservation = "A felső szintű WHERE a customers tábla email oszlopát kisbetűsítve vizsgálja.",
                     PlanObservation = "A terv Filter mezőjében ugyanaz a kifejezés található, és sok sor kiesett.",
                     Description = string.Join(" ", Enumerable.Repeat(

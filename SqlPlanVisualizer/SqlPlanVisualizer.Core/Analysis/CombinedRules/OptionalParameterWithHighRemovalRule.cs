@@ -8,5 +8,7 @@ public sealed class OptionalParameterWithHighRemovalRule : PredicateWithHighRemo
         "Mérd meg a NULL és a jellemző nem NULL paraméterekkel futó lekérdezéseket is, az alkalmazás tényleges " +
             "paraméterezésével. Ha a közös terv valamelyik esetben lassú, vizsgáld meg a szűrt és szűrés nélküli változat " +
             "különválasztását. Egyetlen futás alapján nem állapítható meg, hogy az általános, több paraméterértékhez használt terv " +
-            "hibás.") { }
+            "hibás.")
+    {
+    }
 }

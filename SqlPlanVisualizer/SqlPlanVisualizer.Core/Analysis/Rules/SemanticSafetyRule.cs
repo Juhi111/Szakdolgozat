@@ -10,10 +10,17 @@ public sealed class SemanticSafetyRule : ISqlAnalysisRule
         ArgumentNullException.ThrowIfNull(statement);
         return statement.SemanticObservations.Select(o => new SqlAnalysisFinding
         {
-            StatementIndex = statement.StatementIndex, RuleId = o.RuleId, Title = o.Title,
-            Description = o.Description, Recommendation = o.Recommendation, SourceOffset = o.SourceOffset,
-            Assessment = new() { SourceOffset = o.SourceOffset,
-                Evidence = [new(EvidenceSource.SqlSyntax, o.Description)] }
+            StatementIndex = statement.StatementIndex,
+            RuleId = o.RuleId,
+            Title = o.Title,
+            Description = o.Description,
+            Recommendation = o.Recommendation,
+            SourceOffset = o.SourceOffset,
+            Assessment = new()
+            {
+                SourceOffset = o.SourceOffset,
+                Evidence = [new(EvidenceSource.SqlSyntax, o.Description)]
+            }
         }).ToList();
     }
 }

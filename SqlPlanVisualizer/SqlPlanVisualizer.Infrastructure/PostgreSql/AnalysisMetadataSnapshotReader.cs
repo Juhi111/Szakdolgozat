@@ -8,10 +8,21 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
 {
     private readonly DatabaseConnectionOptions _source;
     private readonly IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> _tables;
-    public IReadOnlyList<string> Errors { get; }
-    public DateTimeOffset CapturedAt { get; }
+    public IReadOnlyList<string> Errors
+    {
+        get;
+    }
+    public DateTimeOffset CapturedAt
+    {
+        get;
+    }
     public AnalysisMetadataSnapshotReader(DatabaseConnectionOptions source, IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> tables, IReadOnlyList<string>? errors = null, DateTimeOffset? capturedAt = null)
-    { CapturedAt = capturedAt ?? DateTimeOffset.Now; _source = source.Copy(); _tables = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>(tables); Errors = errors?.ToArray() ?? []; }
+    {
+        CapturedAt = capturedAt ?? DateTimeOffset.Now;
+        _source = source.Copy();
+        _tables = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>(tables);
+        Errors = errors?.ToArray() ?? [];
+    }
     private void Validate(DatabaseConnectionOptions options)
     {
         if (options.Host != _source.Host || options.Port != _source.Port || options.Database != _source.Database || options.Schema != _source.Schema || options.Username != _source.Username)
@@ -19,8 +30,10 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
     }
     public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password, DatabaseTableReference table, CancellationToken cancellationToken = default)
     {
-        Validate(options); cancellationToken.ThrowIfCancellationRequested();
-        if (_tables.TryGetValue(table, out var value)) return Task.FromResult(value);
+        Validate(options);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_tables.TryGetValue(table, out var value))
+            return Task.FromResult(value);
         return Task.FromResult(_tables.Values.FirstOrDefault(t => t is not null && table.Schema is not null && t.Schema == table.Schema && t.Table == table.Table));
     }
     public async Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)

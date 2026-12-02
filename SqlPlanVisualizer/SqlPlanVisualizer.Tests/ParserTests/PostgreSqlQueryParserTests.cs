@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using Xunit;
 
 namespace SqlPlanVisualizer.Tests.ParserTests
@@ -6,8 +6,9 @@ namespace SqlPlanVisualizer.Tests.ParserTests
     public class PostgreSqlQueryParserTests
     {
         [Fact]
-        public void Parse_ValidSql_ReturnsSingleStatement() {
-            
+        public void Parse_ValidSql_ReturnsSingleStatement()
+        {
+
             string sql = "SELECT customer_id FROM customers;";
             PostgreSqlQueryParser parser = new();
             var result = parser.Parse(sql);
@@ -16,10 +17,11 @@ namespace SqlPlanVisualizer.Tests.ParserTests
         }
 
         [Fact]
-        public void Parse_InvalidSql_ThrowsFormatException(){
+        public void Parse_InvalidSql_ThrowsFormatException()
+        {
 
             string sql = "SELEC customer_id FROM customers;";
-            PostgreSqlQueryParser parser = new();            
+            PostgreSqlQueryParser parser = new();
             Assert.Throws<FormatException>(() => parser.Parse(sql));
         }
     }

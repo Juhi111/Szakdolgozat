@@ -7,5 +7,7 @@ public sealed class CaseFilterWithHighRemovalRule : PredicateWithHighRemovalRule
         "CASE által választott oszlopra szűrés mellett sok sor kiesett",
         "Próbáld ki a CASE mindkét ágát jellemző paraméterekkel. Ha az egyik keresés lassú, vizsgáld meg két külön, " +
             "paraméterezett lekérdezés lehetőségét. A NULL-kezelés és a választási feltétel maradjon azonos. A változtatást a teljes " +
-            "lekérdezés futási idejével ellenőrizd.") { }
+            "lekérdezés futási idejével ellenőrizd.")
+    {
+    }
 }

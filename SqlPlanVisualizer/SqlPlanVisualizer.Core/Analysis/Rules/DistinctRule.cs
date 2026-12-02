@@ -1,4 +1,4 @@
-﻿using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis.Rules
@@ -7,7 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
     {
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
-            if(statement is null)
+            if (statement is null)
                 throw new ArgumentNullException(nameof(statement));
 
             List<SqlAnalysisFinding> findings = new List<SqlAnalysisFinding>();

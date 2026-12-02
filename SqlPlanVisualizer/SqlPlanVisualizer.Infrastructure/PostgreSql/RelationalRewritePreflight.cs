@@ -22,7 +22,8 @@ internal static class RelationalRewritePreflight
             {
                 token.ThrowIfCancellationRequested();
                 var table = await service.GetTableAsync(options, password, reference, token);
-                if (table is null) return Failed("A szükséges táblaadatok nem érhetők el. A javaslatot nem futtatjuk; kérj új elemzést.");
+                if (table is null)
+                    return Failed("A szükséges táblaadatok nem érhetők el. A javaslatot nem futtatjuk; kérj új elemzést.");
                 tables.Add(table);
             }
             token.ThrowIfCancellationRequested();

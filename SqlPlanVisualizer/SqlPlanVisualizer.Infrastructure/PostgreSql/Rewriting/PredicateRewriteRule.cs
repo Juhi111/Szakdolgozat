@@ -7,10 +7,22 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>Egy SELECT saját WHERE/ON feltételét cserél egy klónozott AST-ben.</summary>
 public abstract class PredicateRewriteRule : ISqlRewriteRule
 {
-    protected abstract string RuleId { get; }
-    protected abstract string Title { get; }
-    protected abstract string Explanation { get; }
-    protected abstract string Preconditions { get; }
+    protected abstract string RuleId
+    {
+        get;
+    }
+    protected abstract string Title
+    {
+        get;
+    }
+    protected abstract string Explanation
+    {
+        get;
+    }
+    protected abstract string Preconditions
+    {
+        get;
+    }
     protected abstract Node? Rewrite(Node predicate);
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
@@ -30,16 +42,23 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
                 var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
                 var slot = RewriteAst.PredicateSlots(scope)[i];
                 var requirement = RewriteColumnResolver.Resolve(RuleId, scope, slot.Node, candidate);
-                if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null) continue;
+                if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null)
+                    continue;
                 var replacement = Rewrite(slot.Node);
-                if (replacement is null) continue;
+                if (replacement is null)
+                    continue;
                 slot.Replace(replacement);
                 var deparsed = Parser.Deparse(candidate);
-                if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value)) continue;
+                if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
+                    continue;
                 RewriteAst.Parse(deparsed.Value);
                 suggestions.Add(new SqlRewriteSuggestion
                 {
-                    MetadataRequirement = requirement, RuleId = RuleId, Title = Title, OriginalSql = sql, SuggestedSql = deparsed.Value,
+                    MetadataRequirement = requirement,
+                    RuleId = RuleId,
+                    Title = Title,
+                    OriginalSql = sql,
+                    SuggestedSql = deparsed.Value,
                     Explanation = Explanation + " Ez a lépés egy feltételt módosít. Az AST-ből generált SQL formázása változhat, megjegyzései kimaradnak.",
                     Preconditions = Preconditions + " A beépített típusokat és operátorokat feltételezzük. " +
                         "Az alkalmazási feltételek önmagukban nem bizonyítanak eredményegyezést vagy gyorsulást; ezekről a külön ellenőrzés és mérés ad visszajelzést."
