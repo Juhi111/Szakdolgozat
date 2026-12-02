@@ -256,28 +256,27 @@
 
                 </ScrollViewer>
             </TabItem>
-<TabItem x:Name="ComparisonTab" Header="Hogyan változott a végrehajtás?" DataContext="{Binding RewriteComparison}"><ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12"><StackPanel>
-<Border Background="#D7E5E9" BorderBrush="#7996A3" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+<TabItem x:Name="ComparisonTab" Header="Hogyan változott a végrehajtás?" DataContext="{Binding RewriteComparison}">
+<Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+<StackPanel><Border Background="#D7E5E9" BorderBrush="#7996A3" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
 <TextBlock Text="{Binding Comparison.DisplayTimingAssessment}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/>
 </Border>
-<TextBlock Text="Kattints egy műveletre, vagy válassz egy változáskártyát a fák alatt. Az arany keret jelöli az érintett csomópontokat." TextWrapping="Wrap" Margin="0,0,0,10"/>
-                        <Grid>
+<TextBlock Text="Kattints egy műveletre, vagy válassz kártyát a Változások nézetben. Az arany keret jelöli az érintett csomópontokat; az adatok a Kijelölés részletei nézetben olvashatók." TextWrapping="Wrap" Margin="0,0,0,10"/>
+</StackPanel>
+<TabControl x:Name="ComparisonViews" Grid.Row="1">
+<TabItem x:Name="PlansViewTab" Header="Tervek egymás mellett">                        <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,6,0">
-                                <TextBlock Text="Eredeti terv" FontWeight="SemiBold"/>
-                                <controls:PlanGraphView x:Name="OriginalGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.OriginalVisualization}" CounterpartRoot="{Binding Comparison.SuggestedPlan.Root}" ShowDetails="False" Height="580" FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="1" Margin="6,0,0,0">
-                                <TextBlock Text="Javasolt terv" FontWeight="SemiBold"/>
-                                <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.SuggestedVisualization}" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False" Height="580" FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
-                            </StackPanel>
+                            <DockPanel Margin="0,0,6,0">
+                                <TextBlock DockPanel.Dock="Top" Text="Eredeti terv" FontWeight="SemiBold"/>
+                                <controls:PlanGraphView x:Name="OriginalGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.OriginalVisualization}" CounterpartRoot="{Binding Comparison.SuggestedPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                            </DockPanel>
+                            <DockPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock DockPanel.Dock="Top" Text="Javasolt terv" FontWeight="SemiBold"/>
+                                <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.SuggestedVisualization}" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                            </DockPanel>
                         </Grid>
-<Border x:Name="NodeComparisonPanel" Visibility="Collapsed" Background="#EEE2BF" BorderBrush="#8A6519" BorderThickness="2" CornerRadius="8" Padding="14" Margin="0,12"><StackPanel>
-<TextBlock x:Name="NodeComparisonTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-<TextBlock x:Name="NodeComparisonExplanation" TextWrapping="Wrap" Margin="0,8"/>
-<TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap"/>
-</StackPanel></Border>
-<TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>
+</TabItem>
+<TabItem x:Name="ChangesViewTab" Header="Változások"><ScrollViewer x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><StackPanel><TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>
 <TextBlock Text="{Binding Comparison.ChangeStoriesSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
 <ItemsControl ItemsSource="{Binding Comparison.ChangeStories}"><ItemsControl.ItemTemplate><DataTemplate>
 <Border Background="#E5ECF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,10"><StackPanel>
@@ -297,6 +296,13 @@
                             <TextBlock Text="A kártyák a megváltozott végrehajtást szemléltetik. Hogy melyik SQL-átírás után mennyivel változott a teljes futásidő, azt a „Módosítások külön mérése” mutatja meg." TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <ListBox x:Name="HighlightedChanges" SelectionChanged="HighlightedChanges_SelectionChanged" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
 <Expander Header="{Binding AdditionalChangesHeader}" Margin="0,8"><ItemsControl ItemsSource="{Binding AdditionalPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}"/></Expander></StackPanel></Expander></StackPanel></ScrollViewer></TabItem>
+<TabItem x:Name="SelectionViewTab" Header="Kijelölés részletei" IsEnabled="False"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><Border x:Name="NodeComparisonPanel" Visibility="Collapsed" Background="#EEE2BF" BorderBrush="#8A6519" BorderThickness="2" CornerRadius="8" Padding="14" Margin="0,12"><StackPanel>
+<TextBlock x:Name="NodeComparisonTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+<TextBlock x:Name="NodeComparisonExplanation" TextWrapping="Wrap" Margin="0,8"/>
+<TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap"/>
+</StackPanel></Border>
+</ScrollViewer></TabItem>
+</TabControl></Grid></TabItem>
         </TabControl>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Összehasonlítás mentése PDF-be" Command="{Binding RewriteComparison.ExportCommand}" IsEnabled="{Binding RewriteComparison.CanExport}" Padding="12,8" Margin="0,0,12,0"/>
