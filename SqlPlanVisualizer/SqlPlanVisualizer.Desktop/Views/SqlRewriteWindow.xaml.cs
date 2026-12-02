@@ -15,6 +15,7 @@ public partial class SqlRewriteWindow : Window
     private void Graph_PlanChanged(object? sender, EventArgs e)
     {
         if (NodeComparisonTitle is null) return;
+        NodeComparisonPanel.Visibility = Visibility.Collapsed;
         NodeComparisonTitle.Text = "Kiválasztott művelet változása";
         NodeComparisonExplanation.Text = "Válassz egy műveletet a két terv valamelyikében.";
         NodeComparisonMetrics.Text = "";
@@ -34,9 +35,22 @@ public partial class SqlRewriteWindow : Window
         var comparison = SqlPlanVisualizer.Core.Visualization.PlanNodeComparison.Compare(OriginalGraph.Result.Pair.Plan.Root, SuggestedGraph.Result.Pair.Plan.Root, view.SelectedNode, ReferenceEquals(view, OriginalGraph));
         OriginalGraph.FocusComparisonNodes(comparison.Original);
         SuggestedGraph.FocusComparisonNodes(comparison.Suggested);
+        NodeComparisonPanel.Visibility = Visibility.Visible;
         NodeComparisonTitle.Text = comparison.Title;
         NodeComparisonExplanation.Text = comparison.Explanation;
         NodeComparisonMetrics.Text = comparison.Metrics;
+    }
+    private void Story_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: SqlPlanVisualizer.Core.Visualization.PlanChangeStory story }) return;
+        HighlightedChanges.SelectedItem = null;
+        OriginalGraph.FocusComparisonNodes(story.OriginalNodes);
+        SuggestedGraph.FocusComparisonNodes(story.SuggestedNodes);
+        NodeComparisonPanel.Visibility = Visibility.Visible;
+        NodeComparisonTitle.Text = story.Title;
+        NodeComparisonExplanation.Text = $"Eredeti: {story.Before}\nJavasolt: {story.After}\nA kijelölés csoportokat mutat; egyedi adatokhoz kattints egy műveletre.";
+        NodeComparisonMetrics.Text = "";
+        OriginalGraph.BringIntoView();
     }
     private void CloseButton_Click(object sender, RoutedEventArgs e) => Close();
 }

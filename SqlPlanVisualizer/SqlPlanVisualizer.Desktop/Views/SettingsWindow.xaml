@@ -7,6 +7,7 @@
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Loaded="SettingsWindow_Loaded">
+<Window.Resources><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></Window.Resources>
 
     <Grid Margin="20">
         <Grid.RowDefinitions>

@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner"
         Loaded="Window_Loaded">
 
-    <Window.Resources>
+    <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></ResourceDictionary.MergedDictionaries>
         <DataTemplate x:Key="FindingTemplate">
             <Border BorderBrush="#D1D5DB"
                     BorderThickness="1"
@@ -73,7 +73,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
-    </Window.Resources>
+    </ResourceDictionary></Window.Resources>
 
     <Grid Margin="16">
         <Grid.RowDefinitions>

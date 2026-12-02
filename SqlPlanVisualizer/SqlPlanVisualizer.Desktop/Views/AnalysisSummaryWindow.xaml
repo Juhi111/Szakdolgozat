@@ -8,13 +8,13 @@
         MinWidth="700"
         MinHeight="500"
         WindowStartupLocation="CenterOwner"
-        Background="#F3F4F6">
+        Background="#CDD7E0">
 
-    <Window.Resources>
+    <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></ResourceDictionary.MergedDictionaries>
         <BooleanToVisibilityConverter x:Key="SectionVisibility"/>
         <DataTemplate x:Key="FindingTemplate">
-            <Border Background="White"
-                    BorderBrush="#D8DEE8"
+            <Border Background="#E4EBF0"
+                    BorderBrush="#91A4B3"
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="16"
@@ -50,7 +50,7 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
-    </Window.Resources>
+    </ResourceDictionary></Window.Resources>
 
     <Grid Margin="20">
         <Grid.RowDefinitions>
@@ -60,7 +60,7 @@
         </Grid.RowDefinitions>
 
         <Border Grid.Row="0"
-                Background="White"
+                Background="#E4EBF0"
                 CornerRadius="8"
                 Padding="20"
                 Margin="0,0,0,16">
@@ -140,7 +140,7 @@
 <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8"/>
 <TextBlock Text="{Binding Report.SourceText}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8"/>
 <ItemsControl ItemsSource="{Binding Report.Notices}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,5"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-<ItemsControl ItemsSource="{Binding Report.Items}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" Padding="12" Margin="0,8"><StackPanel>
+<ItemsControl ItemsSource="{Binding Report.Items}"><ItemsControl.ItemTemplate><DataTemplate><Border Background="#E4EBF0" BorderBrush="#91A4B3" BorderThickness="1" Padding="12" Margin="0,8"><StackPanel>
 <TextBlock Text="{Binding Table}" FontWeight="SemiBold"/><TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5"/><TextBlock Text="{Binding Description}" TextWrapping="Wrap"/>
 </StackPanel></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
 </StackPanel></ScrollViewer></TabItem></TabControl>

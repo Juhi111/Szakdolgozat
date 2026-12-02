@@ -56,7 +56,7 @@ public partial class PracticeWindow : Window
         foreach (var option in e.Options)
         {
             var radio = new RadioButton { Content = new TextBlock { Text = option.Text, TextWrapping = TextWrapping.Wrap },
-                GroupName = "PracticeAnswer", Tag = option.Id, Padding = new Thickness(10), Background = System.Windows.Media.Brushes.White, Margin = new Thickness(0, 4, 0, 4), IsChecked = _drafts.GetValueOrDefault(e.Id) == option.Id, IsEnabled = !Locked };
+                GroupName = "PracticeAnswer", Tag = option.Id, Padding = new Thickness(10), Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(228,235,240)), Margin = new Thickness(0, 4, 0, 4), IsChecked = _drafts.GetValueOrDefault(e.Id) == option.Id, IsEnabled = !Locked };
             radio.Checked += (_, _) => { if (!_rendering) { _drafts[e.Id] = option.Id; RenderState(); } };
             AnswersPanel.Children.Add(radio);
         }
@@ -98,7 +98,7 @@ public partial class PracticeWindow : Window
                 ToolTip = question.Title + (answered ? " — válasz rögzítve" : " — még nincs válasz"),
                 Padding = new Thickness(10, 5, 10, 5), MinWidth = 38,
                 FontWeight = i == ExercisePicker.SelectedIndex ? FontWeights.Bold : FontWeights.Normal,
-                Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(i == ExercisePicker.SelectedIndex ? "#C3DFED" : answered ? "#E4F1EB" : "#FFFFFF")! };
+                Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(i == ExercisePicker.SelectedIndex ? "#C3DFED" : answered ? "#E4F1EB" : "#E4EBF0")! };
             button.Click += (_, _) => ExercisePicker.SelectedIndex = index;
             QuestionNavigation.Children.Add(button);
         }
@@ -167,7 +167,7 @@ public partial class PracticeWindow : Window
             if (!first.Correct && q.Kind == "choice") panel.Children.Add(Text("Miért nem jó az első választás? " + q.Options.Single(o => o.Id == first.Answer).Feedback));
             var link = new Button { Content = "Kapcsolódó tudástári magyarázat ↗", HorizontalAlignment = HorizontalAlignment.Left };
             link.Click += (_, _) => KnowledgeWindowService.Open(this, q.ArticleId); panel.Children.Add(link);
-            ResultsPanel.Children.Add(new Border { Child = panel, Background = System.Windows.Media.Brushes.White, CornerRadius = new CornerRadius(6), Padding = new Thickness(16), Margin = new Thickness(0, 10, 0, 0) });
+            ResultsPanel.Children.Add(new Border { Child = panel, Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(228,235,240)), CornerRadius = new CornerRadius(6), Padding = new Thickness(16), Margin = new Thickness(0, 10, 0, 0) });
         }
     }
     private static string AnswerLabel(PracticeExercise q, string answer)

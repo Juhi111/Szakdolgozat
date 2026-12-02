@@ -4,8 +4,8 @@
         xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
         xmlns:converters="clr-namespace:SqlPlanVisualizer.Desktop.Converters"
         Title="SQL-javaslatok és összehasonlítás" Width="1150" Height="800" MinWidth="850" MinHeight="600"
-        WindowStartupLocation="CenterOwner" Background="#F3F4F6">
-    <Window.Resources>
+        WindowStartupLocation="CenterOwner" Background="#CDD7E0">
+    <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></ResourceDictionary.MergedDictionaries>
 <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
 <DataTemplate x:Key="PlanChangeTemplate">
                                 <Border BorderBrush="#D6E0EA" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
@@ -24,8 +24,8 @@
                                         </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border></DataTemplate>
         <converters:SqlFormattingConverter x:Key="SqlFormatter"/>
         <DataTemplate x:Key="FindingTemplate">
-            <Border Background="White"
-                    BorderBrush="#D8DEE8"
+            <Border Background="#E4EBF0"
+                    BorderBrush="#91A4B3"
                     BorderThickness="1"
                     CornerRadius="6"
                     Padding="16"
@@ -53,7 +53,7 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
-    </Window.Resources>
+    </ResourceDictionary></Window.Resources>
     <Grid Margin="20">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Margin="0,0,0,16">
@@ -72,7 +72,7 @@
 <TextBlock Text="{Binding Baseline}" Margin="0,8" TextWrapping="Wrap"/>
 <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,4,0,10"/>
 <ItemsControl ItemsSource="{Binding Options}"><ItemsControl.ItemTemplate><DataTemplate>
-<Border Background="White" BorderBrush="#FED7AA" BorderThickness="1" Padding="12" Margin="0,0,0,10"><StackPanel>
+<Border Background="#E4EBF0" BorderBrush="#FED7AA" BorderThickness="1" Padding="12" Margin="0,0,0,10"><StackPanel>
 <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Title}" FontWeight="SemiBold"/>
 <TextBlock Text="Érintett SQL-rész:" Margin="22,8,0,4"/>
 <TextBox Text="{Binding AffectedSql, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" TextWrapping="Wrap" Margin="22,0,0,6"/>
@@ -111,7 +111,7 @@
                         <ItemsControl ItemsSource="{Binding RewriteSuggestions}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <Border Background="White" BorderBrush="#D8DEE8" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,10">
+                                    <Border Background="#E4EBF0" BorderBrush="#91A4B3" BorderThickness="1" CornerRadius="6" Padding="16" Margin="0,0,0,10">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                             <TextBlock Text="{Binding VerificationStatus}" Foreground="#92400E" TextWrapping="Wrap" Margin="0,8,0,8"/>
@@ -257,14 +257,10 @@
                 </ScrollViewer>
             </TabItem>
 <TabItem x:Name="ComparisonTab" Header="Hogyan változott a végrehajtás?" DataContext="{Binding RewriteComparison}"><ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12"><StackPanel>
-<TextBlock Text="Kattints egy műveletre bármelyik fában. Az arany keret mutatja a kiválasztott műveletet és az azonosítható megfelelőket; az összefoglaló megkülönbözteti a szerkezeti egyezést a hasonló műveletcsoportoktól. A kapcsolódó ágak automatikusan kibomlanak." TextWrapping="Wrap" Margin="0,8"/>
-                        <TextBlock Text="{Binding Comparison.StructuralChanges}" TextWrapping="Wrap" Margin="0,8,0,12"/>
-<Border Background="#FFFBEB" BorderBrush="#D6A647" BorderThickness="1" CornerRadius="6" Padding="14" Margin="0,0,0,12"><StackPanel>
-<TextBlock x:Name="NodeComparisonTitle" Text="Kiválasztott művelet változása" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
-<TextBlock x:Name="NodeComparisonExplanation" Text="Válassz egy műveletet a két terv valamelyikében." TextWrapping="Wrap" Margin="0,8"/>
-<TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap"/>
-<TextBlock Text="{Binding Comparison.PerformanceAssessment}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,8,0,0"/>
-</StackPanel></Border>
+<Border Background="#D7E5E9" BorderBrush="#7996A3" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+<TextBlock Text="{Binding Comparison.DisplayTimingAssessment}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/>
+</Border>
+<TextBlock Text="Kattints egy műveletre, vagy válassz egy változáskártyát a fák alatt. Az arany keret jelöli az érintett csomópontokat." TextWrapping="Wrap" Margin="0,0,0,10"/>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,6,0">
@@ -276,11 +272,31 @@
                                 <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.SuggestedVisualization}" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False" Height="580" FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
                             </StackPanel>
                         </Grid>
+<Border x:Name="NodeComparisonPanel" Visibility="Collapsed" Background="#EEE2BF" BorderBrush="#8A6519" BorderThickness="2" CornerRadius="8" Padding="14" Margin="0,12"><StackPanel>
+<TextBlock x:Name="NodeComparisonTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+<TextBlock x:Name="NodeComparisonExplanation" TextWrapping="Wrap" Margin="0,8"/>
+<TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap"/>
+</StackPanel></Border>
+<TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>
+<TextBlock Text="{Binding Comparison.ChangeStoriesSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+<ItemsControl ItemsSource="{Binding Comparison.ChangeStories}"><ItemsControl.ItemTemplate><DataTemplate>
+<Border Background="#E5ECF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,10"><StackPanel>
+<TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+<Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Border Background="#CCDDEA" CornerRadius="5" Padding="10"><StackPanel><TextBlock Text="EREDETI" FontSize="11" Foreground="#244A6A"/><TextBlock Text="{Binding Before}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4"/></StackPanel></Border>
+<TextBlock Grid.Column="1" Text="→" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+<Border Grid.Column="2" Background="#C9E2DD" CornerRadius="5" Padding="10"><StackPanel><TextBlock Text="JAVASOLT" FontSize="11" Foreground="#174D44"/><TextBlock Text="{Binding After}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4"/></StackPanel></Border>
+</Grid>
+<Button Content="Mutasd a tervekben" Click="Story_Click" HorizontalAlignment="Left" Padding="12,6"/>
+<Expander Header="Mit jelent ez?" Margin="0,10,0,0"><TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Margin="0,8"/></Expander>
+</StackPanel></Border>
+</DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+<Expander Header="Minden művelet és részletes időadatok" Margin="0,10">
 <StackPanel DataContext="{Binding Comparison}">                            <TextBlock Text="Mi változott a terv műveleteiben?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
                             <TextBlock Text="Alapból legfeljebb öt kiemelt csoport látható. A kiválasztás a szerkezeti változást, a megfigyeléseket és az idő × ismétlésszám nagyságát veszi figyelembe; ez nem a teljes futásidő százalékos felosztása. Kék: eredeti • Türkiz: javasolt. A sávok közös skálán az egy végrehajtásra jutó átlagos műveletidőt mutatják, a gyermekműveletekkel együtt. Ezek egy-egy terv adatai, nem az ismételt mérések csomópontonkénti mediánjai. Az idők nem adhatók össze; párhuzamos munkánál sem jelentenek részesedést a teljes futásidőből." TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <TextBlock Text="A kártyák a megváltozott végrehajtást szemléltetik. Hogy melyik SQL-átírás után mennyivel változott a teljes futásidő, azt a „Módosítások külön mérése” mutatja meg." TextWrapping="Wrap" Margin="0,0,0,8"/>
                             <ListBox x:Name="HighlightedChanges" SelectionChanged="HighlightedChanges_SelectionChanged" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
-<Expander Header="{Binding AdditionalChangesHeader}" Margin="0,8"><ItemsControl ItemsSource="{Binding AdditionalPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}"/></Expander></StackPanel></StackPanel></ScrollViewer></TabItem>
+<Expander Header="{Binding AdditionalChangesHeader}" Margin="0,8"><ItemsControl ItemsSource="{Binding AdditionalPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}"/></Expander></StackPanel></Expander></StackPanel></ScrollViewer></TabItem>
         </TabControl>
         <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Összehasonlítás mentése PDF-be" Command="{Binding RewriteComparison.ExportCommand}" IsEnabled="{Binding RewriteComparison.CanExport}" Padding="12,8" Margin="0,0,12,0"/>

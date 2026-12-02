@@ -9,6 +9,7 @@
         MinHeight="500"
         WindowStartupLocation="CenterOwner"
         Loaded="Window_Loaded">
+<Window.Resources><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></Window.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="24">

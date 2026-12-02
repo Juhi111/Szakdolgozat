@@ -29,7 +29,7 @@ public partial class KnowledgeWindow : Window
     private static SolidColorBrush Brush(string color) => (SolidColorBrush)new BrushConverter().ConvertFromString(color)!;
     private static TextBlock Text(string text, double size = 14, bool bold = false) => new()
     { Text = text, FontSize = size, FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 5, 0, 9) };
-    private static Border Card(UIElement content, string color = "#FFFFFF") => new()
+    private static Border Card(UIElement content, string color = "#E4EBF0") => new()
     { Child = content, Background = Brush(color), BorderBrush = Brush("#DCE5ED"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(8), Padding = new Thickness(18), Margin = new Thickness(0, 0, 0, 14) };
     private void ClearSearch_Click(object sender, RoutedEventArgs e) { ViewModel.Search = ""; ViewModel.Category = "Minden téma"; }
     private void RenderArticle()
@@ -119,7 +119,7 @@ public partial class KnowledgeWindow : Window
             panel.Children.Add(grid);
         }
         Row(table.Columns, "#EAF0F6", true);
-        foreach (var row in table.Rows) Row(row.Values, row.Highlight ? "#DCF0E9" : "#FFFFFF", false);
+        foreach (var row in table.Rows) Row(row.Values, row.Highlight ? "#DCF0E9" : "#E4EBF0", false);
         if (table.Rows.Length == 0) panel.Children.Add(Text("Nincs találat — 0 eredménysor.", 14, true));
         if (table.Rows.Any(r => r.Highlight)) panel.Children.Add(Text("Zöld háttér: a példában kiemelt, megtartott sorok.", 12));
         panel.Margin = new Thickness(0, 0, 0, 14); return panel;

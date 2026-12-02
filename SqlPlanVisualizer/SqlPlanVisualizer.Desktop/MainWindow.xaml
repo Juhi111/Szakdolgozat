@@ -13,8 +13,8 @@
         MinHeight="600"
         MinWidth="900"
         WindowStartupLocation="CenterScreen">
-    <Window.Resources><BooleanToVisibilityConverter x:Key="BoolVisibility"/></Window.Resources>
-    <DockPanel Background="#F3F4F6">
+    <Window.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></ResourceDictionary.MergedDictionaries><BooleanToVisibilityConverter x:Key="BoolVisibility"/></ResourceDictionary></Window.Resources>
+    <DockPanel Background="#CDD7E0">
         <Menu DockPanel.Dock="Top">
             <MenuItem Header="_Fájl">
                 <MenuItem Header="SQL megnyitása..." Command="{Binding OpenSqlCommand}"/>
@@ -53,7 +53,7 @@
             </MenuItem>
         </Menu>
 
-        <Grid Background="#F3F4F6">
+        <Grid Background="#CDD7E0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
                 <ColumnDefinition Width="*"/>
@@ -79,7 +79,7 @@
             <Grid Grid.Row="1" Margin="12,0,6,8" Grid.Column="0">
 
                 <Border Grid.Column="0"
-                     Background="White"
+                     Background="#E4EBF0"
                      BorderBrush="#D1D5DB"
                      BorderThickness="1"
                      CornerRadius="4"
