@@ -41,7 +41,11 @@ public class ChangeStoryWindowTests
                     var bitmap=new RenderTargetBitmap(1400,950,96,96,PixelFormats.Pbgra32);bitmap.Render(root);
                     var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
                     var dir=Path.Combine(workspace,"TestResults","Windows","knowledge");Directory.CreateDirectory(dir);
-                    using var file=File.Create(Path.Combine(dir,"comparison-stories.png"));encoder.Save(file);
+                    using(var file=File.Create(Path.Combine(dir,"comparison-stories.png"))) encoder.Save(file);
+                    Descendants(tab).OfType<ScrollViewer>().First().ScrollToBottom();Layout();
+                    bitmap=new RenderTargetBitmap(1400,950,96,96,PixelFormats.Pbgra32);bitmap.Render(root);
+                    encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(bitmap));
+                    using(var file=File.Create(Path.Combine(dir,"comparison-cards.png"))) encoder.Save(file);
                 }
                 window.Close();
             }

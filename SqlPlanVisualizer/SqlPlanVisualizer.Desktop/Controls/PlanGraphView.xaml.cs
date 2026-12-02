@@ -134,7 +134,7 @@ public partial class PlanGraphView : UserControl
                 panel.Children.Add(toggle);
             }
             panel.Children.Add(select);
-            var card = new Border { Width = PlanGraph.CardWidth, Height = PlanGraph.CardHeight, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Background = Brushes.White, Child = panel };
+            var card = new Border { Width = PlanGraph.CardWidth, Height = PlanGraph.CardHeight, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Background = new SolidColorBrush(Color.FromRgb(240,243,245)), Child = panel };
             Canvas.SetLeft(card, item.X); Canvas.SetTop(card, item.Y);
             _cards[node] = card; GraphCanvas.Children.Add(card);
         }

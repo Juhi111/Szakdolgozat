@@ -5,7 +5,7 @@
  <SolidColorBrush x:Key="EdgeBrush" Color="#879BAA"/>
  <SolidColorBrush x:Key="InkBrush" Color="#192F40"/>
  <Style TargetType="TabControl"><Setter Property="Background" Value="{StaticResource PanelBrush}"/><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}"/><Setter Property="Padding" Value="8"/></Style>
- <Style TargetType="TabItem"><Setter Property="Padding" Value="12,8"/><Setter Property="Background" Value="#C7D4DE"/><Setter Property="Foreground" Value="{StaticResource InkBrush}"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Background" Value="#D5E6E7"/></Trigger></Style.Triggers></Style>
+ <Style TargetType="TabItem"><Setter Property="Padding" Value="12,8"/><Setter Property="Background" Value="#C7D4DE"/><Setter Property="Foreground" Value="{StaticResource InkBrush}"/><Style.Triggers><Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#D5E6E7"/></Trigger></Style.Triggers></Style>
  <Style TargetType="TextBox"><Setter Property="Background" Value="{StaticResource InputBrush}"/><Setter Property="Foreground" Value="{StaticResource InkBrush}"/><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}"/><Setter Property="SelectionBrush" Value="#357E99"/></Style>
  <Style TargetType="ListBox"><Setter Property="Background" Value="{StaticResource PanelBrush}"/><Setter Property="BorderBrush" Value="{StaticResource EdgeBrush}"/></Style>
  <Style TargetType="Button"><Setter Property="Background" Value="#D4E1E9"/><Setter Property="Foreground" Value="{StaticResource InkBrush}"/><Setter Property="BorderBrush" Value="#6E8798"/><Setter Property="Padding" Value="10,6"/></Style>
