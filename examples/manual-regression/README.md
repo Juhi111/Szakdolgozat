@@ -1,5 +1,7 @@
 # Kézi tesztcsomag — 60 SQL-példa
 
+A [complex](complex/README.md) könyvtárban további **8 hosszabb, több átírást kombináló lekérdezés** található, ugyanazokhoz a mintaadatokhoz.
+
 ## Indulás
 
 1. Külön tesztadatbázisban futtasd a `00-setup.sql` fájlt pgAdmin vagy psql segítségével. A program elemzési ablakába ne a telepítőszkriptet töltsd! A szkript saját `spv_playground` sémát készít, meglévőt nem ír felül; a táblákban 500 ügyfél, 12 004 rendelés és 1000 esemény lesz.

@@ -4,6 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
+        xmlns:config="clr-namespace:SqlPlanVisualizer.Desktop.Configuration"
         xmlns:local="clr-namespace:SqlPlanVisualizer.Desktop"
         mc:Ignorable="d"
         Title="SqlPlanVisualizer"
@@ -34,9 +35,9 @@
             <MenuItem Header="_Elemzés">
 <MenuItem Header="Elemzési beállítások" IsEnabled="{Binding IsOnline}">
 <MenuItem Header="Csak becsült terv (EXPLAIN), SELECT-futtatás nélkül" IsCheckable="True" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanChooseAnalysisMode}"/>
-<Separator/>
-<MenuItem Header="Általános adatbázis-vizsgálat az elemzés után" IsCheckable="True" IsChecked="{Binding GeneralDatabaseReviewEnabled}" ToolTip="Alapból kikapcsolva. A kiválasztott séma legfeljebb 64 táblájának metaadatait olvassa; nagy sémán időt és szerverterhelést jelenthet. A táblák sorait nem vizsgálja végig."/>
-<MenuItem StaysOpenOnClick="True"><MenuItem.Header><StackPanel><TextBlock Text="Vizsgált séma (üresen: a kapcsolat sémája)"/><TextBox Text="{Binding GeneralReviewSchema, UpdateSourceTrigger=PropertyChanged}" Width="250" Margin="0,5"/></StackPanel></MenuItem.Header></MenuItem>
+<Separator Visibility="{Binding Source={x:Static config:FeatureAvailability.GeneralDatabaseReview}, Converter={StaticResource BoolVisibility}}"/>
+<MenuItem Visibility="{Binding Source={x:Static config:FeatureAvailability.GeneralDatabaseReview}, Converter={StaticResource BoolVisibility}}" Header="Általános adatbázis-vizsgálat az elemzés után" IsCheckable="True" IsChecked="{Binding GeneralDatabaseReviewEnabled}" ToolTip="Alapból kikapcsolva. A kiválasztott séma legfeljebb 64 táblájának metaadatait olvassa; nagy sémán időt és szerverterhelést jelenthet. A táblák sorait nem vizsgálja végig."/>
+<MenuItem Visibility="{Binding Source={x:Static config:FeatureAvailability.GeneralDatabaseReview}, Converter={StaticResource BoolVisibility}}" StaysOpenOnClick="True"><MenuItem.Header><StackPanel><TextBlock Text="Vizsgált séma (üresen: a kapcsolat sémája)"/><TextBox Text="{Binding GeneralReviewSchema, UpdateSourceTrigger=PropertyChanged}" Width="250" Margin="0,5"/></StackPanel></MenuItem.Header></MenuItem>
 </MenuItem>
                 <MenuItem Header="Elemzés indítása" Command="{Binding AnalyzeCommand}"/>
             </MenuItem>

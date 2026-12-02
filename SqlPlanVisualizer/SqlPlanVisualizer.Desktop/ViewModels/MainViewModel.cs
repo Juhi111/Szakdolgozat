@@ -390,7 +390,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
 
             OnPropertyChanged(nameof(SummaryStatus));
 
-            result.IsOffline = IsOffline; result.GeneralReviewRequested = !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+            result.IsOffline = IsOffline; result.GeneralReviewRequested = Configuration.FeatureAvailability.GeneralDatabaseReview && !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
             RememberSummary(() => _summaryWindowService.Show(result, sqlSnapshot, result.IsOffline ? null : _databaseSession, result.IsOffline ? null : _createComparison(_databaseExplainService, result), _analysisService));
 
             await SaveHistoryAsync(result, sqlSnapshot, jsonSnapshot);

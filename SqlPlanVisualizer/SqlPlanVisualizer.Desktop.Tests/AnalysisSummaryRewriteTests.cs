@@ -9,6 +9,22 @@ namespace SqlPlanVisualizer.Desktop.Tests
 {
     public class AnalysisSummaryRewriteTests
     {
+        [Fact]
+        public async Task EmptyPlanSectionAndGeneralReviewRemainInactive()
+        {
+            var result = CreateResult(new SqlStatementSummary { StatementIndex = 1 });
+            result.GeneralReviewRequested = true;
+            var vm = new AnalysisSummaryViewModel(result);
+            Assert.False(vm.HasPlanOverview);
+            Assert.False(vm.HasSqlOverview);
+            Assert.False(FeatureAvailability.GeneralDatabaseReview);
+            Assert.False(vm.DatabaseReview.CanStart);
+            var status = vm.DatabaseReview.Status;
+            await vm.DatabaseReview.LoadAsync();
+            Assert.Equal(status, vm.DatabaseReview.Status);
+            Assert.Null(vm.DatabaseReview.Report);
+        }
+
         [Theory]
         [InlineData("SELECT DISTINCT name FROM customers ORDER BY name LIMIT 10")]
         [InlineData("WITH q AS (SELECT name FROM customers) SELECT DISTINCT name FROM q")]

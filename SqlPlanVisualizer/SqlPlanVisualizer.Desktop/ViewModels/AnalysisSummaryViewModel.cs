@@ -29,7 +29,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             Result = result;
             if (result.IsOffline) { session = null; comparisonService = null; }
             DatabaseReview = new DatabaseReviewViewModel(session, result.GeneralReviewSchema);
-            if (!result.IsOffline && result.GeneralReviewRequested) _ = DatabaseReview.LoadAsync();
+            if (Configuration.FeatureAvailability.GeneralDatabaseReview && !result.IsOffline && result.GeneralReviewRequested) _ = DatabaseReview.LoadAsync();
             var statement = result.Pair.Statement;
             AnalyzedStatementSql = analyzedSql is not null && statement.TextStart is int start && start >= 0 && statement.TextLength > 0 && start <= analyzedSql.Length - statement.TextLength
                 ? analyzedSql.Substring(start, statement.TextLength) : null;
@@ -93,6 +93,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public IReadOnlyList<OverviewItem> Overview => AnalysisOverview.Create(new AnalysisHistoryMapper().Map(Result, false, null, null));
         public IReadOnlyList<OverviewItem> SqlOverview => Overview.Where(i => i.IsSqlObservation).ToArray();
         public IReadOnlyList<OverviewItem> PlanOverview => Overview.Where(i => !i.IsSqlObservation).ToArray();
+        public bool HasPlanOverview => PlanOverview.Count > 0;
+        public bool HasSqlOverview => SqlOverview.Count > 0;
         public bool HasSql => Result.Pair.Statement.StatementIndex > 0;
         public string OverviewText => AnalysisOverview.Describe(new AnalysisHistoryMapper().Map(Result, false, null, null));
 

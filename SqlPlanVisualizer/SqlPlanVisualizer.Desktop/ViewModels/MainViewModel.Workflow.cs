@@ -119,7 +119,7 @@ public partial class MainViewModel
             else if (AnalysisMode == 0 && StatementsForSummary.Count == 0 && SelectedSummaryPlan is { } standalonePlan)
             {
                 var result = new SqlPlanVisualizer.Core.Models.CombinedAnalysisResult(new(new SqlPlanVisualizer.Core.Models.SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, standalonePlan), Array.Empty<SqlPlanVisualizer.Core.Models.SqlAnalysisFinding>(), PlanSuggestions.Where(f => f.PlanIndex == standalonePlan.PlanIndex));
-                result.IsOffline = IsOffline; result.GeneralReviewRequested = !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
+                result.IsOffline = IsOffline; result.GeneralReviewRequested = Configuration.FeatureAvailability.GeneralDatabaseReview && !IsOffline && GeneralDatabaseReviewEnabled; result.GeneralReviewSchema = GeneralReviewSchema;
                 RememberSummary(() => _summaryWindowService.Show(result, session: result.IsOffline ? null : _databaseSession));
             }
             else if (PlansForSummary.Count == 0) { OnPropertyChanged(nameof(InputGuidance)); }

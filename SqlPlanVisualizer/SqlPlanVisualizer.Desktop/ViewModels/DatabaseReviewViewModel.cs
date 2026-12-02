@@ -17,7 +17,7 @@ public sealed class DatabaseReviewViewModel : ViewModelBase
     private string _status = "A vizsgálat külön indítható. Egy séma legfeljebb 64 táblájának katalógusait, indexeit, kulcsait és tárolt statisztikáit olvassa. Nagy sémán ez időt és szerverterhelést jelenthet. Nem olvassa végig a táblák adatsorait.";
     public string Schema { get; set; }
     public bool IsBusy { get => _busy; private set { _busy = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanStart)); } }
-    public bool CanStart => !IsBusy;
+    public bool CanStart => Configuration.FeatureAvailability.GeneralDatabaseReview && !IsBusy;
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public IndexAssessmentSnapshot? Report { get => _report; private set { _report = value; OnPropertyChanged(); } }
     public ICommand StartCommand { get; }
@@ -32,7 +32,7 @@ public sealed class DatabaseReviewViewModel : ViewModelBase
     public void Cancel() => _cancellation?.Cancel();
     public async Task LoadAsync()
     {
-        if (IsBusy) return;
+        if (!CanStart) return;
         if (_session?.HasConfiguration != true) { Status = "Válassz adatbázis-kapcsolatot. A vizsgálat a kiválasztott kapcsolaton fut, nem feltétlenül a betöltött terv adatbázisán."; return; }
         IsBusy = true;
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(2)); _cancellation = cancellation;
