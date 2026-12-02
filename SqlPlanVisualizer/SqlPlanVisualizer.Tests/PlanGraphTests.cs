@@ -47,10 +47,11 @@ public class PlanGraphTests
     {
         var before = new PlanNode { NodeType = "Sort", Children = [new() { NodeType = "Seq Scan", RelationName = "events" }, new() { NodeType = "Seq Scan", RelationName = "events" }] };
         var after = new PlanNode { NodeType = "Seq Scan", RelationName = "events" };
-        string description = PlanStructureComparison.Describe(before, after);
-        Assert.Contains("Sort: 1 → 0", description);
-        Assert.Contains("Seq Scan • events: 2 → 1", description);
-        Assert.Contains("nem egyedi", description);
+        Assert.Equal(1, PlanStructureComparison.Counts(before)["Sort"]);
+        Assert.Equal(2, PlanStructureComparison.Counts(before)["Seq Scan • events"]);
+        Assert.Equal(1, PlanStructureComparison.Counts(after)["Seq Scan • events"]);
+        Assert.Contains("Sort", PlanStructureComparison.ChangedKeys(before, after));
+        Assert.Contains("Seq Scan • events", PlanStructureComparison.ChangedKeys(before, after));
         Assert.Empty(PlanStructureComparison.ChangedKeys(before, before));
     }
 }

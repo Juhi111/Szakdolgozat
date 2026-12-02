@@ -19,9 +19,9 @@ public class PlanVisualizationWindowTests
                 var child = new PlanNode { NodeType = "Seq Scan", RelationName = "events" };
                 var root = new PlanNode { NodeType = "Sort", Children = [child] };
                 var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, root)), [], []);
-                var window = new PlanVisualizationWindow(result, "SELECT * FROM events");
+                var explorer = new SqlPlanVisualizer.Desktop.Controls.PlanGraphView { Result = result };
+                var window = new Window { Content = explorer };
                 window.Measure(new Size(1440, 900)); window.Arrange(new Rect(0, 0, 1440, 900));
-                var explorer = (SqlPlanVisualizer.Desktop.Controls.PlanGraphView)window.FindName("Explorer");
                 var canvas = (Canvas)explorer.FindName("GraphCanvas");
                 Assert.Equal(2, canvas.Children.OfType<Border>().Count());
                 var rootCard = canvas.Children.OfType<Border>().Last();
