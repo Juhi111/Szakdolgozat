@@ -46,7 +46,20 @@ public sealed class RoutineCatalogTests
             Assert.Single(routines.Where(r => r.Kind == "p"));
             Assert.Equal(2, routines.Count(r => r.Name == "customer_orders"));
             foreach (var routine in routines)
-                Assert.NotNull(await service.GetDefinitionAsync(options, builder.Password ?? "", routine));
+            {
+                string? definition = await service.GetDefinitionAsync(options, builder.Password ?? "", routine);
+                Assert.NotNull(definition);
+                if (routine.Name is not ("customer_orders" or "yearly_summary")) continue;
+                var preparation = RoutineSqlPreparation.Parse(definition!);
+                var values = preparation.Parameters.Select(p => p.Name switch
+                {
+                    "p_customer_id" => "42", "p_from_date" => "'2025-01-01'", "p_year" => "2024", _ => throw new InvalidOperationException()
+                }).ToArray();
+                string prepared = preparation.BuildSql(values).TrimEnd().TrimEnd(';');
+                string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", values)})";
+                Assert.Equal(false, await Scalar($"SELECT EXISTS (({call}) EXCEPT ALL ({prepared}))"));
+                Assert.Equal(false, await Scalar($"SELECT EXISTS (({prepared}) EXCEPT ALL ({call}))"));
+            }
             Assert.Equal(50L, await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42)"));
             long recent = (long)(await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42, DATE '2025-01-01')"))!;
             Assert.InRange(recent, 1, 49);

@@ -29,6 +29,8 @@ public class QuickOptimizationViewModel : ViewModelBase
     private bool _quickMeasurement;
     private int _sqlVersion;
     private int _selectedTabIndex;
+    private int _inputSourceTabIndex;
+    public int InputSourceTabIndex { get => _inputSourceTabIndex; set { _inputSourceTabIndex = value; OnPropertyChanged(); } }
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
     {
         get => _rewriteSuggestions;
@@ -292,6 +294,19 @@ public class QuickOptimizationViewModel : ViewModelBase
             return;
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
         SelectedTabIndex = 0;
+        if (InputSourceTabIndex == 2)
+        {
+            try
+            {
+                SqlText = SqlDisplayFormatter.Format(RoutineBrowser.BuildAnalysisSql());
+                InputSourceTabIndex = 0;
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+            {
+                StatusMessage = ex.Message;
+                return;
+            }
+        }
         if (string.IsNullOrWhiteSpace(SqlText))
         {
             StatusMessage = "Először adj meg egy SQL-lekérdezést.";

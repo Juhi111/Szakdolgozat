@@ -17,6 +17,37 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     private string _name = "", _schema = "", _definition = "", _status = "Válassz kapcsolatot, majd keress név vagy névrészlet alapján. Üres névvel is kereshetsz.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
+    private RoutineSqlPreparation? _analysisPreparation;
+    public IReadOnlyList<RoutineParameterViewModel> Parameters { get; private set; } = [];
+    public string AnalysisHint { get; private set; } = "Válassz függvényt a SELECT előkészítéséhez.";
+    public bool CanPrepareAnalysis => _analysisPreparation is not null;
+
+    public string BuildAnalysisSql()
+    {
+        RefreshConnection();
+        if (IsBusy || _analysisPreparation is null) throw new InvalidOperationException(AnalysisHint);
+        return _analysisPreparation.BuildSql(Parameters.Select(p => p.SqlValue).ToArray());
+    }
+
+    private void PrepareAnalysis()
+    {
+        _analysisPreparation = null;
+        Parameters = [];
+        AnalysisHint = "Válassz függvényt a SELECT előkészítéséhez.";
+        if (!string.IsNullOrEmpty(Definition))
+        {
+            try
+            {
+                _analysisPreparation = RoutineSqlPreparation.Parse(Definition);
+                Parameters = _analysisPreparation.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.Type)).ToArray();
+                AnalysisHint = "Add meg a tesztértékeket, majd kattints az SQL-javaslatok készítése gombra. Szöveget és dátumot aposztrófok közé írj, például '2025-01-01'. A függvénytörzs SELECT-jét elemezzük.";
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { AnalysisHint = ex.Message; }
+        }
+        OnPropertyChanged(nameof(Parameters));
+        OnPropertyChanged(nameof(AnalysisHint));
+        OnPropertyChanged(nameof(CanPrepareAnalysis));
+    }
 
     public RoutineBrowserViewModel(IRoutineCatalogService service, DatabaseSession session)
     {
@@ -33,7 +64,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     public bool CanSearch => !IsBusy && _session.HasConfiguration;
     public string NameFilter { get => _name; set { if (_name == value) return; _name = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
     public string SchemaFilter { get => _schema; set { if (_schema == value) return; _schema = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
-    public string Definition { get => _definition; private set { _definition = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
+    public string Definition { get => _definition; private set { _definition = value; PrepareAnalysis(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
     public bool HasDefinition => !string.IsNullOrEmpty(Definition);
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
     public IReadOnlyList<DatabaseRoutine> Routines { get => _routines; private set { _routines = value; OnPropertyChanged(); } }
@@ -148,4 +179,11 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             RefreshConnection();
         }
     }
+}
+
+public sealed class RoutineParameterViewModel(string name, string type) : ViewModelBase
+{
+    private string _sqlValue = "";
+    public string Label => $"{name} ({type})";
+    public string SqlValue { get => _sqlValue; set { _sqlValue = value; OnPropertyChanged(); } }
 }

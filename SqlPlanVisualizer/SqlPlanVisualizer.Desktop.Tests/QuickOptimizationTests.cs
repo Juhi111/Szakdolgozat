@@ -571,6 +571,31 @@ public sealed class QuickOptimizationTests
         finally { window.Close(); }
     });
 
+    [Fact]
+    public Task RoutineSourceFeedsParameterizedSqlIntoSuggestionAnalysis() => OnStaAsync(async () =>
+    {
+        var service = new FakeRoutineCatalog();
+        var vm = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), CreateSession(),
+            CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), routineCatalog: service);
+        await vm.RoutineBrowser.SearchAsync();
+        vm.InputSourceTabIndex = 2;
+        vm.RoutineBrowser.SelectedRoutine = service.Results[0];
+        service.Definitions[1].SetResult("CREATE FUNCTION public.probe(p_id integer) RETURNS SETOF integer LANGUAGE sql AS $$ SELECT o.customer_id FROM public.orders o WHERE o.customer_id = p_id AND o.status IN ('paid', 'paid', 'new') $$");
+        await UntilAsync(() => !vm.RoutineBrowser.IsBusy);
+        Assert.True(vm.RoutineBrowser.CanPrepareAnalysis);
+        await ExecuteAsync(vm.OptimizeCommand);
+        Assert.Contains("p_id", vm.StatusMessage);
+        Assert.Empty(vm.RewriteSuggestions);
+        Assert.Equal(2, vm.InputSourceTabIndex);
+        Assert.Single(vm.RoutineBrowser.Parameters).SqlValue = "42";
+        await ExecuteAsync(vm.OptimizeCommand);
+        Assert.Equal(0, vm.InputSourceTabIndex);
+        Assert.Equal(1, vm.SelectedTabIndex);
+        Assert.Contains("42::int", vm.SqlText);
+        Assert.DoesNotContain("CREATE", vm.SqlText);
+        Assert.NotEmpty(vm.RewriteSuggestions);
+    });
+
     private static async Task UntilAsync(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

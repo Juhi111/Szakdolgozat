@@ -167,7 +167,7 @@
                         <Border Style="{StaticResource Card}">
                             <StackPanel>
                                 <TextBlock Text="Lekérdezés forrása" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,14"/>
-                                <TabControl Foreground="#171D2D" Background="Transparent" BorderThickness="0">
+                                <TabControl Foreground="#171D2D" Background="Transparent" BorderThickness="0" SelectedIndex="{Binding InputSourceTabIndex, Mode=TwoWay}">
                                     <TabItem Header="SQL beillesztése">
                                         <TextBox Height="230" Margin="0,14,0,0" SpellCheck.IsEnabled="False" Text="{Binding SqlText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                     </TabItem>
@@ -211,7 +211,18 @@
                                             <StackPanel Visibility="{Binding HasDefinition, Converter={StaticResource BoolToVisibility}}" Margin="0,16,0,0">
                                                 <TextBlock Text="{Binding SelectedRoutine.Signature}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
                                                 <TextBox x:Name="RoutineDefinition" Text="{Binding Definition, Mode=OneWay, Converter={StaticResource FormatSql}}" IsReadOnly="True" MinHeight="180" MaxHeight="360"/>
-                                                <TextBlock Text="Elemzéshez másold ki a vizsgálandó SELECT-et az SQL beillesztése fülre." Foreground="#435466" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                                <TextBlock Text="{Binding AnalysisHint}" Foreground="#435466" TextWrapping="Wrap" Margin="0,12,0,8"/>
+                                                <ItemsControl ItemsSource="{Binding Parameters}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,4,0,4">
+                                                                <Grid.ColumnDefinitions><ColumnDefinition Width="240"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                                <TextBox Grid.Column="1" Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="False" Padding="10" ToolTip="SQL-konstans, például 42, '2025-01-01' vagy NULL"/>
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </StackPanel>
                                         </StackPanel>
                                     </TabItem>
