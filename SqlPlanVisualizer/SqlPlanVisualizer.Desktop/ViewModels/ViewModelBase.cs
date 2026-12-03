@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
     /// </summary>    
     public abstract class ViewModelBase : INotifyPropertyChanged
     {
-        // <summary>
+        /// <summary>
         /// Egy tulajdonság értékének változását jelző esemény.
         /// </summary>
         public event PropertyChangedEventHandler? PropertyChanged;
