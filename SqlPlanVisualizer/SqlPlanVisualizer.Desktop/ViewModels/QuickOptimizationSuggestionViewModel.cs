@@ -40,6 +40,7 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
             OnPropertyChanged(nameof(OriginalTime));
             OnPropertyChanged(nameof(SuggestedTime));
             OnPropertyChanged(nameof(TimeChange));
+            OnPropertyChanged(nameof(TimingSummary));
         }
     }
 
@@ -54,6 +55,20 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     };
     public string OriginalTime => Comparison?.Execution is { } report ? $"{report.Benchmark.OriginalMedian:N3} ms" : "—";
     public string SuggestedTime => Comparison?.Execution is { } report ? $"{report.Benchmark.SuggestedMedian:N3} ms" : "—";
+    public string TimingSummary
+    {
+        get
+        {
+            if (Comparison?.Execution is not { } report)
+                return string.Empty;
+            var benchmark = report.Benchmark;
+            double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
+            if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
+                return "A mért futásidők változása nem értékelhető.";
+            return Math.Round(Math.Abs(change), 1) == 0 ? "A két változat mért futásideje közel azonos."
+                : $"A javasolt változat futási ideje ebben a mérésben {Math.Abs(change):N1}%-kal {(change < 0 ? "csökkent" : "nőtt")}.";
+        }
+    }
     public string TimeChange
     {
         get

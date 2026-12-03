@@ -9,7 +9,7 @@ A sikeres elemzés az **Eredmények** fülre vált. Itt minden tényleges javasl
 külön kártyán látható: cím, javasolt SQL, mérési gombok és rövid eredmény.
 Az **Eredmények** melletti **Részletek** fül ugyanazokhoz a változatokhoz mutatja
 a változások magyarázatát, az alkalmazási feltételeket, az eredeti SQL-t és
-az ellenőrzés és mérés körülményeit. Az SQL-szövegek kijelölhetők és másolhatók. A javaslat nélküli elemzés külön állapotüzenetet ad.
+az ellenőrzés és mérés körülményeit. A javasolt SQL tagoltan, behúzásokkal jelenik meg; a formázás nem módosítja a futtatott SQL-t. Az SQL-szövegek kijelölhetők és másolhatók. A javaslat nélküli elemzés külön állapotüzenetet ad.
 
 Az SQL módosítása vagy új elemzés indítása törli a korábbi javaslatokat.
 A szerkesztés közben befejeződő régi elemzés nem tölti vissza az elavult eredményt.
@@ -29,7 +29,7 @@ A **Megszakítás** gomb leállítja az aktuális műveletet. Egyszerre egy kár
 mérhető; közben új elemzés sem indítható.
 
 Minden kártya saját eredményt tart meg: ellenőrzési állapot, két medián
-futásidő, százalékos időváltozás és szöveges értékelés. Az eltérő, üres vagy
+futásidő, százalékos időváltozás és egymondatos összefoglaló. A részletes teljesítményértékelés a Részletek fülön olvasható. Az eltérő, üres vagy
 bizonytalan eredmény külön jelzést kap. A részletek között az előfeltételek
 ellenőrzése, a mérési módszer és a forráskapcsolat is olvasható.
 A sorok sorrendjét az eredményellenőrzés nem vizsgálja.

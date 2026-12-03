@@ -119,7 +119,7 @@ public sealed class QuickOptimizationTests
             Assert.Equal(1, tabs.SelectedIndex);
             Assert.Equal(Visibility.Visible, results.Visibility);
             Assert.Same(suggestion, Assert.Single(suggestions.Items.Cast<QuickOptimizationSuggestionViewModel>()).Suggestion);
-            Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.IsReadOnly && t.Text == suggestion.SuggestedSql);
+            Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(suggestion.SuggestedSql));
             Assert.Empty(Descendants(suggestions).OfType<Expander>());
             tabs.SelectedIndex = 2;
             Layout(window);
@@ -363,7 +363,14 @@ public sealed class QuickOptimizationTests
             Assert.Contains(card.SuggestedTime, texts);
             Assert.Contains(card.TimeChange, texts);
             Assert.Contains(card.VerificationSummary, texts);
-            Assert.Contains(card.Comparison!.PerformanceAssessment, texts);
+            Assert.Contains(card.TimingSummary, texts);
+            Assert.DoesNotContain(card.Comparison!.PerformanceAssessment, texts);
+            Assert.Equal($"A javasolt változat futási ideje ebben a mérésben {100.0 * 6 / 11:N1}%-kal csökkent.", card.TimingSummary);
+            var summary = Descendants(cards).OfType<TextBlock>().Single(t => t.Text == card.TimingSummary);
+            Assert.Equal(TextWrapping.Wrap, summary.TextWrapping);
+            var sqlBox = Descendants(cards).OfType<TextBox>().Single(t => t.IsReadOnly);
+            Assert.Contains("\nWHERE", sqlBox.Text.Replace("\r\n", "\n"));
+            Assert.Equal(SqlDisplayFormatter.Format(card.Suggestion.SuggestedSql), sqlBox.Text);
             Assert.Empty(Descendants(cards).OfType<Expander>());
             var tabs = (TabControl)window.FindName("ScreenTabs");
             tabs.SelectedIndex = 2;
@@ -371,6 +378,7 @@ public sealed class QuickOptimizationTests
             var details = (ItemsControl)window.FindName("SuggestionDetailsList");
             Assert.Same(card, Assert.Single(details.Items.Cast<QuickOptimizationSuggestionViewModel>()));
             var detailTexts = Descendants(details).OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains(card.Comparison.PerformanceAssessment, detailTexts);
             Assert.Contains(card.Comparison.EquivalenceStatus, detailTexts);
             Assert.Contains(card.Comparison.MetadataCheck.Description, detailTexts);
             Assert.Contains(card.Comparison.BenchmarkMethod, detailTexts);

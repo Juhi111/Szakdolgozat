@@ -1,9 +1,11 @@
 <Window x:Class="SqlPlanVisualizer.Desktop.Views.OptimizationPreview.OptimizationPreviewWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:SqlPlanVisualizer.Desktop.Converters"
         Title="SqlPlanVisualizer – gyors optimalizálás" Width="1240" Height="880" MinWidth="900" MinHeight="680"
         WindowStartupLocation="CenterScreen" Background="#BACBD8" Foreground="#171D2D" FontFamily="Segoe UI" FontSize="14">
     <Window.Resources>
+        <converters:SqlFormattingConverter x:Key="FormatSql"/>
         <BooleanToVisibilityConverter x:Key="BoolToVisibility"/>
         <LinearGradientBrush x:Key="HeaderBrush" StartPoint="0,0" EndPoint="1,0">
             <GradientStop Color="#132E41" Offset="0"/>
@@ -221,7 +223,7 @@
                                                 <TextBlock Text="{Binding Suggestion.Title}" FontSize="18" FontWeight="SemiBold"/>
                                                 <TextBlock Text="{Binding VerificationSummary}" Foreground="#805313" Margin="0,6,0,14"/>
                                                 <TextBlock Text="Javasolt SQL" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                                <TextBox Text="{Binding Suggestion.SuggestedSql, Mode=OneWay}" IsReadOnly="True" MinHeight="110" MaxHeight="320"/>
+                                                <TextBox Text="{Binding Suggestion.SuggestedSql, Mode=OneWay, Converter={StaticResource FormatSql}}" IsReadOnly="True" MinHeight="110" MaxHeight="320"/>
                                                 <WrapPanel Margin="0,18,0,0">
                                                     <Button Content="Ellenőrzés és mérés" Style="{StaticResource Primary}" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}" ToolTip="Eredményazonosság ellenőrzése és ismételt futásidőmérés az adatbázison"/>
                                                     <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}" ToolTip="Az aktuális ellenőrzés és mérés megszakítása"/>
@@ -242,7 +244,7 @@
                                                             <TextBlock Text="{Binding TimeChange}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
                                                         </StackPanel>
                                                     </UniformGrid>
-                                                    <TextBlock Text="{Binding Comparison.PerformanceAssessment}" FontWeight="SemiBold" Margin="0,14,0,0"/>
+                                                    <TextBlock Text="{Binding TimingSummary}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,14,0,0"/>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
@@ -280,6 +282,7 @@
                                             <TextBlock Text="{Binding MeasurementStatus}" Margin="0,18,0,0" Foreground="#435466"/>
                                             <Expander Header="Ellenőrzés és mérési körülmények" IsExpanded="True" Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}">
                                                 <StackPanel Margin="12,10,0,0" TextBlock.Foreground="#435466">
+                                                    <TextBlock Text="{Binding Comparison.PerformanceAssessment}" TextWrapping="Wrap" Margin="0,0,0,10"/>
                                                     <TextBlock Text="{Binding Comparison.EquivalenceStatus}"/>
                                                     <TextBlock Text="{Binding Comparison.MetadataCheck.Description}" Margin="0,10,0,0"/>
                                                     <TextBlock Text="{Binding Comparison.BenchmarkMethod}" Margin="0,10,0,0"/>
