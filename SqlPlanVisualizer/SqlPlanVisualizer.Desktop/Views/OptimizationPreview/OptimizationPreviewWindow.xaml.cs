@@ -27,9 +27,14 @@ public partial class OptimizationPreviewWindow : Window
             var dependencies = MainViewModelDependencies.Create(settings);
 
             var rewriteService = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
-            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService);
+            var explain = new PostgreSqlExplainService();
+            var comparison = new SqlRewriteComparisonService(explain, dependencies.SqlAnalysis, AnalysisServiceFactory.CreatePlanAnalysisService(settings),
+                new PostgreSqlMetadataService(), new PostgreSqlIndexMetadataService(), new PostgreSqlRewriteExecutionService());
+            var measurement = new QuickOptimizationMeasurementService(dependencies.Workflow, explain, comparison);
+            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
+            Closed += (_, _) => (DataContext as QuickOptimizationViewModel)?.CancelMeasurement();
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
         {

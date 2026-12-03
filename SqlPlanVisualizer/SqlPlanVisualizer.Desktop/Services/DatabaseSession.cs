@@ -12,6 +12,7 @@ namespace SqlPlanVisualizer.Desktop.Services
         private string? _password;
 
         public bool HasConfiguration => _options is not null;
+        public long Version { get; private set; }
 
         public void Set(DatabaseConnectionOptions options, string password)
         {
@@ -20,6 +21,7 @@ namespace SqlPlanVisualizer.Desktop.Services
 
             _options = CopyOptions(options);
             _password = password;
+            Version++;
         }
 
         public (DatabaseConnectionOptions Options, string Password)
@@ -38,6 +40,7 @@ namespace SqlPlanVisualizer.Desktop.Services
         {
             _options = null;
             _password = null;
+            Version++;
         }
 
         private static DatabaseConnectionOptions CopyOptions(

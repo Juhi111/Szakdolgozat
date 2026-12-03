@@ -5,8 +5,8 @@ A **Gyors optimalizálás** fülön SQL-t lehet beilleszteni vagy fájlból bet�
 és beállítható az adatbázis-kapcsolat. Az elemzés egyetlen SELECT utasításhoz
 készít átírási javaslatokat a meglévő szabályokkal.
 
-A sikeres elemzés az **Eredmények** fülre vált. Itt a tényleges `RewriteSuggestions`
-lista minden eleme külön kártyán látható: cím, javasolt SQL, magyarázat,
+A sikeres elemzés az **Eredmények** fülre vált. Itt minden tényleges javaslat
+külön kártyán látható: cím, javasolt SQL, magyarázat,
 alkalmazási feltételek és lenyitható eredeti SQL. Az SQL-szövegek kijelölhetők
 és másolhatók. A javaslat nélküli elemzés külön állapotüzenetet ad.
 
@@ -15,9 +15,29 @@ A szerkesztés közben befejeződő régi elemzés nem tölti vissza az elavult 
 Hibás, üres, több utasításból álló vagy nem SELECT bemenetnél az állapotüzenet
 a bemeneti fülön jelzi a teendőt.
 
-Az eredményazonosság ellenőrzése és a futásidőmérés még nincs bekötve;
-a képernyő nem mutat minta-futásidőket vagy igazolt gyorsulást. A tárolt eljárások
-keresése és a mérési beállítások szintén későbbi lépések.
+A kártyák **Ellenőrzés és mérés** gombja a kiválasztott adatbázison futtatja
+az eredeti és a javasolt SQL-t. Először az eredeti becsült tervet kéri le,
+majd a meglévő összehasonlító szolgáltatással ellenőrzi az átírás feltételeit,
+az eredményegyezést és a futásidőt. Sikertelen előfeltételnél a mérés nem indul el.
+
+A **Mérési beállítások** alatt választható gyors próba (3 pár); alapból 5 pár
+fut. Az eredményellenőrzés és egy bemelegítő pár után a futtatás sorrendje
+váltakozik. Az összehasonlítás közös REPEATABLE READ adatpillanatban, csak
+olvasható tranzakcióban történik. A teljes művelet időkorlátja 3 perc.
+A **Megszakítás** gomb leállítja az aktuális műveletet. Egyszerre egy kártya
+mérhető; közben új elemzés sem indítható.
+
+Minden kártya saját eredményt tart meg: ellenőrzési állapot, két medián
+futásidő, százalékos időváltozás és szöveges értékelés. Az eltérő, üres vagy
+bizonytalan eredmény külön jelzést kap. A részletek között az előfeltételek
+ellenőrzése, a mérési módszer és a forráskapcsolat is olvasható.
+A sorok sorrendjét az eredményellenőrzés nem vizsgálja.
+
+SQL-szerkesztés, kapcsolatváltás és ablakbezárás megszakítja az aktuális mérést;
+későn visszaérkező adat vagy folyamatjelzés nem írhatja felül az új állapotot.
+Kapcsolatváltáskor minden korábbi mérés érvényét veszti; a kapcsolatablak
+változtatás nélküli bezárása megtartja az eredményeket. A tárolt eljárások
+keresése továbbra is későbbi lépés.
 
 A korábbi `MainWindow` és a meglévő munkafolyamat megmaradt.
 Visszaállításához az `App.xaml` `StartupUri` értéke `MainWindow.xaml` legyen.
@@ -29,9 +49,16 @@ tartalmat használnak; külön görgetés csak a hosszú SQL-szövegeknél jelen
 1. Állíts be egy kapcsolatot, majd elemezd: `SELECT customer_id FROM orders WHERE customer_id IN (42);`.
 2. Az ablak váltson az Eredmények fülre, és jelenjen meg a `customer_id = 42` feltételt tartalmazó javaslat.
 3. Nyisd le az eredeti SQL-t; a magyarázat és az alkalmazási feltételek is a tényleges javaslathoz tartozzanak.
-4. Visszalépve szerkeszd az SQL-t. A korábbi kártya azonnal tűnjön el.
-5. A `SELECT 1;` elemzése javaslat nélküli állapotot, a `SELECT FROM;` hibajelzést adjon.
+4. A kártyán indítsd az Ellenőrzés és mérés műveletet. Látszódjon a folyamatjelzés, majd az eredményellenőrzés és a medián futásidők.
+5. Próbáld ki a 3 páros gyors mérést és a megszakítást; megszakítás után újra lehessen indítani.
+6. Válts kapcsolatot: a kártya maradjon meg, a korábbi mérés tűnjön el. Változtatás nélküli kapcsolatablak-bezáráskor maradjon meg.
+7. Visszalépve szerkeszd az SQL-t. A korábbi kártya azonnal tűnjön el, futó mérés esetén is.
+8. A `SELECT 1;` elemzése javaslat nélküli állapotot, a `SELECT FROM;` hibajelzést adjon.
 
 A `SqlPlanVisualizer.Desktop.Tests` projekt `QuickOptimizationTests` tesztjei
 a változásértesítést, a fülváltást, a hibás és javaslat nélküli bemenetet,
-az elavult eredmények eldobását és a valódi WPF-kártyák megjelenését ellenőrzik Windowson.
+az elavult eredmények eldobását, a mérési állapotváltásokat és a valódi WPF-kártyák
+gombjait, folyamatjelzését, mérési eredményét ellenőrzik Windowson.
+A `QuickOptimizationRewriteMeasurementTests` a szolgáltatások összekötését,
+a kapcsolat pillanatképét, az előfeltételeket és a megszakítást ellenőrzi;
+PostgreSQL-kapcsolat megadásával egy generált javaslat teljes mérési folyamata is lefut.

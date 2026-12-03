@@ -1,8 +1,11 @@
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.Commands;
 using SqlPlanVisualizer.Desktop.Services;
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using System.IO;
 using System.Windows.Input;
 
@@ -18,6 +21,12 @@ public class QuickOptimizationViewModel : ViewModelBase
     private string _sqlText = string.Empty;
     private string _statusMessage = "Még nincs elemzési eredmény. Adj meg egy SQL-lekérdezést a Gyors optimalizálás fülön, majd indítsd el az elemzést.";
     private readonly IAnalysisWorkflowService _workflow;
+    private readonly IQuickOptimizationMeasurementService? _measurementService;
+    private CancellationTokenSource? _measurementCancellation;
+    private QuickOptimizationSuggestionViewModel? _measuringCard;
+    private long _observedConnectionVersion;
+    private bool _isAnalyzing;
+    private bool _quickMeasurement;
     private int _sqlVersion;
     private int _selectedTabIndex;
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
@@ -26,12 +35,29 @@ public class QuickOptimizationViewModel : ViewModelBase
         private set
         {
             _rewriteSuggestions = value;
+            SuggestionCards = value.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement)).ToArray();
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasRewriteSuggestions));
+            OnPropertyChanged(nameof(SuggestionCards));
+            RefreshAvailability();
         }
     }
 
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
+    public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
+    public bool IsMeasuring => _measurementCancellation is not null;
+    public bool CanStartAnalysis => !IsMeasuring && !_isAnalyzing;
+    public bool QuickMeasurement
+    {
+        get => _quickMeasurement;
+        set
+        {
+            if (_quickMeasurement == value || IsMeasuring)
+                return;
+            _quickMeasurement = value;
+            OnPropertyChanged();
+        }
+    }
 
     public int SelectedTabIndex
     {
@@ -45,13 +71,16 @@ public class QuickOptimizationViewModel : ViewModelBase
         }
     }
 
-    public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession, IAnalysisWorkflowService workflow, SqlRewriteService rewriteService)
+    public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
+        IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null)
     {
         _fileDialogService = fileDialogService;
         _textFileReader = textFileReader;
         _databaseSession = databaseSession;
         _workflow = workflow;
         _rewriteService = rewriteService;
+        _measurementService = measurementService;
+        _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
     }
@@ -77,6 +106,7 @@ public class QuickOptimizationViewModel : ViewModelBase
 
             _sqlText = value ?? string.Empty;
             _sqlVersion++;
+            CancelMeasurement();
             RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
             StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
                 ? "Először adj meg egy SQL-lekérdezést."
@@ -116,6 +146,107 @@ public class QuickOptimizationViewModel : ViewModelBase
     public void RefreshConnectionStatus()
     {
         OnPropertyChanged(nameof(ConnectionSummary));
+        if (_observedConnectionVersion != _databaseSession.Version)
+        {
+            _observedConnectionVersion = _databaseSession.Version;
+            CancelMeasurement();
+            foreach (var card in SuggestionCards)
+            {
+                card.Comparison = null;
+                card.MeasurementStatus = "A kapcsolat megváltozott. Ellenőrizd és mérd újra ezt a változatot.";
+            }
+            if (HasRewriteSuggestions)
+                StatusMessage = "A kapcsolat megváltozott. A korábbi mérések érvényüket vesztették.";
+        }
+        RefreshAvailability();
+    }
+
+    private void RefreshAvailability()
+    {
+        OnPropertyChanged(nameof(IsMeasuring));
+        OnPropertyChanged(nameof(CanStartAnalysis));
+        foreach (var card in SuggestionCards)
+            card.CanMeasure = CanStartAnalysis && _databaseSession.HasConfiguration && _measurementService is not null;
+    }
+
+    public void CancelMeasurement()
+    {
+        if (_measurementCancellation is null || _measurementCancellation.IsCancellationRequested)
+            return;
+        _measurementCancellation.Cancel();
+        if (_measuringCard is { } card)
+        {
+            card.CanCancel = false;
+            card.MeasurementStatus = "A mérés megszakítása…";
+        }
+    }
+
+    private async Task MeasureAsync(QuickOptimizationSuggestionViewModel card)
+    {
+        RefreshConnectionStatus();
+        if (!card.CanMeasure || !SuggestionCards.Contains(card) || _measurementService is null)
+            return;
+        var (options, password) = _databaseSession.GetConnectionDetails();
+        int sqlVersion = _sqlVersion;
+        long connectionVersion = _databaseSession.Version;
+        int pairs = QuickMeasurement ? 3 : 5;
+        using var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
+        _measurementCancellation = cancellation;
+        _measuringCard = card;
+        card.Comparison = null;
+        card.IsMeasuring = card.CanCancel = true;
+        card.MeasurementStatus = "Az ellenőrzés és mérés előkészítése…";
+        StatusMessage = "Az ellenőrzés és mérés folyamatban van. A részleteket a kiválasztott kártya mutatja.";
+        RefreshAvailability();
+
+        bool IsCurrent() => _measurementCancellation == cancellation && sqlVersion == _sqlVersion &&
+            connectionVersion == _databaseSession.Version && SuggestionCards.Contains(card);
+        var progress = new Progress<string>(message =>
+        {
+            if (IsCurrent() && !token.IsCancellationRequested)
+                card.MeasurementStatus = message;
+        });
+        try
+        {
+            var result = await _measurementService.MeasureAsync(card.Suggestion, options, password, pairs, progress, token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrent())
+                return;
+            card.Comparison = result;
+            card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
+        }
+        catch (OperationCanceledException)
+        {
+            if (IsCurrent())
+                card.MeasurementStatus = token.IsCancellationRequested ? "A mérés megszakítva. Újraindíthatod."
+                    : "A mérés túllépte az időkorlátot. Újraindíthatod.";
+        }
+        catch (RewriteMetadataException ex)
+        {
+            if (IsCurrent())
+                card.MeasurementStatus = $"A mérés nem indítható: {ex.Check.Description}";
+        }
+        catch (DatabaseOperationException ex)
+        {
+            if (IsCurrent())
+                card.MeasurementStatus = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Default.Write("QuickOptimization.Measurement", ex);
+            if (IsCurrent())
+                card.MeasurementStatus = "Az ellenőrzés és mérés nem sikerült. Ellenőrizd a kapcsolatot és a lekérdezést; a részleteket a napló tartalmazza.";
+        }
+        finally
+        {
+            if (IsCurrent())
+                StatusMessage = $"{SuggestionCards.Count} SQL-változat; {SuggestionCards.Count(c => c.HasMeasurement)} változathoz készült ellenőrzés és mérés. Az értékelés a kártyákon olvasható.";
+            card.IsMeasuring = card.CanCancel = false;
+            _measurementCancellation = null;
+            _measuringCard = null;
+            RefreshConnectionStatus();
+        }
     }
 
     private async Task OpenSqlAsync()
@@ -153,6 +284,8 @@ public class QuickOptimizationViewModel : ViewModelBase
 
     private async Task OptimizeAsync()
     {
+        if (!CanStartAnalysis)
+            return;
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
         SelectedTabIndex = 0;
         if (string.IsNullOrWhiteSpace(SqlText))
@@ -171,6 +304,8 @@ public class QuickOptimizationViewModel : ViewModelBase
         int version = _sqlVersion;
 
         StatusMessage = "Az SQL feldolgozása és a szabályok ellenőrzése…";
+        _isAnalyzing = true;
+        RefreshAvailability();
 
         try
         {
@@ -232,6 +367,11 @@ public class QuickOptimizationViewModel : ViewModelBase
             StatusMessage = version == _sqlVersion
                 ? "Az SQL elemzése nem sikerült. A részleteket a napló tartalmazza."
                 : "Az SQL közben megváltozott. Indítsd újra az elemzést.";
+        }
+        finally
+        {
+            _isAnalyzing = false;
+            RefreshAvailability();
         }
     }
 }

@@ -144,7 +144,7 @@
             </DockPanel>
         </Border>
         <Border Grid.Row="1" Background="#C9D7E2" Padding="28,12">
-            <TextBlock Text="FEJLESZTÉS ALATT • A fájlbetöltés, a kapcsolat beállítása és az SQL-javaslatok készítése működik. Az automatikus eredményellenőrzés és mérés még nincs bekötve." Foreground="#3E596C" FontSize="12"/>
+            <TextBlock Text="Gyors optimalizálás • Készíts SQL-javaslatokat, majd ellenőrizd az eredményüket és mérd meg a futásidejüket a kiválasztott adatbázison." Foreground="#3E596C" FontSize="12"/>
         </Border>
 
         <TabControl x:Name="ScreenTabs" Grid.Row="2" Margin="28,20,28,12" Background="Transparent" BorderThickness="0" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
@@ -189,9 +189,12 @@
                                     </TabItem>
                                 </TabControl>
                                 <Expander Header="Mérési beállítások">
-                                    <TextBlock Margin="20,12" Foreground="#435466" Text="Az ismétlésszám, az időkorlát és az ellenőrzés beállításai később kerülnek ide."/>
+                                    <StackPanel Margin="20,12">
+                                        <CheckBox Content="Gyors mérés: 3 mérési pár" IsChecked="{Binding QuickMeasurement}" IsEnabled="{Binding CanStartAnalysis}"/>
+                                        <TextBlock Margin="0,8,0,0" Foreground="#435466" Text="Alapbeállítás: 5 mérési pár. Az ellenőrzés és egy bemelegítő pár után az eredeti és a javasolt SQL felváltva fut. A teljes művelet időkorlátja 3 perc."/>
+                                    </StackPanel>
                                 </Expander>
-                                <Button Content="Optimalizálás és ellenőrzés" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,18,0,0" Command="{Binding OptimizeCommand}" ToolTip="Az SQL elemzése és átírási javaslatok készítése. Eredményellenőrzés és mérés még nem történik."/>
+                                <Button Content="SQL-javaslatok készítése" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,18,0,0" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanStartAnalysis}" ToolTip="Az SQL elemzése és átírási javaslatok készítése. A futtatást az eredménykártyákon indíthatod."/>
                                 <TextBlock Text="{Binding StatusMessage}" Margin="0,12,0,0" Foreground="#435466"/>
                             </StackPanel>
                         </Border>
@@ -209,26 +212,56 @@
                         </Border>
                         <StackPanel x:Name="SuggestionResults" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock Text="Elkészült SQL-változatok" FontSize="20" FontWeight="SemiBold"/>
-                            <TextBlock Text="Az eredményazonosságot és a teljesítményt még nem ellenőriztük. Ezek a változatok külön ellenőrzésre várnak." Foreground="#805313" Margin="0,6,0,14"/>
-                            <ItemsControl x:Name="RewriteSuggestionsList" ItemsSource="{Binding RewriteSuggestions}">
+                            <TextBlock Text="Az Ellenőrzés és mérés gomb az eredeti és a javasolt SQL-t is többször lefuttatja a kiválasztott adatbázison. Az eredmény és az értékelés az adott kártyán jelenik meg." Foreground="#435466" Margin="0,6,0,14"/>
+                            <ItemsControl x:Name="RewriteSuggestionsList" ItemsSource="{Binding SuggestionCards}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20">
                                             <StackPanel>
-                                                <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold"/>
-                                                <TextBlock Text="{Binding VerificationStatus}" Foreground="#805313" Margin="0,6,0,14"/>
+                                                <TextBlock Text="{Binding Suggestion.Title}" FontSize="18" FontWeight="SemiBold"/>
+                                                <TextBlock Text="{Binding VerificationSummary}" Foreground="#805313" Margin="0,6,0,14"/>
                                                 <TextBlock Text="Javasolt SQL" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                                <TextBox Text="{Binding SuggestedSql, Mode=OneWay}" IsReadOnly="True" MinHeight="110" MaxHeight="320"/>
+                                                <TextBox Text="{Binding Suggestion.SuggestedSql, Mode=OneWay}" IsReadOnly="True" MinHeight="110" MaxHeight="320"/>
                                                 <Expander Header="Mi változott és mire kell figyelni?" IsExpanded="True">
                                                     <StackPanel Margin="12,10,0,0">
-                                                        <TextBlock Text="{Binding Explanation}" Foreground="#435466"/>
+                                                        <TextBlock Text="{Binding Suggestion.Explanation}" Foreground="#435466"/>
                                                         <TextBlock Text="Alkalmazási feltételek" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                                        <TextBlock Text="{Binding Preconditions}" Foreground="#435466"/>
+                                                        <TextBlock Text="{Binding Suggestion.Preconditions}" Foreground="#435466"/>
                                                     </StackPanel>
                                                 </Expander>
                                                 <Expander Header="Eredeti SQL">
-                                                    <TextBox Text="{Binding OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="240" Margin="12,10,0,0"/>
+                                                    <TextBox Text="{Binding Suggestion.OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="240" Margin="12,10,0,0"/>
                                                 </Expander>
+                                                <WrapPanel Margin="0,18,0,0">
+                                                    <Button Content="Ellenőrzés és mérés" Style="{StaticResource Primary}" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}" ToolTip="Eredményazonosság ellenőrzése és ismételt futásidőmérés az adatbázison"/>
+                                                    <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}" ToolTip="Az aktuális ellenőrzés és mérés megszakítása"/>
+                                                </WrapPanel>
+                                                <TextBlock Text="{Binding MeasurementStatus}" Margin="0,12,0,0" Foreground="#435466"/>
+                                                <StackPanel Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}" Margin="0,18,0,0">
+                                                    <UniformGrid Columns="3">
+                                                        <StackPanel Margin="0,0,12,0">
+                                                            <TextBlock Text="Eredeti · medián" Foreground="#435466"/>
+                                                            <TextBlock Text="{Binding OriginalTime}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                                        </StackPanel>
+                                                        <StackPanel Margin="0,0,12,0">
+                                                            <TextBlock Text="Javasolt · medián" Foreground="#435466"/>
+                                                            <TextBlock Text="{Binding SuggestedTime}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                                        </StackPanel>
+                                                        <StackPanel>
+                                                            <TextBlock Text="Mért futásidő változása" Foreground="#435466"/>
+                                                            <TextBlock Text="{Binding TimeChange}" FontSize="22" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                                                        </StackPanel>
+                                                    </UniformGrid>
+                                                    <TextBlock Text="{Binding Comparison.PerformanceAssessment}" FontWeight="SemiBold" Margin="0,14,0,0"/>
+                                                    <Expander Header="Ellenőrzés és mérési körülmények">
+                                                        <StackPanel Margin="12,10,0,0" TextBlock.Foreground="#435466">
+                                                            <TextBlock Text="{Binding Comparison.EquivalenceStatus}"/>
+                                                            <TextBlock Text="{Binding Comparison.MetadataCheck.Description}" Margin="0,10,0,0"/>
+                                                            <TextBlock Text="{Binding Comparison.BenchmarkMethod}" Margin="0,10,0,0"/>
+                                                            <TextBlock Text="{Binding Comparison.SuggestedPlan.Origin.Description}" Margin="0,10,0,0"/>
+                                                        </StackPanel>
+                                                    </Expander>
+                                                </StackPanel>
                                             </StackPanel>
                                         </Border>
                                     </DataTemplate>
@@ -239,6 +272,6 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        <TextBlock Grid.Row="3" Text="SQL-elemzés és átírási javaslatok · az automatikus eredményellenőrzés és mérés még nem elérhető" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>
+        <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>
     </Grid>
 </Window>

@@ -12,6 +12,7 @@ using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
 using SqlPlanVisualizer.Infrastructure.FileSystem;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
@@ -117,7 +118,7 @@ public sealed class QuickOptimizationTests
             var suggestion = Assert.Single(vm.RewriteSuggestions);
             Assert.Equal(1, tabs.SelectedIndex);
             Assert.Equal(Visibility.Visible, results.Visibility);
-            Assert.Same(suggestion, Assert.Single(suggestions.Items.Cast<SqlRewriteSuggestion>()));
+            Assert.Same(suggestion, Assert.Single(suggestions.Items.Cast<QuickOptimizationSuggestionViewModel>()).Suggestion);
             Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.IsReadOnly && t.Text == suggestion.SuggestedSql);
             Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Explanation);
             Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Preconditions);
@@ -145,12 +146,266 @@ public sealed class QuickOptimizationTests
         finally { window.Close(); }
     });
 
-    private static QuickOptimizationViewModel CreateViewModel(IAnalysisWorkflowService? workflow = null)
+    [Theory]
+    [InlineData(false, 5)]
+    [InlineData(true, 3)]
+    public Task MeasurementUsesSelectedPairCountAndKeepsResultsPerCard(bool quick, int pairs) => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        vm.QuickMeasurement = quick;
+        vm.SqlText = "SELECT DISTINCT customer_id FROM orders WHERE customer_id IN (42);";
+        await ExecuteAsync(vm.OptimizeCommand);
+        Assert.Equal(2, vm.SuggestionCards.Count);
+        var first = vm.SuggestionCards[0];
+        var second = vm.SuggestionCards[1];
+
+        var running = ExecuteAsync(first.MeasureCommand);
+        Assert.True(vm.IsMeasuring);
+        Assert.False(vm.CanStartAnalysis);
+        Assert.All(vm.SuggestionCards, c => Assert.False(c.CanMeasure));
+        await ExecuteAsync(second.MeasureCommand);
+        await ExecuteAsync(vm.OptimizeCommand);
+        Assert.Equal(1, measurement.Calls);
+        Assert.Equal(pairs, measurement.Pairs);
+        vm.QuickMeasurement = !quick;
+        Assert.Equal(quick, vm.QuickMeasurement);
+        measurement.Response.SetResult(Comparison(first.Suggestion));
+        await running;
+
+        Assert.True(first.HasMeasurement);
+        Assert.False(second.HasMeasurement);
+        Assert.Contains("megegyeztek", first.VerificationSummary);
+        Assert.Contains("rövidebb", first.TimeChange);
+        Assert.False(vm.IsMeasuring);
+        Assert.All(vm.SuggestionCards, c => Assert.True(c.CanMeasure));
+        measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        running = ExecuteAsync(second.MeasureCommand);
+        measurement.Response.SetResult(Comparison(second.Suggestion, ResultCheckStatus.Different));
+        await running;
+        Assert.True(first.HasMeasurement);
+        Assert.True(second.HasMeasurement);
+        Assert.Contains("eltérnek", second.VerificationSummary);
+        Assert.Contains("eltértek", second.Comparison!.PerformanceAssessment);
+    });
+
+    [Theory]
+    [InlineData(ResultCheckStatus.MatchingRows, false, "megegyeztek")]
+    [InlineData(ResultCheckStatus.MatchingRows, true, "üres")]
+    [InlineData(ResultCheckStatus.Inconclusive, false, "nem adott biztos")]
+    [InlineData(ResultCheckStatus.Different, false, "eltérnek")]
+    public Task MeasurementDisplaysVerificationOutcome(ResultCheckStatus status, bool empty, string expected) => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        vm.SqlText = SingletonSql;
+        await ExecuteAsync(vm.OptimizeCommand);
+        var card = Assert.Single(vm.SuggestionCards);
+        var running = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion, status, empty));
+        await running;
+        Assert.Contains(expected, card.VerificationSummary);
+        Assert.True(card.HasMeasurement);
+    });
+
+    [Fact]
+    public Task CancelledMeasurementDiscardsLateResultAndProgressAndCanBeRetried() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        vm.SqlText = SingletonSql;
+        await ExecuteAsync(vm.OptimizeCommand);
+        var card = Assert.Single(vm.SuggestionCards);
+        var running = ExecuteAsync(card.MeasureCommand);
+        measurement.Progress!.Report("Mérési kör 1/5");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal("Mérési kör 1/5", card.MeasurementStatus);
+        var oldProgress = measurement.Progress;
+
+        await ExecuteAsync(card.CancelCommand);
+        Assert.True(measurement.Token.IsCancellationRequested);
+        Assert.False(card.CanCancel);
+        Assert.False(card.CanMeasure);
+        measurement.Response.SetResult(Comparison(card.Suggestion)); // The fake deliberately ignores cancellation.
+        await running;
+        Assert.False(card.HasMeasurement);
+        Assert.Contains("megszakítva", card.MeasurementStatus);
+        Assert.True(card.CanMeasure);
+
+        measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        running = ExecuteAsync(card.MeasureCommand);
+        string currentStatus = card.MeasurementStatus;
+        oldProgress.Report("Elavult folyamatjelzés");
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        Assert.Equal(currentStatus, card.MeasurementStatus);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await running;
+        Assert.True(card.HasMeasurement);
+    });
+
+    [Fact]
+    public Task EditingSqlCancelsMeasurementAndDiscardsOldCards() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        vm.SqlText = SingletonSql;
+        await ExecuteAsync(vm.OptimizeCommand);
+        var card = Assert.Single(vm.SuggestionCards);
+        var running = ExecuteAsync(card.MeasureCommand);
+        vm.SqlText = "SELECT 1;";
+        string status = vm.StatusMessage;
+        Assert.True(measurement.Token.IsCancellationRequested);
+        Assert.Empty(vm.SuggestionCards);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await running;
+        Assert.False(card.HasMeasurement);
+        Assert.Empty(vm.SuggestionCards);
+        Assert.Equal(status, vm.StatusMessage);
+        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.True(vm.CanStartAnalysis);
+    });
+
+    [Fact]
+    public Task ConnectionRefreshOnlyInvalidatesWhenSessionChangesAndBlocksLateResults() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var session = CreateSession();
+        var vm = CreateViewModel(measurement: measurement, session: session);
+        vm.SqlText = SingletonSql;
+        await ExecuteAsync(vm.OptimizeCommand);
+        var card = Assert.Single(vm.SuggestionCards);
+        var running = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await running;
+        vm.RefreshConnectionStatus(); // Opening and cancelling the dialog keeps the result.
+        Assert.True(card.HasMeasurement);
+
+        session.Set(new DatabaseConnectionOptions { Database = "other", Username = "tester" }, "other-password");
+        vm.RefreshConnectionStatus();
+        Assert.False(card.HasMeasurement);
+        Assert.Contains("kapcsolat megváltozott", card.MeasurementStatus);
+        measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        running = ExecuteAsync(card.MeasureCommand);
+        Assert.Equal("other", measurement.Options!.Database);
+        session.Clear(); // Even before a UI refresh, an old connection's result cannot be published.
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await running;
+        Assert.False(card.HasMeasurement);
+        Assert.False(card.CanMeasure);
+        await ExecuteAsync(card.MeasureCommand);
+        Assert.Equal(2, measurement.Calls);
+    });
+
+    [Fact]
+    public Task FailedPreconditionShowsReasonAndAllowsRetry() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        vm.SqlText = SingletonSql;
+        await ExecuteAsync(vm.OptimizeCommand);
+        var card = Assert.Single(vm.SuggestionCards);
+        var running = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetException(new RewriteMetadataException(new(MetadataCheckStatus.Failed, "A típusfeltétel nem teljesül.")));
+        await running;
+        Assert.Contains("típusfeltétel nem teljesül", card.MeasurementStatus);
+        Assert.False(card.HasMeasurement);
+        Assert.True(card.CanMeasure);
+        measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        running = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await running;
+        Assert.True(card.HasMeasurement);
+    });
+
+    [Fact]
+    public Task WindowBindsMeasurementButtonsProgressAndRealResults() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            vm.SqlText = SingletonSql;
+            await ExecuteAsync(vm.OptimizeCommand);
+            Layout(window);
+            var cards = (ItemsControl)window.FindName("RewriteSuggestionsList");
+            var card = Assert.Single(vm.SuggestionCards);
+            var measureButton = Descendants(cards).OfType<Button>().Single(b => Equals(b.Content, "Ellenőrzés és mérés"));
+            var cancelButton = Descendants(cards).OfType<Button>().Single(b => Equals(b.Content, "Megszakítás"));
+            Assert.Same(card.MeasureCommand, measureButton.Command);
+            Assert.Same(card.CancelCommand, cancelButton.Command);
+            Assert.True(measureButton.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, cancelButton.Visibility);
+            var running = ExecuteAsync(measureButton.Command);
+            measurement.Progress!.Report("Mérési kör 2/5");
+            Layout(window);
+            Assert.False(measureButton.IsEnabled);
+            Assert.Equal(Visibility.Visible, cancelButton.Visibility);
+            Assert.Contains(Descendants(cards).OfType<TextBlock>(), t => t.Text == "Mérési kör 2/5");
+            measurement.Response.SetResult(Comparison(card.Suggestion));
+            await running;
+            Layout(window);
+            Assert.True(measureButton.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, cancelButton.Visibility);
+            var texts = Descendants(cards).OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains(card.OriginalTime, texts);
+            Assert.Contains(card.SuggestedTime, texts);
+            Assert.Contains(card.TimeChange, texts);
+            Assert.Contains(card.VerificationSummary, texts);
+            Assert.Contains(card.Comparison!.PerformanceAssessment, texts);
+
+            measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            running = ExecuteAsync(card.MeasureCommand);
+            window.Close();
+            Assert.True(measurement.Token.IsCancellationRequested);
+            measurement.Response.SetResult(Comparison(card.Suggestion));
+            await running;
+            Assert.False(card.HasMeasurement);
+        }
+        finally { window.Close(); }
+    });
+
+    private static DatabaseSession CreateSession()
     {
         var session = new DatabaseSession();
         session.Set(new DatabaseConnectionOptions { Database = "test", Username = "tester" }, "test-only-password");
-        return new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), session,
-            workflow ?? CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()));
+        return session;
+    }
+
+    private static QuickOptimizationViewModel CreateViewModel(IAnalysisWorkflowService? workflow = null,
+        IQuickOptimizationMeasurementService? measurement = null, DatabaseSession? session = null) =>
+        new(new FileDialogService(), new TextFileReader(), session ?? CreateSession(),
+            workflow ?? CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), measurement);
+
+    private static SqlRewriteComparison Comparison(SqlRewriteSuggestion suggestion, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool empty = false)
+    {
+        var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Result" });
+        var original = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 1 }, plan), [], []);
+        return new(original, suggestion, plan, [], [])
+        {
+            Execution = new(new(status, "Ellenőrzés", empty ? 0 : 1, empty ? 0 : 1),
+                new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
+        };
+    }
+
+    private sealed class DeferredMeasurement : IQuickOptimizationMeasurementService
+    {
+        public TaskCompletionSource<SqlRewriteComparison> Response { get; set; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Calls { get; private set; }
+        public int Pairs { get; private set; }
+        public CancellationToken Token { get; private set; }
+        public IProgress<string>? Progress { get; private set; }
+        public DatabaseConnectionOptions? Options { get; private set; }
+        public Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password,
+            int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            Pairs = measurementPairs;
+            Token = cancellationToken;
+            Progress = progress;
+            Options = options;
+            return Response.Task;
+        }
     }
 
     private static IAnalysisWorkflowService CreateWorkflow() => MainViewModelDependencies.Create(AppSettingsLoader.Load()).Workflow;
