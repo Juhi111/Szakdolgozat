@@ -6,9 +6,10 @@ A **Gyors optimalizálás** fülön SQL-t lehet beilleszteni vagy fájlból bet�
 készít átírási javaslatokat a meglévő szabályokkal.
 
 A sikeres elemzés az **Eredmények** fülre vált. Itt minden tényleges javaslat
-külön kártyán látható: cím, javasolt SQL, magyarázat,
-alkalmazási feltételek és lenyitható eredeti SQL. Az SQL-szövegek kijelölhetők
-és másolhatók. A javaslat nélküli elemzés külön állapotüzenetet ad.
+külön kártyán látható: cím, javasolt SQL, mérési gombok és rövid eredmény.
+Az **Eredmények** melletti **Részletek** fül ugyanazokhoz a változatokhoz mutatja
+a változások magyarázatát, az alkalmazási feltételeket, az eredeti SQL-t és
+az ellenőrzés és mérés körülményeit. Az SQL-szövegek kijelölhetők és másolhatók. A javaslat nélküli elemzés külön állapotüzenetet ad.
 
 Az SQL módosítása vagy új elemzés indítása törli a korábbi javaslatokat.
 A szerkesztés közben befejeződő régi elemzés nem tölti vissza az elavult eredményt.
@@ -48,7 +49,7 @@ tartalmat használnak; külön görgetés csak a hosszú SQL-szövegeknél jelen
 
 1. Állíts be egy kapcsolatot, majd elemezd: `SELECT customer_id FROM orders WHERE customer_id IN (42);`.
 2. Az ablak váltson az Eredmények fülre, és jelenjen meg a `customer_id = 42` feltételt tartalmazó javaslat.
-3. Nyisd le az eredeti SQL-t; a magyarázat és az alkalmazási feltételek is a tényleges javaslathoz tartozzanak.
+3. Válts a Részletek fülre: az eredeti SQL, a magyarázat és az alkalmazási feltételek a megfelelő javaslathoz tartozzanak. Mérés után itt jelenjenek meg az ellenőrzés és mérés körülményei is.
 4. A kártyán indítsd az Ellenőrzés és mérés műveletet. Látszódjon a folyamatjelzés, majd az eredményellenőrzés és a medián futásidők.
 5. Próbáld ki a 3 páros gyors mérést és a megszakítást; megszakítás után újra lehessen indítani.
 6. Válts kapcsolatot: a kártya maradjon meg, a korábbi mérés tűnjön el. Változtatás nélküli kapcsolatablak-bezáráskor maradjon meg.

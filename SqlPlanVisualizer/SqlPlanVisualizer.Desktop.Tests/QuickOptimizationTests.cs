@@ -120,8 +120,15 @@ public sealed class QuickOptimizationTests
             Assert.Equal(Visibility.Visible, results.Visibility);
             Assert.Same(suggestion, Assert.Single(suggestions.Items.Cast<QuickOptimizationSuggestionViewModel>()).Suggestion);
             Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.IsReadOnly && t.Text == suggestion.SuggestedSql);
-            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Explanation);
-            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Preconditions);
+            Assert.Empty(Descendants(suggestions).OfType<Expander>());
+            tabs.SelectedIndex = 2;
+            Layout(window);
+            var details = (ItemsControl)window.FindName("SuggestionDetailsList");
+            Assert.Same(vm.SuggestionCards[0], Assert.Single(details.Items.Cast<QuickOptimizationSuggestionViewModel>()));
+            Assert.Contains(Descendants(details).OfType<TextBlock>(), t => t.Text == suggestion.Explanation);
+            Assert.Contains(Descendants(details).OfType<TextBlock>(), t => t.Text == suggestion.Preconditions);
+            Assert.Contains(Descendants(details).OfType<TextBox>(), t => t.Text == suggestion.OriginalSql);
+            Assert.Empty(Descendants(details).OfType<Button>().Where(b => b.Command is not null));
             Assert.Equal(vm.StatusMessage, status.Text);
             Assert.DoesNotContain(Descendants((DependencyObject)window.Content).OfType<TextBlock>(), t => t.Text is "840 ms" or "12 ms" or "98,6%");
 
@@ -131,6 +138,10 @@ public sealed class QuickOptimizationTests
             editor.Text = "SELECT 1;";
             Assert.Equal("SELECT 1;", vm.SqlText);
             Assert.Empty(vm.RewriteSuggestions);
+            tabs.SelectedIndex = 2;
+            Layout(window);
+            Assert.Empty(details.Items);
+            Assert.Equal(Visibility.Collapsed, details.Visibility);
 
             tabs.SelectedIndex = 1;
             Layout(window);
@@ -353,6 +364,17 @@ public sealed class QuickOptimizationTests
             Assert.Contains(card.TimeChange, texts);
             Assert.Contains(card.VerificationSummary, texts);
             Assert.Contains(card.Comparison!.PerformanceAssessment, texts);
+            Assert.Empty(Descendants(cards).OfType<Expander>());
+            var tabs = (TabControl)window.FindName("ScreenTabs");
+            tabs.SelectedIndex = 2;
+            Layout(window);
+            var details = (ItemsControl)window.FindName("SuggestionDetailsList");
+            Assert.Same(card, Assert.Single(details.Items.Cast<QuickOptimizationSuggestionViewModel>()));
+            var detailTexts = Descendants(details).OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains(card.Comparison.EquivalenceStatus, detailTexts);
+            Assert.Contains(card.Comparison.MetadataCheck.Description, detailTexts);
+            Assert.Contains(card.Comparison.BenchmarkMethod, detailTexts);
+            Assert.Empty(Descendants(details).OfType<Button>().Where(b => b.Command is not null));
 
             measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
             running = ExecuteAsync(card.MeasureCommand);

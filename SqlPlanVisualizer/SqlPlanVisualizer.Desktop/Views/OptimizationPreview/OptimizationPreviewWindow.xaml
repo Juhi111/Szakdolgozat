@@ -222,16 +222,6 @@
                                                 <TextBlock Text="{Binding VerificationSummary}" Foreground="#805313" Margin="0,6,0,14"/>
                                                 <TextBlock Text="Javasolt SQL" FontWeight="SemiBold" Margin="0,0,0,8"/>
                                                 <TextBox Text="{Binding Suggestion.SuggestedSql, Mode=OneWay}" IsReadOnly="True" MinHeight="110" MaxHeight="320"/>
-                                                <Expander Header="Mi változott és mire kell figyelni?" IsExpanded="True">
-                                                    <StackPanel Margin="12,10,0,0">
-                                                        <TextBlock Text="{Binding Suggestion.Explanation}" Foreground="#435466"/>
-                                                        <TextBlock Text="Alkalmazási feltételek" FontWeight="SemiBold" Margin="0,12,0,4"/>
-                                                        <TextBlock Text="{Binding Suggestion.Preconditions}" Foreground="#435466"/>
-                                                    </StackPanel>
-                                                </Expander>
-                                                <Expander Header="Eredeti SQL">
-                                                    <TextBox Text="{Binding Suggestion.OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="240" Margin="12,10,0,0"/>
-                                                </Expander>
                                                 <WrapPanel Margin="0,18,0,0">
                                                     <Button Content="Ellenőrzés és mérés" Style="{StaticResource Primary}" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}" ToolTip="Eredményazonosság ellenőrzése és ismételt futásidőmérés az adatbázison"/>
                                                     <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}" ToolTip="Az aktuális ellenőrzés és mérés megszakítása"/>
@@ -253,14 +243,6 @@
                                                         </StackPanel>
                                                     </UniformGrid>
                                                     <TextBlock Text="{Binding Comparison.PerformanceAssessment}" FontWeight="SemiBold" Margin="0,14,0,0"/>
-                                                    <Expander Header="Ellenőrzés és mérési körülmények">
-                                                        <StackPanel Margin="12,10,0,0" TextBlock.Foreground="#435466">
-                                                            <TextBlock Text="{Binding Comparison.EquivalenceStatus}"/>
-                                                            <TextBlock Text="{Binding Comparison.MetadataCheck.Description}" Margin="0,10,0,0"/>
-                                                            <TextBlock Text="{Binding Comparison.BenchmarkMethod}" Margin="0,10,0,0"/>
-                                                            <TextBlock Text="{Binding Comparison.SuggestedPlan.Origin.Description}" Margin="0,10,0,0"/>
-                                                        </StackPanel>
-                                                    </Expander>
                                                 </StackPanel>
                                             </StackPanel>
                                         </Border>
@@ -268,6 +250,47 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="DetailsTab" Header="Részletek" Style="{StaticResource ScreenTab}">
+                <ScrollViewer Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="0,24,8,8">
+                        <TextBlock Text="Az SQL-változatok részletei" FontSize="30" FontWeight="SemiBold"/>
+                        <TextBlock Text="A változások magyarázata, az eredeti lekérdezés és az ellenőrzés körülményei változatonként." Foreground="#435466" Margin="0,8,0,18"/>
+                        <Border Style="{StaticResource Card}" Padding="20,14" Margin="0,0,0,18">
+                            <TextBlock Text="{Binding StatusMessage}" Foreground="#435466"/>
+                        </Border>
+                        <ItemsControl x:Name="SuggestionDetailsList" ItemsSource="{Binding SuggestionCards}" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Suggestion.Title}" FontSize="18" FontWeight="SemiBold"/>
+                                            <Expander Header="Mi változott és mire kell figyelni?" IsExpanded="True">
+                                                <StackPanel Margin="12,10,0,0">
+                                                    <TextBlock Text="{Binding Suggestion.Explanation}" Foreground="#435466"/>
+                                                    <TextBlock Text="Alkalmazási feltételek" FontWeight="SemiBold" Margin="0,12,0,4"/>
+                                                    <TextBlock Text="{Binding Suggestion.Preconditions}" Foreground="#435466"/>
+                                                </StackPanel>
+                                            </Expander>
+                                            <Expander Header="Eredeti SQL" IsExpanded="True">
+                                                <TextBox Text="{Binding Suggestion.OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="240" Margin="12,10,0,0"/>
+                                            </Expander>
+                                            <TextBlock Text="{Binding MeasurementStatus}" Margin="0,18,0,0" Foreground="#435466"/>
+                                            <Expander Header="Ellenőrzés és mérési körülmények" IsExpanded="True" Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}">
+                                                <StackPanel Margin="12,10,0,0" TextBlock.Foreground="#435466">
+                                                    <TextBlock Text="{Binding Comparison.EquivalenceStatus}"/>
+                                                    <TextBlock Text="{Binding Comparison.MetadataCheck.Description}" Margin="0,10,0,0"/>
+                                                    <TextBlock Text="{Binding Comparison.BenchmarkMethod}" Margin="0,10,0,0"/>
+                                                    <TextBlock Text="{Binding Comparison.SuggestedPlan.Origin.Description}" Margin="0,10,0,0"/>
+                                                </StackPanel>
+                                            </Expander>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
