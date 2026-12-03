@@ -155,7 +155,7 @@
                         <TextBlock Text="Vizsgáld meg a lekérdezést és az alkalmazható átírási javaslatokat." Margin="0,8,0,24" Foreground="#435466" FontSize="16"/>
                         <Border Style="{StaticResource Card}" Padding="20,14" Margin="0,0,0,18">
                             <DockPanel>
-                                <Button Content="Kapcsolat beállítása" DockPanel.Dock="Right" Margin="16,0,0,0" Click="ConfigureConnection_Click" ToolTip="Adatbázis-kapcsolat kiválasztása és beállítása"/>
+                                <Button Content="Kapcsolat beállítása" DockPanel.Dock="Right" Margin="16,0,0,0" Click="ConfigureConnection_Click" ToolTip="Adatbázis-kapcsolat kiválasztása és beállítása" Background="#FF5F71D6"/>
                                 <StackPanel VerticalAlignment="Center">
                                     <TextBlock Text="Adatbázis" FontWeight="SemiBold"/>
                                     <TextBlock Text="{Binding ConnectionSummary}" Foreground="#435466" Margin="0,4,0,0"/>
