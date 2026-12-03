@@ -34,7 +34,12 @@ public partial class OptimizationPreviewWindow : Window
             _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
-            Closed += (_, _) => (DataContext as QuickOptimizationViewModel)?.CancelMeasurement();
+            Closed += (_, _) =>
+            {
+                if (DataContext is not QuickOptimizationViewModel vm) return;
+                vm.CancelMeasurement();
+                vm.RoutineBrowser.Cancel();
+            };
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
         {

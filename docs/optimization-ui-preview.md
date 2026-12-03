@@ -37,8 +37,7 @@ A sorok sorrendjét az eredményellenőrzés nem vizsgálja.
 SQL-szerkesztés, kapcsolatváltás és ablakbezárás megszakítja az aktuális mérést;
 későn visszaérkező adat vagy folyamatjelzés nem írhatja felül az új állapotot.
 Kapcsolatváltáskor minden korábbi mérés érvényét veszti; a kapcsolatablak
-változtatás nélküli bezárása megtartja az eredményeket. A tárolt eljárások
-keresése továbbra is későbbi lépés.
+változtatás nélküli bezárása megtartja az eredményeket. A tárolt eljárások keresése a bemeneti fülön érhető el.
 
 A korábbi `MainWindow` és a meglévő munkafolyamat megmaradt.
 Visszaállításához az `App.xaml` `StartupUri` értéke `MainWindow.xaml` legyen.
@@ -72,3 +71,21 @@ jelszómező alatt a Kapcsolat használata, Tesztelés gombok és a státusz lá
 A kapcsolati adatok és a profilkezelés lenyitható; profil nélküli első indításkor
 a szerkesztő automatikusan megnyílik. Profilváltáskor a jelszó törlődik.
 A szerkesztő külön görgethető, így a kapcsolati műveletek könnyen elérhetők maradnak.
+
+## Függvények és tárolt eljárások
+
+A Tárolt eljárás keresése fül a kiválasztott kapcsolat adatbázisában keres.
+A névrészlet nem érzékeny a kis- és nagybetűkre; a séma pontos, opcionális szűrő.
+Üres névvel is kereshető, legfeljebb 200 találat jelenik meg; a csonkolást üzenet jelzi.
+A keresőszöveg SQL-paraméter, a százalékjel és aláhúzás is szó szerinti karakter.
+A rendszersémákat, aggregátumokat és ablakfüggvényeket nem listázzuk.
+
+A találatok sémát, nevet, típust és azonosító paraméterlistát mutatnak.
+Kiválasztáskor az OID és a szignatúra alapján lekérjük a CREATE OR REPLACE definíciót.
+A kód kijelölhető és másolható; a függvényt/eljárást nem futtatjuk.
+Az elemzőbe a felhasználó másolhatja át a vizsgálandó SELECT-et; a teljes PL/pgSQL
+eljárás automatikus feldolgozása nem része ennek a lépésnek.
+
+Új keresési feltétel, kapcsolatváltás, megszakítás vagy ablakbezárás érvényteleníti
+az aktuális lekérést. Későn visszaérkező eredmény nem jelenhet meg másik kapcsolatnál
+vagy másik kijelölt rutin mellett. A lekérés időkorlátja 30 másodperc.

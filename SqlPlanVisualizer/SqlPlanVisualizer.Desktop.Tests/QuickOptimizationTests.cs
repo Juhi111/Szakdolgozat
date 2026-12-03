@@ -464,6 +464,138 @@ public sealed class QuickOptimizationTests
             => Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database, Username = options.Username, ServerVersion = "test" });
     }
 
+    [Fact]
+    public Task RoutineSearchDiscardsLateSearchAndConnectionResults() => OnStaAsync(async () =>
+    {
+        var service = new FakeRoutineCatalog { SearchReply = new(TaskCreationOptions.RunContinuationsAsynchronously) };
+        var session = CreateSession();
+        var vm = new RoutineBrowserViewModel(service, session);
+        var running = vm.SearchAsync();
+        vm.NameFilter = "new";
+        Assert.True(service.LastToken.IsCancellationRequested);
+        service.SearchReply.SetResult(service.Results);
+        await running;
+        Assert.Empty(vm.Routines);
+        service.SearchReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        running = vm.SearchAsync();
+        session.Set(new DatabaseConnectionOptions { Database = "other", Username = "tester" }, "new-password");
+        vm.RefreshConnection();
+        service.SearchReply.SetResult(service.Results);
+        await running;
+        Assert.Empty(vm.Routines);
+        Assert.Empty(vm.Definition);
+        Assert.True(vm.CanSearch);
+    });
+
+    [Fact]
+    public Task RoutineSelectionDiscardsOlderDefinitionAndSupportsCancellationAndRetry() => OnStaAsync(async () =>
+    {
+        var service = new FakeRoutineCatalog();
+        var vm = new RoutineBrowserViewModel(service, CreateSession());
+        await vm.SearchAsync();
+        vm.SelectedRoutine = service.Results[0];
+        var firstToken = service.LastToken;
+        vm.SelectedRoutine = service.Results[1];
+        Assert.True(firstToken.IsCancellationRequested);
+        service.Definitions[1].SetResult("old definition");
+        service.Definitions[2].SetResult("new definition");
+        await UntilAsync(() => !vm.IsBusy);
+        Assert.Equal("new definition", vm.Definition);
+        Assert.Equal((uint)2, vm.SelectedRoutine!.Oid);
+        service.SearchReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = vm.SearchAsync();
+        vm.Cancel();
+        service.SearchReply.SetResult(service.Results);
+        await running;
+        Assert.Empty(vm.Routines);
+        service.SearchReply = null;
+        await vm.SearchAsync();
+        Assert.Equal(2, vm.Routines.Count);
+    });
+
+    [Fact]
+    public Task RoutineSearchReportsEmptyLimitedAndFailedRequests() => OnStaAsync(async () =>
+    {
+        var service = new FakeRoutineCatalog { Results = [] };
+        var vm = new RoutineBrowserViewModel(service, CreateSession());
+        await vm.SearchAsync();
+        Assert.Contains("Nincs", vm.Status);
+        service.Results = Enumerable.Range(1, 201).Select(i => new DatabaseRoutine((uint)i, "public", "f" + i, "f", "")).ToArray();
+        await vm.SearchAsync();
+        Assert.Equal(200, vm.Routines.Count);
+        Assert.Contains("Szűkítsd", vm.Status);
+        service.SearchReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = vm.SearchAsync();
+        service.SearchReply.SetException(new InvalidOperationException("private error details"));
+        await running;
+        Assert.DoesNotContain("private error", vm.Status);
+        Assert.Contains("nem sikerült", vm.Status);
+        Assert.True(vm.CanSearch);
+        Assert.Empty(vm.Routines);
+    });
+
+    [Fact]
+    public Task WindowShowsRoutineListAndSelectedDefinition() => OnStaAsync(async () =>
+    {
+        var service = new FakeRoutineCatalog();
+        var vm = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), CreateSession(),
+            CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), routineCatalog: service);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            ((TabItem)window.FindName("RoutineSearchTab")).IsSelected = true;
+            Layout(window);
+            var button = (Button)window.FindName("SearchRoutinesButton");
+            Assert.Same(vm.RoutineBrowser.SearchCommand, button.Command);
+            await ExecuteAsync(button.Command);
+            Layout(window);
+            var grid = (DataGrid)window.FindName("RoutineResults");
+            Assert.Equal(2, grid.Items.Count);
+            Assert.Equal(4, grid.Columns.Count);
+            grid.SelectedIndex = 0;
+            const string definition = "CREATE OR REPLACE FUNCTION public.probe(x integer) RETURNS integer LANGUAGE sql AS $$ SELECT x $$;";
+            service.Definitions[1].SetResult(definition);
+            await UntilAsync(() => !vm.RoutineBrowser.IsBusy);
+            Layout(window);
+            var sql = (TextBox)window.FindName("RoutineDefinition");
+            Assert.True(sql.IsReadOnly);
+            Assert.Equal(SqlDisplayFormatter.Format(definition), sql.Text);
+            Assert.Empty(vm.SqlText);
+            grid.SelectedIndex = 1;
+            window.Close();
+            Assert.True(service.LastToken.IsCancellationRequested);
+            service.Definitions[2].SetResult("late definition");
+            await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+            Assert.Empty(vm.RoutineBrowser.Definition);
+        }
+        finally { window.Close(); }
+    });
+
+    private static async Task UntilAsync(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (!condition()) await Task.Delay(10, timeout.Token);
+    }
+
+    private sealed class FakeRoutineCatalog : IRoutineCatalogService
+    {
+        public IReadOnlyList<DatabaseRoutine> Results { get; set; } = [new(1, "public", "probe", "f", "x integer"), new(2, "public", "probe", "f", "x text")];
+        public TaskCompletionSource<IReadOnlyList<DatabaseRoutine>>? SearchReply { get; set; }
+        public Dictionary<uint, TaskCompletionSource<string?>> Definitions { get; } = [];
+        public CancellationToken LastToken { get; private set; }
+        public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
+        {
+            LastToken = token;
+            return SearchReply?.Task ?? Task.FromResult(Results);
+        }
+        public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
+        {
+            LastToken = token;
+            Definitions[routine.Oid] = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            return Definitions[routine.Oid].Task;
+        }
+    }
+
     private static DatabaseSession CreateSession()
     {
         var session = new DatabaseSession();

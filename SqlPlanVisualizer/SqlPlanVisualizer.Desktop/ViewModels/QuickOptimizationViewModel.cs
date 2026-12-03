@@ -43,6 +43,8 @@ public class QuickOptimizationViewModel : ViewModelBase
         }
     }
 
+    public RoutineBrowserViewModel RoutineBrowser { get; }
+
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
@@ -72,7 +74,7 @@ public class QuickOptimizationViewModel : ViewModelBase
     }
 
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
-        IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null)
+        IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null, IRoutineCatalogService? routineCatalog = null)
     {
         _fileDialogService = fileDialogService;
         _textFileReader = textFileReader;
@@ -80,6 +82,7 @@ public class QuickOptimizationViewModel : ViewModelBase
         _workflow = workflow;
         _rewriteService = rewriteService;
         _measurementService = measurementService;
+        RoutineBrowser = new RoutineBrowserViewModel(routineCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession);
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
@@ -145,6 +148,7 @@ public class QuickOptimizationViewModel : ViewModelBase
 
     public void RefreshConnectionStatus()
     {
+        RoutineBrowser.RefreshConnection();
         OnPropertyChanged(nameof(ConnectionSummary));
         if (_observedConnectionVersion != _databaseSession.Version)
         {

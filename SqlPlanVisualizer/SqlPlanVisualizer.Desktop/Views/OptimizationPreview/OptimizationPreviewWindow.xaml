@@ -179,14 +179,40 @@
                                             </StackPanel>
                                         </Border>
                                     </TabItem>
-                                    <TabItem Header="Tárolt eljárás keresése">
-                                        <StackPanel TextBlock.Foreground="#171D2D" Height="230" Margin="0,14,0,0">
-                                            <TextBlock Text="Eljárás neve vagy neve egy részlete" Margin="0,0,0,8"/>
-                                            <DockPanel>
-                                                <Button DockPanel.Dock="Right" Content="Keresés" Margin="12,0,0,0"/>
-                                                <TextBox AcceptsReturn="False" Text="public.customer_report" Padding="12"/>
-                                            </DockPanel>
-                                            <TextBlock Text="Itt jelennek majd meg az adatbázisban talált függvények és eljárások. A keresés még nincs bekötve." Foreground="#435466" Margin="0,18,0,0"/>
+                                    <TabItem x:Name="RoutineSearchTab" Header="Tárolt eljárás keresése">
+                                        <StackPanel DataContext="{Binding RoutineBrowser}" TextBlock.Foreground="#171D2D" Margin="0,14,0,0">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,12,0">
+                                                    <TextBlock Text="Függvény vagy eljárás neve / névrészlete" Margin="0,0,0,6"/>
+                                                    <TextBox x:Name="RoutineNameFilter" AcceptsReturn="False" Text="{Binding NameFilter, UpdateSourceTrigger=PropertyChanged}" Padding="10"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="Séma (üresen: minden saját séma)" Margin="0,0,0,6"/>
+                                                    <TextBox AcceptsReturn="False" Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Padding="10"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <WrapPanel Margin="0,12,0,0">
+                                                <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Függvények és eljárások keresése a kiválasztott adatbázisban"/>
+                                                <Button Content="Megszakítás" Command="{Binding CancelCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" ToolTip="A katalógus lekérésének megszakítása"/>
+                                            </WrapPanel>
+                                            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Foreground="#435466" Margin="0,12,0,12"/>
+                                            <DataGrid x:Name="RoutineResults" ItemsSource="{Binding Routines}" SelectedItem="{Binding SelectedRoutine, Mode=TwoWay}"
+                                                      AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow"
+                                                      MinHeight="100" MaxHeight="220" Background="#EAF0F5" Foreground="#172639" BorderBrush="#9EAFBD" HeadersVisibility="Column"
+                                                      HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                                                <DataGrid.Columns>
+                                                    <DataGridTextColumn Header="Séma" Binding="{Binding Schema}" Width="*"/>
+                                                    <DataGridTextColumn Header="Név" Binding="{Binding Name}" Width="2*"/>
+                                                    <DataGridTextColumn Header="Típus" Binding="{Binding Type}" Width="140"/>
+                                                    <DataGridTextColumn Header="Paraméterek" Binding="{Binding Arguments}" Width="2*"/>
+                                                </DataGrid.Columns>
+                                            </DataGrid>
+                                            <StackPanel Visibility="{Binding HasDefinition, Converter={StaticResource BoolToVisibility}}" Margin="0,16,0,0">
+                                                <TextBlock Text="{Binding SelectedRoutine.Signature}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                                <TextBox x:Name="RoutineDefinition" Text="{Binding Definition, Mode=OneWay, Converter={StaticResource FormatSql}}" IsReadOnly="True" MinHeight="180" MaxHeight="360"/>
+                                                <TextBlock Text="Elemzéshez másold ki a vizsgálandó SELECT-et az SQL beillesztése fülre." Foreground="#435466" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                            </StackPanel>
                                         </StackPanel>
                                     </TabItem>
                                 </TabControl>
