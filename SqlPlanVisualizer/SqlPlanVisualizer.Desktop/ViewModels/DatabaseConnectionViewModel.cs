@@ -18,6 +18,19 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private DatabaseConnectionProfile? _selectedProfile;
         private string _profileName = string.Empty;
         private bool _profilesLoaded;
+        private bool _isEditingProfile;
+        public bool CanUseConnection => !IsBusy && (SelectedProfile is not null || IsEditingProfile);
+        public bool IsEditingProfile
+        {
+            get => _isEditingProfile;
+            set
+            {
+                if (_isEditingProfile == value) return;
+                _isEditingProfile = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(CanUseConnection));
+            }
+        }
 
         public ObservableCollection<DatabaseConnectionProfile> Profiles { get; } = new();
         public bool CanManageProfiles => _profilesLoaded && !IsBusy;
@@ -46,10 +59,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     Options = value.Options.Copy();
                     ProfileName = value.Name;
                     OnPropertyChanged(nameof(Options));
+                    IsEditingProfile = false;
                     StatusMessage = "Kapcsolat betöltve. Add meg a jelszót, majd válaszd a Kapcsolat használata gombot.";
                 }
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanDeleteProfile));
+                OnPropertyChanged(nameof(CanUseConnection));
             }
         }
 
@@ -67,11 +82,13 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 foreach (var profile in profiles)
                     Profiles.Add(profile);
                 _profilesLoaded = true;
+                IsEditingProfile = Profiles.Count == 0;
                 StatusMessage = "Válassz mentett kapcsolatot, vagy add meg egy új kapcsolat adatait.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
+                IsEditingProfile = true;
                 StatusMessage = "A mentett kapcsolatok nem tölthetők be. Ellenőrizd a profilfájlt és a hozzáférést, majd próbáld újra. A fájlt nem módosítottuk.";
             }
             finally { IsBusy = false; }
@@ -82,6 +99,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             if (!CanManageProfiles)
                 return;
             SelectedProfile = null;
+            IsEditingProfile = true;
             ProfileName = string.Empty;
             Options = new();
             OnPropertyChanged(nameof(Options));
@@ -133,6 +151,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 await _profileService.DeleteAsync(profile.Id);
                 SelectedProfile = null;
                 Profiles.Remove(profile);
+                IsEditingProfile = Profiles.Count == 0;
                 ProfileName = string.Empty;
                 Options = new();
                 OnPropertyChanged(nameof(Options));
@@ -190,6 +209,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanManageProfiles));
                 OnPropertyChanged(nameof(CanDeleteProfile));
+                OnPropertyChanged(nameof(CanUseConnection));
             }
         }
 

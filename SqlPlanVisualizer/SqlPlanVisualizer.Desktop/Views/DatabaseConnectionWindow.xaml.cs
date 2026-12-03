@@ -21,6 +21,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             ArgumentNullException.ThrowIfNull(viewModel);
 
             InitializeComponent();
+            MaxHeight = Math.Max(320, SystemParameters.WorkArea.Height - 48);
 
             _viewModel = viewModel;
             DataContext = viewModel;
@@ -89,7 +90,7 @@ namespace SqlPlanVisualizer.Desktop.Views
         private async Task RunConnectionActionAsync(bool useConnection)
         {
             if (_isClosed ||
-                _viewModel.IsBusy ||
+                !_viewModel.CanUseConnection ||
                 Validation.GetHasError(PortTextBox))
             {
                 return;

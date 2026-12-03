@@ -11,6 +11,7 @@ using SqlPlanVisualizer.Desktop.Configuration;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
+using SqlPlanVisualizer.Desktop.Views;
 using SqlPlanVisualizer.Infrastructure.FileSystem;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
@@ -394,6 +395,74 @@ public sealed class QuickOptimizationTests
         }
         finally { window.Close(); }
     });
+
+    [Fact]
+    public Task ConnectionWindowKeepsSavedSelectionCompactAndClearsPasswordOnProfileChange() => OnStaAsync(async () =>
+    {
+        string directory = System.IO.Path.Combine(System.IO.Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var profiles = new DatabaseConnectionProfileService(System.IO.Path.Combine(directory, "connections.json"));
+        var vm = new DatabaseConnectionViewModel(new ImmediateConnection(), new DatabaseSession(), profiles);
+        await vm.LoadProfilesAsync();
+        Assert.True(vm.IsEditingProfile);
+        vm.ProfileName = "Első";
+        vm.Options.Database = "test";
+        vm.Options.Username = "tester";
+        await vm.SaveProfileAsync();
+        vm.NewProfile();
+        vm.ProfileName = "Második";
+        vm.Options.Database = "test2";
+        vm.Options.Username = "tester";
+        await vm.SaveProfileAsync();
+        await vm.LoadProfilesAsync();
+        var window = new DatabaseConnectionWindow(vm);
+        try
+        {
+            Layout(window);
+            var editor = (Expander)window.FindName("ProfileEditor");
+            var combo = (ComboBox)window.FindName("ProfilesComboBox");
+            var password = (PasswordBox)window.FindName("ConnectionPasswordBox");
+            var test = (Button)window.FindName("TestConnectionButton");
+            Assert.False(editor.IsExpanded);
+            Assert.False(test.IsEnabled);
+            Assert.Equal(520, window.Width);
+            Assert.Equal(SizeToContent.Height, window.SizeToContent);
+            combo.SelectedIndex = 0;
+            Layout(window);
+            Assert.True(test.IsEnabled);
+            password.Password = "first-secret";
+            combo.SelectedIndex = 1;
+            Layout(window);
+            Assert.Empty(password.Password);
+            Assert.False(editor.IsExpanded);
+            Assert.Equal(vm.SelectedProfile!.Options.Database, vm.Options.Database);
+            password.Password = "fresh-secret";
+            test.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(window);
+            Assert.Contains("Sikeres kapcsolódás", ((TextBlock)window.FindName("ConnectionStatus")).Text);
+            editor.IsExpanded = true;
+            Layout(window);
+            ((TextBox)window.FindName("PortTextBox")).Text = "hibás";
+            Layout(window);
+            Assert.False(test.IsEnabled);
+            Assert.False(((Button)window.FindName("UseConnectionButton")).IsEnabled);
+            ((TextBox)window.FindName("PortTextBox")).Text = "5432";
+            vm.NewProfile();
+            Layout(window);
+            Assert.True(editor.IsExpanded);
+            Assert.Empty(password.Password);
+        }
+        finally
+        {
+            window.Close();
+            if (System.IO.Directory.Exists(directory)) System.IO.Directory.Delete(directory, true);
+        }
+    });
+
+    private sealed class ImmediateConnection : IDatabaseConnectionService
+    {
+        public Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
+            => Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database, Username = options.Username, ServerVersion = "test" });
+    }
 
     private static DatabaseSession CreateSession()
     {

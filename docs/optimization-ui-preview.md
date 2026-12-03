@@ -63,3 +63,12 @@ gombjait, folyamatjelzését, mérési eredményét ellenőrzik Windowson.
 A `QuickOptimizationRewriteMeasurementTests` a szolgáltatások összekötését,
 a kapcsolat pillanatképét, az előfeltételeket és a megszakítást ellenőrzi;
 PostgreSQL-kapcsolat megadásával egy generált javaslat teljes mérési folyamata is lefut.
+
+## Kapcsolatablak
+
+A kapcsolatablak a gyors optimalizálás színeit használja, szélessége 520 képpont,
+magassága a tartalomhoz igazodik. Mentett kapcsolat esetén a profilválasztó és
+jelszómező alatt a Kapcsolat használata, Tesztelés gombok és a státusz látható.
+A kapcsolati adatok és a profilkezelés lenyitható; profil nélküli első indításkor
+a szerkesztő automatikusan megnyílik. Profilváltáskor a jelszó törlődik.
+A szerkesztő külön görgethető, így a kapcsolati műveletek könnyen elérhetők maradnak.
