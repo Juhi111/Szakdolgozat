@@ -623,6 +623,13 @@ public sealed class QuickOptimizationTests
             var cards = (ItemsControl)window.FindName("RewriteSuggestionsList");
             Assert.Contains(Descendants(cards).OfType<TextBox>(), t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(card.RoutineUpdate.ReplacementDefinition));
             Assert.Contains(Descendants(cards).OfType<TextBlock>(), t => t.Text == card.RoutineTarget);
+            await ExecuteAsync(card.PreviewRoutineCommand);
+            Layout(window);
+            Assert.Single(Descendants(cards).OfType<TextBox>());
+            Assert.False(card.CanApplyRoutine);
+            await ExecuteAsync(card.PreviewRoutineCommand);
+            Layout(window);
+            Assert.True(card.CanApplyRoutine);
             var applying = ExecuteAsync(card.ApplyRoutineCommand);
             Assert.False(vm.CanStartAnalysis);
             Assert.False(card.CanApplyRoutine);

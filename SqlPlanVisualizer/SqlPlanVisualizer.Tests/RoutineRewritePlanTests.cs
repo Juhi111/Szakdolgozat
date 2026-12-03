@@ -15,6 +15,33 @@ public sealed class RoutineRewritePlanTests
         """;
     private static DatabaseRoutine Routine => new(1, "lab", "demo", "f", "p_id integer");
 
+    [Theory]
+    [InlineData("spv_demo_yearly_summary", 5)]
+    [InlineData("spv_demo_daily_orders", 2)]
+    [InlineData("spv_demo_monthly_orders", 3)]
+    [InlineData("spv_demo_customer_orders", 2)]
+    public void DemoUpdateStepsStayReplayableAfterBooleanExpressionRoundTrips(string name, int count)
+    {
+        string script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "szakdoga-lab-routines.sql"));
+        var parsed = Parser.Parse(script).Value!;
+        var raw = parsed.Stmts.Single(s => s.Stmt.CreateFunctionStmt?.Funcname.Last().String.Sval == name);
+        var tree = new ParseResult { Version = parsed.Version };
+        tree.Stmts.Add(raw.Clone());
+        string[] values = name == "spv_demo_daily_orders" ? ["'2024-06-15'"] : name == "spv_demo_customer_orders" ? ["42"] : [];
+        var plan = RoutineRewritePlan.Create(new(1, "szakdoga_lab", name, "f", ""), Parser.Deparse(tree).Value!, values)!;
+        Assert.Equal(count, plan.Suggestion.AppliedSteps.Count);
+        string current = plan.Suggestion.OriginalSql;
+        foreach (var step in plan.Suggestion.AppliedSteps)
+        {
+            Assert.Equal(current, step.OriginalSql);
+            Assert.Contains(SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting.SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(current)),
+                candidate => candidate.RuleId == step.RuleId && candidate.SuggestedSql == step.SuggestedSql);
+            current = step.SuggestedSql;
+        }
+        Assert.Equal(current, plan.Suggestion.SuggestedSql);
+        RoutineRewritePlan.Validate(plan.Update);
+    }
+
     [Fact]
     public void ReplacementPreservesParametersDefaultsAndAttributesWithoutRestoringConstantsByText()
     {

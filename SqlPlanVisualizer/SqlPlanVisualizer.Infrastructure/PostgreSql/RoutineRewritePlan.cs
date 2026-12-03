@@ -15,21 +15,27 @@ public sealed record RoutineRewritePlan(RoutineUpdateRequest Update, SqlRewriteS
         var symbolic = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(preparation.BodySql);
         if (symbolic is null) return null;
         string replacement = BuildReplacement(routine, definition, symbolic.SuggestedSql);
-        var steps = (symbolic.AppliedSteps.Count == 0 ? new[] { symbolic } : symbolic.AppliedSteps).Select(step =>
+        var steps = new List<SqlRewriteSuggestion>();
+        string current = preparation.BuildSql(values);
+        foreach (var step in symbolic.AppliedSteps.Count == 0 ? new[] { symbolic } : symbolic.AppliedSteps)
         {
-            string original = preparation.BuildSql(values, step.OriginalSql);
             string suggested = preparation.BuildSql(values, step.SuggestedSql);
             // A konkrét tesztváltozat ugyanazzal a szabállyal újragenerálható legyen a mérési előellenőrzésben is.
-            return SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(original))
-                .FirstOrDefault(s => s.RuleId == step.RuleId && s.SuggestedSql == suggested)
+            // Az AST-visszaolvasás az egymásba ágyazott AND-ok zárójeleit normalizálhatja.
+            var measuredStep = SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(current))
+                .FirstOrDefault(s => s.RuleId == step.RuleId && Normalize(s.SuggestedSql) == Normalize(suggested))
                 ?? throw new InvalidOperationException("Ez az átírás a megadott paraméterekkel nem készíthető elő rutinmódosításhoz.");
-        }).ToArray();
-        var measured = steps.Length == 1 ? steps[0] : symbolic with
+            steps.Add(measuredStep);
+            current = measuredStep.SuggestedSql;
+        }
+        var measured = steps.Count == 1 ? steps[0] : symbolic with
         {
             OriginalSql = steps[0].OriginalSql, SuggestedSql = steps[^1].SuggestedSql, AppliedSteps = steps
         };
         return new(new(routine, definition, replacement), measured);
     }
+
+    private static string Normalize(string sql) => RoutineSqlPreparation.Deparse(new PostgreSqlQueryParser().Parse(sql));
 
     public static void Validate(RoutineUpdateRequest request)
     {
