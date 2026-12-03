@@ -18,6 +18,60 @@ public sealed class RoutineCatalogTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task DemoScriptIsRepeatableAndEveryRoutineCanBeCalled()
+    {
+        string connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!;
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        var options = new DatabaseConnectionOptions
+        {
+            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, TlsMode = DatabaseTlsMode.Disable
+        };
+        string schema = "routine_demo_test_" + Guid.NewGuid().ToString("N");
+        string sql = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "TestData", "routine-demo.sql")))
+            .Replace("spv_routine_demo", schema);
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        async Task Execute(string text) { await using var command = new NpgsqlCommand(text, connection); await command.ExecuteNonQueryAsync(); }
+        async Task<object?> Scalar(string text) { await using var command = new NpgsqlCommand(text, connection); return await command.ExecuteScalarAsync(); }
+        try
+        {
+            await Execute(sql);
+            await Execute(sql);
+            Assert.Equal(100L, await Scalar($"SELECT count(*) FROM {schema}.customers"));
+            Assert.Equal(5000L, await Scalar($"SELECT count(*) FROM {schema}.orders"));
+            var service = new PostgreSqlRoutineCatalogService();
+            var routines = await service.SearchAsync(options, builder.Password ?? "", "", schema);
+            Assert.Equal(5, routines.Count);
+            Assert.Equal(4, routines.Count(r => r.Kind == "f"));
+            Assert.Single(routines.Where(r => r.Kind == "p"));
+            Assert.Equal(2, routines.Count(r => r.Name == "customer_orders"));
+            foreach (var routine in routines)
+                Assert.NotNull(await service.GetDefinitionAsync(options, builder.Password ?? "", routine));
+            Assert.Equal(50L, await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42)"));
+            long recent = (long)(await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42, DATE '2025-01-01')"))!;
+            Assert.InRange(recent, 1, 49);
+            Assert.Equal(await Scalar($"SELECT sum(amount) FROM {schema}.orders WHERE customer_id = 42 AND status = 'paid'"),
+                await Scalar($"SELECT {schema}.customer_total(42)"));
+            Assert.Equal(0m, await Scalar($"SELECT {schema}.customer_total(999)"));
+            Assert.True((long)(await Scalar($"SELECT count(*) FROM {schema}.yearly_summary(2024)"))! > 0);
+            Assert.Equal(0L, await Scalar($"SELECT count(*) FROM {schema}.yearly_summary(1999)"));
+            await using var report = new NpgsqlCommand($"CALL {schema}.customer_report(42, 0::bigint, 0::numeric)", connection);
+            await using (var reader = await report.ExecuteReaderAsync())
+            {
+                Assert.True(await reader.ReadAsync());
+                Assert.Equal(50, reader.GetInt64(0));
+                Assert.True(reader.GetDecimal(1) > 0);
+            }
+            Assert.Equal(5000L, await Scalar($"SELECT count(*) FROM {schema}.orders"));
+        }
+        finally
+        {
+            await Execute("ROLLBACK");
+            await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+        }
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task LiveCatalogSearchHandlesOverloadsLiteralInputAndDefinitionsWithoutExecutingRoutines()
     {
         string connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!;
