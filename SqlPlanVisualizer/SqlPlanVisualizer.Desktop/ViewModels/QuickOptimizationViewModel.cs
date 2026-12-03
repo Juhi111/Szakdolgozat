@@ -16,10 +16,10 @@ public class QuickOptimizationViewModel : ViewModelBase
     private readonly ITextFileReader _textFileReader;
     private readonly DatabaseSession _databaseSession;
     private string _sqlText = string.Empty;
-    private string _statusMessage = string.Empty;
+    private string _statusMessage = "Még nincs elemzési eredmény. Adj meg egy SQL-lekérdezést a Gyors optimalizálás fülön, majd indítsd el az elemzést.";
     private readonly IAnalysisWorkflowService _workflow;
-    private SqlDocumentAnalysis? _sqlAnalysis;
     private int _sqlVersion;
+    private int _selectedTabIndex;
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
     {
         get => _rewriteSuggestions;
@@ -33,6 +33,17 @@ public class QuickOptimizationViewModel : ViewModelBase
 
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
 
+    public int SelectedTabIndex
+    {
+        get => _selectedTabIndex;
+        set
+        {
+            if (_selectedTabIndex == value)
+                return;
+            _selectedTabIndex = value;
+            OnPropertyChanged();
+        }
+    }
 
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession, IAnalysisWorkflowService workflow, SqlRewriteService rewriteService)
     {
@@ -64,11 +75,13 @@ public class QuickOptimizationViewModel : ViewModelBase
             if (_sqlText == value)
                 return;
 
-            _sqlText = value;
+            _sqlText = value ?? string.Empty;
             _sqlVersion++;
-            _sqlAnalysis = null;
-            _rewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
             RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
+            StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
+                ? "Először adj meg egy SQL-lekérdezést."
+                : "Az SQL megváltozott. Indítsd el az elemzést az aktuális javaslatokhoz.";
+            SelectedTabIndex = 0;
 
             OnPropertyChanged();
         }
@@ -141,6 +154,7 @@ public class QuickOptimizationViewModel : ViewModelBase
     private async Task OptimizeAsync()
     {
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
+        SelectedTabIndex = 0;
         if (string.IsNullOrWhiteSpace(SqlText))
         {
             StatusMessage = "Először adj meg egy SQL-lekérdezést.";
@@ -155,9 +169,6 @@ public class QuickOptimizationViewModel : ViewModelBase
 
         string sql = SqlText;
         int version = _sqlVersion;
-
-        _sqlAnalysis = null;
-        _rewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
 
         StatusMessage = "Az SQL feldolgozása és a szabályok ellenőrzése…";
 
@@ -185,8 +196,6 @@ public class QuickOptimizationViewModel : ViewModelBase
                 return;
             }
 
-            _sqlAnalysis = analysis;
-
             if (analysis.Summary.Statements.Count != 1)
             {
                 StatusMessage = "Az elemzés elkészült, de az automatikus átíráshoz most egyetlen SQL-utasítást adj meg.";
@@ -209,10 +218,11 @@ public class QuickOptimizationViewModel : ViewModelBase
                 return;
             }
 
-            _rewriteSuggestions = suggestions;
+            RewriteSuggestions = suggestions;
             StatusMessage = suggestions.Count == 0
                 ? "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
+            SelectedTabIndex = 1;
         }
         catch (Exception ex)
         {
