@@ -596,6 +596,153 @@ public sealed class QuickOptimizationTests
         Assert.NotEmpty(vm.RewriteSuggestions);
     });
 
+    [Fact]
+    public Task RoutineUpdateRequiresReviewedPreviewAndMatchingMeasurementAndOnlySavesOnce() => OnStaAsync(async () =>
+    {
+        var update = new FakeRoutineUpdate();
+        var measurement = new DeferredMeasurement();
+        var vm = await RoutineUpdateViewModel(update, measurement);
+        var card = Assert.Single(vm.SuggestionCards);
+        Assert.True(card.HasRoutineUpdate);
+        Assert.False(card.CanApplyRoutine);
+        await ExecuteAsync(card.ApplyRoutineCommand);
+        Assert.Equal(0, update.Calls);
+        await ExecuteAsync(card.PreviewRoutineCommand);
+        Assert.True(card.ShowRoutinePreview);
+        Assert.False(card.CanApplyRoutine);
+        Assert.Contains("p_id", card.RoutineUpdate!.ReplacementDefinition);
+        Assert.DoesNotContain("42::int", card.RoutineUpdate.ReplacementDefinition);
+        var measuring = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await measuring;
+        Assert.True(card.CanApplyRoutine);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            Layout(window);
+            var cards = (ItemsControl)window.FindName("RewriteSuggestionsList");
+            Assert.Contains(Descendants(cards).OfType<TextBox>(), t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(card.RoutineUpdate.ReplacementDefinition));
+            Assert.Contains(Descendants(cards).OfType<TextBlock>(), t => t.Text == card.RoutineTarget);
+            var applying = ExecuteAsync(card.ApplyRoutineCommand);
+            Assert.False(vm.CanStartAnalysis);
+            Assert.False(card.CanApplyRoutine);
+            card.ApplyRoutineCommand.Execute(null);
+            Assert.Equal(1, update.Calls);
+            Assert.Equal(card.RoutineUpdate, update.Request);
+            update.Reply.SetResult();
+            await applying;
+            Assert.Contains("COMMIT", card.RoutineUpdateStatus);
+            Assert.False(card.CanApplyRoutine);
+            await ExecuteAsync(card.ApplyRoutineCommand);
+            Assert.Equal(1, update.Calls);
+        }
+        finally { window.Close(); }
+    });
+
+    [Theory]
+    [InlineData(ResultCheckStatus.MatchingRows, true)]
+    [InlineData(ResultCheckStatus.Different, false)]
+    [InlineData(ResultCheckStatus.Inconclusive, false)]
+    [InlineData(ResultCheckStatus.NotChecked, false)]
+    public Task UnverifiedOrEmptyRoutineCannotBeApplied(ResultCheckStatus status, bool empty) => OnStaAsync(async () =>
+    {
+        var update = new FakeRoutineUpdate();
+        var measurement = new DeferredMeasurement();
+        var vm = await RoutineUpdateViewModel(update, measurement);
+        var card = Assert.Single(vm.SuggestionCards);
+        await ExecuteAsync(card.PreviewRoutineCommand);
+        var measuring = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion, status, empty));
+        await measuring;
+        Assert.False(card.CanApplyRoutine);
+        await ExecuteAsync(card.ApplyRoutineCommand);
+        Assert.Equal(0, update.Calls);
+    });
+
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("parameter")]
+    [InlineData("selection")]
+    [InlineData("connection")]
+    public Task ChangedRoutineContextInvalidatesApply(string change) => OnStaAsync(async () =>
+    {
+        var update = new FakeRoutineUpdate();
+        var measurement = new DeferredMeasurement();
+        var session = CreateSession();
+        var vm = await RoutineUpdateViewModel(update, measurement, session);
+        var card = Assert.Single(vm.SuggestionCards);
+        await ExecuteAsync(card.PreviewRoutineCommand);
+        var measuring = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await measuring;
+        Assert.True(card.CanApplyRoutine);
+        switch (change)
+        {
+            case "sql": vm.SqlText += " "; break;
+            case "parameter": vm.RoutineBrowser.Parameters[0].SqlValue = "7"; break;
+            case "selection": vm.RoutineBrowser.SelectedRoutine = null; break;
+            case "connection": session.Set(new() { Database = "other", Username = "tester" }, ""); vm.RefreshConnectionStatus(); break;
+        }
+        Assert.False(card.CanApplyRoutine);
+        Assert.False(card.ShowRoutinePreview);
+        await ExecuteAsync(card.ApplyRoutineCommand);
+        Assert.Equal(0, update.Calls);
+    });
+
+    [Fact]
+    public Task CloseCancelsUpdateAndUnknownCommitBlocksBlindRetry() => OnStaAsync(async () =>
+    {
+        var update = new FakeRoutineUpdate();
+        var measurement = new DeferredMeasurement();
+        var vm = await RoutineUpdateViewModel(update, measurement);
+        var card = Assert.Single(vm.SuggestionCards);
+        await ExecuteAsync(card.PreviewRoutineCommand);
+        var measuring = ExecuteAsync(card.MeasureCommand);
+        measurement.Response.SetResult(Comparison(card.Suggestion));
+        await measuring;
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        var applying = ExecuteAsync(card.ApplyRoutineCommand);
+        window.Close();
+        Assert.True(update.Token.IsCancellationRequested);
+        update.Reply.SetException(new RoutineCommitUncertainException("A véglegesítés nem igazolt; töltsd be újra.", new System.IO.IOException("connection lost")));
+        await applying;
+        Assert.Contains("nem igazolt", card.RoutineUpdateStatus);
+        Assert.False(card.CanApplyRoutine);
+        await ExecuteAsync(card.ApplyRoutineCommand);
+        Assert.Equal(1, update.Calls);
+    });
+
+    private static async Task<QuickOptimizationViewModel> RoutineUpdateViewModel(FakeRoutineUpdate update, DeferredMeasurement measurement, DatabaseSession? session = null)
+    {
+        var catalog = new FakeRoutineCatalog();
+        var vm = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), session ?? CreateSession(),
+            CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), measurement, catalog, update);
+        await vm.RoutineBrowser.SearchAsync();
+        vm.RoutineBrowser.SelectedRoutine = catalog.Results[0];
+        catalog.Definitions[1].SetResult("CREATE FUNCTION public.probe(p_id integer) RETURNS SETOF integer LANGUAGE sql AS $$ SELECT o.customer_id FROM public.orders o WHERE o.customer_id = p_id AND o.status IN ('paid', 'paid', 'new') $$");
+        await UntilAsync(() => !vm.RoutineBrowser.IsBusy);
+        vm.RoutineBrowser.Parameters[0].SqlValue = "42";
+        vm.InputSourceTabIndex = 2;
+        await ExecuteAsync(vm.OptimizeCommand);
+        return vm;
+    }
+
+    private sealed class FakeRoutineUpdate : IRoutineUpdateService
+    {
+        public int Calls { get; private set; }
+        public CancellationToken Token { get; private set; }
+        public RoutineUpdateRequest? Request { get; private set; }
+        public TaskCompletionSource Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public async Task ApplyAsync(DatabaseConnectionOptions options, string password, RoutineUpdateRequest request, CancellationToken token = default)
+        {
+            Calls++;
+            Token = token;
+            Request = request;
+            await Reply.Task;
+            token.ThrowIfCancellationRequested();
+        }
+    }
+
     private static async Task UntilAsync(Func<bool> condition)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));

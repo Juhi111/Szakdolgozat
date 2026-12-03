@@ -20,6 +20,8 @@ A Core tartalmazza a modelleket és szabályokat, az Infrastructure az adatbázi
 
 ## Funkciók és fejlesztési részletek
 
+- [Rutinmódosítás: előnézet, paramétermegőrzés és tranzakció](docs/routine-updates.md)
+
 SZTE Szakdolgozat
 
 

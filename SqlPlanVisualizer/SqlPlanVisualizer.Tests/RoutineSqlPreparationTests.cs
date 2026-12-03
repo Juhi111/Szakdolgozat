@@ -38,7 +38,7 @@ public sealed class RoutineSqlPreparationTests
 
     [Theory]
     [InlineData("CREATE FUNCTION f() RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RETURN 1; END $$")]
-    [InlineData("CREATE PROCEDURE f() LANGUAGE sql AS $$ SELECT 1 $$")]
+    [InlineData("CREATE PROCEDURE f(INOUT x integer) LANGUAGE sql AS $$ SELECT x $$")]
     [InlineData("CREATE FUNCTION f() RETURNS integer LANGUAGE sql AS $$ SELECT 1; SELECT 2 $$")]
     [InlineData("CREATE FUNCTION f() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 $$")]
     [InlineData("CREATE FUNCTION f() RETURNS integer LANGUAGE sql SET search_path = public AS $$ SELECT 1 $$")]

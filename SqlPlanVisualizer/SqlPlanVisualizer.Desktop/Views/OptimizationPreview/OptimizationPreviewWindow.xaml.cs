@@ -38,6 +38,7 @@ public partial class OptimizationPreviewWindow : Window
             {
                 if (DataContext is not QuickOptimizationViewModel vm) return;
                 vm.CancelMeasurement();
+                vm.CancelRoutineUpdate();
                 vm.RoutineBrowser.Cancel();
             };
         }
