@@ -8,7 +8,7 @@ A munkarészek külön commitokban kerülnek fel az ágra. A kipipált részek k
 - [x] Rövid SQL-tudástár: alapfogalmak, szabálymagyarázatok és fogalmi hivatkozások.
 - [x] Kvíz beépítése a gyors optimalizálási felületbe.
 - [x] Eredeti és javasolt végrehajtási tervek, diagnosztika és kapcsolódó magyarázatok.
-- [ ] EXPLAIN JSON betöltése adatbázis nélkül, opcionális SQL-lel és megerősített párosítással.
+- [x] EXPLAIN JSON betöltése adatbázis nélkül, opcionális SQL-lel és megerősített párosítással.
 - [ ] Előzmények: elemzések és mérések mentése, visszanyitása és PDF-exportja.
 - [ ] Beállítások, automatikus előzménymentés és megerősített előzménytörlés.
 - [ ] Összesített fordítási és regressziós ellenőrzés.

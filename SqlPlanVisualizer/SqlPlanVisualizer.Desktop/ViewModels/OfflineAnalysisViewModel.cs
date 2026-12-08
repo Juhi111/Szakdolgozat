@@ -1,0 +1,278 @@
+using System.IO;
+using System.Windows.Input;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Desktop.Commands;
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
+
+namespace SqlPlanVisualizer.Desktop.ViewModels;
+
+/// <summary>Independent file inputs. There is deliberately no database service or main editor dependency.</summary>
+public sealed class OfflineAnalysisViewModel : ViewModelBase
+{
+    private readonly IAnalysisWorkflowService _workflow;
+    private readonly ITextFileReader _reader;
+    private readonly Func<string?> _selectJson, _selectSql;
+    private readonly Action<CombinedAnalysisResult> _show;
+    private readonly Action _clear;
+    private CancellationTokenSource? _cancellation;
+    private int _revision;
+    private int _jsonLoad, _sqlLoad;
+    private bool _isLoadingJson, _isLoadingSql;
+    private ExecutionPlan? _selectedPlan;
+    private SqlStatementSummary? _selectedStatement;
+    private bool _pairConfirmed;
+    private string _sqlText = "";
+    public OfflineAnalysisViewModel(IAnalysisWorkflowService workflow, ITextFileReader reader, Func<string?> selectJson,
+        Func<string?> selectSql, Action<CombinedAnalysisResult> show, Action clear)
+    {
+        _workflow = workflow; _reader = reader; _selectJson = selectJson; _selectSql = selectSql; _show = show; _clear = clear;
+        OpenJsonCommand = new AsyncRelayCommand(OpenJsonAsync);
+        OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
+        AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync);
+        ClearSqlCommand = new AsyncRelayCommand(() => { ClearSql(); return Task.CompletedTask; });
+        CancelCommand = new AsyncRelayCommand(() => { Cancel(); return Task.CompletedTask; });
+    }
+    public Func<CombinedAnalysisResult, string, Task>? RecordAnalysis { get; set; }
+    public ICommand OpenJsonCommand { get; }
+    public ICommand OpenSqlCommand { get; }
+    public ICommand AnalyzeCommand { get; }
+    public ICommand ClearSqlCommand { get; }
+    public ICommand CancelCommand { get; }
+    public IReadOnlyList<ExecutionPlan> Plans { get; private set; } = [];
+    public IReadOnlyList<SqlStatementSummary> Statements { get; private set; } = [];
+    public string JsonFileName { get; private set; } = "Nincs betöltött JSON-fájl.";
+    public string SqlFileName { get; private set; } = "Nincs SQL-fájl; önálló tervelemzés készül.";
+    public string Status { get; private set; } = "Tölts be EXPLAIN JSON-t. SQL-fájlt akkor adj meg, ha a tervvel együtt szeretnéd elemezni.";
+    public bool IsBusy { get; private set; }
+    public bool IsLoading => _isLoadingJson || _isLoadingSql;
+    public bool HasSql => !string.IsNullOrWhiteSpace(_sqlText);
+    public bool CanAnalyze => !IsBusy && !IsLoading && SelectedPlan is not null && (!HasSql || SelectedStatement is not null && PairConfirmed);
+    public string SourceDescription => SelectedPlan?.Origin?.Description ?? JsonFileName;
+    public string PlanModeDescription => SelectedPlan?.Origin?.Mode switch { PlanCaptureMode.Actual => "Mért terv (ANALYZE-adatok találhatók benne).", PlanCaptureMode.Estimated => "Becsült terv; nincs mért futásidő.", _ => "A terv mérési módja nem állapítható meg." };
+    public ExecutionPlan? SelectedPlan
+    {
+        get => _selectedPlan;
+        set
+        {
+            if (ReferenceEquals(value, _selectedPlan)) return;
+            _selectedPlan = value is not null && Plans.Contains(value) ? value : null;
+            Invalidate();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SourceDescription));
+            OnPropertyChanged(nameof(PlanModeDescription));
+        }
+    }
+    public SqlStatementSummary? SelectedStatement
+    {
+        get => _selectedStatement;
+        set
+        {
+            if (ReferenceEquals(value, _selectedStatement)) return;
+            _selectedStatement = value is not null && Statements.Contains(value) ? value : null;
+            Invalidate();
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(SqlPreview));
+        }
+    }
+    public bool PairConfirmed
+    {
+        get => _pairConfirmed;
+        set
+        {
+            if (value == _pairConfirmed) return;
+            _revision++;
+            Cancel();
+            _clear();
+            _pairConfirmed = value && HasSql && SelectedPlan is not null && SelectedStatement is not null;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CanAnalyze));
+        }
+    }
+    public string SqlPreview => SelectedStatement is { } statement ? StatementText(_sqlText, statement) : _sqlText;
+
+    public Task OpenJsonAsync()
+    {
+        var path = _selectJson();
+        return path is null ? Task.CompletedTask : LoadJsonAsync(path);
+    }
+    public Task OpenSqlAsync()
+    {
+        var path = _selectSql();
+        return path is null ? Task.CompletedTask : LoadSqlAsync(path);
+    }
+    public async Task LoadJsonAsync(string path)
+    {
+        int request = ++_jsonLoad;
+        _isLoadingJson = true;
+        Invalidate();
+        Plans = [];
+        _selectedPlan = null;
+        JsonFileName = Path.GetFileName(path);
+        NotifySources();
+        SetStatus("EXPLAIN JSON betöltése…");
+        try
+        {
+            string json = await _reader.ReadAsync(path);
+            if (request != _jsonLoad) return;
+            var origin = new PlanOrigin { Source = PlanSourceKind.JsonFile, FileName = Path.GetFileName(path), CapturedAt = DateTimeOffset.UtcNow };
+            var parsed = _workflow.ParsePlans(json, origin);
+            if (parsed.Count == 0) throw new FormatException("A JSON nem tartalmaz végrehajtási tervet.");
+            Plans = parsed.Select(p => new ExecutionPlan(p.PlanIndex, p.Root)
+            {
+                PlanningTime = p.PlanningTime, ExecutionTime = p.ExecutionTime, JitTime = p.JitTime,
+                Origin = origin with { Mode = DetectMode(p) }
+            }).ToArray();
+            _selectedPlan = Plans.Count == 1 ? Plans[0] : null;
+            SetStatus(Plans.Count == 1 ? "A terv betöltve. Indítsd el az offline elemzést." : $"{Plans.Count} terv betöltve. Válaszd ki az elemezni kívánt tervet.");
+        }
+        catch (Exception ex)
+        {
+            if (request != _jsonLoad) return;
+            DiagnosticLog.Default.Write("OfflineAnalysis.LoadJson", ex);
+            Plans = [];
+            _selectedPlan = null;
+            SetStatus("A JSON-fájl nem olvasható vagy nem érvényes PostgreSQL EXPLAIN-formátumú. Válassz másik fájlt.");
+        }
+        finally
+        {
+            if (request == _jsonLoad) { _isLoadingJson = false; NotifySources(); }
+        }
+    }
+    public async Task LoadSqlAsync(string path)
+    {
+        int request = ++_sqlLoad;
+        _isLoadingSql = true;
+        Invalidate();
+        _sqlText = "";
+        Statements = [];
+        _selectedStatement = null;
+        SqlFileName = Path.GetFileName(path);
+        NotifySources();
+        SetStatus("SQL-fájl betöltése…");
+        try
+        {
+            string sql = await _reader.ReadAsync(path);
+            if (request != _sqlLoad) return;
+            var parsed = _workflow.ParseSql(sql);
+            if (!parsed.IsSuccess || parsed.Statements.Count == 0) throw new FormatException(parsed.ErrorMessage ?? "A fájl nem tartalmaz SQL-utasítást.");
+            _sqlText = sql;
+            Statements = parsed.Statements;
+            _selectedStatement = Statements.Count == 1 ? Statements[0] : null;
+            SetStatus("Az SQL betöltve. Válassz utasítást és tervet, majd erősítsd meg, hogy összetartoznak.");
+        }
+        catch (Exception ex)
+        {
+            if (request != _sqlLoad) return;
+            DiagnosticLog.Default.Write("OfflineAnalysis.LoadSql", ex);
+            _sqlText = "";
+            Statements = [];
+            _selectedStatement = null;
+            SqlFileName = "Nincs érvényes SQL-fájl.";
+            SetStatus("Az SQL-fájl nem olvasható vagy nem dolgozható fel. A JSON-terv önállóan továbbra is elemezhető.");
+        }
+        finally
+        {
+            if (request == _sqlLoad) { _isLoadingSql = false; NotifySources(); }
+        }
+    }
+    public void ClearSql()
+    {
+        ++_sqlLoad;
+        _isLoadingSql = false;
+        Invalidate();
+        _sqlText = "";
+        Statements = [];
+        _selectedStatement = null;
+        SqlFileName = "Nincs SQL-fájl; önálló tervelemzés készül.";
+        NotifySources();
+        SetStatus("Önálló tervelemzés: SQL-hez kötött megállapítások nem készülnek.");
+    }
+    public void Cancel() => _cancellation?.Cancel();
+    public async Task AnalyzeAsync()
+    {
+        if (!CanAnalyze) return;
+        var plan = SelectedPlan!;
+        var statement = SelectedStatement;
+        string sql = _sqlText;
+        bool hasSql = HasSql;
+        int revision = _revision;
+        using var cancellation = new CancellationTokenSource();
+        _cancellation = cancellation;
+        var token = cancellation.Token;
+        IsBusy = true;
+        OnPropertyChanged(nameof(IsBusy));
+        OnPropertyChanged(nameof(CanAnalyze));
+        SetStatus("Offline elemzés folyamatban…");
+        bool Current() => revision == _revision && ReferenceEquals(cancellation, _cancellation);
+        try
+        {
+            var findings = await _workflow.AnalyzePlansAsync([plan], token);
+            token.ThrowIfCancellationRequested();
+            CombinedAnalysisResult result;
+            if (hasSql)
+            {
+                var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
+                token.ThrowIfCancellationRequested();
+                if (!analysis.Summary.IsSuccess) throw new FormatException(analysis.Summary.ErrorMessage);
+                var selected = analysis.Summary.Statements.Single(s => s.StatementIndex == statement!.StatementIndex);
+                result = _workflow.Combine(new(selected, plan), analysis.Findings.Where(f => f.StatementIndex == selected.StatementIndex), findings.Where(f => f.PlanIndex == plan.PlanIndex));
+            }
+            else result = new(new(new SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, plan), [], findings.Where(f => f.PlanIndex == plan.PlanIndex));
+            result.IsOffline = true;
+            if (!Current()) return;
+            _show(result);
+            SetStatus(hasSql ? "Az offline SQL- és tervelemzés elkészült. Adatbázis-művelet nem történt." : "Az önálló tervelemzés elkészült. Adatbázis-művelet nem történt.");
+            if (RecordAnalysis is not null)
+            {
+                // Preserve the full document: statement indices and source offsets refer to it.
+                try { await RecordAnalysis(result, hasSql ? sql : ""); }
+                catch (Exception ex)
+                {
+                    DiagnosticLog.Default.Write("OfflineAnalysis.Record", ex);
+                    if (Current()) SetStatus("Az offline elemzés elkészült, de az előzménymentés nem sikerült.");
+                }
+            }
+        }
+        catch (OperationCanceledException) { if (Current()) SetStatus("Az offline elemzés megszakítva."); }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Default.Write("OfflineAnalysis.Analyze", ex);
+            if (Current()) SetStatus("Az offline elemzés nem sikerült. Ellenőrizd a kiválasztott fájlokat és párosítást.");
+        }
+        finally
+        {
+            if (ReferenceEquals(cancellation, _cancellation)) _cancellation = null;
+            IsBusy = false;
+            OnPropertyChanged(nameof(IsBusy));
+            OnPropertyChanged(nameof(CanAnalyze));
+        }
+    }
+    private void Invalidate()
+    {
+        _revision++;
+        Cancel();
+        _pairConfirmed = false;
+        _clear();
+        OnPropertyChanged(nameof(PairConfirmed));
+        OnPropertyChanged(nameof(CanAnalyze));
+    }
+    private void SetStatus(string text) { Status = text; OnPropertyChanged(nameof(Status)); }
+    private void NotifySources()
+    {
+        foreach (string name in new[] { nameof(Plans), nameof(Statements), nameof(SelectedPlan), nameof(SelectedStatement), nameof(JsonFileName), nameof(SqlFileName), nameof(SqlPreview), nameof(HasSql), nameof(SourceDescription), nameof(PlanModeDescription), nameof(IsLoading), nameof(CanAnalyze) }) OnPropertyChanged(name);
+    }
+    private static string StatementText(string sql, SqlStatementSummary statement)
+    {
+        int start = statement.TextStart ?? 0;
+        int length = statement.TextLength;
+        return start >= 0 && start <= sql.Length && length > 0 && length <= sql.Length - start ? sql.Substring(start, length) : sql;
+    }
+    private static PlanCaptureMode DetectMode(ExecutionPlan plan)
+    {
+        IEnumerable<PlanNode> Nodes(PlanNode node) { yield return node; foreach (var child in node.Children) foreach (var item in Nodes(child)) yield return item; }
+        var nodes = Nodes(plan.Root).ToArray();
+        return plan.ExecutionTime is not null || nodes.Any(n => n.ActualRows is not null || n.ActualLoops is not null || n.ActualTotalTime is not null) ? PlanCaptureMode.Actual
+            : nodes.Any(n => n.PlanRows is not null || n.TotalCost is not null || n.StartupCost is not null) ? PlanCaptureMode.Estimated : PlanCaptureMode.Unknown;
+    }
+}

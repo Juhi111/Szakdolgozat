@@ -105,6 +105,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
         InitializePlanAnalysis(explainService ?? new PostgreSqlExplainService());
+        InitializeOfflineAnalysis();
     }
 
     public ICommand OpenSqlCommand
@@ -211,7 +212,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
     private void InvalidateRoutineContext()
     {
+        bool hadContext = _routineContext is not null;
         _routineContext = null;
+        if (hadContext) { _sqlVersion++; CancelMeasurement(); }
         if (_analysisSource == "routine") ClearLiveAnalysis();
         CancelRoutineUpdate();
         foreach (var card in SuggestionCards.Where(c => c.HasRoutineUpdate && !c.RoutineUpdateFinished))
@@ -219,6 +222,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             card.ShowRoutinePreview = false;
             card.RoutineUpdateStatus = "A forrás, a paraméterek vagy a kapcsolat megváltozott. A módosításhoz készíts új rutinelemzést.";
         }
+        if (hadContext) RewriteSuggestions = [];
         RefreshAvailability();
     }
 
@@ -300,6 +304,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         RefreshConnectionStatus();
         if (!card.CanMeasure || !SuggestionCards.Contains(card) || _measurementService is null)
             return;
+        _cancelOffline?.Invoke();
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion;
         long connectionVersion = _databaseSession.Version;
@@ -402,6 +407,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     {
         if (!CanStartAnalysis)
             return;
+        _cancelOffline?.Invoke();
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
         SelectedTabIndex = 0;
         if (InputSourceTabIndex == 2)

@@ -1,4 +1,5 @@
 using System.Windows.Input;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Desktop.Commands;
@@ -17,6 +18,7 @@ public partial class QuickOptimizationViewModel
     private string _analysisSource = "live";
     private bool _currentIsSqlOnly;
     private Func<Task>? _recordCurrent;
+    private Action? _cancelOffline;
     public QueryPlansViewModel Plans { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
     public bool FetchActualPlan { get; set; }
@@ -39,6 +41,13 @@ public partial class QuickOptimizationViewModel
 
     private Task RecordCurrentAsync() => _recordCurrent?.Invoke() ?? Task.CompletedTask;
     public void CancelPlan() => _planCancellation?.Cancel();
+    private void SuspendLivePublication()
+    {
+        _sqlVersion++;
+        CancelPlan();
+        CancelMeasurement();
+        RoutineBatch.Cancel();
+    }
     private void ClearLiveAnalysis()
     {
         CancelPlan();
@@ -72,7 +81,7 @@ public partial class QuickOptimizationViewModel
         _currentSuggested = suggested;
         _currentSql = comparison.Suggestion.OriginalSql;
         _currentIsSqlOnly = false;
-        _analysisSource = source;
+        _analysisSource = source == "live" && _routineContext is not null ? "routine" : source;
         Plans.ShowComparison(_currentComparison, original, suggested);
         Diagnostics.Show(original, suggested);
     }
@@ -81,6 +90,7 @@ public partial class QuickOptimizationViewModel
     {
         RefreshConnectionStatus();
         if (!CanFetchPlan) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
+        _cancelOffline?.Invoke();
         string sql = SqlText;
         int version = _sqlVersion;
         long connection = _databaseSession.Version;
@@ -100,7 +110,7 @@ public partial class QuickOptimizationViewModel
             string json = actual ? await _explainService.GetActualPlanAsync(options, password, sql, token)
                 : await _explainService.GetEstimatedPlanAsync(options, password, sql, token);
             var origin = new PlanOrigin { Source = PlanSourceKind.Database, Mode = actual ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated, CapturedAt = DateTimeOffset.UtcNow,
-                SqlText = sql, StatementIndex = analysis.Summary.Statements[0].StatementIndex, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username };
+                SqlText = sql, DocumentHash = PlanOriginMatcher.HashDocument(sql), StatementIndex = analysis.Summary.Statements[0].StatementIndex, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username };
             var plans = _workflow.ParsePlans(json, origin);
             if (plans.Count != 1) throw new InvalidOperationException("A lekérés nem pontosan egy tervet adott vissza.");
             var findings = await _workflow.AnalyzePlansAsync(plans, token);

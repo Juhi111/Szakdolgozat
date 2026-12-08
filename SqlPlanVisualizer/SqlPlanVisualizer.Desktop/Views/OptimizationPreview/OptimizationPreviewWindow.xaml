@@ -391,6 +391,9 @@
             <TabItem x:Name="DiagnosticsTab" Header="Diagnosztika" Style="{StaticResource ScreenTab}">
                 <views:DiagnosticsView DataContext="{Binding Diagnostics}"/>
             </TabItem>
+            <TabItem x:Name="OfflineTab" Header="Offline elemzés" Style="{StaticResource ScreenTab}">
+                <views:OfflineAnalysisView DataContext="{Binding Offline}"/>
+            </TabItem>
         </TabControl>
         <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>
     </Grid>
