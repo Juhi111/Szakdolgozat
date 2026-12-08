@@ -20,10 +20,17 @@ public partial class OptimizationPreviewWindow : Window
     private readonly DatabaseSession _databaseSession = new();
     private readonly DatabaseConnectionProfileService _connectionProfiles = new();
     private readonly QuickOptimizationViewModel _viewModel;
+    private QuickOptimizationViewModel? _navigationViewModel;
 
     public OptimizationPreviewWindow()
     {
         InitializeComponent();
+        DataContextChanged += (_, e) =>
+        {
+            if (_navigationViewModel is not null) _navigationViewModel.NavigationRequested -= NavigateTo;
+            _navigationViewModel = e.NewValue as QuickOptimizationViewModel;
+            if (_navigationViewModel is not null) _navigationViewModel.NavigationRequested += NavigateTo;
+        };
 
         try
         {
@@ -39,17 +46,12 @@ public partial class OptimizationPreviewWindow : Window
 
             DataContext = _viewModel;
             _viewModel.ConfigureHistory(ExportHistoryAsync, ConfirmHistoryDeleteAsync);
-            _viewModel.NavigationRequested += target => ScreenTabs.SelectedItem = target switch { "plans" => PlansTab, "diagnostics" => DiagnosticsTab, _ => KnowledgeTab };
             Closing += (_, e) => { if (!EmbeddedPractice.ConfirmClose()) e.Cancel = true; };
             Closed += (_, _) =>
             {
+                if (_navigationViewModel is not null) _navigationViewModel.NavigationRequested -= NavigateTo;
                 if (DataContext is not QuickOptimizationViewModel vm) return;
-                vm.CancelMeasurement();
-                vm.CancelRoutineUpdate();
-                vm.RoutineBrowser.Cancel();
-                vm.RoutineBatch.Cancel();
-                vm.CancelPlan();
-                vm.Offline.Cancel();
+                vm.CancelAll();
             };
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
@@ -58,6 +60,43 @@ public partial class OptimizationPreviewWindow : Window
             Application.Current.Shutdown();
             throw;
         }
+    }
+
+    private void NavigateTo(string target)
+    {
+        ScreenTabs.SelectedItem = target switch
+        {
+            "results" => ResultsTab, "details" => DetailsTab, "plans" => PlansTab,
+            "diagnostics" => DiagnosticsTab, "knowledge" => KnowledgeTab, "practice" => PracticeTab,
+            "batch" => RoutineBatchTab, "offline" => OfflineTab, "history" => HistoryTab, _ => QuickTab
+        };
+        if (target == "routine" && DataContext is QuickOptimizationViewModel vm) vm.InputSourceTabIndex = 2;
+    }
+
+    private void Navigate_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string target }) NavigateTo(target);
+    }
+
+    private async void OpenJsonMenu_Click(object sender, RoutedEventArgs e)
+    {
+        NavigateTo("offline");
+        if (DataContext is QuickOptimizationViewModel vm) await vm.Offline.OpenJsonAsync();
+    }
+
+    private void ExitMenu_Click(object sender, RoutedEventArgs e) => Close();
+    private void SettingsMenu_Click(object sender, RoutedEventArgs e) => History_SettingsRequested(sender, e);
+
+    private void ShowConnectionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is QuickOptimizationViewModel vm)
+            MessageBox.Show(this, vm.ConnectionSummary, "Kiválasztott kapcsolat", MessageBoxButton.OK, MessageBoxImage.Information);
+    }
+
+    private void ForgetConnectionMenu_Click(object sender, RoutedEventArgs e)
+    {
+        _databaseSession.Clear();
+        if (DataContext is QuickOptimizationViewModel vm) vm.RefreshConnectionStatus();
     }
 
     private void OpenRule_Click(object sender, RoutedEventArgs e)
@@ -123,6 +162,6 @@ public partial class OptimizationPreviewWindow : Window
 
         window.ShowDialog();
 
-        _viewModel.RefreshConnectionStatus();
+        if (DataContext is QuickOptimizationViewModel vm) vm.RefreshConnectionStatus();
     }
 }

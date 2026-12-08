@@ -61,7 +61,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
-    public bool CanStartAnalysis => !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null;
+    public bool CanStartAnalysis => !IsRunningWorkflow && !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null;
     public bool QuickMeasurement
     {
         get => _quickMeasurement;
@@ -82,6 +82,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (_selectedTabIndex == value)
                 return;
             _selectedTabIndex = value;
+            _navigationRevision++;
             OnPropertyChanged();
         }
     }
@@ -105,6 +106,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
+        InitializeWorkspaceCommands();
         InitializePlanAnalysis(explainService ?? new PostgreSqlExplainService());
         InitializeOfflineAnalysis();
         InitializeHistory(history ?? new QuickHistoryViewModel());
@@ -166,7 +168,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
             var options = _databaseSession.GetConnectionDetails().Options;
 
-            return $"{options.Database} · {options.Host}:{options.Port}";
+            return $"Kijelölve: {options.Database} · {options.Host}:{options.Port} · séma: {options.Schema} · felhasználó: {options.Username}";
         }
     }
 
@@ -195,6 +197,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private void RefreshAvailability()
     {
         OnPropertyChanged(nameof(IsMeasuring));
+        OnPropertyChanged(nameof(IsRunningWorkflow));
+        OnPropertyChanged(nameof(CanClearWorkspace));
         OnPropertyChanged(nameof(CanStartAnalysis));
         OnPropertyChanged(nameof(CanFetchPlan));
         OnPropertyChanged(nameof(IsFetchingPlan));
@@ -309,17 +313,19 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
     }
 
-    private async Task MeasureAsync(QuickOptimizationSuggestionViewModel card)
+    private Task MeasureAsync(QuickOptimizationSuggestionViewModel card) => MeasureCoreAsync(card, false);
+
+    private async Task MeasureCoreAsync(QuickOptimizationSuggestionViewModel card, bool fromWorkflow)
     {
         RefreshConnectionStatus();
-        if (!card.CanMeasure || !SuggestionCards.Contains(card) || _measurementService is null)
+        if ((!card.CanMeasure && !(fromWorkflow && WorkflowCanRun)) || !SuggestionCards.Contains(card) || _measurementService is null)
             return;
         _cancelOffline?.Invoke();
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion;
         long connectionVersion = _databaseSession.Version;
         int pairs = QuickMeasurement ? 3 : 5;
-        using var cancellation = new CancellationTokenSource();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
         var token = cancellation.Token;
         _measurementCancellation = cancellation;
         _measuringCard = card;
@@ -380,46 +386,42 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
     }
 
-    private async Task OpenSqlAsync()
+    private Task OpenSqlAsync()
     {
         var path = _fileDialogService.SelectSqlFile();
+        return path is null ? Task.CompletedTask : LoadSqlAsync(path);
+    }
 
-        if (path is null)
-            return;
-
+    public async Task LoadSqlAsync(string path)
+    {
+        int request = ++_sqlFileLoad, version = _sqlVersion;
         try
         {
             StatusMessage = "SQL-fájl betöltése…";
-
             string content = await _textFileReader.ReadAsync(path);
-
-            if (string.IsNullOrWhiteSpace(content))
-            {
-                StatusMessage = "A kiválasztott fájl üres. A korábbi SQL megmaradt.";
-                return;
-            }
-
+            if (request != _sqlFileLoad || version != _sqlVersion) return;
+            if (string.IsNullOrWhiteSpace(content)) { StatusMessage = "A kiválasztott fájl üres. A korábbi SQL megmaradt."; return; }
             SqlText = content;
-            StatusMessage =
-                $"Betöltve: {Path.GetFileName(path)}. Az SQL beillesztése fülön megtekintheted.";
+            InputSourceTabIndex = 0;
+            SelectedTabIndex = 0;
+            StatusMessage = $"Betöltve: {Path.GetFileName(path)} ({content.Length:N0} karakter). Az SQL a szerkesztőben látható.";
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
         {
-            StatusMessage = "Nincs jogosultság a fájl olvasásához.";
-        }
-        catch (IOException)
-        {
-            StatusMessage = "Nem sikerült beolvasni a fájlt. Ellenőrizd, hogy elérhető-e.";
+            if (request == _sqlFileLoad && version == _sqlVersion) StatusMessage = ex is UnauthorizedAccessException ? "Nincs jogosultság a fájl olvasásához." : "Nem sikerült beolvasni az SQL-fájlt. Ellenőrizd az elérhetőségét és a szövegkódolását.";
         }
     }
 
-    private async Task OptimizeAsync()
+    private Task OptimizeAsync() => AnalyzeSqlCoreAsync(false);
+
+    private async Task AnalyzeSqlCoreAsync(bool fromWorkflow)
     {
-        if (!CanStartAnalysis)
+        if (!CanStartAnalysis && !(fromWorkflow && WorkflowCanRun))
             return;
+        _lastAnalyzedVersion = -1;
         _cancelOffline?.Invoke();
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
-        SelectedTabIndex = 0;
+        if (!fromWorkflow) SelectedTabIndex = 0;
         if (InputSourceTabIndex == 2)
         {
             try
@@ -451,7 +453,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
 
         string sql = SqlText;
-        int version = _sqlVersion;
+        int version = _sqlVersion, workspaceRevision = _workspaceRevision;
+        long connectionVersion = _databaseSession.Version;
 
         StatusMessage = "Az SQL feldolgozása és a szabályok ellenőrzése…";
         _isAnalyzing = true;
@@ -459,8 +462,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
         try
         {
-            var analysis = await _workflow.AnalyzeSqlAsync(sql);
+            var analysis = await _workflow.AnalyzeSqlAsync(sql, fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
 
+            if (workspaceRevision != _workspaceRevision || fromWorkflow && (_quickWorkflowCancellation!.IsCancellationRequested || connectionVersion != _databaseSession.Version)) return;
             if (version != _sqlVersion)
             {
                 StatusMessage =
@@ -499,6 +503,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             var suggestions = context?.Plan is { } routinePlan ? new[] { routinePlan.Suggestion }
                 : await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, statement));
 
+            if (workspaceRevision != _workspaceRevision || fromWorkflow && (_quickWorkflowCancellation!.IsCancellationRequested || connectionVersion != _databaseSession.Version)) return;
             if (version != _sqlVersion)
             {
                 StatusMessage = "Az SQL közben megváltozott. Indítsd újra az elemzést.";
@@ -507,13 +512,14 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
             RewriteSuggestions = suggestions;
             ShowSqlAnalysis(analysis, sql, context is null ? "live" : "routine");
+            _lastAnalyzedVersion = version;
             StatusMessage = suggestions.Count == 0
                 ? "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
             if (context is not null)
                 StatusMessage += context.Plan is null ? " A jelenlegi javaslatból nem készíthető paramétereket megőrző rutinmódosítás."
                     : " A rutinmódosításhoz az eredeti paramétereket megőrző átírások szerepelnek a javaslatban.";
-            SelectedTabIndex = 1;
+            if (!fromWorkflow) SelectedTabIndex = 1;
             await RecordCurrentAsync();
         }
         catch (Exception ex)
@@ -521,6 +527,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             SqlPlanVisualizer.Infrastructure.Diagnostics.DiagnosticLog.Default
                 .Write("QuickOptimization.SqlAnalysis", ex);
 
+            if (workspaceRevision != _workspaceRevision) return;
             StatusMessage = version == _sqlVersion
                 ? "Az SQL elemzése nem sikerült. A részleteket a napló tartalmazza."
                 : "Az SQL közben megváltozott. Indítsd újra az elemzést.";

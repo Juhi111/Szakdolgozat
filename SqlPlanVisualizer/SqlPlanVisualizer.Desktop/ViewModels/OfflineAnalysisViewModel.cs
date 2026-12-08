@@ -189,6 +189,17 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
         SetStatus("Önálló tervelemzés: SQL-hez kötött megállapítások nem készülnek.");
     }
     public void Cancel() => _cancellation?.Cancel();
+    public void Reset()
+    {
+        _jsonLoad++; _sqlLoad++;
+        _isLoadingJson = _isLoadingSql = false;
+        Invalidate();
+        Plans = []; Statements = []; _selectedPlan = null; _selectedStatement = null; _sqlText = "";
+        JsonFileName = "Nincs betöltött JSON-fájl.";
+        SqlFileName = "Nincs SQL-fájl; önálló tervelemzés készül.";
+        NotifySources();
+        SetStatus("Tölts be EXPLAIN JSON-t. SQL-fájlt akkor adj meg, ha a tervvel együtt szeretnéd elemezni.");
+    }
     public async Task AnalyzeAsync()
     {
         if (!CanAnalyze) return;

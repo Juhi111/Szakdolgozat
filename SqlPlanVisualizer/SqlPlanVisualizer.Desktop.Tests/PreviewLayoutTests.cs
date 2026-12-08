@@ -1,0 +1,100 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using SqlPlanVisualizer.Desktop.ViewModels;
+using SqlPlanVisualizer.Desktop.Views;
+using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
+using Xunit;
+
+namespace SqlPlanVisualizer.Desktop.Tests;
+
+public sealed class PreviewLayoutTests
+{
+    [Theory]
+    [InlineData(1240, 880)]
+    [InlineData(980, 700)]
+    public Task SqlEditorAndPrimaryActionFitWithoutOuterScrolling(double width, double height) => OnSta(() =>
+    {
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Layout(window, width, height);
+            var panel = (Grid)window.FindName("QuickInputPanel");
+            var editor = (TextBox)window.FindName("QuickSqlEditor");
+            var action = (Button)window.FindName("OptimizeAndCompareButton");
+            Assert.DoesNotContain(Ancestors(panel), item => item is ScrollViewer);
+            Assert.True(editor.ActualHeight >= 150, $"SQL editor height: {editor.ActualHeight}");
+            var top = action.TransformToAncestor(panel).Transform(new Point(0, 0));
+            Assert.InRange(top.Y + action.ActualHeight, 0, panel.ActualHeight + 1);
+            Assert.True(action.ActualWidth > 200);
+            var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
+            Assert.Same(vm.OptimizeAndMeasureCommand, action.Command);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task MenuRestoresSecondaryFeaturesWithoutTenTabHeaders() => OnSta(() =>
+    {
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Layout(window, 1240, 880);
+            var tabs = (TabControl)window.FindName("ScreenTabs");
+            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
+            var menu = (Menu)window.FindName("MainMenu");
+            var items = MenuItems(menu.Items).ToArray();
+            Assert.Contains(items, i => Equals(i.Header, "Alkalmazás beállításai…"));
+            var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
+            Assert.Same(vm.ClearWorkspaceCommand, items.Single(i => Equals(i.Header, "Felület ürítése")).Command);
+            items.Single(i => Equals(i.Tag, "batch")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Layout(window, 1240, 880);
+            Assert.Same(window.FindName("RoutineBatchTab"), tabs.SelectedItem);
+            Assert.IsType<RoutineBatchView>(tabs.SelectedContent);
+            items.Single(i => Equals(i.Tag, "routine")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Layout(window, 1240, 880);
+            Assert.Equal(0, vm.SelectedTabIndex);
+            Assert.Equal(2, vm.InputSourceTabIndex);
+            var useRoutine = (Button)window.FindName("UseSelectedRoutineButton");
+            Assert.Equal(Visibility.Visible, useRoutine.Visibility);
+            Assert.True(useRoutine.ActualHeight > 0);
+            Assert.Same(vm.OptimizeAndMeasureCommand, useRoutine.Command);
+        }
+        finally { window.Close(); }
+    });
+
+    private static IEnumerable<MenuItem> MenuItems(ItemCollection items)
+    {
+        foreach (var item in items.OfType<MenuItem>())
+        {
+            yield return item;
+            foreach (var child in MenuItems(item.Items)) yield return child;
+        }
+    }
+    private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
+    {
+        while (VisualTreeHelper.GetParent(child) is { } parent) { yield return parent; child = parent; }
+    }
+    private static void Layout(Window window, double width, double height)
+    {
+        var root = (FrameworkElement)window.Content;
+        root.Measure(new Size(width, height));
+        root.Arrange(new Rect(0, 0, width, height));
+        root.UpdateLayout();
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        root.UpdateLayout();
+    }
+    private static Task OnSta(Action action)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var thread = new Thread(() =>
+        {
+            try { action(); completion.SetResult(); }
+            catch (Exception ex) { completion.SetException(ex); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+}

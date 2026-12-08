@@ -66,6 +66,11 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         _revision++; Cancel(); Items = []; Skipped = []; SelectedItem = null; InvalidateComparison?.Invoke();
         OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped)); RefreshAvailability();
     }
+    public void Reset()
+    {
+        Invalidate();
+        Status = "A keresés az összes felhasználói rutint bejárja, és csak az átírható SELECT-eket listázza. Mérés külön kérésre indul.";
+    }
     private void RefreshAvailability()
     {
         OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(CanScan)); OnPropertyChanged(nameof(CanMeasureAll));

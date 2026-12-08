@@ -43,7 +43,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
                 _analysisPreparation = RoutineSqlPreparation.Parse(Definition);
                 Parameters = _analysisPreparation.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.Type)).ToArray();
                 foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => AdvanceRevision();
-                AnalysisHint = "Add meg a tesztértékeket, majd kattints az SQL-javaslatok készítése gombra. Szöveget és dátumot aposztrófok közé írj, például '2025-01-01'. A rutin SELECT törzsét elemezzük; mentéshez a paramétereket megőrző átírásokat használjuk.";
+                AnalysisHint = "Add meg a tesztértékeket, majd kattints a Kiválasztott rutin optimalizálása gombra. Szöveget és dátumot aposztrófok közé írj, például '2025-01-01'. A rutin SELECT törzsét elemezzük; mentéshez a paramétereket megőrző átírásokat használjuk.";
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { AnalysisHint = ex.Message; }
         }
@@ -112,6 +112,12 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
         OnPropertyChanged(nameof(SelectedRoutine));
         Definition = "";
         Routines = [];
+    }
+
+    public void Reset()
+    {
+        ClearResults();
+        Status = "Keress függvényt vagy eljárást, majd válaszd ki és add meg a tesztértékeket.";
     }
 
     private void NotifyAvailability()

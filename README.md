@@ -20,6 +20,7 @@ A Core tartalmazza a modelleket és szabályokat, az Infrastructure az adatbázi
 
 ## Funkciók és fejlesztési részletek
 
+- [Gyors munkamenet, menüsor, egygombos mérés és felületürítés](docs/quick-workflow.md)
 - [Gyors optimalizálási felület: rutinbejárás, tudástár, kvíz, diagnosztika, offline elemzés és előzmények](docs/preview-rebuild.md)
 - [Rutinmódosítás: előnézet, paramétermegőrzés és tranzakció](docs/routine-updates.md)
 

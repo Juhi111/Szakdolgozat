@@ -21,7 +21,13 @@ public partial class QuickOptimizationViewModel
     private Action? _cancelOffline;
     public QueryPlansViewModel Plans { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
-    public bool FetchActualPlan { get; set; }
+    private bool _fetchActualPlan;
+    public bool FetchActualPlan
+    {
+        get => _fetchActualPlan;
+        set { if (_fetchActualPlan == value) return; _fetchActualPlan = value; OnPropertyChanged(); OnPropertyChanged(nameof(EstimatedOnly)); }
+    }
+    public bool EstimatedOnly { get => !FetchActualPlan; set => FetchActualPlan = !value; }
     public bool IsFetchingPlan => _planCancellation is not null;
     public bool CanFetchPlan => CanStartAnalysis && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
     public ICommand FetchPlanCommand { get; private set; } = null!;
@@ -89,17 +95,19 @@ public partial class QuickOptimizationViewModel
         Diagnostics.Show(original, suggested);
     }
 
-    public async Task FetchPlanAsync()
+    public Task FetchPlanAsync() => FetchPlanCoreAsync(false);
+
+    private async Task FetchPlanCoreAsync(bool fromWorkflow)
     {
         RefreshConnectionStatus();
-        if (!CanFetchPlan) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
+        if (!CanFetchPlan && !(fromWorkflow && WorkflowCanRun && !string.IsNullOrWhiteSpace(SqlText))) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
         _cancelOffline?.Invoke();
         string sql = SqlText;
         int version = _sqlVersion;
         long connection = _databaseSession.Version;
-        bool actual = FetchActualPlan;
+        bool actual = fromWorkflow || FetchActualPlan;
         var (options, password) = _databaseSession.GetConnectionDetails();
-        using var cancellation = new CancellationTokenSource();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
         _planCancellation = cancellation;
         var token = cancellation.Token;
         bool IsCurrent() => version == _sqlVersion && connection == _databaseSession.Version && !token.IsCancellationRequested;
@@ -124,7 +132,7 @@ public partial class QuickOptimizationViewModel
             _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
             StatusMessage = actual ? "A mért végrehajtási terv elkészült." : "A becsült végrehajtási terv elkészült. A SELECT nem futott le.";
-            NavigationRequested?.Invoke("plans");
+            if (!fromWorkflow) NavigationRequested?.Invoke("plans");
             await RecordCurrentAsync();
         }
         catch (OperationCanceledException) { if (version == _sqlVersion && connection == _databaseSession.Version) StatusMessage = "A tervlekérés megszakadt."; }
