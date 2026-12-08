@@ -31,22 +31,37 @@
         <Style TargetType="Button">
             <Setter Property="Padding" Value="12,7"/>
             <Setter Property="Margin" Value="0,0,10,0"/>
-            <Setter Property="Background" Value="#DFE7ED"/>
-            <Setter Property="Foreground" Value="#171D2D"/>
-            <Setter Property="BorderBrush" Value="#9AAEBD"/>
-            <Setter Property="Cursor" Value="Arrow"/>
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Foreground" Value="#173747"/>
+            <Setter Property="BorderBrush" Value="#477083"/>
+            <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1.5" CornerRadius="6">
+                            <Grid>
+                                <Border x:Name="ButtonInteraction" Background="#143A4C" CornerRadius="4" Opacity="0"/>
+                                <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter TargetName="ButtonSurface" Property="Opacity" Value="0.5"/>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ButtonInteraction" Property="Opacity" Value="0.1"/>
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#21546B"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="ButtonInteraction" Property="Opacity" Value="0.2"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#171D2D"/>
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#003F59"/>
+                                <Setter TargetName="ButtonSurface" Property="BorderThickness" Value="2.5"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="ButtonSurface" Property="Background" Value="#CBD5DD"/>
+                                <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="#A0B1BD"/>
+                                <Setter TargetName="ButtonInteraction" Property="Opacity" Value="0"/>
+                                <Setter Property="Foreground" Value="#4C5C6B"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -308,6 +323,7 @@
                     <StackPanel Margin="0,12,8,8">
                         <TextBlock Text="Javasolt SQL és változások" FontSize="24" FontWeight="SemiBold"/>
                         <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,10,0,12"><TextBlock x:Name="SuggestedSqlStatus" Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="#435466"/></Border>
+                        <views:ExperimentalRewriteView x:Name="OptionalRewriteChoices" DataContext="{Binding Experimental}" Visibility="{Binding DataContext.HasExperimental, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,0,14"/>
                         <ItemsControl x:Name="SuggestedSqlList" ItemsSource="{Binding SuggestionCards}" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate><DataTemplate>
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="16">
@@ -336,7 +352,28 @@
                                         <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="#435466"/>
                                         <StackPanel Visibility="{Binding HasRoutineUpdate, Converter={StaticResource BoolToVisibility}}" Margin="0,20,0,0">
                                             <Button Content="Rutinmódosítás előnézete" Command="{Binding PreviewRoutineCommand}" IsEnabled="{Binding CanPreviewRoutine}" HorizontalAlignment="Left"/>
-                                            <TextBlock Text="{Binding RoutineUpdateStatus}" TextWrapping="Wrap" Margin="0,10,0,0" Foreground="#435466"/>
+                                            <Border x:Name="RoutineUpdateFeedback" Margin="0,10,0,0" CornerRadius="6">
+                                                <Border.Style><Style TargetType="Border">
+                                                    <Setter Property="Background" Value="Transparent"/>
+                                                    <Setter Property="BorderThickness" Value="0"/>
+                                                    <Setter Property="Padding" Value="0"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding RoutineUpdateSucceeded}" Value="True">
+                                                        <Setter Property="Background" Value="#C9E9D3"/>
+                                                        <Setter Property="BorderBrush" Value="#46885F"/>
+                                                        <Setter Property="BorderThickness" Value="1"/>
+                                                        <Setter Property="Padding" Value="12,10"/>
+                                                    </DataTrigger></Style.Triggers>
+                                                </Style></Border.Style>
+                                                <StackPanel>
+                                                    <TextBlock Text="Sikeres rutinmódosítás" FontWeight="SemiBold" Foreground="#164D2B" Margin="0,0,0,4" Visibility="{Binding RoutineUpdateSucceeded, Converter={StaticResource BoolToVisibility}}"/>
+                                                    <TextBlock x:Name="RoutineUpdateStatusText" Text="{Binding RoutineUpdateStatus}" TextWrapping="Wrap">
+                                                        <TextBlock.Style><Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="#435466"/>
+                                                            <Style.Triggers><DataTrigger Binding="{Binding RoutineUpdateSucceeded}" Value="True"><Setter Property="Foreground" Value="#164D2B"/></DataTrigger></Style.Triggers>
+                                                        </Style></TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Border>
                                             <ContentControl>
                                                 <ContentControl.Resources>
                                                     <DataTemplate x:Key="RoutineUpdatePreview">
@@ -370,7 +407,6 @@
                                 </Border>
                             </DataTemplate></ItemsControl.ItemTemplate>
                         </ItemsControl>
-                        <views:ExperimentalRewriteView x:Name="OptionalRewriteChoices" DataContext="{Binding Experimental}" Visibility="{Binding DataContext.HasExperimental, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,12,0,0"/>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

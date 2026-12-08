@@ -688,6 +688,7 @@ public sealed class QuickOptimizationTests
         var vm = await RoutineUpdateViewModel(update, measurement);
         var card = Assert.Single(vm.SuggestionCards);
         Assert.True(card.HasRoutineUpdate);
+        Assert.False(card.RoutineUpdateSucceeded);
         Assert.False(card.CanApplyRoutine);
         await ExecuteAsync(card.ApplyRoutineCommand);
         Assert.Equal(0, update.Calls);
@@ -700,11 +701,23 @@ public sealed class QuickOptimizationTests
         measurement.Response.SetResult(Comparison(card.Suggestion));
         await measuring;
         Assert.True(card.CanApplyRoutine);
+        vm.SelectedTabIndex = 3;
         var window = new OptimizationPreviewWindow { DataContext = vm };
         try
         {
             Layout(window);
             var cards = (ItemsControl)window.FindName("SuggestedSqlList");
+            foreach (var label in new[] { "Ellenőrzés és mérés", "Eredmények megtekintése", "Részletes magyarázat" })
+            {
+                var action = Assert.Single(Descendants(cards).OfType<Button>().Where(button => Equals(button.Content, label)));
+                action.ApplyTemplate();
+                var surface = (Border)action.Template.FindName("ButtonSurface", action);
+                var background = Assert.IsType<SolidColorBrush>(surface.Background).Color;
+                Assert.True(Contrast(Assert.IsType<SolidColorBrush>(action.Foreground).Color, background) >= 4.5);
+                Assert.True(Contrast(Assert.IsType<SolidColorBrush>(surface.BorderBrush).Color, Color.FromRgb(220, 229, 236)) >= 3);
+            }
+            var feedback = Assert.Single(Descendants(cards).OfType<Border>().Where(border => border.Name == "RoutineUpdateFeedback"));
+            Assert.Equal(Colors.Transparent, Assert.IsType<SolidColorBrush>(feedback.Background).Color);
             Assert.Contains(Descendants(cards).OfType<TextBox>(), t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(card.RoutineUpdate.ReplacementDefinition));
             Assert.Contains(Descendants(cards).OfType<TextBlock>(), t => t.Text == card.RoutineTarget);
             await ExecuteAsync(card.PreviewRoutineCommand);
@@ -723,6 +736,15 @@ public sealed class QuickOptimizationTests
             update.Reply.SetResult();
             await applying;
             Assert.Contains("COMMIT", card.RoutineUpdateStatus);
+            Assert.True(card.RoutineUpdateSucceeded);
+            Layout(window);
+            Assert.Equal(Color.FromRgb(201, 233, 211), Assert.IsType<SolidColorBrush>(feedback.Background).Color);
+            Assert.Contains(Descendants(feedback).OfType<TextBlock>(), text => text.Text == "Sikeres rutinmódosítás" && text.Visibility == Visibility.Visible);
+            var feedbackText = Assert.Single(Descendants(feedback).OfType<TextBlock>().Where(text => text.Name == "RoutineUpdateStatusText"));
+            Assert.True(Contrast(Assert.IsType<SolidColorBrush>(feedbackText.Foreground).Color, Assert.IsType<SolidColorBrush>(feedback.Background).Color) >= 4.5);
+            feedback.BringIntoView();
+            Layout(window);
+            SaveSnapshot(window, "routine-update-success");
             Assert.False(card.CanApplyRoutine);
             await ExecuteAsync(card.ApplyRoutineCommand);
             Assert.Equal(1, update.Calls);
@@ -798,6 +820,7 @@ public sealed class QuickOptimizationTests
         update.Reply.SetException(new RoutineCommitUncertainException("A véglegesítés nem igazolt; töltsd be újra.", new System.IO.IOException("connection lost")));
         await applying;
         Assert.Contains("nem igazolt", card.RoutineUpdateStatus);
+        Assert.False(card.RoutineUpdateSucceeded);
         Assert.False(card.CanApplyRoutine);
         await ExecuteAsync(card.ApplyRoutineCommand);
         Assert.Equal(1, update.Calls);
@@ -948,6 +971,14 @@ public sealed class QuickOptimizationTests
         root.UpdateLayout();
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         root.UpdateLayout();
+    }
+
+    private static double Contrast(Color first, Color second)
+    {
+        static double Channel(byte value) { double n = value / 255.0; return n <= 0.04045 ? n / 12.92 : Math.Pow((n + 0.055) / 1.055, 2.4); }
+        static double Light(Color color) => 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
+        double a = Light(first), b = Light(second);
+        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 
     private static void SaveSnapshot(Window window, string name)
