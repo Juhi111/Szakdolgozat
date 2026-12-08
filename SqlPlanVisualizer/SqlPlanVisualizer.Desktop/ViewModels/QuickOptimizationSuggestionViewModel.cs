@@ -14,6 +14,7 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     private bool _isMeasuring;
     private bool _canCancel;
     private bool _canPreviewRoutine, _canApplyRoutine, _showRoutinePreview, _isApplyingRoutine;
+    private bool _routineUpdateSucceeded;
     private string _routineUpdateStatus = "Az alkalmazáshoz előbb ellenőrizd és mérd meg ezt a változatot.";
 
     public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
@@ -37,6 +38,7 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     public string RoutineTarget { get; }
     public bool HasRoutineUpdate => RoutineUpdate is not null;
     public bool RoutineUpdateFinished { get; internal set; }
+    public bool RoutineUpdateSucceeded { get => _routineUpdateSucceeded; internal set { _routineUpdateSucceeded = value; OnPropertyChanged(); } }
     public ICommand PreviewRoutineCommand { get; }
     public ICommand ApplyRoutineCommand { get; }
     public ICommand CancelRoutineCommand { get; }

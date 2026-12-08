@@ -30,6 +30,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     }
     public Func<SqlRewriteComparison, string, Task>? RecordMeasurement { get; set; }
     public Action<SqlRewriteComparison>? ShowComparison { get; set; }
+    public Action<SqlRewriteComparison>? OpenComparison { get; set; }
     public Action? InvalidateComparison { get; set; }
     public ICommand ScanCommand { get; }
     public ICommand MeasureAllCommand { get; }
@@ -37,6 +38,9 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     public bool IsBusy => _operation is not null;
     public bool CanScan => !IsBusy && _session.HasConfiguration;
     public bool CanMeasureAll => CanScan && _measurement is not null && Items.Any(i => i.IsReady && i.Cards.Count > 0);
+    public bool HasMeasurements => Items.Any(i => i.HasMeasurement);
+    public bool CanOpenMeasurements => !IsBusy && HasMeasurements;
+    public string NextStep => "Válassz balról egy megmért SELECT-et. Jobbra látod az új SQL-t és a mérési eredményeket; a Mért tervek megnyitása gomb a Tervek fülre visz. A rutin mentéséhez az SQL és rutin nézetben válaszd ki és ellenőrizd a rutint.";
     public bool QuickMeasurement { get; set; }
     public string SchemaFilter
     {
@@ -74,8 +78,20 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     private void RefreshAvailability()
     {
         OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(CanScan)); OnPropertyChanged(nameof(CanMeasureAll));
+        OnPropertyChanged(nameof(HasMeasurements)); OnPropertyChanged(nameof(CanOpenMeasurements));
         foreach (var item in Items)
+        {
+            item.CanOpenMeasurement = !IsBusy && item.HasMeasurement;
             foreach (var card in item.Cards) card.CanMeasure = !IsBusy && item.IsReady && _session.HasConfiguration && _measurement is not null;
+        }
+    }
+
+    public bool OpenMeasuredComparison(SqlRewriteComparison? comparison)
+    {
+        RefreshConnection();
+        if (IsBusy || comparison?.Execution is null || !Items.Any(item => item.Cards.Any(card => ReferenceEquals(card.Comparison, comparison)))) return false;
+        OpenComparison?.Invoke(comparison);
+        return OpenComparison is not null;
     }
 
     public async Task ScanAsync()
@@ -95,7 +111,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
             Items = result.Candidates.Select(candidate => new RoutineBatchItemViewModel(candidate, _analysis, MeasureAsync, Cancel, () =>
             {
                 Cancel(); InvalidateComparison?.Invoke(); RefreshAvailability();
-            }, comparison => ShowComparison?.Invoke(comparison))).ToArray();
+            }, comparison => OpenMeasuredComparison(comparison))).ToArray();
             Skipped = result.Skipped; SelectedItem = Items.FirstOrDefault();
             OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
             Status = $"{result.RoutineCount} rutin, {result.SelectCount} vizsgált SELECT, {Items.Count} átírható SELECT; {Skipped.Count} kihagyás. Mérés nem történt. Paraméterfüggő átírásokhoz konkrét tesztértékek is szükségesek lehetnek.";
@@ -140,7 +156,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 foreach (var card in cards)
                 {
                     token.ThrowIfCancellationRequested(); if (!IsCurrent() || itemRevision != item.Revision) return;
-                    card.Comparison = null; card.IsMeasuring = card.CanCancel = true;
+                    card.Comparison = null; item.NotifyMeasurement(); card.IsMeasuring = card.CanCancel = true;
                     Status = $"Ellenőrzés és mérés: {item.Title}";
                     var progress = new Progress<string>(message =>
                     {
@@ -172,7 +188,11 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                     finally { card.IsMeasuring = card.CanCancel = false; }
                 }
             }
-            if (IsCurrent()) Status = $"{completed} ellenőrzés és mérés elkészült, {failed} nem sikerült vagy elavult; {unready} SELECT-hez még tesztérték vagy új keresés szükséges. A rutinokat nem módosítottuk.";
+            if (IsCurrent())
+            {
+                if (SelectedItem?.HasMeasurement != true) SelectedItem = Items.FirstOrDefault(item => item.HasMeasurement) ?? SelectedItem;
+                Status = $"{completed} ellenőrzés és mérés elkészült, {failed} nem sikerült vagy elavult; {unready} SELECT-hez még tesztérték vagy új keresés szükséges. A rutinokat nem módosítottuk.";
+            }
         }
         catch (OperationCanceledException) { if (IsCurrent()) Status = $"A mérés megszakítva. {completed} mérés készült el."; }
         catch (Exception ex)
@@ -189,14 +209,14 @@ public sealed class RoutineBatchItemViewModel : ViewModelBase
     private readonly RoutineBatchAnalysisService _analysis;
     private readonly Func<RoutineBatchItemViewModel, QuickOptimizationSuggestionViewModel, Task> _measure;
     private readonly Action _cancel, _changed;
-    private bool _stale;
+    private bool _stale, _canOpenMeasurement;
     public RoutineBatchItemViewModel(RoutineBatchCandidate candidate, RoutineBatchAnalysisService analysis,
         Func<RoutineBatchItemViewModel, QuickOptimizationSuggestionViewModel, Task> measure, Action cancel, Action changed, Action<SqlRewriteComparison> show)
     {
         Candidate = candidate; _analysis = analysis; _measure = measure; _cancel = cancel; _changed = changed;
         Parameters = candidate.Preparation.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.Type)).ToArray();
         foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => { Revision++; Rebuild(); _changed(); };
-        ShowResultCommand = new AsyncRelayCommand(() => { if (Cards.Select(c => c.Comparison).FirstOrDefault(c => c is not null) is { } result) show(result); return Task.CompletedTask; });
+        ShowResultCommand = new AsyncRelayCommand(() => { if (CanOpenMeasurement && Cards.Select(c => c.Comparison).FirstOrDefault(c => c?.Execution is not null) is { } result) show(result); return Task.CompletedTask; });
         Rebuild();
     }
     public RoutineBatchCandidate Candidate { get; }
@@ -207,8 +227,10 @@ public sealed class RoutineBatchItemViewModel : ViewModelBase
     public bool IsReady { get; private set; }
     public string PreparationStatus { get; private set; } = "";
     public ICommand ShowResultCommand { get; }
-    public bool HasMeasurement => Cards.Any(c => c.Comparison is not null);
-    public void NotifyMeasurement() => OnPropertyChanged(nameof(HasMeasurement));
+    public bool HasMeasurement => Cards.Any(c => c.HasMeasurement);
+    public bool CanOpenMeasurement { get => _canOpenMeasurement; internal set { _canOpenMeasurement = value; OnPropertyChanged(); } }
+    public string DisplayStatus => HasMeasurement ? $"{Cards.Count(c => c.HasMeasurement)} változat megmérve. Az eredmény és a tervek megnyithatók." : PreparationStatus;
+    public void NotifyMeasurement() { OnPropertyChanged(nameof(HasMeasurement)); OnPropertyChanged(nameof(DisplayStatus)); }
     internal void MarkStale()
     {
         _stale = true; Revision++; IsReady = false;

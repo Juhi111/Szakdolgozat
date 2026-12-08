@@ -14,7 +14,7 @@ using Xunit;
 
 namespace SqlPlanVisualizer.Desktop.Tests;
 
-public sealed class PreviewIntegrationTests
+public sealed partial class PreviewIntegrationTests
 {
     private const string Sql = "SELECT customer_id FROM orders WHERE customer_id IN (42);";
     private const string PlanJson = """
@@ -157,7 +157,7 @@ public sealed class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task OpeningHistoryDoesNotAnalyzeOrChangeEditorAndSurvivesLiveEdits()
+    public async Task OpeningHistoryPreservesTheEditorAndConnectionChangesButNewSqlClearsTheDisplayedSnapshot()
     {
         using var fixture = await Fixture.CreateAsync(autosave: true);
         var entry = Snapshot();
@@ -168,11 +168,14 @@ public sealed class PreviewIntegrationTests
         Assert.Equal(sqlCalls, fixture.Workflow.SqlCalls);
         Assert.Equal(databaseCalls, fixture.Workflow.EnrichmentCalls);
         Assert.Equal(0, fixture.Explain.EstimatedCalls);
-        fixture.Vm.SqlText = "SELECT 77;";
         fixture.Session.Clear(); fixture.Vm.RefreshConnectionStatus();
         Assert.True(fixture.Vm.Plans.IsHistory);
         Assert.True(fixture.Vm.Plans.HasPlan);
         Assert.NotEmpty(fixture.Vm.Diagnostics.Items);
+        fixture.Vm.SqlText = "SELECT 77;";
+        Assert.False(fixture.Vm.Plans.HasPlan);
+        Assert.Empty(fixture.Vm.Diagnostics.Items);
+        Assert.Null(fixture.Vm.CaptureCurrent(true));
         Assert.Empty(await fixture.SavedAsync());
     }
 
@@ -207,7 +210,7 @@ public sealed class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task OfflinePlanAutosavesOnceWithoutDatabaseAndSurvivesEditorOrConnectionChanges()
+    public async Task OfflinePlanAutosavesOnceAndSurvivesConnectionChangesButNewSqlClearsTheDisplayedResult()
     {
         using var fixture = await Fixture.CreateAsync(autosave: true);
         await fixture.Vm.Offline.LoadJsonAsync("plan.json");
@@ -220,10 +223,13 @@ public sealed class PreviewIntegrationTests
         Assert.True(saved.IsPlanOnly);
         Assert.Equal(0, saved.StatementIndex);
         var visible = fixture.Vm.Plans.Original;
-        fixture.Vm.SqlText = "SELECT 7;";
         fixture.Session.Clear(); fixture.Vm.RefreshConnectionStatus();
         Assert.Same(visible, fixture.Vm.Plans.Original);
         Assert.True(fixture.Vm.Plans.IsOfflineFile);
+        fixture.Vm.SqlText = "SELECT 7;";
+        Assert.False(fixture.Vm.Plans.HasPlan);
+        Assert.Empty(fixture.Vm.Diagnostics.Items);
+        Assert.Null(fixture.Vm.CaptureCurrent(true));
         Assert.Single(await fixture.SavedAsync());
     }
 
@@ -317,10 +323,14 @@ public sealed class PreviewIntegrationTests
     {
         public int Calls;
         public SqlRewriteComparison? Last;
+        public TaskCompletionSource<SqlRewriteComparison>? Reply;
+        public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public CancellationToken Cancellation;
         public Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password, int measurementPairs,
             IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
             Calls++;
+            Cancellation = cancellationToken;
             var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
             var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
             var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
@@ -329,7 +339,8 @@ public sealed class PreviewIntegrationTests
                 Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
                     new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
             };
-            return Task.FromResult(Last);
+            Entered.TrySetResult(true);
+            return Reply?.Task ?? Task.FromResult(Last);
         }
     }
     private static Task ExecuteAsync(ICommand command)

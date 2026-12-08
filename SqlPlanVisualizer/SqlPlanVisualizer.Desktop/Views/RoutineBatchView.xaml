@@ -17,11 +17,14 @@
             </WrapPanel>
             <CheckBox Content="Rövid mérés (3 mérési pár az alapértelmezett 5 helyett)" IsChecked="{Binding QuickMeasurement}" Margin="0,10,0,0"/>
             <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+            <Border x:Name="BatchNextStepPanel" Visibility="{Binding HasMeasurements, Converter={StaticResource BatchVisible}}" Background="#D7ECE2" BorderBrush="#548267" BorderThickness="1" CornerRadius="6" Padding="12,8" Margin="0,10,0,0">
+                <TextBlock Text="{Binding NextStep}" TextWrapping="Wrap" Foreground="#184A32"/>
+            </Border>
         </StackPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="220"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding PreparationStatus}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding DisplayStatus}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#9EAFBD"/>
             <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
@@ -30,8 +33,8 @@
                     <ItemsControl ItemsSource="{Binding Parameters}" Margin="0,10,0,4">
                         <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,0,0,8"><TextBlock Text="{Binding Label}"/><TextBox Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" Padding="6" ToolTip="Konstans SQL-érték, például 42 vagy '2025-01-01'"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="{Binding PreparationStatus}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-                    <Button Content="Mért tervek megnyitása" Command="{Binding ShowResultCommand}" IsEnabled="{Binding HasMeasurement}" HorizontalAlignment="Left" ToolTip="Az elkészült mérés terveinek megnyitása" Margin="0,0,0,10"/>
+                    <TextBlock Text="{Binding DisplayStatus}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Button Content="Mért tervek megnyitása" Command="{Binding ShowResultCommand}" IsEnabled="{Binding CanOpenMeasurement}" HorizontalAlignment="Left" ToolTip="Az elkészült mérés megnyitása a Tervek fülön, újrafuttatás nélkül" Margin="0,0,0,10"/>
                     <ItemsControl ItemsSource="{Binding Cards}">
                         <ItemsControl.ItemTemplate><DataTemplate>
                             <Border BorderBrush="#9EAFBD" BorderThickness="1" Background="#E9EFF3" Padding="14" CornerRadius="8" Margin="0,0,0,12">
@@ -49,6 +52,7 @@
                                         <TextBlock Text="{Binding OriginalTime, StringFormat=Eredeti: {0}}"/>
                                         <TextBlock Text="{Binding SuggestedTime, StringFormat=Javasolt: {0}}"/>
                                         <TextBlock Text="{Binding TimingSummary}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                        <Button Content="Ennek a változatnak a mért tervei" Click="OpenMeasuredPlan_Click" IsEnabled="{Binding DataContext.CanOpenMeasurements, RelativeSource={RelativeSource AncestorType=UserControl}}" HorizontalAlignment="Left" ToolTip="Ennek a változatnak az eredeti és javasolt terve a Tervek fülön" Margin="0,8,0,0"/>
                                     </StackPanel>
                                 </StackPanel>
                             </Border>

@@ -21,6 +21,22 @@ public partial class QuickOptimizationViewModel
         CancelAllCommand = new AsyncRelayCommand(() => { CancelAll(); return Task.CompletedTask; });
     }
 
+    private void ResetForNewSql()
+    {
+        InvalidateRoutineContext();
+        _sqlVersion++;
+        _lastAnalyzedVersion = -1;
+        CancelMeasurement(); CancelPlan();
+        RoutineBatch.Cancel();
+        _cancelOffline?.Invoke();
+        _analysisSource = "live";
+        Plans.Clear(); Diagnostics.Clear();
+        _currentAnalysis = _currentSuggested = null;
+        _currentComparison = null; _currentSql = _currentLabel = null;
+        _currentIsSqlOnly = false;
+        RewriteSuggestions = [];
+    }
+
     public void CancelAll()
     {
         _quickWorkflowCancellation?.Cancel();

@@ -41,6 +41,7 @@ public partial class QuickOptimizationViewModel
         Diagnostics.RuleRequested += OpenKnowledge;
         Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke("plans"); };
         RoutineBatch.ShowComparison = comparison => ViewComparison(comparison, "batch");
+        RoutineBatch.OpenComparison = comparison => { ViewComparison(comparison, "batch"); SelectedTabIndex = 2; };
         RoutineBatch.RecordMeasurement = (_, _) => RecordCurrentAsync();
         RoutineBatch.InvalidateComparison = () => { if (_analysisSource == "batch") ClearLiveAnalysis(); };
     }

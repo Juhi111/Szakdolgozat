@@ -19,6 +19,15 @@ public sealed class RoutineBatchViewModelTests
         return (new(catalog, session, null!, new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), measurement), catalog, measurement, session);
     }
 
+    internal static async Task<(RoutineBatchViewModel ViewModel, Func<int> MeasurementCalls)> CreateMeasuredForPresentationAsync()
+    {
+        var (vm, _, measurement, _) = Create();
+        await vm.ScanAsync();
+        vm.Items[0].Parameters[0].SqlValue = "42";
+        await vm.MeasureAllAsync();
+        return (vm, () => measurement.Calls);
+    }
+
     [Fact]
     public async Task ScanNeverMeasuresAndListsPendingParameters()
     {
@@ -101,14 +110,76 @@ public sealed class RoutineBatchViewModelTests
         Assert.False(item.HasMeasurement); Assert.Equal(0, saved); Assert.False(vm.IsBusy);
     }
 
+    [Fact]
+    public async Task OpeningMeasuredPlansUsesTheExplicitNavigationCallbackWithoutRerunningOrRecording()
+    {
+        var (vm, _, measurement, _) = Create(); await vm.ScanAsync();
+        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
+        int published = 0, saved = 0; SqlRewriteComparison? opened = null;
+        vm.ShowComparison = _ => published++;
+        vm.RecordMeasurement = (_, _) => { saved++; return Task.CompletedTask; };
+        vm.OpenComparison = comparison => opened = comparison;
+        await vm.MeasureAllAsync();
+        Assert.Null(opened); Assert.Equal(1, published); Assert.True(vm.CanOpenMeasurements); Assert.True(item.CanOpenMeasurement);
+        item.ShowResultCommand.Execute(null);
+        Assert.Same(Assert.Single(item.Cards).Comparison, opened);
+        Assert.Equal(1, measurement.Calls); Assert.Equal(1, published); Assert.Equal(1, saved);
+    }
+
+    [Fact]
+    public async Task ParameterAndSourceChangesCannotReopenAnOldMeasurement()
+    {
+        var (vm, _, _, session) = Create(); await vm.ScanAsync();
+        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
+        int opened = 0; vm.OpenComparison = _ => opened++;
+        await vm.MeasureAllAsync(); var old = Assert.Single(item.Cards).Comparison;
+        item.Parameters[0].SqlValue = "7";
+        Assert.False(vm.OpenMeasuredComparison(old)); Assert.False(vm.HasMeasurements); Assert.False(item.CanOpenMeasurement);
+        item.ShowResultCommand.Execute(null); Assert.Equal(0, opened);
+        await vm.MeasureAllAsync(); old = Assert.Single(item.Cards).Comparison;
+        session.Clear();
+        Assert.False(vm.OpenMeasuredComparison(old)); Assert.Empty(vm.Items); Assert.Equal(0, opened);
+    }
+
+    [Fact]
+    public async Task BatchCompletionSelectsTheFirstMeasuredItemWhenTheCurrentItemIsNotReady()
+    {
+        var (vm, catalog, measurement, _) = Create();
+        catalog.OtherDefinition = Definition.Replace("public.demo", "public.other");
+        await vm.ScanAsync();
+        Assert.Equal(2, vm.Items.Count);
+        var pending = vm.Items[0]; var ready = vm.Items[1]; ready.Parameters[0].SqlValue = "42";
+        Assert.Same(pending, vm.SelectedItem);
+        await vm.MeasureAllAsync();
+        Assert.Same(ready, vm.SelectedItem); Assert.Equal(1, measurement.Calls);
+        Assert.True(vm.HasMeasurements); Assert.False(pending.HasMeasurement); Assert.True(ready.HasMeasurement);
+        Assert.Contains("megmérve", ready.DisplayStatus); Assert.Contains("Tervek fülre", vm.NextStep);
+    }
+
+    [Fact]
+    public async Task RepeatedMeasurementDisablesOpeningUntilTheFreshResultIsReady()
+    {
+        var (vm, _, measurement, _) = Create(); await vm.ScanAsync();
+        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
+        int opened = 0; vm.OpenComparison = _ => opened++;
+        await vm.MeasureAllAsync(); var old = Assert.Single(item.Cards).Comparison;
+        measurement.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var work = vm.MeasureAllAsync();
+        Assert.False(item.CanOpenMeasurement); Assert.False(vm.CanOpenMeasurements); Assert.False(vm.OpenMeasuredComparison(old));
+        measurement.Pending.SetResult(Measurement.Result(measurement.Last!)); await work;
+        Assert.True(item.CanOpenMeasurement); Assert.False(vm.OpenMeasuredComparison(old));
+        Assert.True(vm.OpenMeasuredComparison(Assert.Single(item.Cards).Comparison)); Assert.Equal(1, opened);
+    }
+
     private sealed class Catalog : IRoutineScanCatalogService
     {
         public string Definition { get; set; } = RoutineBatchViewModelTests.Definition;
+        public string? OtherDefinition { get; set; }
         public RoutineSource Source => new(new(1, "public", "demo", "f", "p_id integer"), Definition);
         public int DefinitionReads { get; private set; }
         public TaskCompletionSource<IReadOnlyList<RoutineSource>>? Pending { get; set; }
-        public Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default) => Pending?.Task ?? Task.FromResult<IReadOnlyList<RoutineSource>>([Source]);
-        public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default) { DefinitionReads++; return Task.FromResult<string?>(Definition); }
+        public Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default) => Pending?.Task ?? Task.FromResult<IReadOnlyList<RoutineSource>>(OtherDefinition is { } other ? [Source, new(new(2, "public", "other", "f", "p_id integer"), other)] : [Source]);
+        public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default) { DefinitionReads++; return Task.FromResult(routine.Oid == 2 ? OtherDefinition : Definition); }
         public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default) => throw new InvalidOperationException("The capped search must not be used by batch scanning.");
     }
     private sealed class Measurement : IQuickOptimizationMeasurementService

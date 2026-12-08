@@ -135,11 +135,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 return;
 
             _sqlText = value ?? string.Empty;
-            InvalidateRoutineContext();
-            _sqlVersion++;
-            CancelMeasurement();
-            ClearLiveAnalysis();
-            RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
+            ResetForNewSql();
             StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
                 ? "Először adj meg egy SQL-lekérdezést."
                 : "Az SQL megváltozott. Indítsd el az elemzést az aktuális javaslatokhoz.";
@@ -262,12 +258,14 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         _routineUpdateCancellation = cancellation;
         card.IsApplyingRoutine = true;
+        card.RoutineUpdateSucceeded = false;
         card.RoutineUpdateStatus = "A definíció ellenőrzése és alkalmazása tranzakcióban…";
         RefreshAvailability();
         try
         {
             await _routineUpdateService.ApplyAsync(options, password, card.RoutineUpdate!, cancellation.Token);
             card.RoutineUpdateFinished = true;
+            card.RoutineUpdateSucceeded = true;
             _routineContext = null;
             card.RoutineUpdateStatus = "A rutin módosítása sikeres, a tranzakció véglegesítve (COMMIT). Újabb módosításhoz töltsd be újra a rutint.";
         }
@@ -326,7 +324,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             return;
         _cancelOffline?.Invoke();
         var (options, password) = _databaseSession.GetConnectionDetails();
-        int sqlVersion = _sqlVersion;
+        int sqlVersion = _sqlVersion, navigation = _navigationRevision;
         long connectionVersion = _databaseSession.Version;
         int pairs = QuickMeasurement ? 3 : 5;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
@@ -355,7 +353,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             card.Comparison = result;
             ViewComparison(result, _routineContext is null ? "live" : "routine");
             await RecordCurrentAsync();
+            if (!IsCurrent() || token.IsCancellationRequested) return;
             card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = 1;
         }
         catch (OperationCanceledException)
         {
@@ -405,7 +405,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             string content = await _textFileReader.ReadAsync(path);
             if (request != _sqlFileLoad || version != _sqlVersion) return;
             if (string.IsNullOrWhiteSpace(content)) { StatusMessage = "A kiválasztott fájl üres. A korábbi SQL megmaradt."; return; }
-            SqlText = content;
+            if (SqlText == content) ResetForNewSql();
+            else SqlText = content;
             InputSourceTabIndex = 0;
             SelectedTabIndex = 0;
             StatusMessage = $"Betöltve: {Path.GetFileName(path)} ({content.Length:N0} karakter). Az SQL a szerkesztőben látható.";
