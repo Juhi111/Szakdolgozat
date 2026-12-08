@@ -3,7 +3,7 @@ using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Presentation state only. Switching plans and selecting nodes never executes SQL.</summary>
-public sealed class QueryPlansViewModel : ViewModelBase
+public sealed partial class QueryPlansViewModel : ViewModelBase
 {
     public CombinedAnalysisResult? Original { get; private set; }
     public CombinedAnalysisResult? Suggested { get; private set; }
@@ -30,6 +30,7 @@ public sealed class QueryPlansViewModel : ViewModelBase
     public void ClearOffline() { if (IsOfflineFile) Clear(); }
     public void Clear()
     {
+        ResetJsonExport();
         Original = Suggested = SelectedResult = null;
         Comparison = null;
         SelectedNode = null;
@@ -54,6 +55,7 @@ public sealed class QueryPlansViewModel : ViewModelBase
     private void Set(CombinedAnalysisResult original, CombinedAnalysisResult? suggested, SqlRewriteComparison? comparison, bool history, bool offlineFile)
     {
         ArgumentNullException.ThrowIfNull(original);
+        ResetJsonExport();
         Original = original;
         Suggested = suggested;
         Comparison = comparison;
@@ -71,6 +73,7 @@ public sealed class QueryPlansViewModel : ViewModelBase
     {
         foreach (var name in new[] { nameof(Original), nameof(Suggested), nameof(Comparison), nameof(IsHistory), nameof(IsOfflineFile), nameof(IsOffline), nameof(HasPlan), nameof(HasComparison), nameof(HasSinglePlan), nameof(SourceDescription), nameof(SelectedResult), nameof(SelectedNode) })
             OnPropertyChanged(name);
+        NotifyJsonExport();
     }
     private static bool Contains(PlanNode root, PlanNode node) => ReferenceEquals(root, node) || root.Children.Any(c => Contains(c, node));
 }
