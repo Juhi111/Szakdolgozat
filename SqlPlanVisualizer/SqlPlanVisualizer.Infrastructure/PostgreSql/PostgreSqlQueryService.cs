@@ -2,7 +2,6 @@ using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
-using System.Runtime.InteropServices;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 {
@@ -96,41 +95,15 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
         }
 
         /// <summary>
-        /// A parser 1.0.0 natív szövegátadásának megfelelő bájtpozíciókat
+        /// A parser UTF-8 bájtpozícióit
         /// a megjelenített szöveg UTF-16 pozícióira alakítja.
         /// </summary>
         private static void SetStatementTextRange(
             string sql, int byteStart, int byteLength, SqlStatementSummary statement)
         {
-            IntPtr buffer = Marshal.StringToCoTaskMemAnsi(sql);
-
-            try
-            {
-                int totalBytes = 0;
-
-                while (Marshal.ReadByte(buffer, totalBytes) != 0)
-                    totalBytes++;
-
-                if (byteStart < 0 || byteStart > totalBytes ||
-                    byteLength < 0 || byteLength > totalBytes - byteStart)
-                {
-                    return;
-                }
-
-                if (byteLength == 0)
-                    byteLength = totalBytes - byteStart;
-
-                string prefix = Marshal.PtrToStringAnsi(buffer, byteStart) ?? string.Empty;
-                string statementText = Marshal.PtrToStringAnsi(
-                    IntPtr.Add(buffer, byteStart), byteLength) ?? string.Empty;
-
-                statement.TextStart = prefix.Length;
-                statement.TextLength = statementText.Length;
-            }
-            finally
-            {
-                Marshal.FreeCoTaskMem(buffer);
-            }
+            if (!PostgreSqlSourceOffsets.TryGetStatementRange(sql, byteStart, byteLength, out int start, out int length)) return;
+            statement.TextStart = start;
+            statement.TextLength = length;
         }
     }
 }

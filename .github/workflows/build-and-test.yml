@@ -83,6 +83,8 @@ jobs:
         run: dotnet build SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj --configuration Release --no-restore
       - name: Test
         run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=desktop-tests.trx" --results-directory TestResults/Windows --blame-hang-timeout 2m
+      - name: Windows UTF-8 parser regression
+        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --filter "FullyQualifiedName~PostgreSqlUnicodeTests" --logger "trx;LogFileName=unicode-parser.trx" --results-directory TestResults/Windows
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

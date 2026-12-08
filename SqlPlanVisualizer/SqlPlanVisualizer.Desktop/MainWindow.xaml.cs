@@ -92,7 +92,7 @@ namespace SqlPlanVisualizer.Desktop
                 return;
             }
 
-            if (offset < 0 || SqlTextBox.Text.Length < offset)
+            if (!SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers.PostgreSqlSourceOffsets.TryGetCharacterOffset(SqlTextBox.Text, offset, out offset))
                 return;
 
             int lineIndex = SqlTextBox.GetLineIndexFromCharacterIndex(offset);
