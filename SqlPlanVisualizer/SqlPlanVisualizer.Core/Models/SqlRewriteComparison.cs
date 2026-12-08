@@ -17,7 +17,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     }
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> AdditionalPlanChanges => PlanChanges.Where(c => !HighlightedPlanChanges.Any(h => h.Key == c.Key)).ToArray();
     public string AdditionalChangesHeader => $"További műveletek ({AdditionalPlanChanges.Count}) — minden adat megtekintése";
-    public string DisplayTimingAssessment => Execution is null ? TimingSummary : PerformanceAssessment;
+    public string DisplayTimingAssessment => Execution is null ? TimingSummary : Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental);
     public string StepImpactSummary => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Summary(StepMeasurements);
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.RewriteImpact> RankedSteps => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Create(StepMeasurements);
     public string WorkChanges => SqlPlanVisualizer.Core.Visualization.PlanWorkComparison.Describe(ComparisonOriginalPlan.Root, SuggestedPlan.Root);

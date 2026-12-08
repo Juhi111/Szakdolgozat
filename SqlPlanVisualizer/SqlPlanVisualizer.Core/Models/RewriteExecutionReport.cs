@@ -35,6 +35,31 @@ public sealed class QueryBenchmark
     public double SuggestedMedian => Median(Samples.Select(s => s.SuggestedMilliseconds));
     public string Summary => (Samples.Count == 3 ? "Gyors próba — előzetes eredmény. " : "") + $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +
         (OriginalMedian > 0 && SuggestedMedian > 0 ? $"Eredeti / javasolt arány: {OriginalMedian / SuggestedMedian:N2}×." : "Nulla közeli mérésből nem számítunk arányt.");
+    /// <summary>A tervnézet rövid összegzése; a mérési módszer és a teljes értékelés külön megmarad.</summary>
+    public string BriefAssessment(QueryResultCheck check, bool experimental = false)
+    {
+        string correctness = check.BothEmpty ? "Mindkét eredmény üres; próbáld ki találatot adó adatokkal is. "
+            : check.Status == ResultCheckStatus.Different ? "Az eredmények eltérnek; előbb tisztázd az okát. "
+            : check.Status != ResultCheckStatus.MatchingRows ? "Még nem igazolt, hogy ugyanazt az eredményt kapod. " : "";
+        if (experimental)
+            correctness = "Kísérleti SQL. " + (correctness.Length == 0 ? "Ellenőrizd, hogy a kívánt feladatot oldja-e meg. " : correctness);
+        if (OriginalMedian <= 0 || SuggestedMedian <= 0)
+            return correctness + "Az idők túl közel vannak a nullához, így nem hasonlítjuk össze őket.";
+        double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
+        if (!double.IsFinite(percent))
+            return correctness + "Ezekből az időadatokból nem számítható megbízható arány.";
+        string times = $"{OriginalMedian:N3} → {SuggestedMedian:N3} ms";
+        bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
+            Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
+        string change = Math.Round(Math.Abs(percent), 1) == 0 ? $"A két SQL most közel ugyanannyi ideig futott: {times}."
+            : Math.Abs(percent) < 5 || overlap ? $"A mérések alapján nincs egyértelmű különbség: {times}. Érdemes újramérni."
+            : $"Most a javasolt SQL {Math.Abs(percent):N1}%-kal {(percent > 0 ? "hosszabb" : "rövidebb")} ideig futott: {times}.";
+        if (Math.Max(OriginalMedian, SuggestedMedian) < 1)
+            change += " Mindkét futás 1 ms alatti; a különbség időben nagyon kicsi.";
+        else if (Samples.Count == 3)
+            change += " Ez egy gyors próba eredménye.";
+        return correctness + change;
+    }
     public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
     {
         string correctness = check.BothEmpty ? "Üres eredmények alapján az átírás érdemi helyessége nem ítélhető meg. "
