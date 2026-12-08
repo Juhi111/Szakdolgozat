@@ -56,6 +56,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     }
 
     public RoutineBrowserViewModel RoutineBrowser { get; }
+    public RoutineBatchViewModel RoutineBatch { get; }
 
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
@@ -87,7 +88,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
-        IRoutineCatalogService? routineCatalog = null, IRoutineUpdateService? routineUpdate = null)
+        IRoutineCatalogService? routineCatalog = null, IRoutineUpdateService? routineUpdate = null,
+        IRoutineScanCatalogService? routineScanCatalog = null)
     {
         _fileDialogService = fileDialogService;
         _textFileReader = textFileReader;
@@ -97,6 +99,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _measurementService = measurementService;
         _routineUpdateService = routineUpdate ?? new PostgreSqlRoutineUpdateService();
         RoutineBrowser = new RoutineBrowserViewModel(routineCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession);
+        RoutineBatch = new RoutineBatchViewModel(routineScanCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession, workflow, rewriteService, measurementService);
         RoutineBrowser.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(RoutineBrowser.Revision)) InvalidateRoutineContext(); };
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
@@ -165,6 +168,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public void RefreshConnectionStatus()
     {
         RoutineBrowser.RefreshConnection();
+        RoutineBatch.RefreshConnection();
         OnPropertyChanged(nameof(ConnectionSummary));
         if (_observedConnectionVersion != _databaseSession.Version)
         {

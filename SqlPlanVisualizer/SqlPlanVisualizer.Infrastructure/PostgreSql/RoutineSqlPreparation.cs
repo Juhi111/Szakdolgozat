@@ -29,11 +29,16 @@ public sealed class RoutineSqlPreparation
         if (source?.Items.Count != 1 || source.Items[0].String is null)
             throw new InvalidOperationException("Ez a függvénytörzs nem vehető át automatikusan.");
         string sql = source.Items[0].String.Sval;
+        return FromSelect(function, sql, requireSingleSelectLevel: true);
+    }
+
+    internal static RoutineSqlPreparation FromSelect(CreateFunctionStmt function, string sql, bool requireSingleSelectLevel = false)
+    {
         new ExplainQueryValidator().Validate(sql);
         var body = new PostgreSqlQueryParser().Parse(sql);
         int selects = 0;
         new PostgreSqlAstWalker().Walk(body, 1, e => { if (e.Node is SelectStmt) selects++; });
-        if (selects != 1)
+        if (requireSingleSelectLevel && selects != 1)
             throw new InvalidOperationException("A több lekérdezési szintet tartalmazó függvénytörzset egyelőre külön SELECT-ként készítsd elő.");
         var parameters = new List<FunctionParameter>();
         foreach (var node in function.Parameters)

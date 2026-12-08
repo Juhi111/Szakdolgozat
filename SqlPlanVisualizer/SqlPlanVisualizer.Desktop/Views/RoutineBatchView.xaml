@@ -1,0 +1,64 @@
+<UserControl x:Class="SqlPlanVisualizer.Desktop.Views.RoutineBatchView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:converters="clr-namespace:SqlPlanVisualizer.Desktop.Converters">
+    <UserControl.Resources><BooleanToVisibilityConverter x:Key="BatchVisible"/><converters:SqlFormattingConverter x:Key="BatchSql"/></UserControl.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,12">
+            <TextBlock Text="Rutinok tömeges vizsgálata" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="A keresés csak a definíciókat olvassa. A listában a szabályaink alapján átírható SELECT-ek szerepelnek. A gyorsulást csak a külön elindított mérés igazolhatja." TextWrapping="Wrap" Margin="0,6,0,10"/>
+            <WrapPanel>
+                <TextBlock Text="Séma (üresen mind):" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <TextBox Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Width="180" Padding="6" Margin="0,0,12,0"/>
+                <Button Content="SELECT-ek összegyűjtése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" ToolTip="Az összes felhasználói rutindefiníció statikus vizsgálata"/>
+                <Button Content="Összes előkészített SELECT mérése" Command="{Binding MeasureAllCommand}" IsEnabled="{Binding CanMeasureAll}" ToolTip="Az eredeti és a javasolt SELECT-ek futtatása, eredményellenőrzéssel és ismételt méréssel"/>
+                <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" ToolTip="A keresés vagy a további mérések megszakítása"/>
+            </WrapPanel>
+            <CheckBox Content="Rövid mérés (3 mérési pár az alapértelmezett 5 helyett)" IsChecked="{Binding QuickMeasurement}" Margin="0,10,0,0"/>
+            <TextBlock Text="{Binding Status}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </StackPanel>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="300" MinWidth="220"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding PreparationStatus}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+            </ListBox>
+            <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#9EAFBD"/>
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel DataContext="{Binding SelectedItem}" Margin="12,0,4,0">
+                    <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                    <ItemsControl ItemsSource="{Binding Parameters}" Margin="0,10,0,4">
+                        <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,0,0,8"><TextBlock Text="{Binding Label}"/><TextBox Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" Padding="6" ToolTip="Konstans SQL-érték, például 42 vagy '2025-01-01'"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding PreparationStatus}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <Button Content="Mért tervek megnyitása" Command="{Binding ShowResultCommand}" IsEnabled="{Binding HasMeasurement}" HorizontalAlignment="Left" ToolTip="Az elkészült mérés terveinek megnyitása" Margin="0,0,0,10"/>
+                    <ItemsControl ItemsSource="{Binding Cards}">
+                        <ItemsControl.ItemTemplate><DataTemplate>
+                            <Border BorderBrush="#9EAFBD" BorderThickness="1" Background="#E9EFF3" Padding="14" CornerRadius="8" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Suggestion.Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding Suggestion.BriefExplanation}" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                                    <TextBlock Text="Javasolt SELECT" FontWeight="SemiBold"/>
+                                    <TextBox Text="{Binding Suggestion.SuggestedSql, Converter={StaticResource BatchSql}, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" VerticalScrollBarVisibility="Auto" MaxHeight="320" Margin="0,5,0,10"/>
+                                    <Expander Header="Eredeti SELECT"><TextBox Text="{Binding Suggestion.OriginalSql, Converter={StaticResource BatchSql}, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" MaxHeight="300" VerticalScrollBarVisibility="Auto"/></Expander>
+                                    <TextBlock Text="{Binding Suggestion.UserCheck}" TextWrapping="Wrap" Margin="0,8,0,8"/>
+                                    <Button Content="Ellenőrzés és mérés" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}" HorizontalAlignment="Left" ToolTip="Az eredeti és a javasolt SELECT összehasonlítása a megadott tesztértékekkel"/>
+                                    <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                    <StackPanel Visibility="{Binding HasMeasurement, Converter={StaticResource BatchVisible}}" Margin="0,8,0,0">
+                                        <TextBlock Text="{Binding VerificationSummary}" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding OriginalTime, StringFormat=Eredeti: {0}}"/>
+                                        <TextBlock Text="{Binding SuggestedTime, StringFormat=Javasolt: {0}}"/>
+                                        <TextBlock Text="{Binding TimingSummary}" TextWrapping="Wrap" FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate></ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <Expander Grid.Row="2" Header="Kihagyott rutinok és indoklás" Margin="0,10,0,0">
+            <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Skipped}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="4,6"><TextBlock Text="{Binding Signature}" FontWeight="SemiBold"/><TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
+        </Expander>
+    </Grid>
+</UserControl>

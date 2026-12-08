@@ -376,6 +376,9 @@
             <TabItem x:Name="PracticeTab" Header="Kvíz" Style="{StaticResource ScreenTab}">
                 <views:PracticeView x:Name="EmbeddedPractice" ArticleRequested="Practice_ArticleRequested"/>
             </TabItem>
+            <TabItem x:Name="RoutineBatchTab" Header="Rutinok vizsgálata" Style="{StaticResource ScreenTab}">
+                <views:RoutineBatchView DataContext="{Binding RoutineBatch}"/>
+            </TabItem>
         </TabControl>
         <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>
     </Grid>

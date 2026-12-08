@@ -44,6 +44,7 @@ public partial class OptimizationPreviewWindow : Window
                 vm.CancelMeasurement();
                 vm.CancelRoutineUpdate();
                 vm.RoutineBrowser.Cancel();
+                vm.RoutineBatch.Cancel();
             };
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)

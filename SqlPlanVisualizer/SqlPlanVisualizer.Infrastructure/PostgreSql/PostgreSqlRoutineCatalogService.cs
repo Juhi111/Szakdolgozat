@@ -6,9 +6,31 @@ using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 /// <summary>Csak a katalógust olvassa; a keresett rutinokat nem hajtja végre.</summary>
-public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
+public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
 {
     public const int ResultLimit = 200;
+    public async Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options.Copy(), password));
+        await connection.OpenAsync(token);
+        const string sql = """
+            SELECT p.oid, n.nspname, p.proname, p.prokind::text,
+                   pg_catalog.pg_get_function_identity_arguments(p.oid), pg_catalog.pg_get_functiondef(p.oid)
+            FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+            WHERE p.prokind IN ('f', 'p') AND n.nspname !~ '^pg_' AND n.nspname <> 'information_schema'
+              AND (@schema = '' OR n.nspname = @schema)
+            ORDER BY n.nspname, p.proname, p.oid
+            """;
+        await using var command = new NpgsqlCommand(sql, connection);
+        command.Parameters.AddWithValue("schema", NpgsqlDbType.Text, schema);
+        await using var reader = await command.ExecuteReaderAsync(token);
+        var results = new List<RoutineSource>();
+        while (await reader.ReadAsync(token))
+            results.Add(new(new(reader.GetFieldValue<uint>(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), reader.GetString(4)), reader.GetString(5)));
+        return results;
+    }
+
     public async Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
