@@ -224,7 +224,15 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             card.ShowRoutinePreview = false;
             card.RoutineUpdateStatus = "A forrás, a paraméterek vagy a kapcsolat megváltozott. A módosításhoz készíts új rutinelemzést.";
         }
-        if (hadContext) RewriteSuggestions = [];
+        if (hadContext)
+        {
+            foreach (var card in SuggestionCards)
+            {
+                card.CanApplyRoutine = card.CanPreviewRoutine = card.CanMeasure = false;
+                card.Comparison = null;
+            }
+            RewriteSuggestions = [];
+        }
         RefreshAvailability();
     }
 
