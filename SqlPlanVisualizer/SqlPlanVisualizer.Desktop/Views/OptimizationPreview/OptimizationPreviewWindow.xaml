@@ -234,6 +234,11 @@
                                     </StackPanel>
                                 </Expander>
                                 <Button Content="SQL-javaslatok készítése" Style="{StaticResource Primary}" HorizontalAlignment="Left" Margin="0,18,0,0" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanStartAnalysis}" ToolTip="Az SQL elemzése és átírási javaslatok készítése. A futtatást az eredménykártyákon indíthatod."/>
+                                <WrapPanel Margin="0,14,0,0">
+                                    <Button Content="Végrehajtási terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}" ToolTip="A beillesztett SQL végrehajtási tervének lekérése"/>
+                                    <CheckBox Content="Mért terv (a SELECT lefut)" IsChecked="{Binding FetchActualPlan}" IsEnabled="{Binding CanStartAnalysis}" VerticalAlignment="Center"/>
+                                    <Button Content="Tervlekérés megszakítása" Command="{Binding CancelPlanCommand}" Visibility="{Binding IsFetchingPlan, Converter={StaticResource BoolToVisibility}}"/>
+                                </WrapPanel>
                                 <TextBlock Text="{Binding StatusMessage}" Margin="0,12,0,0" Foreground="#435466"/>
                             </StackPanel>
                         </Border>
@@ -353,6 +358,7 @@
                                                 <TextBox Text="{Binding Suggestion.OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="240" Margin="12,10,0,0"/>
                                             </Expander>
                                             <TextBlock Text="{Binding MeasurementStatus}" Margin="0,18,0,0" Foreground="#435466"/>
+                                            <Button Content="Tervek összehasonlítása" Click="ShowComparison_Click" HorizontalAlignment="Left" Margin="0,12,0,0" Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}" ToolTip="A már elkészült mérés terveinek megtekintése"/>
                                             <Expander Header="Ellenőrzés és mérési körülmények" IsExpanded="True" Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}">
                                                 <StackPanel Margin="12,10,0,0" TextBlock.Foreground="#435466">
                                                     <TextBlock Text="{Binding Comparison.PerformanceAssessment}" TextWrapping="Wrap" Margin="0,0,0,10"/>
@@ -378,6 +384,12 @@
             </TabItem>
             <TabItem x:Name="RoutineBatchTab" Header="Rutinok vizsgálata" Style="{StaticResource ScreenTab}">
                 <views:RoutineBatchView DataContext="{Binding RoutineBatch}"/>
+            </TabItem>
+            <TabItem x:Name="PlansTab" Header="Tervek" Style="{StaticResource ScreenTab}">
+                <views:QueryPlansView DataContext="{Binding Plans}"/>
+            </TabItem>
+            <TabItem x:Name="DiagnosticsTab" Header="Diagnosztika" Style="{StaticResource ScreenTab}">
+                <views:DiagnosticsView DataContext="{Binding Diagnostics}"/>
             </TabItem>
         </TabControl>
         <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>

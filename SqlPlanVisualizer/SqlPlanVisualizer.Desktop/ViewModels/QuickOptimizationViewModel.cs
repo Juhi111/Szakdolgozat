@@ -61,7 +61,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
-    public bool CanStartAnalysis => !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null;
+    public bool CanStartAnalysis => !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null;
     public bool QuickMeasurement
     {
         get => _quickMeasurement;
@@ -89,7 +89,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
         IRoutineCatalogService? routineCatalog = null, IRoutineUpdateService? routineUpdate = null,
-        IRoutineScanCatalogService? routineScanCatalog = null)
+        IRoutineScanCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null)
     {
         _fileDialogService = fileDialogService;
         _textFileReader = textFileReader;
@@ -104,6 +104,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
+        InitializePlanAnalysis(explainService ?? new PostgreSqlExplainService());
     }
 
     public ICommand OpenSqlCommand
@@ -129,6 +130,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             InvalidateRoutineContext();
             _sqlVersion++;
             CancelMeasurement();
+            ClearLiveAnalysis();
             RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
             StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
                 ? "Először adj meg egy SQL-lekérdezést."
@@ -173,6 +175,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         if (_observedConnectionVersion != _databaseSession.Version)
         {
             _observedConnectionVersion = _databaseSession.Version;
+            ClearLiveAnalysis();
             InvalidateRoutineContext();
             CancelMeasurement();
             foreach (var card in SuggestionCards)
@@ -190,6 +193,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     {
         OnPropertyChanged(nameof(IsMeasuring));
         OnPropertyChanged(nameof(CanStartAnalysis));
+        OnPropertyChanged(nameof(CanFetchPlan));
+        OnPropertyChanged(nameof(IsFetchingPlan));
         foreach (var card in SuggestionCards)
         {
             card.CanMeasure = CanStartAnalysis && _databaseSession.HasConfiguration && _measurementService is not null;
@@ -207,6 +212,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private void InvalidateRoutineContext()
     {
         _routineContext = null;
+        if (_analysisSource == "routine") ClearLiveAnalysis();
         CancelRoutineUpdate();
         foreach (var card in SuggestionCards.Where(c => c.HasRoutineUpdate && !c.RoutineUpdateFinished))
         {
@@ -322,6 +328,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (!IsCurrent())
                 return;
             card.Comparison = result;
+            ViewComparison(result, _routineContext is null ? "live" : "routine");
+            await RecordCurrentAsync();
             card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
         }
         catch (OperationCanceledException)
@@ -482,6 +490,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             }
 
             RewriteSuggestions = suggestions;
+            ShowSqlAnalysis(analysis, sql, context is null ? "live" : "routine");
             StatusMessage = suggestions.Count == 0
                 ? "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
@@ -489,6 +498,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 StatusMessage += context.Plan is null ? " A jelenlegi javaslatból nem készíthető paramétereket megőrző rutinmódosítás."
                     : " A rutinmódosításhoz az eredeti paramétereket megőrző átírások szerepelnek a javaslatban.";
             SelectedTabIndex = 1;
+            await RecordCurrentAsync();
         }
         catch (Exception ex)
         {

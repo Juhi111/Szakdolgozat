@@ -1,0 +1,11 @@
+<UserControl x:Class="SqlPlanVisualizer.Desktop.Views.QueryPlansView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls" xmlns:views="clr-namespace:SqlPlanVisualizer.Desktop.Views">
+ <UserControl.Resources><BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
+ <Grid Margin="12">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+  <TextBlock Text="{Binding SourceDescription}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+  <controls:PlanGraphView x:Name="SingleGraph" Grid.Row="1" Result="{Binding Original}" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}"/>
+  <views:PlanComparisonView x:Name="ComparisonGraph" Grid.Row="1" Comparison="{Binding Comparison}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
+ </Grid>
+</UserControl>

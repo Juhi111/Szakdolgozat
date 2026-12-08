@@ -1,0 +1,52 @@
+<UserControl x:Class="SqlPlanVisualizer.Desktop.Views.DiagnosticsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="#172639">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="DiagnosticVisible"/>
+        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="0,8,8,0"/>
+            <Setter Property="Background" Value="#DFE7ED"/><Setter Property="Foreground" Value="#172639"/>
+            <Setter Property="BorderBrush" Value="#9AAEBD"/>
+        </Style>
+    </UserControl.Resources>
+    <Grid Margin="20">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel>
+            <TextBlock Text="Diagnosztika" FontSize="22" FontWeight="SemiBold"/>
+            <TextBlock Text="{Binding Summary}" Margin="0,8,0,8"/>
+            <TextBlock Text="A megfigyelések lehetséges problémákat jeleznek. A gyorsulást ellenőrzéssel és méréssel lehet megállapítani." FontSize="12" Foreground="#40576B"/>
+        </StackPanel>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,12">
+            <TextBlock Text="Megállapítás típusa:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" MinWidth="170" Padding="6"/>
+        </StackPanel>
+        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <ItemsControl ItemsSource="{Binding VisibleItems}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Background="#E4ECF2" BorderBrush="#A3B5C3" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,12">
+                            <StackPanel>
+                                <WrapPanel><TextBlock Text="{Binding Variant}" FontWeight="SemiBold" Margin="0,0,12,0"/><TextBlock Text="{Binding Category}" Foreground="#006466" Margin="0,0,12,0"/><TextBlock Text="{Binding Location}" Foreground="#40576B"/></WrapPanel>
+                                <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,6"/>
+                                <TextBlock Text="{Binding Brief}"/>
+                                <TextBlock Text="{Binding Recommendation}" Margin="0,8,0,0"/>
+                                <Expander Header="Részletes megfigyelés" Margin="0,8,0,0">
+                                    <StackPanel Margin="8">
+                                        <TextBlock Text="{Binding Description}"/>
+                                        <TextBlock Text="{Binding EvidenceDescription}" Margin="0,8,0,0" Visibility="{Binding HasEvidence, Converter={StaticResource DiagnosticVisible}}"/>
+                                    </StackPanel>
+                                </Expander>
+                                <WrapPanel>
+                                    <Button Content="Magyarázat a tudástárban" Command="{Binding OpenKnowledgeCommand}" Visibility="{Binding HasKnowledge, Converter={StaticResource DiagnosticVisible}}" ToolTip="A szabályhoz tartozó magyarázat megnyitása"/>
+                                    <Button Content="Érintett tervművelet" Command="{Binding ShowNodeCommand}" Visibility="{Binding HasNode, Converter={StaticResource DiagnosticVisible}}" ToolTip="A megállapításhoz tartozó csomópont kijelölése a tervben"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

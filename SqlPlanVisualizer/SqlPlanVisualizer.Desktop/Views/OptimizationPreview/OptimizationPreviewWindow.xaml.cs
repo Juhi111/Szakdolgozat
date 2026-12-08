@@ -36,7 +36,7 @@ public partial class OptimizationPreviewWindow : Window
             _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
-            _viewModel.NavigationRequested += target => { if (target == "knowledge") ScreenTabs.SelectedItem = KnowledgeTab; };
+            _viewModel.NavigationRequested += target => ScreenTabs.SelectedItem = target switch { "plans" => PlansTab, "diagnostics" => DiagnosticsTab, _ => KnowledgeTab };
             Closing += (_, e) => { if (!EmbeddedPractice.ConfirmClose()) e.Cancel = true; };
             Closed += (_, _) =>
             {
@@ -45,6 +45,7 @@ public partial class OptimizationPreviewWindow : Window
                 vm.CancelRoutineUpdate();
                 vm.RoutineBrowser.Cancel();
                 vm.RoutineBatch.Cancel();
+                vm.CancelPlan();
             };
         }
         catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is JsonException)
@@ -61,6 +62,15 @@ public partial class OptimizationPreviewWindow : Window
         {
             vm.Knowledge.OpenRule(rule);
             ScreenTabs.SelectedItem = KnowledgeTab;
+        }
+    }
+
+    private void ShowComparison_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: QuickOptimizationSuggestionViewModel { Comparison: { } comparison } } && DataContext is QuickOptimizationViewModel vm)
+        {
+            vm.ViewComparison(comparison);
+            ScreenTabs.SelectedItem = PlansTab;
         }
     }
 

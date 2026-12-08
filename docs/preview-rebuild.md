@@ -7,7 +7,7 @@ A munkarészek külön commitokban kerülnek fel az ágra. A kipipált részek k
 - [x] Rutinok tömeges vizsgálata: SELECT-ek kigyűjtése, átírási javaslatok, külön indítható mérés.
 - [x] Rövid SQL-tudástár: alapfogalmak, szabálymagyarázatok és fogalmi hivatkozások.
 - [x] Kvíz beépítése a gyors optimalizálási felületbe.
-- [ ] Eredeti és javasolt végrehajtási tervek, diagnosztika és kapcsolódó magyarázatok.
+- [x] Eredeti és javasolt végrehajtási tervek, diagnosztika és kapcsolódó magyarázatok.
 - [ ] EXPLAIN JSON betöltése adatbázis nélkül, opcionális SQL-lel és megerősített párosítással.
 - [ ] Előzmények: elemzések és mérések mentése, visszanyitása és PDF-exportja.
 - [ ] Beállítások, automatikus előzménymentés és megerősített előzménytörlés.

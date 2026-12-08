@@ -1,0 +1,67 @@
+<UserControl x:Class="SqlPlanVisualizer.Desktop.Views.PlanComparisonView" x:Name="ComparisonRoot"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls">
+ <UserControl.Resources><DataTemplate x:Key="PlanChangeTemplate">
+                                <Border BorderBrush="#D6E0EA" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Margin="0,6"/>
+                                        <ItemsControl ItemsSource="{Binding Bars}"><ItemsControl.ItemTemplate><DataTemplate>
+                                            <StackPanel Margin="0,6">
+                                                <TextBlock Text="{Binding Label}" FontWeight="SemiBold"/>
+                                                <Border Width="{Binding Width}" Height="10" HorizontalAlignment="Left" Margin="0,4"><Border.Style><Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#70B6B7"/>
+                                                    <Style.Triggers><DataTrigger Binding="{Binding IsOriginal}" Value="True"><Setter Property="Background" Value="#98BAD5"/></DataTrigger></Style.Triggers>
+                                                </Style></Border.Style></Border>
+                                                <TextBlock Text="{Binding Metrics}" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border></DataTemplate>
+</UserControl.Resources>
+<Grid Margin="12" DataContext="{Binding ElementName=ComparisonRoot}"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+<StackPanel><Border Background="#D7E5E9" BorderBrush="#7996A3" BorderThickness="1" CornerRadius="8" Padding="14" Margin="0,0,0,12">
+<TextBlock Text="{Binding Comparison.DisplayTimingAssessment}" TextWrapping="Wrap" FontSize="15" FontWeight="SemiBold"/>
+</Border>
+<TextBlock Text="Kattints egy műveletre, vagy válassz kártyát a Változások nézetben. Az arany keret jelöli az érintett csomópontokat; az adatok a Kijelölés részletei nézetben olvashatók." TextWrapping="Wrap" Margin="0,0,0,10"/>
+</StackPanel>
+<TabControl x:Name="ComparisonViews" Grid.Row="1">
+<TabItem x:Name="PlansViewTab" Header="Tervek egymás mellett">                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <DockPanel Margin="0,0,6,0">
+                                <TextBlock DockPanel.Dock="Top" Text="Eredeti terv" FontWeight="SemiBold"/>
+                                <controls:PlanGraphView x:Name="OriginalGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.OriginalVisualization}" CounterpartRoot="{Binding Comparison.SuggestedPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                            </DockPanel>
+                            <DockPanel Grid.Column="1" Margin="6,0,0,0">
+                                <TextBlock DockPanel.Dock="Top" Text="Javasolt terv" FontWeight="SemiBold"/>
+                                <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.SuggestedVisualization}" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                            </DockPanel>
+                        </Grid>
+</TabItem>
+<TabItem x:Name="ChangesViewTab" Header="Változások"><ScrollViewer x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><StackPanel><TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>
+<TextBlock Text="{Binding Comparison.ChangeStoriesSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+<ItemsControl ItemsSource="{Binding Comparison.ChangeStories}"><ItemsControl.ItemTemplate><DataTemplate>
+<Border Background="#E5ECF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,10"><StackPanel>
+<TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+<Grid Margin="0,10"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="40"/><ColumnDefinition/></Grid.ColumnDefinitions>
+<Border Background="#CCDDEA" CornerRadius="5" Padding="10"><StackPanel><TextBlock Text="EREDETI" FontSize="11" Foreground="#244A6A"/><TextBlock Text="{Binding Before}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4"/></StackPanel></Border>
+<TextBlock Grid.Column="1" Text="→" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="22"/>
+<Border Grid.Column="2" Background="#C9E2DD" CornerRadius="5" Padding="10"><StackPanel><TextBlock Text="JAVASOLT" FontSize="11" Foreground="#174D44"/><TextBlock Text="{Binding After}" TextWrapping="Wrap" FontWeight="SemiBold" Margin="0,4"/></StackPanel></Border>
+</Grid>
+<Button Content="Mutasd a tervekben" Click="Story_Click" HorizontalAlignment="Left" Padding="12,6"/>
+<Expander Header="Mit jelent ez?" Margin="0,10,0,0"><TextBlock Text="{Binding Explanation}" TextWrapping="Wrap" Margin="0,8"/></Expander>
+</StackPanel></Border>
+</DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+<Expander Header="Minden művelet és részletes időadatok" Margin="0,10">
+<StackPanel DataContext="{Binding Comparison}">                            <TextBlock Text="Mi változott a terv műveleteiben?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
+                            <TextBlock Text="Alapból legfeljebb öt kiemelt csoport látható. A kiválasztás a szerkezeti változást, a megfigyeléseket és az idő × ismétlésszám nagyságát veszi figyelembe; ez nem a teljes futásidő százalékos felosztása. Kék: eredeti • Türkiz: javasolt. A sávok közös skálán az egy végrehajtásra jutó átlagos műveletidőt mutatják, a gyermekműveletekkel együtt. Ezek egy-egy terv adatai, nem az ismételt mérések csomópontonkénti mediánjai. Az idők nem adhatók össze; párhuzamos munkánál sem jelentenek részesedést a teljes futásidőből." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <TextBlock Text="A kártyák a megváltozott végrehajtást szemléltetik. Hogy melyik SQL-átírás után mennyivel változott a teljes futásidő, azt a „Módosítások külön mérése” mutatja meg." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                            <ListBox x:Name="HighlightedChanges" SelectionChanged="HighlightedChanges_SelectionChanged" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+<Expander Header="{Binding AdditionalChangesHeader}" Margin="0,8"><ItemsControl ItemsSource="{Binding AdditionalPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}"/></Expander></StackPanel></Expander></StackPanel></ScrollViewer></TabItem>
+<TabItem x:Name="SelectionViewTab" Header="Kijelölés részletei" IsEnabled="False"><ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><Border x:Name="NodeComparisonPanel" Visibility="Collapsed" Background="#EEE2BF" BorderBrush="#8A6519" BorderThickness="2" CornerRadius="8" Padding="14" Margin="0,12"><StackPanel>
+<TextBlock x:Name="NodeComparisonTitle" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+<TextBlock x:Name="NodeComparisonExplanation" TextWrapping="Wrap" Margin="0,8"/>
+<TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap"/>
+</StackPanel></Border>
+</ScrollViewer></TabItem>
+</TabControl></Grid>
+</UserControl>
