@@ -8,7 +8,7 @@ public partial class QuickOptimizationViewModel
 {
     private int _experimentalRevision;
     public ExperimentalRewriteViewModel? Experimental { get; private set; }
-    public bool HasExperimental => Experimental is not null;
+    public bool HasExperimental => Experimental is { HasOptions: true } or { HasWildcardAdvice: true };
 
     private void ResetExperimental()
     {

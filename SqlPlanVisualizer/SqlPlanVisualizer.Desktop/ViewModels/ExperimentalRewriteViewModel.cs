@@ -32,6 +32,8 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         get;
     }
     public bool HasOptions => Options.Count > 0;
+    public string WildcardAdvice { get; }
+    public bool HasWildcardAdvice => WildcardAdvice.Length > 0;
     public string Availability => HasOptions ? $"{Options.Count} választható módosítást találtunk." : "Ehhez az SQL-hez most nincs választható opcionális átírás.";
     public string Status
     {
@@ -52,6 +54,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         _automatic = automatic;
         _publish = publish;
         Options = ExperimentalRewriteService.Discover(original, automatic).Select(c => new ExperimentalOptionViewModel(c)).ToArray();
+        WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
         // Keep the remaining observations visible even when a category has only partially supported shapes.
         AdviceOnly = (findings ?? automatic?.RemainingFindings ?? Array.Empty<SqlAnalysisFinding>()).ToArray();
         CreateCommand = new AsyncRelayCommand(() => { Create(); return Task.CompletedTask; });

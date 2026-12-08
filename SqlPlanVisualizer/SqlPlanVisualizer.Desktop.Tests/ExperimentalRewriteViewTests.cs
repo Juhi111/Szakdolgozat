@@ -21,7 +21,7 @@ public sealed class ExperimentalRewriteViewTests
         var choices = Descendants(view).OfType<CheckBox>().ToArray();
         Assert.Equal(vm.Options.Count, choices.Length);
         Assert.All(choices, check => Assert.False(check.IsChecked));
-        var columnsChoice = choices.Single(check => Equals(check.Content, "oszlopválasztás"));
+        var columnsChoice = choices.Single(check => Equals(check.Content, "SELECT * cseréje oszlopokra"));
         columnsChoice.IsChecked = true;
         Assert.True(vm.Options.Single(option => option.NeedsColumns).IsSelected);
         var columnsInput = Assert.Single(Descendants(view).OfType<TextBox>().Where(text => !text.IsReadOnly && text.DataContext is ExperimentalOptionViewModel { NeedsColumns: true }));
@@ -35,6 +35,20 @@ public sealed class ExperimentalRewriteViewTests
         Assert.Contains("SELECT DISTINCT id, name", created.SuggestedSql);
         Assert.Contains("'%adam%'", created.SuggestedSql);
         Assert.Equal(new[] { "columns" }, created.ExperimentalChoices);
+    });
+
+    [Fact]
+    public Task NestedWildcardAdviceRemainsVisibleWithoutAnUnsupportedChoice() => OnSta(() =>
+    {
+        SqlRewriteSuggestion? created = null;
+        var vm = new ExperimentalRewriteViewModel("WITH c AS (SELECT * FROM customers) SELECT c.id FROM c", null, suggestion => created = suggestion);
+        var view = new ExperimentalRewriteView { DataContext = vm };
+        Layout(view);
+        Assert.True(vm.HasWildcardAdvice);
+        Assert.False(vm.HasOptions);
+        Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text == vm.WildcardAdvice && text.Visibility == Visibility.Visible);
+        Assert.DoesNotContain(Descendants(view).OfType<CheckBox>(), check => Equals(check.Content, "SELECT * cseréje oszlopokra"));
+        Assert.Null(created);
     });
 
     private static void Layout(FrameworkElement element)

@@ -6,7 +6,22 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>Explicit opt-in semantic changes. Never registered among automatic rewrite rules.</summary>
 public static class ExperimentalRewriteService
 {
-    public static string ChoiceTitle(string choice) => choice switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "oszlopválasztás", _ => choice };
+    public static string ChoiceTitle(string choice) => choice switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "SELECT * cseréje oszlopokra", _ => choice };
+
+    private static bool IsWildcardTarget(Node target) => target.ResTarget?.Val?.ColumnRef is { } column && column.Fields.Any(field => field.AStar is not null);
+
+    public static string NestedWildcardAdvice(string originalSql, SqlRewriteSuggestion? automatic)
+    {
+        try
+        {
+            var parsed = RewriteAst.Parse(automatic?.SuggestedSql ?? originalSql);
+            var outer = parsed.Stmts.Single().Stmt.SelectStmt;
+            return RewriteAst.QueryScopes(parsed).Any(scope => !ReferenceEquals(scope, outer) && scope.TargetList.Any(IsWildcardTarget))
+                ? "Belső SELECT-ben vagy UNION-ágban is van *. Ott is érdemes felsorolni a szükséges oszlopokat. Ezeket a csillagokat itt nem cseréljük ki: a külső lekérdezés által használt oszlopoknak meg kell maradniuk."
+                : "";
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { return ""; }
+    }
 
     public static IReadOnlyList<SqlRewriteSuggestion> MeasurementSteps(SqlRewriteSuggestion suggestion)
     {
@@ -112,17 +127,30 @@ public static class ExperimentalRewriteService
             }
             if (choice == "columns")
             {
-                if (select.TargetList.Count != 1 || select.TargetList[0].ResTarget?.Val?.ColumnRef is not { } wildcard || !wildcard.Fields.Any(f => f.AStar is not null))
-                    throw new ArgumentException("Az oszlopválasztás egyetlen * vagy tábla.* kimeneti elem esetén támogatott.");
-                affected?.Add("SELECT " + string.Join(".", wildcard.Fields.Select(f => f.AStar is not null ? "*" : "\"" + f.String.Sval.Replace("\"", "\"\"") + "\"")) + " …");
+                var wildcards = select.TargetList.Where(IsWildcardTarget).ToArray();
+                if (wildcards.Length == 0)
+                    throw new ArgumentException("Ehhez a változathoz a legkülső SELECT-ben kell * vagy tábla.* elemnek lennie.");
+                foreach (var target in wildcards)
+                    affected?.Add("SELECT " + string.Join(".", target.ResTarget.Val.ColumnRef.Fields.Select(f => f.AStar is not null ? "*" : "\"" + f.String.Sval.Replace("\"", "\"\"") + "\"")) + " …");
+                if (string.IsNullOrWhiteSpace(columns))
+                    throw new ArgumentException("Add meg, mely oszlopok kerüljenek a * helyére, például: c.id, c.email.");
                 var projection = RewriteAst.Parse("SELECT " + columns);
                 if (projection.Stmts.Count != 1 || projection.Stmts[0].Stmt.SelectStmt is not { } p || p.GroupClause.Count != 0 || p.HavingClause is not null || p.WindowClause.Count != 0 || p.DistinctClause.Count != 0 || p.LimitOffset is not null || p.IntoClause is not null || p.LockingClause.Count != 0 || p.ValuesLists.Count != 0 || p.FromClause.Count != 0 || p.WhereClause is not null || p.SortClause.Count != 0 || p.LimitCount is not null || p.WithClause is not null || p.Op != SetOperation.SetopNone ||
                     p.TargetList.Count == 0 || p.TargetList.Any(n => n.ResTarget is not { } target || !string.IsNullOrEmpty(target.Name) || !RewriteAst.Column(target.Val)))
                     throw new ArgumentException("Csak vesszővel elválasztott oszlopneveket adj meg, például: c.customer_id, c.email.");
+                var targets = new List<Node>();
+                bool inserted = false;
+                foreach (var target in select.TargetList)
+                    if (IsWildcardTarget(target))
+                    {
+                        if (!inserted) targets.AddRange(p.TargetList.Select(n => n.Clone()));
+                        inserted = true;
+                    }
+                    else targets.Add(target.Clone());
                 select.TargetList.Clear();
-                select.TargetList.Add(p.TargetList.Select(n => n.Clone()));
+                select.TargetList.Add(targets);
                 count++;
-                changes.Add("Csak a megadott oszlopok kerülnek a kimenetbe. A kimeneti szerkezet és DISTINCT mellett a sorok száma is megváltozhat; az eredményellenőrzés nem feltétlenül végezhető el.");
+                changes.Add("A külső SELECT csillagai helyére a választott oszlopok kerülnek; a külön kiírt oszlopok és kifejezések megmaradnak. A kihagyott oszlopok eltűnnek, és DISTINCT mellett a sorok száma is változhat.");
             }
             if (count == 0)
                 throw new ArgumentException($"A(z) {ChoiceTitle(choice)} módosításhoz nincs támogatott előfordulás a kiinduló SQL-ben. A változat nem készült el.");

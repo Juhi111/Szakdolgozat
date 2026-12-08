@@ -25,6 +25,57 @@ public class ExperimentalRewriteTests
         Assert.Empty(ExperimentalRewriteService.Discover(sql, automatic));
     }
 
+    [Theory]
+    [InlineData("SELECT * FROM customers")]
+    [InlineData("SELECT c.* FROM customers c")]
+    [InlineData("SELECT c.*, c.id AS customer_key FROM customers c")]
+    [InlineData("SELECT c.id AS customer_key, c.*, 1 AS marker FROM customers c")]
+    [InlineData("SELECT c.*, o.* FROM customers c JOIN orders o ON o.customer_id = c.id")]
+    public void EveryOuterWildcardOffersExplicitColumnSelection(string sql)
+    {
+        var option = Assert.Single(ExperimentalRewriteService.Discover(sql, null), candidate => candidate.Key == "columns");
+        Assert.Equal("SELECT * cseréje oszlopokra", option.Title);
+        Assert.Contains("SELECT ", option.AffectedSql);
+        Assert.Throws<ArgumentException>(() => ExperimentalRewriteService.Create(sql, null, ["columns"]));
+    }
+
+    [Fact]
+    public void ColumnSelectionReplacesStarsOnceAndPreservesExplicitTargetsAndClauses()
+    {
+        const string sql = "SELECT c.id AS kept, c.*, 1 AS marker, o.* FROM customers c JOIN orders o ON o.customer_id = c.id WHERE o.amount > 10 ORDER BY kept";
+        var result = ExperimentalRewriteService.Create(sql, null, ["columns"], "c.email, o.amount");
+        Assert.True(result.IsExperimental);
+        Assert.Equal(sql, result.OriginalSql);
+        Assert.Contains("SELECT c.id AS kept, c.email, o.amount, 1 AS marker", result.SuggestedSql);
+        Assert.Contains("JOIN orders o ON o.customer_id = c.id", result.SuggestedSql);
+        Assert.Contains("WHERE o.amount > 10 ORDER BY kept", result.SuggestedSql);
+        Assert.DoesNotContain("*", result.SuggestedSql);
+        Assert.Equal(result.SuggestedSql, Assert.Single(ExperimentalRewriteService.MeasurementSteps(result)).SuggestedSql);
+    }
+
+    [Theory]
+    [InlineData("SELECT count(*) FROM customers")]
+    [InlineData("SELECT 2 * c.id AS doubled FROM customers c")]
+    [InlineData("SELECT '*' AS note FROM customers")]
+    public void NonProjectionStarsAreNotColumnChoices(string sql)
+    {
+        Assert.DoesNotContain(ExperimentalRewriteService.Discover(sql, null), candidate => candidate.Key == "columns");
+        Assert.Empty(ExperimentalRewriteService.NestedWildcardAdvice(sql, null));
+    }
+
+    [Fact]
+    public void NestedStarsHaveVisibleAdviceAndAreNotSilentlyRewritten()
+    {
+        const string nestedOnly = "WITH c AS (SELECT * FROM customers) SELECT c.id FROM c";
+        Assert.DoesNotContain(ExperimentalRewriteService.Discover(nestedOnly, null), candidate => candidate.Key == "columns");
+        Assert.Contains("Belső SELECT", ExperimentalRewriteService.NestedWildcardAdvice(nestedOnly, null));
+        Assert.Throws<ArgumentException>(() => ExperimentalRewriteService.Create(nestedOnly, null, ["columns"], "id"));
+        const string both = "SELECT c.* FROM (SELECT * FROM customers) c";
+        var result = ExperimentalRewriteService.Create(both, null, ["columns"], "c.id");
+        Assert.Contains("SELECT c.id FROM (SELECT * FROM customers) c", result.SuggestedSql);
+        Assert.Contains("Belső SELECT", ExperimentalRewriteService.NestedWildcardAdvice(both, null));
+    }
+
     [Fact]
     public void OptInChoicesComposeAndKeepOriginal()
     {

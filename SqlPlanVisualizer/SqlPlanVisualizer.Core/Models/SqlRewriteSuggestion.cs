@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Core.Models
         {
             get; init;
         }
-        public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(c => c switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "oszlopválasztás", _ => c }))
+        public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(c => c switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "SELECT * cseréje oszlopokra", _ => c }))
             : IsAlternative ? $"Mérhető alternatíva — {Title}" : $"Automatikus javaslat — {(AppliedSteps.Count == 0 ? 1 : AppliedSteps.Count)} módosítás: {Title}";
         public bool IsExperimental
         {

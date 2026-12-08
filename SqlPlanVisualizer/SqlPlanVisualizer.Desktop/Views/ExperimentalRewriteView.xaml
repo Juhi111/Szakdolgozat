@@ -7,6 +7,9 @@
    <TextBlock Text="Ezek a választások az eredményt is megváltoztathatják. Jelöld be, amit ki szeretnél próbálni." TextWrapping="Wrap" Margin="0,6"/>
    <TextBlock Text="{Binding Baseline}" TextWrapping="Wrap" Margin="0,4"/>
    <TextBlock Text="{Binding Availability}" TextWrapping="Wrap" Margin="0,4,0,10"/>
+   <Border Visibility="{Binding HasWildcardAdvice, Converter={StaticResource BoolVisibility}}" Background="#FFF3CE" BorderBrush="#B9975B" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+    <TextBlock Text="{Binding WildcardAdvice}" TextWrapping="Wrap"/>
+   </Border>
    <ItemsControl ItemsSource="{Binding Options}"><ItemsControl.ItemTemplate><DataTemplate>
     <Border Background="#EAF0F5" BorderBrush="#B9C9D2" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">
      <StackPanel>
@@ -16,7 +19,8 @@
        <TextBox Text="{Binding AffectedSql, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Background="#F5F8FA" Foreground="#172639" BorderBrush="#B9C9D2" Padding="8" Margin="0,6"/>
       </Expander>
       <StackPanel Visibility="{Binding NeedsColumns, Converter={StaticResource BoolVisibility}}" Margin="22,8,0,0">
-       <TextBlock Text="Melyik oszlopok maradjanak? Például: c.id, c.email" TextWrapping="Wrap"/>
+       <TextBlock Text="Mely oszlopok kerüljenek a * helyére? Például: c.id, c.email" FontWeight="SemiBold" TextWrapping="Wrap"/>
+       <TextBlock Text="A listát egyszer tesszük be az összes külső * helyére. A külön kiírt oszlopok és kifejezések megmaradnak. Valós oszlopneveket adj meg; a program nem választ helyetted." TextWrapping="Wrap" Foreground="#435466" Margin="0,4"/>
        <TextBox Text="{Binding Columns, UpdateSourceTrigger=PropertyChanged}" Foreground="#172639" Background="#F5F8FA" BorderBrush="#B9C9D2" Padding="8" Margin="0,4"/>
       </StackPanel>
      </StackPanel>
