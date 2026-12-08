@@ -12,6 +12,7 @@ namespace SqlPlanVisualizer.Desktop.Controls;
 internal static class PlanNodeDetailsBuilder
 {
     private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(23, 29, 45));
+    static PlanNodeDetailsBuilder() => Ink.Freeze();
     private static readonly CultureInfo Hu = CultureInfo.GetCultureInfo("hu-HU");
     private static string Rows(double? value) => value is double n && double.IsFinite(n) ? n.ToString("#,0.###", Hu) : "nincs adat";
     private static TextBlock Text(string text, bool heading = false) => new()
