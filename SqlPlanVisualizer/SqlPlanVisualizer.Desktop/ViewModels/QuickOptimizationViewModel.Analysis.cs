@@ -103,7 +103,7 @@ public partial class QuickOptimizationViewModel
         if (!CanFetchPlan && !(fromWorkflow && WorkflowCanRun && !string.IsNullOrWhiteSpace(SqlText))) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
         _cancelOffline?.Invoke();
         string sql = SqlText;
-        int version = _sqlVersion;
+        int version = _sqlVersion, navigation = _navigationRevision;
         long connection = _databaseSession.Version;
         bool actual = fromWorkflow || FetchActualPlan;
         var (options, password) = _databaseSession.GetConnectionDetails();
@@ -132,7 +132,7 @@ public partial class QuickOptimizationViewModel
             _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
             StatusMessage = actual ? "A mért végrehajtási terv elkészült." : "A becsült végrehajtási terv elkészült. A SELECT nem futott le.";
-            if (!fromWorkflow) NavigationRequested?.Invoke("plans");
+            if (!fromWorkflow && navigation == _navigationRevision) NavigationRequested?.Invoke("plans");
             await RecordCurrentAsync();
         }
         catch (OperationCanceledException) { if (version == _sqlVersion && connection == _databaseSession.Version) StatusMessage = "A tervlekérés megszakadt."; }

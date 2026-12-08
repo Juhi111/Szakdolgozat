@@ -22,7 +22,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private readonly ITextFileReader _textFileReader;
     private readonly DatabaseSession _databaseSession;
     private string _sqlText = string.Empty;
-    private string _statusMessage = "Még nincs elemzési eredmény. Adj meg egy SQL-lekérdezést a Gyors optimalizálás fülön, majd indítsd el az elemzést.";
+    private string _statusMessage = "Adj meg egy lekérdezést az SQL és rutin fülön, majd válaszd ki, mit szeretnél megnézni.";
     private readonly IAnalysisWorkflowService _workflow;
     private readonly IQuickOptimizationMeasurementService? _measurementService;
     private readonly IRoutineUpdateService _routineUpdateService;
@@ -453,7 +453,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
 
         string sql = SqlText;
-        int version = _sqlVersion, workspaceRevision = _workspaceRevision;
+        int version = _sqlVersion, workspaceRevision = _workspaceRevision, navigation = _navigationRevision;
         long connectionVersion = _databaseSession.Version;
 
         StatusMessage = "Az SQL feldolgozása és a szabályok ellenőrzése…";
@@ -519,7 +519,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (context is not null)
                 StatusMessage += context.Plan is null ? " A jelenlegi javaslatból nem készíthető paramétereket megőrző rutinmódosítás."
                     : " A rutinmódosításhoz az eredeti paramétereket megőrző átírások szerepelnek a javaslatban.";
-            if (!fromWorkflow) SelectedTabIndex = 1;
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = 3;
             await RecordCurrentAsync();
         }
         catch (Exception ex)

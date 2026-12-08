@@ -35,16 +35,22 @@ public sealed class PreviewLayoutTests
     });
 
     [Fact]
-    public Task MenuRestoresSecondaryFeaturesWithoutTenTabHeaders() => OnSta(() =>
+    public Task FiveTaskTabsReplaceViewMenuAndNavigationDoesNotRunCommands() => OnSta(() =>
     {
         var window = new OptimizationPreviewWindow();
         try
         {
             Layout(window, 1240, 880);
             var tabs = (TabControl)window.FindName("ScreenTabs");
-            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
+            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
             var menu = (Menu)window.FindName("MainMenu");
             var items = MenuItems(menu.Items).ToArray();
+            Assert.DoesNotContain(items, i => Equals(i.Header, "_Nézet"));
+            Assert.DoesNotContain(items, i => Equals(i.Header, "SQL megnyitása…") || Equals(i.Header, "EXPLAIN JSON megnyitása…"));
+            Assert.Contains(items, i => Equals(i.Tag, "history"));
+            Assert.Contains(items, i => Equals(i.Tag, "diagnostics"));
+            Assert.Contains(items, i => Equals(i.Tag, "offline"));
+            Assert.All(items.Where(i => i.Tag is string), i => Assert.Null(i.Command));
             Assert.Contains(items, i => Equals(i.Header, "Alkalmazás beállításai…"));
             var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
             Assert.Same(vm.ClearWorkspaceCommand, items.Single(i => Equals(i.Header, "Felület ürítése")).Command);

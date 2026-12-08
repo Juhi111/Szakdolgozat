@@ -66,7 +66,7 @@ public partial class OptimizationPreviewWindow : Window
     {
         ScreenTabs.SelectedItem = target switch
         {
-            "results" => ResultsTab, "details" => DetailsTab, "plans" => PlansTab,
+            "results" => ResultsTab, "suggestions" => SuggestedSqlTab, "details" => DetailsTab, "plans" => PlansTab,
             "diagnostics" => DiagnosticsTab, "knowledge" => KnowledgeTab, "practice" => PracticeTab,
             "batch" => RoutineBatchTab, "offline" => OfflineTab, "history" => HistoryTab, _ => QuickTab
         };
@@ -76,12 +76,6 @@ public partial class OptimizationPreviewWindow : Window
     private void Navigate_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string target }) NavigateTo(target);
-    }
-
-    private async void OpenJsonMenu_Click(object sender, RoutedEventArgs e)
-    {
-        NavigateTo("offline");
-        if (DataContext is QuickOptimizationViewModel vm) await vm.Offline.OpenJsonAsync();
     }
 
     private void ExitMenu_Click(object sender, RoutedEventArgs e) => Close();

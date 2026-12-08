@@ -1,15 +1,17 @@
 # Gyors optimalizálás
 
-A főnézetben három fül maradt: **SQL és rutin**, **Eredmények**, **Tervek**. A tudástár, kvíz, diagnosztika, offline elemzés és előzmények a menüsorból érhetők el.
+A főnézet öt füle: **SQL és rutin**, **Eredmények**, **Tervek**, **Javasolt SQL**, **Részletek**. A fülek közötti váltás csak a már elkészült adatokat mutatja, nem indít SQL-futtatást vagy mérést. A tudástár, kvíz, diagnosztika, offline elemzés és előzmények a menüsorból érhetők el.
 
 ## Szokásos munkamenet
 
 1. Az **Adatbázis → Kapcsolat beállítása** ablakban válassz kapcsolatot. Újranyitáskor a kijelölt kapcsolat adatai látszanak; az utolsó kapcsolatteszt külön visszajelzést kap.
-2. Illessz be SQL-t, vagy válaszd a **Fájl → SQL megnyitása** műveletet. Betöltés után a szerkesztő jelenik meg, az állapotsor mutatja a fájl nevét.
+2. Illessz be SQL-t, vagy használd az **SQL és rutin** nézet fájlbetöltő részét. Betöltés után a szerkesztő jelenik meg, az állapotsor mutatja a fájl nevét.
 3. Az **Optimalizálás és összehasonlítás** egyetlen folyamatban készít javaslatot, ellenőrzi az eredményeket és elvégzi az ismételt méréseket. Az eredeti és a javasolt SELECT-ek lefutnak. Alapból öt, gyors mérésnél három mérési pár készül.
-4. Az **Eredmények** nézetben együtt látható a két futásidő mediánja, az eltérés és a két terv. A részletes magyarázatok lenyithatók. Ha a mérés közben másik nézetre váltasz, a program nem vált vissza önkényesen.
+4. Az **Eredmények** nézet röviden mutatja az eredményellenőrzést, a két futásidőt és az eltérést. A két végrehajtási terv a **Tervek**, az átírt lekérdezés és a változások a **Javasolt SQL**, a részletes mérési adatok és körülmények a **Részletek** fülön találhatók. Ha a feldolgozás közben másik nézetre váltasz, a program nem vált vissza önkényesen.
 
-Ha nincs alkalmazható átírás, az eredeti SELECT mért terve és diagnosztikája készül el. A **Csak SQL-javaslatok** gomb mérés nélkül elemez; a külön tervlekérés becsült/mért módja nem változtatja meg az egygombos optimalizálás mérési menetét.
+Ha nincs alkalmazható átírás, az eredeti SELECT mért terve és diagnosztikája készül el. A **Csak SQL-javaslatok** gomb mérés nélkül elemez, majd a **Javasolt SQL** fület nyitja meg. A **Terv lekérése** a **Tervek** fülön jeleníti meg a tervet. A külön tervlekérés becsült/mért módja nem változtatja meg az egygombos optimalizálás mérési menetét.
+
+A tervben kattints egy műveletre a részleteihez. Összehasonlításkor a **Kijelölés részletei** megmutatja a kiválasztott művelet eredeti és javasolt változatát; kijelölés nélkül rövid útmutatót kapsz.
 
 ## Rutinok és felületürítés
 

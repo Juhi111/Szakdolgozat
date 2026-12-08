@@ -23,6 +23,49 @@ public sealed class PreviewIntegrationTests
           {"Node Type":"Seq Scan","Relation Name":"second_table","Total Cost":10,"Plan Rows":1}]}}]
         """;
 
+    [Fact]
+    public async Task SqlSuggestionsOpenTheirOwnTabWithoutExecutingTheQuery()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        await ExecuteAsync(fixture.Vm.OptimizeCommand);
+        Assert.NotEmpty(fixture.Vm.SuggestionCards);
+        Assert.Equal(3, fixture.Vm.SelectedTabIndex);
+        Assert.Equal(0, fixture.Measurement.Calls);
+        Assert.Equal(0, fixture.Explain.ActualCalls + fixture.Explain.EstimatedCalls);
+        Assert.Equal(0, fixture.Workflow.EnrichmentCalls);
+    }
+
+    [Fact]
+    public async Task CompletedSuggestionAnalysisKeepsTheTabChosenWhileWaiting()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        fixture.Workflow.SqlReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = ExecuteAsync(fixture.Vm.OptimizeCommand);
+        Assert.Equal(1, fixture.Workflow.SqlCalls);
+        fixture.Vm.SelectedTabIndex = 4;
+        fixture.Workflow.SqlReply.SetResult(new(fixture.Workflow.ParseSql(Sql), []));
+        await running;
+        Assert.NotEmpty(fixture.Vm.SuggestionCards);
+        Assert.Equal(4, fixture.Vm.SelectedTabIndex);
+    }
+
+    [Fact]
+    public async Task CompletedPlanFetchKeepsTheTabChosenWhileWaiting()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        fixture.Explain.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var navigations = new List<string>();
+        fixture.Vm.NavigationRequested += navigations.Add;
+        var running = fixture.Vm.FetchPlanAsync();
+        Assert.True(fixture.Vm.IsFetchingPlan);
+        fixture.Vm.SelectedTabIndex = 3;
+        fixture.Explain.Reply.SetResult(PlanJson);
+        await running;
+        Assert.True(fixture.Vm.Plans.HasPlan);
+        Assert.Equal(3, fixture.Vm.SelectedTabIndex);
+        Assert.Empty(navigations);
+    }
+
     [Theory]
     [InlineData("sql")]
     [InlineData("connection")]
@@ -101,12 +144,16 @@ public sealed class PreviewIntegrationTests
         var saved = Assert.Single(entries.Where(item => item.Entry.Comparison is not null)).Entry;
         Assert.Equal(3, saved.Comparison!.Samples.Count);
         Assert.Equal(card.Suggestion.SuggestedSql, saved.Comparison.Suggested.SqlText);
-        fixture.Vm.SelectedTabIndex = 0;
-        fixture.Vm.SelectedTabIndex = 1;
+        int sqlCalls = fixture.Workflow.SqlCalls, enrichmentCalls = fixture.Workflow.EnrichmentCalls;
+        int planCalls = fixture.Explain.ActualCalls + fixture.Explain.EstimatedCalls;
+        for (int tab = 0; tab <= 10; tab++) fixture.Vm.SelectedTabIndex = tab;
         fixture.Vm.ViewComparison(fixture.Measurement.Last!);
         fixture.Vm.OpenHistory(saved);
         Assert.Equal(2, (await fixture.SavedAsync()).Count);
         Assert.Equal(1, fixture.Measurement.Calls);
+        Assert.Equal(sqlCalls, fixture.Workflow.SqlCalls);
+        Assert.Equal(enrichmentCalls, fixture.Workflow.EnrichmentCalls);
+        Assert.Equal(planCalls, fixture.Explain.ActualCalls + fixture.Explain.EstimatedCalls);
     }
 
     [Fact]
