@@ -1,0 +1,94 @@
+using System.Globalization;
+using System.Text;
+using SqlPlanVisualizer.Core.Analysis;
+
+namespace SqlPlanVisualizer.Core.Knowledge;
+
+public sealed record SqlKnowledgeArticle(string Id, string Title, string Category, string Explanation, string Caution,
+    string BeforeSql = "", string AfterSql = "", string[]? Rules = null, string? DetailedArticleId = null)
+{
+    public IReadOnlyList<string> RuleIds { get; } = Array.AsReadOnly(Rules ?? []);
+}
+
+/// <summary>Rövid, offline tudástár: az alkalmazott átírások indoka és a hozzájuk szükséges alapfogalmak.</summary>
+public static class SqlKnowledgeCatalog
+{
+    public const string Basics = "SQL alapfogalmak";
+    public const string Rewrites = "Átírási szabályok";
+    public const string Observations = "Elemzési megfigyelések";
+    public static IReadOnlyList<SqlKnowledgeArticle> Articles { get; } = Build();
+    public static SqlKnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
+    public static SqlKnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
+    public static IEnumerable<SqlKnowledgeArticle> Search(string? text)
+    {
+        var words = Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return Articles.Where(a => words.All(word => Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)}").Contains(word, StringComparison.Ordinal)));
+    }
+    private static string Fold(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
+        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
+    private static IReadOnlyList<SqlKnowledgeArticle> Build()
+    {
+        var items = new List<SqlKnowledgeArticle>();
+        void Concept(string id, string title, string explanation, string caution = "") => items.Add(new(id, title, Basics, explanation, caution));
+        void Rewrite(string id, string title, string explanation, string caution, string before = "", string after = "") =>
+            items.Add(new("rewrite-" + id.ToLowerInvariant(), title, Rewrites, explanation, caution, before, after, [id]));
+
+        Concept("select", "SELECT és eredménysorok", "A SELECT adatokat kérdez le. A FROM adja a forrást, a WHERE szűri a sorokat, a kimeneti lista pedig meghatározza a visszaadott oszlopokat.", "A SELECT függvényt is hívhat, ezért a szöveg eleje önmagában nem bizonyítja, hogy mellékhatásmentes.");
+        Concept("predicate", "Szűrési feltétel (predikátum)", "Igaz, hamis vagy ismeretlen értékre kiértékelhető kifejezés. A WHERE csak az igaz eredményű sorokat tartja meg; a [NULL](concept:null) miatti ismeretleneket nem.");
+        Concept("index", "Index", "A tábla mellett fenntartott keresési szerkezet. Megfelelő feltételnél kevesebb adat beolvasásával találhatók meg a sorok. Gyakori változata a [B-fa index](concept:btree).", "Az index helyet foglal és az adatváltoztatásoknál is karban kell tartani. Megléte nem garantál gyorsulást.");
+        Concept("btree", "B-fa (B-tree) index", "Rendezett kulcsokat tároló, kiegyensúlyozott faszerkezet. Egyenlőségnél vagy tartománykeresésnél a megfelelő kulcsokhoz lehet jutni a teljes tábla bejárása helyett.", "A keresésnek illeszkednie kell az index kulcsához, típusához és rendezési szabályaihoz. Sok találatnál a teljes tábla beolvasása is kedvezőbb lehet.");
+        Concept("sargable", "Indexszel jól kereshető feltétel", "Ha az indexelt oszlop közvetlenül hasonlítható egy értékhez vagy tartományhoz, a [B-fa](concept:btree) hatékonyan szűkítheti a keresést. Az oszlopra tett függvény ezt az egyszerű keresést megakadályozhatja.", "A függvény nem tilt minden indexhasználatot: a kifejezéshez illő [kifejezésindex](concept:expression-index) külön lehetőség.");
+        Concept("expression-index", "Kifejezésindex", "Nem az eredeti oszlopra, hanem egy kifejezés eredményére készülő [index](concept:index), például lower(name). Az ugyanilyen kifejezésre szűrő lekérdezést segítheti.", "Nem tetszőleges függvény indexelhető; az indexelt kifejezésnek a PostgreSQL változatlansági feltételeit is teljesítenie kell.");
+        Concept("null", "NULL és háromértékű logika", "A NULL hiányzó vagy ismeretlen érték. A NULL = NULL eredménye sem igaz, hanem ismeretlen. Hiányzó értéket IS NULL vagy IS NOT NULL feltétellel vizsgálunk.", "Átíráskor a NULL kezelését is meg kell őrizni; a NOT IN és a NOT EXISTS általában nem felcserélhető.");
+        Concept("types", "Adattípus és CAST", "Az adattípus meghatározza az értékek tartományát és műveleteit. A CAST más típusra alakít; például timestamp::date elhagyja az időrészt.", "Az átalakítás pontosságvesztést, túlcsordulást vagy eltérő összehasonlítást okozhat. Az eredményazonosság típusfüggő.");
+        Concept("range", "Félig nyílt időintervallum", "A kezdő időpontot megtartjuk, a következő időszak kezdetét kizárjuk: ts >= kezdet AND ts < vég. Így nem kell a nap utolsó lehetséges törtrészét megadni.", "Timestamptz esetén az időzóna is számít. Az összehasonlításokat azonos munkamenet-beállításokkal végezd.");
+        Concept("exists", "EXISTS és NOT EXISTS", "Az EXISTS azt vizsgálja, van-e legalább egy megfelelő sor; a NOT EXISTS ennek hiányát. Nem kell a találatok teljes darabszámát előállítani.", "A létezésvizsgálat hamarabb befejeződhet. Mellékhatásos vagy hibát okozó kifejezéseknél a kiértékelés megváltozása is számít.");
+        Concept("join", "JOIN és a sorok többszöröződése", "A JOIN kapcsolási feltétel alapján párosít sorokat. Ha egy bal oldali sorhoz három jobb oldali sor illik, abból három eredménysor keletkezhet.", "Ha csak a kapcsolat létezése kell, az [EXISTS](concept:exists) gyakran pontosabban fejezi ki a szándékot. A cseréhez a kívánt eredményt is ismerni kell.");
+        Concept("distinct", "DISTINCT és egyediség", "A DISTINCT az összes kijelölt oszlop együttes értéke alapján távolítja el az ismétlődő sorokat. Ehhez rendezés vagy hash alapú feldolgozás is szükséges lehet.", "Csak bizonyított egyediség esetén hagyható el. A [JOIN](concept:join) egy egyedi bemeneti sort is többszörözhet.");
+        Concept("keys", "Elsődleges és egyedi kulcs", "A PRIMARY KEY egyedileg azonosítja a sort és nem enged NULL-t. A UNIQUE szintén egyediséget ír elő, de a NULL szabályai eltérhetnek.", "Egy átírás csak a ténylegesen ellenőrzött kulcsokra és oszloptulajdonságokra támaszkodhat.");
+        Concept("grouping", "GROUP BY, WHERE és HAVING", "A WHERE a csoportosítás bemeneti sorait szűri, a GROUP BY csoportokat képez, a HAVING pedig a csoportok közül választ. Az összesítő függvények például darabszámot vagy összeget adnak.", "Csoportosító kulcs feltétele néha korábbra vihető. A COUNT(*) > 5 típusú csoportfeltétel viszont nem egyszerű sorszűrés.");
+        Concept("window", "Ablakfüggvény és ROW_NUMBER", "Az ablakfüggvény a kapcsolódó sorokat is vizsgálja, miközben megtartja a sorokat. A ROW_NUMBER a PARTITION BY szerinti csoportokon belül sorszámoz.", "A sorszámozás rendezést és további munkát igényelhet. ORDER BY nélkül nincs általános ígéret arra, melyik különböző sor lesz az első.");
+        Concept("cte", "CTE és materializálás", "A WITH névvel hivatkozható részlekérdezést ad. Materializáláskor köztes eredmény készül, amelyet a későbbi műveletek olvasnak.", "Ez elkerülhet ismételt számítást, de memória- vagy lemezmunkát is okozhat, és korlátozhatja a feltételek korábbi alkalmazását.");
+        Concept("collation", "Kolláció", "A szövegek összehasonlításának és rendezésének szabályrendszere. Meghatározhatja például, hogyan számítanak az ékezetek vagy a kis- és nagybetűk.", "Két szöveges művelet eredményazonosságát az adattípus és a kolláció együtt befolyásolja.");
+        Concept("plan", "Végrehajtási terv", "A PostgreSQL által választott műveletsor: például beolvasás, szűrés, kapcsolás és rendezés. A tervező becslésekkel hasonlítja össze a lehetőségeket.", "A becsült költség nem milliszekundum. A kedvezőbbnek tűnő SQL nem feltétlenül kap más vagy gyorsabb tervet.");
+        Concept("benchmark", "Mérés és eredményazonosság", "A változatok futási idejét összehasonlítható körülmények között, több mintával érdemes mérni. Ettől külön kérdés, hogy ugyanazokat az eredménysorokat adják-e.", "Az EXPLAIN ANALYZE végrehajtja a lekérdezést. A gyorsítótár, terhelés és paraméterek befolyásolják a mérést; egy eredmény nem általános gyorsulási garancia.");
+
+        Rewrite("ARITHMETIC_EQUALITY_REWRITE", "Számítás áthelyezése az oszlopról", "Az összeadást vagy kivonást a konstans oldalára visszük. Az oszlop így közvetlenül kereshető lehet az [indexben](concept:index), például egy [B-fában](concept:btree).", "Egész vagy pontos numeric típus és túlcsordulásmentes művelet szükséges. Lebegőpontos kerekítésnél az azonosság nem biztos.", "amount + 5 = 20", "amount = 15");
+        Rewrite("COUNT_EXISTENCE_REWRITE", "Darabszám helyett létezésvizsgálat", "Ha csak az számít, van-e találat, az [EXISTS](concept:exists) ezt közvetlenül fejezi ki, és az első megfelelő sornál leállhat.", "Csak a támogatott COUNT(*) összehasonlításokra érvényes; csoportosítás, korlátozás és mellékhatásos kifejezés nem kezelhető automatikusan.", "(SELECT COUNT(*) FROM orders o WHERE o.customer_id = c.id) > 0", "EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)");
+        Rewrite("LIKE_LITERAL_REWRITE", "Mintakeresés helyett egyenlőség", "Aktív % és _ nélkül a LIKE teljes szöveges értéket keres. Az egyenlőség egyszerűbben jelzi ezt a szándékot.", "Az escape-jeleket fel kell oldani. Text/varchar és megfelelő [kolláció](concept:collation) szükséges; ILIKE-ra és char(n)-re nem általánosítható. Gyorsulás nem garantált.", "name LIKE 'Anna'", "name = 'Anna'");
+        Rewrite("BOOLEAN_CASE_REWRITE", "CASE helyett logikai vizsgálat", "A logikai oszlopból 1/0 értéket képző CASE közvetlen feltétellel helyettesíthető. Az IS TRUE és IS NOT TRUE a [NULL](concept:null) helyes kezelését is kifejezi.", "Csak a támogatott egyfeltételes 1/0 vagy 0/1 CASE alakokra alkalmazzuk.", "CASE WHEN active THEN 1 ELSE 0 END = 1", "active IS TRUE");
+        Rewrite("DATE_CAST_RANGE_REWRITE", "Dátummá alakítás helyett napi tartomány", "A napi keresést [időintervallummal](concept:range) adjuk meg. Nem kell minden oszlopértéken CAST-ot végezni, így megfelelő [B-fa index](concept:btree) is segíthet.", "Az [adattípus](concept:types) és timestamptz esetén az időzóna ellenőrzése szükséges. A keresés jelentése nem változhat.", "created_at::date = DATE '2026-01-15'", "created_at >= DATE '2026-01-15' AND created_at < DATE '2026-01-16'");
+        Rewrite("YEAR_RANGE_REWRITE", "Évkinyerés helyett éves tartomány", "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk. Az [indexszel jól kereshető feltétel](concept:sargable) kevesebb beolvasást tehet lehetővé.", "A beépített dátumtípusokat és támogatott évhatárokat ellenőrizzük. Timestamptz esetén ugyanazt az időzónát kell használni.", "EXTRACT(YEAR FROM created_at) = 2026", "created_at >= DATE '2026-01-01' AND created_at < DATE '2027-01-01'");
+        Rewrite("DATE_TRUNC_RANGE_REWRITE", "Dátumcsonkolás helyett időszakhatárok", "A date_trunc eredményének vizsgálata helyett közvetlen [időtartományra](concept:range) szűrünk; a nyers oszlopra készített [index](concept:index) így használhatóbb lehet.", "Csak ellenőrzött timestamp típusnál és pontos időszakkezdő literálnál alkalmazzuk. Ez a szabály timestamptz-t nem ír át.", "date_trunc('month', created_at) = TIMESTAMP '2026-01-01 00:00:00'", "created_at >= TIMESTAMP '2026-01-01 00:00:00' AND created_at < TIMESTAMP '2026-02-01 00:00:00'");
+        Rewrite("HAVING_GROUP_KEY_REWRITE", "Csoportkulcs szűrése a WHERE részben", "A csoportosító oszlop feltétele már a [GROUP BY](concept:grouping) előtt szűkítheti a feldolgozandó sorokat.", "Összesített érték feltételét nem visszük át. A PostgreSQL ugyanezt már optimalizálhatta, ezért a [terv](concept:plan) akár változatlan maradhat.", "GROUP BY customer_id HAVING customer_id > 100", "WHERE customer_id > 100 GROUP BY customer_id");
+        Rewrite("OR_TO_IN_REWRITE", "Egyenlőséglánc helyett IN", "Az azonos oszlopot értékekhez hasonlító OR-láncot egy felsorolással fejezzük ki. Rövidebb és könnyebben olvasható lesz.", "Ez elsősorban olvashatósági változás. A tervező gyakran azonos tervet készít.", "status = 'new' OR status = 'paid'", "status IN ('new', 'paid')");
+        Rewrite("SINGLETON_IN_REWRITE", "Egyetlen IN-érték egyszerűsítése", "Egyetlen elemmel a felsorolás közvetlen összehasonlítással fejezhető ki. A [NULL](concept:null) háromértékű logikája megmarad.", "Az egyszerűbb írásmód önmagában nem jelent kisebb futási időt.", "status IN ('paid')", "status = 'paid'");
+        Rewrite("DUPLICATE_IN_REWRITE", "Ismétlődő literálok eltávolítása", "Az azonos felsorolt érték nem ad új találatot. Az ismétlések elhagyásával az IN-lista áttekinthetőbb lesz.", "Csak azonos, támogatott literálokat vonunk össze; tetszőleges kifejezéseket nem.", "id IN (1, 2, 1)", "id IN (1, 2)");
+        Rewrite("NOT_IN_EXISTS_REWRITE", "NOT IN helyett NOT EXISTS", "A hiányzó kapcsolat keresését közvetlen [NOT EXISTS](concept:exists) feltétellel fejezzük ki.", "Csak akkor biztonságos, ha mindkét összehasonlított oszlop biztosan nem [NULL](concept:null), és a típusok kompatibilisek. Ezt metaadatból ellenőrizzük.", "c.id NOT IN (SELECT o.customer_id FROM orders o)", "NOT EXISTS (SELECT 1 FROM orders o WHERE o.customer_id = c.id)");
+        Rewrite("LEFT_JOIN_ANTI_REWRITE", "Pár nélküli sorok keresése NOT EXISTS-szel", "Ha a [LEFT JOIN](concept:join) csak a kapcsolódó sor hiányát vizsgálja, a [NOT EXISTS](concept:exists) közvetlenül leírhatja ezt.", "Ellenőrizni kell a jobb oldali NULL-tesztet, a kapcsolási feltételt és hogy a jobb oldal oszlopai nem szükségesek-e az eredményhez.");
+        Rewrite("REDUNDANT_DISTINCT_REWRITE", "Bizonyítottan felesleges DISTINCT elhagyása", "Ha a kimenet a tényleges [kulcsok](concept:keys) alapján már egyedi, a [DISTINCT](concept:distinct) nem változtat az eredményen. Elhagyása felesleges feldolgozást kerülhet el.", "Csak ellenőrzött sémainformációval alkalmazzuk. A JOIN okozta többszöröződést is figyelembe kell venni.");
+        Rewrite("DISTINCT_JOIN_EXISTS_REWRITE", "Kapcsolás és DISTINCT helyett EXISTS", "Ha csak a bal oldali sor és a kapcsolat létezése kell, az [EXISTS](concept:exists) elkerülheti a [JOIN](concept:join) által létrehozott ismétlődő sorokat és azok utólagos kiszűrését.", "A kimenet egyediségét, a kapcsolási feltételeket és a felhasznált oszlopokat sémainformációval ellenőrizzük.");
+        Rewrite("DISTINCT_ROW_NUMBER_REWRITE", "DISTINCT helyett sorszámozás: mérhető alternatíva", "A [köztes eredményben](concept:cte) minden kimeneti oszlop együttes értéke szerint [sorszámozunk](concept:window), majd csoportonként egy sort tartunk meg. Ez azonos értékű ismétléseket szűr, nem a legfrissebb sort választja ki.", "Kísérleti alternatíva: materializálást és rendezést is hozzáadhat, ezért lassabb is lehet. Az [eredményazonosságot és futásidőt](concept:benchmark) külön ellenőrizd. PostgreSQL 12+ szükséges.");
+
+        Rewrite("COMBINED_REWRITE", "Több támogatott átírás egymás után", "A változat több külön ellenőrzött szabályt alkalmaz sorrendben. A részletekben minden lépés saját indoka megtekinthető.", "A lépések hatása összefügghet. Az egész változat [eredményazonosságát és futási idejét](concept:benchmark) is ellenőrizd; a részidők nem feltétlenül adhatók össze.");
+        items.Add(new("trigram-search", "Részszöveges keresés trigramindexszel", Observations,
+            "A szöveg belsejében is kereső LIKE/ILIKE mintához a pg_trgm bővítmény GIN vagy GiST indexe adhat keresési lehetőséget, amikor a hagyományos [B-fa](concept:btree) nem tud megfelelő tartományt kijelölni.",
+            "Ez vizsgálati javaslat, nem automatikus indexlétrehozás. A minta, a találatok száma és az index fenntartásának költsége is számít.", Rules: ["TRIGRAM_SEARCH_CANDIDATE"]));
+        items.Add(new("foreign-key-index", "Idegen kulcs keresését segítő index", Observations,
+            "Az idegen kulcs hivatkozást ír elő, de a hivatkozó oszlopokra nem készít automatikusan keresési [indexet](concept:index). Egy megfelelő index segítheti a kapcsolásokat és a hivatkozott sor módosításakor szükséges ellenőrzést.",
+            "A meglévő összetett index is elég lehet. Új index csak a tényleges használat és fenntartási költség vizsgálata után indokolt.", Rules: ["FOREIGN_KEY_INDEX_CANDIDATE"]));
+
+        foreach (var article in KnowledgeCatalog.Articles)
+        {
+            var ruleText = article.RuleIds.FirstOrDefault() is { } id ? FindingTextCatalog.Get(id, article.Summary, article.Risk) : null;
+            items.Add(new(article.Id, article.Title, Observations, ruleText?.Summary ?? article.Summary,
+                ruleText?.NextStep ?? article.Risk, Rules: article.RuleIds, DetailedArticleId: article.Id));
+        }
+        foreach (var id in FindingTextCatalog.RuleIds.Where(id => items.All(a => !a.RuleIds.Contains(id))))
+        {
+            var text = FindingTextCatalog.Get(id, "", "");
+            items.Add(new("finding-" + id.ToLowerInvariant(), text.Summary.TrimEnd('.'), Observations, text.Summary, text.NextStep, Rules: [id]));
+        }
+        return items.AsReadOnly();
+    }
+}

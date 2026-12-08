@@ -8,6 +8,8 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
+using SqlPlanVisualizer.Desktop.Controls;
 
 namespace SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
 
@@ -34,6 +36,8 @@ public partial class OptimizationPreviewWindow : Window
             _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
+            _viewModel.NavigationRequested += target => { if (target == "knowledge") ScreenTabs.SelectedItem = KnowledgeTab; };
+            Closing += (_, e) => { if (!EmbeddedPractice.ConfirmClose()) e.Cancel = true; };
             Closed += (_, _) =>
             {
                 if (DataContext is not QuickOptimizationViewModel vm) return;
@@ -48,6 +52,22 @@ public partial class OptimizationPreviewWindow : Window
             Application.Current.Shutdown();
             throw;
         }
+    }
+
+    private void OpenRule_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string rule } && DataContext is QuickOptimizationViewModel vm)
+        {
+            vm.Knowledge.OpenRule(rule);
+            ScreenTabs.SelectedItem = KnowledgeTab;
+        }
+    }
+
+    private void Practice_ArticleRequested(object? sender, KnowledgeArticleEventArgs e)
+    {
+        if (DataContext is QuickOptimizationViewModel vm) vm.Knowledge.OpenArticle(e.ArticleId);
+        ScreenTabs.SelectedItem = KnowledgeTab;
+        e.Handled = true;
     }
 
     private void ConfigureConnection_Click(object sender, RoutedEventArgs e)

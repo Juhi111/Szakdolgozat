@@ -5,8 +5,8 @@
 A munkarészek külön commitokban kerülnek fel az ágra. A kipipált részek kódja és ellenőrzése elkészült; a GitHub Actions külön Linux- és Windows-ellenőrzést futtat.
 
 - [ ] Rutinok tömeges vizsgálata: SELECT-ek kigyűjtése, átírási javaslatok, külön indítható mérés.
-- [ ] Rövid SQL-tudástár: alapfogalmak, szabálymagyarázatok és fogalmi hivatkozások.
-- [ ] Kvíz beépítése a gyors optimalizálási felületbe.
+- [x] Rövid SQL-tudástár: alapfogalmak, szabálymagyarázatok és fogalmi hivatkozások.
+- [x] Kvíz beépítése a gyors optimalizálási felületbe.
 - [ ] Eredeti és javasolt végrehajtási tervek, diagnosztika és kapcsolódó magyarázatok.
 - [ ] EXPLAIN JSON betöltése adatbázis nélkül, opcionális SQL-lel és megerősített párosítással.
 - [ ] Előzmények: elemzések és mérések mentése, visszanyitása és PDF-exportja.

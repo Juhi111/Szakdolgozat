@@ -75,6 +75,7 @@ public static class FindingTextCatalog
         ["UNION_WITH_SPILL"] = new("A UNION az ismétlődő sorok eltávolítását is elvégzi. A kapcsolódó tervmegfigyelést is figyelembe vettük.", "Csak akkor válts UNION ALL-ra, ha az ismétlődő sorok megtartása megfelelő."),
         ["GROUP_BY_WITH_SPILL"] = new("A csoportosításhoz lemezterület is kellett. A kapcsolódó tervmegfigyelést is figyelembe vettük.", "Vizsgáld meg a csoportok számát és azt, csökkenthető-e a feldolgozandó adat."),
     };
+    public static IEnumerable<string> RuleIds => Texts.Keys;
     public static FindingText Get(string ruleId, string description, string recommendation) => Texts.TryGetValue(ruleId, out var text) ? text : new(description, recommendation);
     public static bool Contains(string ruleId) => Texts.ContainsKey(ruleId);
 }

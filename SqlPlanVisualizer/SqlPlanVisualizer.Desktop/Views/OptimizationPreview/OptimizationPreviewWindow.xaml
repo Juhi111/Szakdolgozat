@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:SqlPlanVisualizer.Desktop.Converters"
+        xmlns:views="clr-namespace:SqlPlanVisualizer.Desktop.Views"
         Title="SqlPlanVisualizer – gyors optimalizálás" Width="1240" Height="880" MinWidth="900" MinHeight="680"
         WindowStartupLocation="CenterScreen" Background="#BACBD8" Foreground="#171D2D" FontFamily="Segoe UI" FontSize="14">
     <Window.Resources>
@@ -33,7 +34,6 @@
             <Setter Property="Foreground" Value="#171D2D"/>
             <Setter Property="BorderBrush" Value="#9AAEBD"/>
             <Setter Property="Cursor" Value="Arrow"/>
-            <Setter Property="ToolTip" Value="Felületterv: ez a gomb még nem végez műveletet."/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -338,6 +338,10 @@
                                     <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="20">
                                         <StackPanel>
                                             <TextBlock Text="{Binding Suggestion.Title}" FontSize="18" FontWeight="SemiBold"/>
+                                            <Button Content="Miért történik az átírás?" Tag="{Binding Suggestion.RuleId}" Click="OpenRule_Click" HorizontalAlignment="Left" Margin="0,10,0,0" ToolTip="Rövid szabálymagyarázat a tudástárban"/>
+                                            <ItemsControl ItemsSource="{Binding Suggestion.AppliedSteps}">
+                                                <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding Title}" Tag="{Binding RuleId}" Click="OpenRule_Click" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="Az átírási lépés magyarázata"/></DataTemplate></ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                             <Expander Header="Mi változott és mire kell figyelni?" IsExpanded="True">
                                                 <StackPanel Margin="12,10,0,0">
                                                     <TextBlock Text="{Binding Suggestion.Explanation}" Foreground="#435466"/>
@@ -365,6 +369,12 @@
                         </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="KnowledgeTab" Header="Tudástár" Style="{StaticResource ScreenTab}">
+                <views:SqlKnowledgeView DataContext="{Binding Knowledge}"/>
+            </TabItem>
+            <TabItem x:Name="PracticeTab" Header="Kvíz" Style="{StaticResource ScreenTab}">
+                <views:PracticeView x:Name="EmbeddedPractice" ArticleRequested="Practice_ArticleRequested"/>
             </TabItem>
         </TabControl>
         <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>

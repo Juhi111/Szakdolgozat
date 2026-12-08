@@ -11,8 +11,11 @@ using System.Windows.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public class QuickOptimizationViewModel : ViewModelBase
+public partial class QuickOptimizationViewModel : ViewModelBase
 {
+    public SqlKnowledgeViewModel Knowledge { get; } = new();
+    public event Action<string>? NavigationRequested;
+    public void OpenKnowledge(string ruleId) { if (Knowledge.OpenRule(ruleId)) NavigationRequested?.Invoke("knowledge"); }
     private readonly SqlRewriteService _rewriteService;
     private IReadOnlyList<SqlRewriteSuggestion> _rewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
     private readonly FileDialogService _fileDialogService;

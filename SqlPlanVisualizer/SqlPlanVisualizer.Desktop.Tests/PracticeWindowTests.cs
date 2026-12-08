@@ -17,8 +17,8 @@ public class PracticeWindowTests
     {
         OnSta(window =>
         {
-            var picker = (ComboBox)window.FindName("ExercisePicker");
-            var graph = (PlanGraphView)window.FindName("Graph");
+            var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
+            var graph = (PlanGraphView)window.PracticeContent.FindName("Graph");
             Assert.True(graph.IsExercise);
             Assert.False(graph.ShowDetails);
             Assert.DoesNotContain(Descendants(graph).OfType<Button>(), b => b.Content is StackPanel && b.ToolTip is string);
@@ -27,8 +27,8 @@ public class PracticeWindowTests
             {
                 picker.SelectedItem = q;
                 Layout(window);
-                Assert.Equal(q.Question, ((TextBlock)window.FindName("QuestionText")).Text);
-                Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
+                Assert.Equal(q.Question, ((TextBlock)window.PracticeContent.FindName("QuestionText")).Text);
+                Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
                 if (q.Kind == "node")
                 {
                     var target = PlanGraph.Build(graph.Result!.Pair.Plan.Root).Nodes.Single(n => n.Path == q.Answer);
@@ -36,16 +36,16 @@ public class PracticeWindowTests
                     var card = canvas.Children.OfType<Border>().Single(c => Canvas.GetLeft(c) == target.X && Canvas.GetTop(c) == target.Y);
                     var button = Descendants(card).OfType<Button>().Single(b => b.Content is StackPanel);
                     button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                    Assert.Contains(target.Node.NodeType, ((TextBox)window.FindName("RawData")).Text);
+                    Assert.Contains(target.Node.NodeType, ((TextBox)window.PracticeContent.FindName("RawData")).Text);
                 }
                 else
                 {
-                    var choices = ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>();
+                    var choices = ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>();
                     choices.Single(r => (string)r.Tag == q.Answer).IsChecked = true;
                 }
                 Click(window, "SubmitButton");
                 Layout(window);
-                Assert.Contains(q.Explanation, ((TextBlock)window.FindName("FeedbackText")).Text);
+                Assert.Contains(q.Explanation, ((TextBlock)window.PracticeContent.FindName("FeedbackText")).Text);
                 if (q.ComparisonPlan is not null)
                     Snapshot(window, "practice-comparison");
             }
@@ -53,7 +53,7 @@ public class PracticeWindowTests
             Click(window, "FinishButton");
             Layout(window);
             Assert.True(window.Session.IsFinished);
-            Assert.True(((TabItem)window.FindName("ResultsTab")).IsEnabled);
+            Assert.True(((TabItem)window.PracticeContent.FindName("ResultsTab")).IsEnabled);
             Snapshot(window, "practice-results");
         });
     }
@@ -65,22 +65,22 @@ public class PracticeWindowTests
             Descendants((DependencyObject)window.Content).OfType<Button>().Single(b => b.Content as string == "Új tudáspróba — önállóan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window);
             Assert.Equal(PracticeMode.Test, window.Session.Mode);
-            Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("HintButton")).Visibility);
-            var picker = (ComboBox)window.FindName("ExercisePicker");
+            Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("HintButton")).Visibility);
+            var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             var q = window.Session.Exercises.First(e => e.Kind == "choice");
             picker.SelectedItem = q;
             Layout(window);
-            ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
+            ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
             Click(window, "SubmitButton");
             Layout(window);
-            Assert.DoesNotContain(q.Explanation, ((TextBlock)window.FindName("FeedbackText")).Text);
-            Assert.Equal(Visibility.Collapsed, ((Button)window.FindName("ArticleButton")).Visibility);
-            Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
-            Assert.All(((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>(), r => Assert.False(r.IsEnabled));
+            Assert.DoesNotContain(q.Explanation, ((TextBlock)window.PracticeContent.FindName("FeedbackText")).Text);
+            Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("ArticleButton")).Visibility);
+            Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
+            Assert.All(((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>(), r => Assert.False(r.IsEnabled));
             picker.SelectedIndex = 0;
             picker.SelectedItem = q;
             Layout(window);
-            Assert.False(((Button)window.FindName("SubmitButton")).IsEnabled);
+            Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
             Snapshot(window, "practice-test");
         });
     }
@@ -89,14 +89,14 @@ public class PracticeWindowTests
     {
         OnSta(window =>
         {
-            var picker = (ComboBox)window.FindName("ExercisePicker");
-            var progress = (ProgressBar)window.FindName("ProgressBar");
-            var navigation = (WrapPanel)window.FindName("QuestionNavigation");
+            var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
+            var progress = (ProgressBar)window.PracticeContent.FindName("ProgressBar");
+            var navigation = (WrapPanel)window.PracticeContent.FindName("QuestionNavigation");
             Assert.Equal(16, navigation.Children.Count);
             Assert.Equal(0, progress.Value);
             var q = window.Session.Exercises.First(e => e.Kind == "choice");
             picker.SelectedItem = q;
-            ((StackPanel)window.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
+            ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
             Click(window, "SubmitButton");
             Assert.Equal(1, progress.Value);
             Assert.Single(navigation.Children.OfType<Button>().Where(b => b.Content.ToString()!.Contains("✓")));
@@ -108,7 +108,7 @@ public class PracticeWindowTests
     }
     private static void Click(PracticeWindow window, string name)
     {
-        var button = (Button)window.FindName(name);
+        var button = (Button)window.PracticeContent.FindName(name);
         Assert.True(button.IsEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
