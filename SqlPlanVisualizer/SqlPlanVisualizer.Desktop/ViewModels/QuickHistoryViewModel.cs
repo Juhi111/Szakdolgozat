@@ -1,0 +1,240 @@
+using SqlPlanVisualizer.Core.Models.History;
+using SqlPlanVisualizer.Desktop.Commands;
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
+using SqlPlanVisualizer.Infrastructure.FileSystem;
+using System.Collections.ObjectModel;
+using System.IO;
+using System.Windows.Input;
+
+namespace SqlPlanVisualizer.Desktop.ViewModels;
+
+/// <summary>The exact files shown in the deletion confirmation. New files are never added afterwards.</summary>
+public sealed record HistoryDeleteRequest(string Directory, IReadOnlyList<LoadedHistoryEntry> Entries);
+
+/// <summary>History for the quick workspace. Opening a snapshot only calls the supplied display callback.</summary>
+public sealed class QuickHistoryViewModel : ViewModelBase
+{
+    private readonly UserSettingsService _settings;
+    private readonly AnalysisHistoryService _history;
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private Func<bool, AnalysisHistoryEntry?>? _capture;
+    private Action<AnalysisHistoryEntry>? _open;
+    private Func<AnalysisHistoryEntry, Task>? _export;
+    private Func<HistoryDeleteRequest, Task<bool>>? _confirmDelete;
+    private LoadedHistoryEntry? _selectedEntry;
+    private bool _includeSources, _preferencesLoaded, _automaticSaving;
+    private int _pending;
+    private string _directory = "", _statusMessage = "Az előzmények a fül megnyitásakor töltődnek be.", _errorMessage = "";
+
+    public QuickHistoryViewModel(UserSettingsService? settings = null, AnalysisHistoryService? history = null)
+    {
+        _settings = settings ?? new UserSettingsService();
+        _history = history ?? new AnalysisHistoryService();
+        RefreshCommand = new AsyncRelayCommand(LoadAsync);
+        SaveCommand = new AsyncRelayCommand(SaveCurrentAsync);
+        OpenCommand = new AsyncRelayCommand(OpenSelectedAsync);
+        ExportPdfCommand = new AsyncRelayCommand(ExportSelectedAsync);
+        DeleteSelectedCommand = new AsyncRelayCommand(DeleteSelectedAsync);
+        DeleteAllCommand = new AsyncRelayCommand(DeleteAllAsync);
+    }
+
+    public ObservableCollection<LoadedHistoryEntry> Entries { get; } = new();
+    public ObservableCollection<string> Errors { get; } = new();
+    public ICommand RefreshCommand { get; }
+    public ICommand SaveCommand { get; }
+    public ICommand OpenCommand { get; }
+    public ICommand ExportPdfCommand { get; }
+    public ICommand DeleteSelectedCommand { get; }
+    public ICommand DeleteAllCommand { get; }
+    public bool IsBusy => _pending > 0;
+    public bool CanInteract => !IsBusy;
+    public bool HasSelection => SelectedEntry is not null && !IsBusy;
+    public bool HasEntries => Entries.Count > 0 && !IsBusy;
+    public bool AutomaticSaving => _automaticSaving;
+    public string Directory => _directory;
+    public string SettingsSummary => $"Automatikus mentés: {(AutomaticSaving ? "bekapcsolva" : "kikapcsolva")} · Mappa: {Directory}";
+    public string StatusMessage { get => _statusMessage; private set { _statusMessage = value; OnPropertyChanged(); } }
+    public string ErrorMessage { get => _errorMessage; private set { _errorMessage = value; OnPropertyChanged(); } }
+    public bool IncludeSources
+    {
+        get => _includeSources;
+        set { _includeSources = value; OnPropertyChanged(); }
+    }
+    public LoadedHistoryEntry? SelectedEntry
+    {
+        get => _selectedEntry;
+        set { _selectedEntry = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelection)); }
+    }
+
+    public void Configure(Func<bool, AnalysisHistoryEntry?> capture, Action<AnalysisHistoryEntry> open,
+        Func<AnalysisHistoryEntry, Task> export, Func<HistoryDeleteRequest, Task<bool>> confirmDelete)
+    {
+        _capture = capture;
+        _open = open;
+        _export = export;
+        _confirmDelete = confirmDelete;
+    }
+
+    public Task LoadAsync() => RunAsync(async () =>
+    {
+        await ReadSettingsAsync(refreshPreferences: false);
+        await LoadDirectoryAsync();
+    }, "Nem sikerült betölteni az előzményeket.");
+
+    public Task ReloadSettingsAsync() => RunAsync(async () =>
+    {
+        await ReadSettingsAsync(refreshPreferences: true);
+        await LoadDirectoryAsync();
+    }, "Nem sikerült frissíteni a beállításokat és az előzményeket.");
+
+    public Task SaveCurrentAsync()
+    {
+        AnalysisHistoryEntry? captured;
+        try { captured = _capture?.Invoke(IncludeSources); }
+        catch (Exception ex) { Fail("Nem sikerült előkészíteni az előzménymentést.", ex); return Task.CompletedTask; }
+        if (captured is null) { StatusMessage = "Előbb készíts egy elemzést vagy mérést."; return Task.CompletedTask; }
+        return RunAsync(async () =>
+        {
+            await ReadSettingsAsync(refreshPreferences: false);
+            await _history.SaveAsync(captured, Directory);
+            await LoadDirectoryAsync();
+            StatusMessage = "Az elemzés mentése elkészült.";
+        }, "Nem sikerült elmenteni az elemzést.");
+    }
+
+    /// <summary>Call once after a successful analysis or measurement; never when displaying old results.</summary>
+    public Task RecordAnalysisAsync(Func<bool, AnalysisHistoryEntry?> capture)
+    {
+        // Capture now, before settings I/O or waiting for another operation can change the live selection.
+        AnalysisHistoryEntry? captured;
+        try { captured = capture(true); }
+        catch (Exception ex) { Fail("Nem sikerült előkészíteni az automatikus mentést.", ex); return Task.CompletedTask; }
+        if (captured is null) return Task.CompletedTask;
+        return RunAsync(async () =>
+        {
+            var settings = await ReadSettingsAsync(refreshPreferences: false);
+            if (!settings.SaveAnalysisHistory) return;
+            if (!settings.IncludeSourceFiles) HistorySnapshot.RemoveSources(captured);
+            await _history.SaveAsync(captured, settings.HistoryDirectory);
+            await LoadDirectoryAsync();
+            StatusMessage = "Az elemzés automatikusan elmentve.";
+        }, "Nem sikerült automatikusan elmenteni az elemzést.");
+    }
+
+    public Task OpenSelectedAsync()
+    {
+        var selected = SelectedEntry;
+        return RunAsync(async () =>
+        {
+            if (selected is null || _open is null) { StatusMessage = "Válassz egy mentett elemzést."; return; }
+            var entry = await _history.LoadAsync(selected.FilePath);
+            if (entry.Id != selected.Entry.Id) throw new IOException("Az előzményfájl megváltozott. Frissítsd a listát.");
+            _open(entry);
+            StatusMessage = "Mentett elemzés megnyitva. Az SQL-szerkesztő tartalma megmaradt.";
+        }, "Nem sikerült megnyitni a mentett elemzést.");
+    }
+
+    public Task ExportSelectedAsync()
+    {
+        var selected = SelectedEntry;
+        return RunAsync(async () =>
+        {
+            if (selected is null || _export is null) { StatusMessage = "Válassz egy mentett elemzést a PDF-exporthoz."; return; }
+            await _export(selected.Entry);
+        }, "Nem sikerült elkészíteni a PDF-et.");
+    }
+
+    public Task DeleteSelectedAsync()
+    {
+        var selected = SelectedEntry;
+        return RunAsync(async () =>
+        {
+            if (selected is null) { StatusMessage = "Válaszd ki a törlendő előzményt."; return; }
+            string directory = Path.GetDirectoryName(selected.FilePath)!;
+            if (_confirmDelete is null || !await _confirmDelete(new(directory, new[] { selected }))) return;
+            bool deleted = await _history.DeleteAsync(selected);
+            Entries.Remove(selected);
+            if (ReferenceEquals(SelectedEntry, selected)) SelectedEntry = Entries.FirstOrDefault();
+            await ReadSettingsAsync(refreshPreferences: false);
+            await LoadDirectoryAsync();
+            StatusMessage = deleted ? "A kijelölt előzmény törölve." : "Az előzmény fájlja már nem található.";
+        }, "Nem sikerült törölni az előzményt.");
+    }
+
+    public Task DeleteAllAsync() => RunAsync(async () =>
+    {
+        await ReadSettingsAsync(refreshPreferences: false);
+        string directory = Directory;
+        var listing = await _history.LoadAllAsync(directory);
+        var targets = listing.Entries.ToArray();
+        if (targets.Length == 0) { await LoadDirectoryAsync(); StatusMessage = "Nincs törölhető előzmény."; return; }
+        if (_confirmDelete is null || !await _confirmDelete(new(directory, targets))) return;
+        int deleted = 0;
+        var failures = new List<string>();
+        foreach (var target in targets)
+        {
+            try
+            {
+                if (await _history.DeleteAsync(target)) deleted++;
+                var displayed = Entries.FirstOrDefault(x => x.FilePath == target.FilePath && x.Entry.Id == target.Entry.Id);
+                if (displayed is not null) Entries.Remove(displayed);
+                if (SelectedEntry?.Entry.Id == target.Entry.Id) SelectedEntry = Entries.FirstOrDefault();
+            }
+            catch (Exception ex) { failures.Add($"{Path.GetFileName(target.FilePath)}: {ex.Message}"); }
+        }
+        await LoadDirectoryAsync();
+        foreach (string failure in failures) Errors.Add(failure);
+        ErrorMessage = string.Join(Environment.NewLine, Errors);
+        StatusMessage = $"Törölt előzmények: {deleted}." + (failures.Count > 0 ? $" Sikertelen törlések: {failures.Count}." : "");
+    }, "Nem sikerült törölni az előzményeket.");
+
+    private async Task<SqlPlanVisualizer.Core.Models.UserSettings> ReadSettingsAsync(bool refreshPreferences)
+    {
+        var settings = await _settings.LoadAsync();
+        if (string.IsNullOrWhiteSpace(settings.HistoryDirectory) || !Path.IsPathFullyQualified(settings.HistoryDirectory))
+            throw new ArgumentException("Az előzményekhez teljes mappaútvonalat kell megadni a beállításokban.");
+        _directory = settings.HistoryDirectory;
+        _automaticSaving = settings.SaveAnalysisHistory;
+        if (!_preferencesLoaded || refreshPreferences) IncludeSources = settings.IncludeSourceFiles;
+        _preferencesLoaded = true;
+        OnPropertyChanged(nameof(Directory)); OnPropertyChanged(nameof(AutomaticSaving)); OnPropertyChanged(nameof(SettingsSummary));
+        return settings;
+    }
+
+    private async Task LoadDirectoryAsync()
+    {
+        var selectedId = SelectedEntry?.Entry.Id;
+        var result = await _history.LoadAllAsync(Directory);
+        Entries.Clear();
+        foreach (var item in result.Entries) Entries.Add(item);
+        Errors.Clear();
+        foreach (string error in result.Errors) Errors.Add(error);
+        SelectedEntry = Entries.FirstOrDefault(x => x.Entry.Id == selectedId) ?? Entries.FirstOrDefault();
+        ErrorMessage = string.Join(Environment.NewLine, Errors);
+        StatusMessage = $"Betöltött előzmények: {Entries.Count}." + (Errors.Count > 0 ? $" Hibás fájlok: {Errors.Count}." : "");
+        OnPropertyChanged(nameof(HasEntries));
+    }
+
+    private async Task RunAsync(Func<Task> action, string error)
+    {
+        Interlocked.Increment(ref _pending);
+        NotifyBusy();
+        await _gate.WaitAsync();
+        try { ErrorMessage = ""; await action(); }
+        catch (Exception ex) { Fail(error, ex); }
+        finally { _gate.Release(); Interlocked.Decrement(ref _pending); NotifyBusy(); }
+    }
+
+    private void Fail(string message, Exception ex)
+    {
+        DiagnosticLog.Default.Write(nameof(QuickHistoryViewModel), ex);
+        ErrorMessage = $"{message} {ex.Message}";
+        StatusMessage = message;
+    }
+
+    private void NotifyBusy()
+    {
+        OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(CanInteract));
+        OnPropertyChanged(nameof(HasSelection)); OnPropertyChanged(nameof(HasEntries));
+    }
+}

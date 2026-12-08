@@ -10,6 +10,8 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using SqlPlanVisualizer.Desktop.Controls;
+using SqlPlanVisualizer.Core.Models.History;
+using Microsoft.Win32;
 
 namespace SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
 
@@ -36,6 +38,7 @@ public partial class OptimizationPreviewWindow : Window
             _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
+            _viewModel.ConfigureHistory(ExportHistoryAsync, ConfirmHistoryDeleteAsync);
             _viewModel.NavigationRequested += target => ScreenTabs.SelectedItem = target switch { "plans" => PlansTab, "diagnostics" => DiagnosticsTab, _ => KnowledgeTab };
             Closing += (_, e) => { if (!EmbeddedPractice.ConfirmClose()) e.Cancel = true; };
             Closed += (_, _) =>
@@ -80,6 +83,30 @@ public partial class OptimizationPreviewWindow : Window
         if (DataContext is QuickOptimizationViewModel vm) vm.Knowledge.OpenArticle(e.ArticleId);
         ScreenTabs.SelectedItem = KnowledgeTab;
         e.Handled = true;
+    }
+
+    private async void History_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is QuickOptimizationViewModel vm) await vm.History.LoadAsync();
+    }
+
+    private async void History_SettingsRequested(object? sender, EventArgs e)
+    {
+        new SettingsWindow { Owner = this }.ShowDialog();
+        if (DataContext is QuickOptimizationViewModel vm) await vm.History.ReloadSettingsAsync();
+    }
+
+    private async Task ExportHistoryAsync(AnalysisHistoryEntry entry)
+    {
+        var dialog = new SaveFileDialog { Title = "Elemzés exportálása PDF-be", Filter = "PDF (*.pdf)|*.pdf", FileName = $"sql-elemzes-{entry.CreatedAt:yyyyMMdd-HHmmss}.pdf", DefaultExt = ".pdf", AddExtension = true };
+        if (dialog.ShowDialog(this) == true) await Task.Run(() => new PdfService().SaveHistoryToPdf(entry, dialog.FileName));
+    }
+
+    private Task<bool> ConfirmHistoryDeleteAsync(HistoryDeleteRequest request)
+    {
+        string selection = request.Entries.Count == 1 ? $"{request.Entries[0].Entry.Label ?? "Elemzés"} ({request.Entries[0].Entry.CreatedAt.ToLocalTime():yyyy.MM.dd. HH:mm:ss})" : $"{request.Entries.Count} előzmény";
+        string text = $"Törlöd a kijelölt előzményeket?\n\n{selection}\nMappa: {request.Directory}\n\nA törlés végleges; a később létrejött előzmények megmaradnak.";
+        return Task.FromResult(MessageBox.Show(this, text, "Előzmények törlése", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
     }
 
     private void ConfigureConnection_Click(object sender, RoutedEventArgs e)

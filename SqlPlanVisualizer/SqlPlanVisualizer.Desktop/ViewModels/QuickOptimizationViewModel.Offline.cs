@@ -12,7 +12,7 @@ public partial class QuickOptimizationViewModel
             {
                 SuspendLivePublication();
                 _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
-                _currentSql = null; _currentIsSqlOnly = false; _analysisSource = "offline";
+                _currentSql = null; _currentIsSqlOnly = false; _analysisSource = "offline"; _currentLabel = null;
                 Plans.ShowOffline(result); Diagnostics.Show(result);
                 NavigationRequested?.Invoke("plans");
             },

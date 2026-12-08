@@ -37,7 +37,7 @@ public partial class PdfService
                 column.Item().Text($"{step.Title}: {step.Step.BeforeMedian:N3} → {step.Step.AfterMedian:N3} ms. {(step.Checked ? "A vizsgált sorok egyeztek." : "Eredményegyezés nem igazolt vagy üres eredmény.")}");
         }
         SectionTitle(column, "Javasolt SQL");
-        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SqlDisplayFormatter.Format(comparison.Suggestion.SuggestedSql)).FontSize(9);
+        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SavedSql(comparison.Suggestion.SuggestedSql)).FontSize(9);
         SectionTitle(column, "Mi maradt megvizsgálandó?");
         if (comparison.SqlFindings.Count == 0 && comparison.PlanFindings.Count == 0)
             column.Item().Text("A jelenlegi szabályok nem jeleztek további találatot. Ez nem bizonyítja, hogy a lekérdezés minden környezetben optimális.");

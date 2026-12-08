@@ -57,10 +57,12 @@ public partial class QuickOptimizationViewModel
         _currentAnalysis = _currentSuggested = null;
         _currentComparison = null;
         _currentSql = null;
+        _currentLabel = null;
     }
 
     private void ShowSqlAnalysis(SqlDocumentAnalysis analysis, string sql, string source)
     {
+        _currentLabel = null;
         _currentAnalysis = new(new(analysis.Summary.Statements[0], new ExecutionPlan(1, new PlanNode { NodeType = "SQL-elemzés" })), analysis.Findings, []);
         _currentSuggested = null;
         _currentComparison = null;
@@ -73,6 +75,7 @@ public partial class QuickOptimizationViewModel
 
     public void ViewComparison(SqlRewriteComparison comparison, string source = "live")
     {
+        _currentLabel = null;
         var original = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
         if (comparison.Original.IndexAssessment is { } assessment) original.SetIndexAssessment(assessment);
         var suggested = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
@@ -118,7 +121,7 @@ public partial class QuickOptimizationViewModel
             await _workflow.EnrichAsync(result, options, password, token);
             if (!IsCurrent()) return;
             _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
-            _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live";
+            _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
             StatusMessage = actual ? "A mért végrehajtási terv elkészült." : "A becsült végrehajtási terv elkészült. A SELECT nem futott le.";
             NavigationRequested?.Invoke("plans");

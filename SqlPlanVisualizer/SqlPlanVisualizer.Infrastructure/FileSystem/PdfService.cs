@@ -27,7 +27,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             ArgumentNullException.ThrowIfNull(result);
             ArgumentException.ThrowIfNullOrWhiteSpace(path);
 
-            SaveDocument(CreateDocument(result, includeTechnicalDetails: includeTechnicalDetails), path);
+            SaveDocument(CreateDocument(result, result.Comparison is null ? null : HistorySnapshot.Restore(result).Comparison, includeTechnicalDetails), path);
         }
 
         private static void SaveDocument(IDocument document, string path)
@@ -85,17 +85,28 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                 {
                     column.Spacing(10);
                     column.Item().Text("Elemzési összegzés").FontSize(24).SemiBold().FontColor(Colors.Blue.Darken3);
+                    if (!string.IsNullOrWhiteSpace(result.Label)) column.Item().Text(result.Label).FontSize(12).SemiBold();
                     column.Item().Background(Colors.Grey.Lighten4).Padding(12).Column(info =>
                     {
                         info.Spacing(5);
                         info.Item()
-    .Text(result.StatementIndex == 0 ? $"Önálló tervelemzés - {result.PlanIndex}. végrehajtási terv" : $"{result.StatementIndex}. SQL-utasítás - {result.PlanIndex}. végrehajtási terv").SemiBold();
+    .Text(result.IsSqlOnly ? $"{result.StatementIndex}. SQL-utasítás – statikus elemzés, végrehajtási terv nélkül" : result.StatementIndex == 0 ? $"Önálló tervelemzés - {result.PlanIndex}. végrehajtási terv" : $"{result.StatementIndex}. SQL-utasítás - {result.PlanIndex}. végrehajtási terv").SemiBold();
                         if (result.PlanOrigin is { } origin)
                             info.Item().Text(origin.Description);
-                        info.Item().Text($"Tervezési idő: {FormatTime(result.PlanningTime)}");
-                        info.Item().Text($"Végrehajtási idő: {FormatTime(result.ExecutionTime)}");
+                        if (!result.IsSqlOnly)
+                        {
+                            info.Item().Text($"Tervezési idő: {FormatTime(result.PlanningTime)}");
+                            info.Item().Text($"Végrehajtási idő: {FormatTime(result.ExecutionTime)}");
+                        }
                     });
 
+                    if (result.SqlText is { Length: > 0 } sql)
+                    {
+                        SectionTitle(column, "Mentett SQL");
+                        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(sql).FontSize(9);
+                    }
+                    else if (result.Comparison is not null || result.Plan is not null || result.IsSqlOnly)
+                        column.Item().Text("Az SQL-forrás nem került az előzménybe. A mentett eredmények adatbázis-kapcsolat nélkül olvashatók.").FontSize(9);
                     SectionTitle(column, "Mit érdemes átnézned?");
                     column.Item().Text(AnalysisOverview.Describe(result));
                     foreach (var item in AnalysisOverview.Create(result))
@@ -116,6 +127,8 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                     {
                         ComposeIndexAssessment(column, result.IndexAssessment);
                         ComposeMetadataEvidence(column, result.IndexAssessment);
+                        if (comparison is null && result.Plan is not null)
+                            PlanOutline(column, "Mentett terv műveletei", HistorySnapshot.Restore(result).Analysis.Pair.Plan.Root);
                     }
                     else
                         column.Item().Text("Rövid riport. A teljes megfigyelések és adatbázisadatok a részletes technikai exportban érhetők el.").FontSize(9);

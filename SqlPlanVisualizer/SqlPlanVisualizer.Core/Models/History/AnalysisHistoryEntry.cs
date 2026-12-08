@@ -6,6 +6,12 @@ namespace SqlPlanVisualizer.Core.Models.History
     /// <summary>Egy párosított elemzés menthető pillanatképe.</summary>
     public class AnalysisHistoryEntry
     {
+        public string? Label { get; set; }
+        public bool IsSqlOnly { get; set; }
+        public bool IsPlanOnly { get; set; }
+        public HistoryPlanSnapshot? Plan { get; set; }
+        public HistoryComparison? Comparison { get; set; }
+
         public bool IsOffline
         {
             get; set;

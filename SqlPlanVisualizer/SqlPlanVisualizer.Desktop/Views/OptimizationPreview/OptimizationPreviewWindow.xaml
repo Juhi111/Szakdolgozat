@@ -394,7 +394,13 @@
             <TabItem x:Name="OfflineTab" Header="Offline elemzés" Style="{StaticResource ScreenTab}">
                 <views:OfflineAnalysisView DataContext="{Binding Offline}"/>
             </TabItem>
+            <TabItem x:Name="HistoryTab" Header="Előzmények" Style="{StaticResource ScreenTab}">
+                <views:QuickHistoryView DataContext="{Binding History}" SettingsRequested="History_SettingsRequested" Loaded="History_Loaded"/>
+            </TabItem>
         </TabControl>
-        <TextBlock Grid.Row="3" Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés a kiválasztott adatbázison" Foreground="#435466" FontSize="12" Margin="28,0,28,16"/>
+        <StackPanel Grid.Row="3" Margin="28,0,28,16">
+            <TextBlock Text="SQL-elemzés · eredményellenőrzés · ismételt futásidőmérés" Foreground="#435466" FontSize="12"/>
+            <TextBlock Text="{Binding History.ErrorMessage}" Foreground="#A52626" TextWrapping="Wrap"/>
+        </StackPanel>
     </Grid>
 </Window>

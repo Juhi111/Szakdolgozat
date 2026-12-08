@@ -21,23 +21,22 @@
                        FontWeight="SemiBold"
                        Margin="0,0,0,16"/>
 
-            <TextBlock Text="Bekapcsolva minden elkészített összegzést automatikusan elmentünk."
+            <TextBlock Text="Bekapcsolva minden sikeres elemzést és mérést automatikusan elmentünk. A korábbi eredmények megnyitása nem készít új mentést."
                        TextWrapping="Wrap"
                        Foreground="Gray"
                        Margin="0,0,0,16"/>
 
             <CheckBox x:Name="SaveHistoryCheckBox"
-                      Content="Összegzések automatikus mentése"
+                      Content="Elemzések és mérések automatikus mentése"
                       IsChecked="{Binding SaveAnalysisHistory}"
                       Margin="0,0,0,12"/>
 
             <StackPanel>
                 <CheckBox Content="A bemeneti SQL és JSON tartalmának mentése is"
                           IsChecked="{Binding IncludeSourceFiles}"
-                          IsEnabled="{Binding IsChecked, ElementName=SaveHistoryCheckBox}"
                           Margin="0,0,0,8"/>
 
-                <TextBlock Text="Bemenetek nélkül csak az eredmények lesznek visszanézhetők."
+                <TextBlock Text="Ez az automatikus mentés és a kézi mentés alapértéke. Források nélkül az eredmények és a megőrzött tervadatok nézhetők vissza; az SQL és a nyers JSON kimarad."
                            TextWrapping="Wrap"
                            Foreground="Gray"
                            Margin="0,0,0,16"/>

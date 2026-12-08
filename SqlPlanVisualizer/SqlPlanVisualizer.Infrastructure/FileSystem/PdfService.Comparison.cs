@@ -24,9 +24,9 @@ public partial class PdfService
         Field(column, "Alkalmazási feltételek", result.Suggestion.Preconditions);
         Field(column, "Metaadat-ellenőrzés a tervlekéréskor", result.MetadataCheck.Description);
         SectionTitle(column, "Eredeti SQL");
-        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(result.Suggestion.OriginalSql).FontSize(9);
+        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SavedSql(result.Suggestion.OriginalSql)).FontSize(9);
         SectionTitle(column, "Javasolt SQL");
-        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SqlDisplayFormatter.Format(result.Suggestion.SuggestedSql)).FontSize(9);
+        column.Item().Background(Colors.Grey.Lighten4).Padding(10).Text(SavedSql(result.Suggestion.SuggestedSql)).FontSize(9);
         Field(column, "Eredeti terv eredete", result.ComparisonOriginalPlan.Origin?.Description);
         Field(column, "Javasolt terv eredete", result.SuggestedPlan.Origin?.Description);
         SectionTitle(column, "Eredeti és javasolt terv adatai");
@@ -84,7 +84,7 @@ public partial class PdfService
                 Field(column, "Mérési adatok", step.Execution.Benchmark.Summary);
                 foreach (var sample in step.Execution.Benchmark.Samples)
                     column.Item().Text($"{sample.Round}. kör: előtte {sample.OriginalMilliseconds:N3} ms, utána {sample.SuggestedMilliseconds:N3} ms; {(sample.OriginalFirst ? "előző változat" : "módosított változat")} futott előbb.");
-                column.Item().Background(Colors.Grey.Lighten4).Padding(8).Text(SqlDisplayFormatter.Format(step.AfterSql)).FontSize(9);
+                column.Item().Background(Colors.Grey.Lighten4).Padding(8).Text(SavedSql(step.AfterSql)).FontSize(9);
             }
         }
         PlanOutline(column, "Eredeti terv műveletei", before.Root);
@@ -125,6 +125,7 @@ public partial class PdfService
                 stack.Push((node.Children[i], $"{path}.{i + 1}"));
         }
     }
+    private static string SavedSql(string? sql) => string.IsNullOrWhiteSpace(sql) ? "A forrás mentése ki volt kapcsolva; az SQL nem része ennek az előzménynek." : SqlDisplayFormatter.Format(sql);
     private static string Metric(double? value) => value is double number && double.IsFinite(number) ? number.ToString("N3", HungarianCulture) : "Nincs adat";
     private static string CaptureMode(PlanCaptureMode? mode) => mode switch { PlanCaptureMode.Actual => "Mért", PlanCaptureMode.Estimated => "Becsült", _ => "Ismeretlen" };
 }

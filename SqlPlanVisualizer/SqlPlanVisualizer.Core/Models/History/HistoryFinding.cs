@@ -3,6 +3,8 @@ namespace SqlPlanVisualizer.Core.Models.History
     /// <summary>Egy elemzési találat visszanézéshez szükséges adatai.</summary>
     public class HistoryFinding
     {
+        public int? SourceOffset { get; set; }
+
         public FindingAssessment? Assessment
         {
             get; set;

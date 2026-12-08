@@ -89,7 +89,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
         IRoutineCatalogService? routineCatalog = null, IRoutineUpdateService? routineUpdate = null,
-        IRoutineScanCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null)
+        IRoutineScanCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null,
+        QuickHistoryViewModel? history = null)
     {
         _fileDialogService = fileDialogService;
         _textFileReader = textFileReader;
@@ -106,6 +107,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
         InitializePlanAnalysis(explainService ?? new PostgreSqlExplainService());
         InitializeOfflineAnalysis();
+        InitializeHistory(history ?? new QuickHistoryViewModel());
     }
 
     public ICommand OpenSqlCommand

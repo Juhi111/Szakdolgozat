@@ -48,6 +48,7 @@ namespace SqlPlanVisualizer.Core.Analysis
 
                 SqlFindings = analysis.SqlFindings.Select(finding => new HistoryFinding
                 {
+                    SourceOffset = finding.SourceOffset,
                     EvidenceKey = finding.SourceOffset is int offset ? $"{finding.RuleId}:{offset}" : null,
                     Assessment = finding.Assessment,
                     RuleId = finding.RuleId,

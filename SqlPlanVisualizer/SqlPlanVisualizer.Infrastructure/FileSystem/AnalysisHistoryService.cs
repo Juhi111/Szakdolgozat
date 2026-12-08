@@ -109,22 +109,78 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                 ?? throw new JsonException(
                     "Az előzmény nem tartalmaz bejegyzést.");
 
-            if (entry.Id == Guid.Empty ||
-                entry.CreatedAt == default ||
-                entry.StatementIndex < 1 ||
-                entry.PlanIndex < 1 ||
-                entry.SqlFindings is null ||
-                entry.PlanFindings is null ||
-                entry.CombinedFindings is null ||
-                entry.SqlFindings.Any(finding => finding is null) ||
-                entry.PlanFindings.Any(finding => finding is null) ||
-                entry.CombinedFindings.Any(finding => finding is null))
-            {
-                throw new JsonException(
-                    "Az előzmény hiányos vagy hibás adatokat tartalmaz.");
-            }
+            ValidateEntry(entry);
+            ValidateNestedShape(root);
 
             return entry;
+        }
+
+        private static void ValidateEntry(AnalysisHistoryEntry entry, int depth = 0)
+        {
+            if (depth > 2 || entry.FormatVersion != 1 || entry.Id == Guid.Empty || entry.CreatedAt == default || entry.PlanIndex < 1 ||
+                entry.SqlFindings is null || entry.PlanFindings is null || entry.CombinedFindings is null ||
+                entry.SqlFindings.Any(f => f is null) || entry.PlanFindings.Any(f => f is null) || entry.CombinedFindings.Any(f => f is null) ||
+                entry.IsSqlOnly && entry.IsPlanOnly ||
+                (entry.IsPlanOnly ? entry.StatementIndex != 0 || !string.IsNullOrWhiteSpace(entry.SqlText) || entry.SqlFindings.Count != 0 || entry.CombinedFindings.Count != 0 || entry.Comparison is not null : entry.StatementIndex < 1))
+                throw new JsonException("Az előzmény hiányos vagy hibás adatokat tartalmaz.");
+            if (entry.Plan is { } plan) ValidatePlan(plan.Root);
+            if (entry.Comparison is not { } comparison) return;
+            if (depth != 0 || entry.IsSqlOnly || comparison.Suggested is null || comparison.Suggestion is null ||
+                comparison.Samples is null || comparison.Steps is null || comparison.Steps.Any(s => s is null) ||
+                comparison.ResultCheck is null && comparison.Samples.Count != 0)
+                throw new JsonException("Hiányos összehasonlítás az előzményben.");
+            ValidateSuggestion(comparison.Suggestion);
+            ValidateEntry(comparison.Suggested, depth + 1);
+            if (comparison.MeasuredOriginal is { } measured) ValidateEntry(measured, depth + 1);
+            if (comparison.ResultCheck is not null) ValidateSamples(comparison.Samples);
+            foreach (var step in comparison.Steps)
+            {
+                if (step.ResultCheck is null || step.Index < 1 || step.Title is null || step.CapturedAt == default)
+                    throw new JsonException("Hiányos lépésmérés az előzményben.");
+                ValidateSamples(step.Samples);
+            }
+        }
+
+        private static void ValidateSuggestion(SqlPlanVisualizer.Core.Models.SqlRewriteSuggestion? suggestion, int depth = 0)
+        {
+            if (suggestion is null || depth > 32 || suggestion.RuleId is null || suggestion.Title is null || suggestion.OriginalSql is null ||
+                suggestion.SuggestedSql is null || suggestion.Explanation is null || suggestion.Preconditions is null ||
+                suggestion.AppliedSteps is null || suggestion.ExperimentalChoices is null || suggestion.RemainingFindings?.Any(f => f is null) == true)
+                throw new JsonException("Hiányos SQL-javaslat az előzményben.");
+            foreach (var step in suggestion.AppliedSteps) ValidateSuggestion(step, depth + 1);
+            if (suggestion.ExperimentalBase is { } baseline) ValidateSuggestion(baseline, depth + 1);
+        }
+
+        private static void ValidateSamples(IReadOnlyList<SqlPlanVisualizer.Core.Models.BenchmarkSample>? samples)
+        {
+            if (samples is null || samples.Count < 3 || samples.Any(s => s is null || s.Round < 1 ||
+                !double.IsFinite(s.OriginalMilliseconds) || !double.IsFinite(s.SuggestedMilliseconds) || s.OriginalMilliseconds < 0 || s.SuggestedMilliseconds < 0))
+                throw new JsonException("Érvénytelen mérési minták az előzményben.");
+        }
+
+        private static void ValidatePlan(HistoryPlanNode? node)
+        {
+            if (node is null || string.IsNullOrWhiteSpace(node.NodeType) || node.Children is null ||
+                node.AdditionalProperties is null || node.FilterExpressionSignatures is null)
+                throw new JsonException("Hiányos mentett végrehajtási terv.");
+            foreach (var child in node.Children) ValidatePlan(child);
+        }
+
+        private static void ValidateNestedShape(JsonElement entry)
+        {
+            if (!entry.TryGetProperty("Comparison", out var comparison) || comparison.ValueKind == JsonValueKind.Null) return;
+            if (comparison.ValueKind != JsonValueKind.Object || !comparison.TryGetProperty("Suggested", out var suggested) ||
+                !comparison.TryGetProperty("Suggestion", out var suggestion) || suggestion.ValueKind != JsonValueKind.Object ||
+                !HasArray(comparison, "Samples") || !HasArray(comparison, "Steps"))
+                throw new JsonException("Hiányos összehasonlítás az előzményben.");
+            Check(suggested);
+            if (comparison.TryGetProperty("MeasuredOriginal", out var measured) && measured.ValueKind != JsonValueKind.Null) Check(measured);
+            static void Check(JsonElement nested)
+            {
+                if (nested.ValueKind != JsonValueKind.Object || !nested.TryGetProperty("Id", out _) || !nested.TryGetProperty("CreatedAt", out _) ||
+                    !nested.TryGetProperty("FormatVersion", out _) || !HasArray(nested, "SqlFindings") || !HasArray(nested, "PlanFindings") || !HasArray(nested, "CombinedFindings"))
+                    throw new JsonException("Hiányos elemzés az összehasonlításban.");
+            }
         }
 
         /// <summary>
