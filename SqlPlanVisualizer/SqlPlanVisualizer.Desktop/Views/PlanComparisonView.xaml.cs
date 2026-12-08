@@ -28,8 +28,7 @@ public partial class PlanComparisonView : UserControl
         if (NodeComparisonTitle is null)
             return;
         NodeComparisonPanel.Visibility = Visibility.Collapsed;
-        SelectionEmptyState.Visibility = Visibility.Visible;
-        SelectionEmptyState.Text = "Kattints egy műveletre valamelyik tervben. Itt megmutatjuk a hozzá tartozó adatokat és az eltéréseket.";
+        SelectionDetails.IsExpanded = false;
         NodeComparisonTitle.Text = "Kiválasztott művelet változása";
         NodeComparisonExplanation.Text = "Válassz egy műveletet a két terv valamelyikében.";
         NodeComparisonMetrics.Text = "";
@@ -41,7 +40,6 @@ public partial class PlanComparisonView : UserControl
         OriginalGraph.FocusComparisonNodes([]);
         SuggestedGraph.FocusComparisonNodes([]);
         Graph_PlanChanged(sender, EventArgs.Empty);
-        SelectionEmptyState.Text = "A kiválasztott műveletcsoportot megjelöltük a tervekben. A részletekhez kattints az egyik műveletre.";
     }
     private void Graph_NodeChosen(object? sender, EventArgs e)
     {
@@ -56,10 +54,25 @@ public partial class PlanComparisonView : UserControl
         OriginalGraph.FocusComparisonNodes(comparison.Original);
         SuggestedGraph.FocusComparisonNodes(comparison.Suggested);
         NodeComparisonPanel.Visibility = Visibility.Visible;
-        SelectionEmptyState.Visibility = Visibility.Collapsed;
-        NodeComparisonTitle.Text = comparison.Title;
-        NodeComparisonExplanation.Text = comparison.Explanation;
+        string before = string.Join(" + ", comparison.Original.Select(n => n.NodeType).Distinct());
+        string after = string.Join(" + ", comparison.Suggested.Select(n => n.NodeType).Distinct());
+        NodeComparisonTitle.Text = "Kijelölt művelet: " + (before.Length == 0 ? "—" : before) + " → " + (after.Length == 0 ? "—" : after);
+        NodeComparisonExplanation.Text = ExplainSelection(comparison);
         NodeComparisonMetrics.Text = comparison.Metrics;
+    }
+    private static string ExplainSelection(SqlPlanVisualizer.Core.Visualization.NodeComparisonSelection selection)
+    {
+        if (selection.Original.Count == 1 && selection.Suggested.Count == 1)
+        {
+            var before = selection.Original[0];
+            var after = selection.Suggested[0];
+            string text = SqlPlanVisualizer.Core.Visualization.PlanOperatorGuide.Describe(after.NodeType);
+            if (before.ActualLoops is > 0 && after.ActualLoops is >= 0 && before.ActualLoops != after.ActualLoops)
+                text += after.ActualLoops < before.ActualLoops ? " A javasolt tervben kevesebbszer futott le ez a lépés." : " A javasolt tervben többször futott le ez a lépés.";
+            return text;
+        }
+        return selection.Suggested.Count == 0 ? "Az új tervben ez a művelet nem található meg ugyanebben a formában. A feladatát más lépések is átvehették."
+            : "A kiemelt műveletek ugyanahhoz a táblához vagy feladathoz kapcsolódnak. A számokat lenyitva külön-külön is megnézheted őket.";
     }
     private void Story_Click(object sender, RoutedEventArgs e)
     {
@@ -72,9 +85,8 @@ public partial class PlanComparisonView : UserControl
         OriginalGraph.FocusComparisonNodes(story.OriginalNodes);
         SuggestedGraph.FocusComparisonNodes(story.SuggestedNodes);
         NodeComparisonPanel.Visibility = Visibility.Visible;
-        SelectionEmptyState.Visibility = Visibility.Collapsed;
         NodeComparisonTitle.Text = story.Title;
-        NodeComparisonExplanation.Text = $"Eredeti: {story.Before}\nJavasolt: {story.After}\nA kijelölés csoportokat mutat; egyedi adatokhoz kattints egy műveletre.";
+        NodeComparisonExplanation.Text = $"Eredeti: {story.Before}\nJavasolt: {story.After}\n{story.Benefit}";
         NodeComparisonMetrics.Text = "";
 
     }

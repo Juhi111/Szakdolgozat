@@ -54,6 +54,7 @@ public partial class PlanGraphView : UserControl
     private static readonly CultureInfo Hu = CultureInfo.GetCultureInfo("hu-HU");
     private static Brush Color(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
     private static string Number(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", Hu) : "nincs adat";
+    private static string Rows(double? value) => value is double n && double.IsFinite(n) ? n.ToString("#,0.###", Hu) : "nincs adat";
 
     public static readonly DependencyProperty ResultProperty = DependencyProperty.Register(nameof(Result), typeof(CombinedAnalysisResult), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => ((PlanGraphView)d).Refresh()));
     public CombinedAnalysisResult? Result
@@ -115,7 +116,6 @@ public partial class PlanGraphView : UserControl
         _cards.Clear();
         GraphCanvas.Children.Clear();
         Details.Children.Clear();
-        SelectionCaption.Text = "";
         EmptyLabel.Visibility = Result is null ? Visibility.Visible : Visibility.Collapsed;
         if (Result is null)
         {
@@ -131,7 +131,7 @@ public partial class PlanGraphView : UserControl
         if (saved is not null)
             foreach (var node in saved.Collapsed)
                 _collapsed.Add(node);
-        PlanCaption.Text = $"{_result.Pair.Plan.PlanIndex}. terv • Teljes végrehajtási idő: {Number(_result.ExecutionTime)} ms";
+        PlanCaption.Text = _result.ExecutionTime is double time ? $"Teljes futásidő: {Number(time)} ms" : "Teljes futásidő: még nincs mérési adat";
         Draw();
         if (saved is null)
             Dispatcher.BeginInvoke(new Action(Fit));
@@ -168,8 +168,8 @@ public partial class PlanGraphView : UserControl
             var content = new StackPanel();
             content.Children.Add(new TextBlock { Text = node.NodeType, FontSize = 16, FontWeight = FontWeights.SemiBold });
             content.Children.Add(new TextBlock { Text = node.RelationName ?? "", TextTrimming = TextTrimming.CharacterEllipsis });
-            content.Children.Add(new TextBlock { Text = $"Becsült sor: {Number(node.PlanRows)}" });
-            content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le (0 ismétlés)" : $"Mért sor / végrehajtás: {Number(node.ActualRows)}" });
+            content.Children.Add(new TextBlock { Text = $"Becsült sor: {Rows(node.PlanRows)}" });
+            content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le" : $"Mért sor: {Rows(node.ActualRows)}", ToolTip = "Egy végrehajtásra jutó átlagos sorszám" });
             if (count > 0)
                 content.Children.Add(new TextBlock { Text = $"● {count} tervmegfigyelés", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
             var select = new Button { Content = content, Foreground = Color("#171D2D"), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = IsExercise ? null : PlanOperatorGuide.Describe(node.NodeType) };
@@ -196,7 +196,6 @@ public partial class PlanGraphView : UserControl
     {
         _selected = node;
         SetCurrentValue(SelectedNodeProperty, node);
-        SelectionCaption.Text = IsExercise ? "Kattints egy műveletre a nyers adatok megtekintéséhez." : node.NodeType + " • " + PlanNodeNarrative.Describe(node);
         var changed = CounterpartRoot is null ? new HashSet<string>() : PlanStructureComparison.ChangedKeys(_result.Pair.Plan.Root, CounterpartRoot);
         foreach (var pair in _cards)
             pair.Value.BorderThickness = new Thickness(2);
@@ -220,14 +219,14 @@ public partial class PlanGraphView : UserControl
         Text("Mit csinál?", true);
         Text(PlanOperatorGuide.Describe(node.NodeType));
         Text("Mit mutatnak a számok?", true);
-        Text($"Becsült kimeneti sor: {Number(node.PlanRows)}\nMért kimeneti sor / végrehajtás: {Number(node.ActualRows)}\nVégrehajtások száma: {Number(node.ActualLoops)}\nÁtlagos idő / végrehajtás: {Number(node.ActualTotalTime)} ms\nBecsült teljes költség: {Number(node.TotalCost)}");
+        Text($"Becsült sor: {Rows(node.PlanRows)}\nMért sor végrehajtásonként: {Rows(node.ActualRows)}\nVégrehajtások száma: {Rows(node.ActualLoops)}\nÁtlagos idő: {Number(node.ActualTotalTime)} ms\nBecsült költség: {Number(node.TotalCost)}");
         Text("Az idő a gyermekműveleteket is tartalmazza: a kártyák időit nem szabad összeadni. A költség nem ezredmásodperc. Hiányzó mérési adat nem jelent nullát.");
         if (node.PlanRows is not null || node.ActualRows is not null)
             Details.Children.Add(new KnowledgeLinkButton { RuleId = "ROW_ESTIMATE_MISMATCH", Content = "Hogyan olvassam a sorszámokat?" });
         Text("Kapcsolódó megállapítások", true);
         var findings = _result.PlanFindings.Where(f => ReferenceEquals(f.Node, node)).ToArray();
         if (findings.Length == 0)
-            Text("A jelenlegi szabályok ehhez a művelethez nem adtak találatot. Ez önmagában nem bizonyít optimális tervet.");
+            Text("Ehhez a művelethez most nincs külön javaslat.");
         foreach (var finding in findings)
         {
             Text(finding.Title, true);

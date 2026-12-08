@@ -14,7 +14,11 @@ public class PlanChangeStoryTests
         Assert.Equal("Seq Scan", story.Before);
         Assert.Same(a, Assert.Single(story.OriginalNodes));
         Assert.Same(b, Assert.Single(story.SuggestedNodes));
-        Assert.Contains("nem egyedi", story.Explanation);
+        Assert.Contains("index", story.Benefit);
+        Assert.Contains("kevés találat", story.Benefit);
+        Assert.Contains("felesleges olvasás", story.Benefit);
+        Assert.DoesNotContain("A felsorolás", story.Explanation);
+        Assert.DoesNotContain("A változásból önmagában", story.Explanation);
     }
     [Fact]
     public void JoinStrategiesAndRepeatedOperationsAreNotPairedIndividually()
@@ -38,5 +42,14 @@ public class PlanChangeStoryTests
             NodeType = "Seq Scan",
             ActualLoops = 1
         }));
+    }
+
+    [Fact]
+    public void ScanGuideExplainsBothTheLargeTableCostAndTheIndexBenefit()
+    {
+        Assert.Contains("Nagy táblán", PlanOperatorGuide.Describe("Seq Scan"));
+        Assert.Contains("Kis táblán", PlanOperatorGuide.Describe("Seq Scan"));
+        Assert.Contains("indexszel", PlanOperatorGuide.Describe("Bitmap Heap Scan"));
+        Assert.Contains("felesleges olvasást", PlanOperatorGuide.Describe("Bitmap Heap Scan"));
     }
 }

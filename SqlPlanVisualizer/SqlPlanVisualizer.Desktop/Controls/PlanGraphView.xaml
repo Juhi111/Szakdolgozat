@@ -1,7 +1,7 @@
 <UserControl x:Class="SqlPlanVisualizer.Desktop.Controls.PlanGraphView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="#171D2D">
  <Grid Background="#DFE7ED" Margin="6">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <StackPanel Margin="0,0,0,6">
    <TextBlock x:Name="PlanCaption" TextWrapping="Wrap" Foreground="#163047" Margin="0,0,0,6"/>
    <WrapPanel>
@@ -21,9 +21,5 @@
    <GridSplitter x:Name="DetailsSplitter" Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="Transparent"/>
    <Border x:Name="DetailsBorder" Grid.Column="2" Background="#E4EBF0" CornerRadius="8" Padding="12"><ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Details" TextBlock.Foreground="#171D2D"/></ScrollViewer></Border>
   </Grid>
-  <StackPanel Grid.Row="2" Margin="0,6,0,0">
-   <TextBlock Text="↑ Sorok a szülő felé • Narancs: elemzési találat" TextWrapping="Wrap" Foreground="#526078"/>
-   <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto"><TextBlock x:Name="SelectionCaption" TextWrapping="Wrap" Foreground="#163047" Margin="0,5"/></ScrollViewer>
-  </StackPanel>
  </Grid>
 </UserControl>

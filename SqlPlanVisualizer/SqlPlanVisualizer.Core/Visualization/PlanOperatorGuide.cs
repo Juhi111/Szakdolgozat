@@ -4,11 +4,11 @@ public static class PlanOperatorGuide
 {
     public static string Describe(string type) => type switch
     {
-        "Seq Scan" => "Sorban bejárja a táblát, és ellenőrzi a szűrési feltételeket. Kis táblán vagy sok találatnál ez jó választás is lehet.",
+        "Seq Scan" => "Sorban átolvassa a táblát. Nagy táblán, kevés találat keresésekor sok felesleges sort is megvizsgálhat. Kis táblán vagy sok találatnál viszont jó választás lehet.",
         "Index Scan" => "Index segítségével keresi meg a sorokat, majd a táblából olvassa ki a szükséges adatokat.",
         "Index Only Scan" => "Az indexből is kiolvashatja a kért adatokat. A láthatóság ellenőrzéséhez időnként a táblát is fel kell keresnie.",
         "Bitmap Index Scan" => "Az index alapján összegyűjti a lehetséges találatok helyét; a kapcsolódó Bitmap Heap Scan olvassa be a táblát.",
-        "Bitmap Heap Scan" => "A bitmap által megjelölt táblalapokat olvassa be. Bizonyos esetekben újra ellenőrzi az indexfeltételt.",
+        "Bitmap Heap Scan" => "Az indexszel megkeresett találatokhoz tartozó adatlapokat olvassa be, helyük szerinti sorrendben. Így nagy táblán, kevés érintett adatlapnál sok felesleges olvasást kerülhet el.",
         "Hash" => "Az egyik bemenet soraiból hash táblát készít a kapcsoláshoz.",
         "Hash Join" => "Hash táblában keresi az egyező kapcsolókulcsokat. A csomópont Join Type mezője mutatja a kapcsolás pontos változatát.",
         "Nested Loop" => "A külső bemenet soraihoz ismételten meghívja a belső oldalt. Kevés külső sor és hatékony belső keresés mellett jó választás lehet.",
