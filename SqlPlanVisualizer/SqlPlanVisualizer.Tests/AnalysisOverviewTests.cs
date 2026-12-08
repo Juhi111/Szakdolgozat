@@ -94,7 +94,8 @@ public class AnalysisOverviewTests
     }
 
     [Theory]
-    [InlineData("LEFT_JOIN_ANTI_REWRITE", false)]
+    [InlineData("UNKNOWN", false)]
+    [InlineData("LEFT_JOIN_ANTI_REWRITE", true)]
     [InlineData("LIKE_LITERAL_REWRITE", true)]
     public void RewriteDetails_AreOnlyShownWhenTheyAddInformation(string rule, bool expected)
     {

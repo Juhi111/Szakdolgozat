@@ -20,7 +20,7 @@ public class SqlKnowledgeCatalogTests
             Assert.False(string.IsNullOrWhiteSpace(article.Explanation), id);
             Assert.False(string.IsNullOrWhiteSpace(article.Caution), id);
         }
-        Assert.Equal(17, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
+        Assert.Equal(22, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
         Assert.Equal(SqlKnowledgeCatalog.Articles.Count, SqlKnowledgeCatalog.Articles.Select(a => a.Id).Distinct().Count());
         Assert.All(SqlKnowledgeCatalog.Articles.Where(a => a.Category == SqlKnowledgeCatalog.Rewrites), a => Assert.InRange((a.Explanation + a.Caution).Length, 1, 850));
     }

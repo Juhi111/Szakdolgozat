@@ -77,36 +77,11 @@ namespace SqlPlanVisualizer.Core.Models
         {
             get; init;
         }
-        public string BriefExplanation => RuleId switch
-        {
-            CombinedRuleId => $"{AppliedSteps.Count} támogatott módosítást alkalmaztunk egymás után. Az át nem írható részek megmaradtak; az eredményt és a teljesítményt ellenőrizni kell.",
-            "ARITHMETIC_EQUALITY_REWRITE" => "A számítást áthelyeztük az összehasonlítás másik oldalára, hogy közvetlenül az oszlopra lehessen szűrni.",
-            "COUNT_EXISTENCE_REWRITE" => "A változat azt vizsgálja, van-e találat, ahelyett hogy darabszámot kérne.",
-            "LIKE_LITERAL_REWRITE" => "A helyettesítő karakter nélküli keresést egyszerű összehasonlításra cseréltük.",
-            "DATE_CAST_RANGE_REWRITE" => "A dátummá alakítás helyett közvetlen dátumhatárokkal szűrünk.",
-            "DATE_TRUNC_RANGE_REWRITE" => "Az időszakra csonkolás helyett közvetlen időhatárokkal szűrünk.",
-            "YEAR_RANGE_REWRITE" => "Az év kiolvasása helyett közvetlen évhatárokkal szűrünk.",
-            "HAVING_GROUP_KEY_REWRITE" => "A csoportosító oszlop feltételét a csoportosítás elé helyeztük.",
-            "OR_TO_IN_REWRITE" => "Az azonos oszlopra vonatkozó összehasonlításokat egy áttekinthetőbb IN listába vontuk össze.",
-            "SINGLETON_IN_REWRITE" => "Az egyetlen értéket tartalmazó felsorolást egyszerű összehasonlításra cseréltük.",
-            "DUPLICATE_IN_REWRITE" => "Eltávolítottuk a felsorolásból az ismétlődő literálértékeket.",
-            _ => Explanation
-        };
-        // Csak a felhasználó által még ellenőrizendő feltételek jelennek meg a felületen.
-        public string UserCheck => AppliedSteps.Count > 0
-            ? string.Join("\n", AppliedSteps.Select(s => s.UserCheck).Where(s => !string.IsNullOrWhiteSpace(s)).Distinct())
-            : RuleId switch
-            {
-                "ARITHMETIC_EQUALITY_REWRITE" => "Ellenőrizd, hogy az eredeti számítás a szélső értékeknél sem okoz túlcsordulást.",
-                "LIKE_LITERAL_REWRITE" => "Ellenőrizd, hogy a szövegek összehasonlítása ugyanúgy kezeli a kis- és nagybetűket, illetve az ékezeteket.",
-                "COUNT_EXISTENCE_REWRITE" => "Ellenőrizd, hogy a szűrés korábbi leállása nem fed el hibát vagy mellékhatást.",
-                "HAVING_GROUP_KEY_REWRITE" => "Ellenőrizd, hogy a korábbi szűrés nem változtatja meg az összesítések hibakezelését vagy mellékhatásait.",
-                "DATE_TRUNC_RANGE_REWRITE" => "Az alternatíva csak igazolt, időzóna nélküli timestamp oszlopra futtatható. Más vagy ismeretlen típusnál a program letiltja a futtatást.",
-                "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" => "Időzónás oszlopnál az eredeti és a javasolt lekérdezést azonos munkamenet-időzónával hasonlítsd össze.",
-                "BOOLEAN_CASE_REWRITE" or "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE" or
-                "OR_TO_IN_REWRITE" or "SINGLETON_IN_REWRITE" or "DUPLICATE_IN_REWRITE" => string.Empty,
-                _ => Preconditions
-            };
+        [System.Text.Json.Serialization.JsonIgnore]
+        public IReadOnlyList<SqlRewriteExplanation> ExplanationSteps => SqlRewriteExplanations.Describe(this);
+        public string BriefExplanation => SqlRewriteExplanations.Brief(this);
+        public string UserCheck => SqlRewriteExplanations.Checks(this);
+        public bool HasUserCheck => !string.IsNullOrWhiteSpace(UserCheck);
         public bool HasDetailedExplanation => !string.IsNullOrWhiteSpace(Explanation) && !string.Equals(BriefExplanation.Trim(), Explanation.Trim(), StringComparison.Ordinal);
         public string VerificationStatus => IsExperimental ? "Kísérleti változat: a visszaadott eredmény szándékosan is megváltozhat. Ellenőrzés és mérés szükséges." : "Ellenőrizendő javaslat – az eredményazonosság és a gyorsulás még nincs igazolva.";
     }
