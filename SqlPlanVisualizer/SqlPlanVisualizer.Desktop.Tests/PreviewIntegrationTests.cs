@@ -1,0 +1,297 @@
+using System.IO;
+using System.Windows.Input;
+using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Core.Models.History;
+using SqlPlanVisualizer.Desktop.Services;
+using SqlPlanVisualizer.Desktop.ViewModels;
+using SqlPlanVisualizer.Infrastructure.FileSystem;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+using Xunit;
+
+namespace SqlPlanVisualizer.Desktop.Tests;
+
+public sealed class PreviewIntegrationTests
+{
+    private const string Sql = "SELECT customer_id FROM orders WHERE customer_id IN (42);";
+    private const string PlanJson = """
+        [{"Plan":{"Node Type":"Append","Total Cost":20,"Plan Rows":2,"Plans":[
+          {"Node Type":"Seq Scan","Relation Name":"first_table","Total Cost":10,"Plan Rows":1},
+          {"Node Type":"Seq Scan","Relation Name":"second_table","Total Cost":10,"Plan Rows":1}]}}]
+        """;
+
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("connection")]
+    public async Task ChangedInputDiscardsLatePlanAndDoesNotSave(string change)
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        fixture.Explain.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fetching = fixture.Vm.FetchPlanAsync();
+        Assert.True(fixture.Vm.IsFetchingPlan);
+        if (change == "sql") fixture.Vm.SqlText = "SELECT 1;";
+        else { fixture.Session.Set(new() { Database = "other", Username = "test" }, ""); fixture.Vm.RefreshConnectionStatus(); }
+        fixture.Explain.Reply.SetResult(PlanJson); // Service deliberately ignores cancellation.
+        await fetching;
+        Assert.False(fixture.Vm.Plans.HasPlan);
+        Assert.Empty(fixture.Vm.Diagnostics.Items);
+        Assert.Empty(await fixture.SavedAsync());
+        Assert.False(fixture.Vm.IsFetchingPlan);
+    }
+
+    [Fact]
+    public async Task SuccessfulPlanPublishesDiagnosticsAndFocusesExactChildNode()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        string? destination = null;
+        fixture.Vm.NavigationRequested += value => destination = value;
+        await fixture.Vm.FetchPlanAsync();
+        var result = fixture.Vm.Plans.Original!;
+        Assert.NotNull(result);
+        Assert.Equal(PlanSourceKind.Database, result.Pair.Plan.Origin!.Source);
+        Assert.Equal(PlanCaptureMode.Estimated, result.Pair.Plan.Origin.Mode);
+        Assert.Equal(1, fixture.Explain.EstimatedCalls);
+        Assert.Equal(0, fixture.Explain.ActualCalls);
+        Assert.Contains(fixture.Vm.Diagnostics.Items, item => item.Category == "SQL");
+        Assert.Contains(fixture.Vm.Diagnostics.Items, item => item.Category == "Összekapcsolt");
+        var item = Assert.Single(fixture.Vm.Diagnostics.Items.Where(item => item.Category == "Terv"));
+        await ExecuteAsync(item.ShowNodeCommand);
+        Assert.Same(result.Pair.Plan.Root.Children[1], fixture.Vm.Plans.SelectedNode);
+        Assert.Same(result, fixture.Vm.Plans.SelectedResult);
+        Assert.Equal("plans", destination);
+        fixture.Vm.SqlText = "SELECT 2;";
+        Assert.False(fixture.Vm.Plans.HasPlan);
+        Assert.Empty(fixture.Vm.Diagnostics.Items);
+        await ExecuteAsync(item.ShowNodeCommand);
+        Assert.Null(fixture.Vm.Plans.SelectedNode);
+    }
+
+    [Fact]
+    public async Task SqlAnalysisAndPlanEachAutosaveOnceWithCorrectSnapshotKind()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        await ExecuteAsync(fixture.Vm.OptimizeCommand);
+        var sqlEntry = Assert.Single(await fixture.SavedAsync()).Entry;
+        Assert.True(sqlEntry.IsSqlOnly);
+        Assert.Equal(Sql, sqlEntry.SqlText);
+        Assert.Null(sqlEntry.Plan);
+        await fixture.Vm.FetchPlanAsync();
+        var entries = await fixture.SavedAsync();
+        Assert.Equal(2, entries.Count);
+        var planEntry = Assert.Single(entries.Where(item => !item.Entry.IsSqlOnly)).Entry;
+        Assert.NotNull(planEntry.Plan);
+        Assert.Equal(Sql, planEntry.SqlText);
+        Assert.Equal(2, planEntry.Plan.Root.Children.Count);
+        Assert.NotEmpty(planEntry.PlanFindings);
+    }
+
+    [Fact]
+    public async Task MeasurementAutosavesOnceButViewingComparisonAndTabsDoesNot()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        await ExecuteAsync(fixture.Vm.OptimizeCommand);
+        var card = Assert.Single(fixture.Vm.SuggestionCards);
+        await ExecuteAsync(card.MeasureCommand);
+        Assert.Equal(1, fixture.Measurement.Calls);
+        var entries = await fixture.SavedAsync();
+        Assert.Equal(2, entries.Count);
+        var saved = Assert.Single(entries.Where(item => item.Entry.Comparison is not null)).Entry;
+        Assert.Equal(3, saved.Comparison!.Samples.Count);
+        Assert.Equal(card.Suggestion.SuggestedSql, saved.Comparison.Suggested.SqlText);
+        fixture.Vm.SelectedTabIndex = 0;
+        fixture.Vm.SelectedTabIndex = 1;
+        fixture.Vm.ViewComparison(fixture.Measurement.Last!);
+        fixture.Vm.OpenHistory(saved);
+        Assert.Equal(2, (await fixture.SavedAsync()).Count);
+        Assert.Equal(1, fixture.Measurement.Calls);
+    }
+
+    [Fact]
+    public async Task OpeningHistoryDoesNotAnalyzeOrChangeEditorAndSurvivesLiveEdits()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        var entry = Snapshot();
+        int sqlCalls = fixture.Workflow.SqlCalls, databaseCalls = fixture.Workflow.EnrichmentCalls;
+        fixture.Vm.OpenHistory(entry);
+        Assert.Equal(Sql, fixture.Vm.SqlText);
+        Assert.True(fixture.Vm.Plans.IsHistory);
+        Assert.Equal(sqlCalls, fixture.Workflow.SqlCalls);
+        Assert.Equal(databaseCalls, fixture.Workflow.EnrichmentCalls);
+        Assert.Equal(0, fixture.Explain.EstimatedCalls);
+        fixture.Vm.SqlText = "SELECT 77;";
+        fixture.Session.Clear(); fixture.Vm.RefreshConnectionStatus();
+        Assert.True(fixture.Vm.Plans.IsHistory);
+        Assert.True(fixture.Vm.Plans.HasPlan);
+        Assert.NotEmpty(fixture.Vm.Diagnostics.Items);
+        Assert.Empty(await fixture.SavedAsync());
+    }
+
+    [Fact]
+    public async Task OpeningHistoryCancelsPendingLivePlanAndKeepsSnapshotVisible()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        fixture.Explain.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var fetching = fixture.Vm.FetchPlanAsync();
+        fixture.Vm.OpenHistory(Snapshot());
+        var opened = fixture.Vm.Plans.Original;
+        fixture.Explain.Reply.SetResult(PlanJson);
+        await fetching;
+        Assert.True(fixture.Vm.Plans.IsHistory);
+        Assert.Same(opened, fixture.Vm.Plans.Original);
+        Assert.Empty(await fixture.SavedAsync());
+    }
+
+    [Fact]
+    public async Task OpeningHistoryDiscardsPendingSqlAnalysis()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        fixture.Workflow.SqlReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var analyzing = ExecuteAsync(fixture.Vm.OptimizeCommand);
+        fixture.Vm.OpenHistory(Snapshot());
+        var opened = fixture.Vm.Plans.Original;
+        fixture.Workflow.SqlReply.SetResult(new(fixture.Workflow.ParseSql(Sql), []));
+        await analyzing;
+        Assert.True(fixture.Vm.Plans.IsHistory);
+        Assert.Same(opened, fixture.Vm.Plans.Original);
+        Assert.Empty(await fixture.SavedAsync());
+    }
+
+    [Fact]
+    public async Task OfflinePlanAutosavesOnceWithoutDatabaseAndSurvivesEditorOrConnectionChanges()
+    {
+        using var fixture = await Fixture.CreateAsync(autosave: true);
+        await fixture.Vm.Offline.LoadJsonAsync("plan.json");
+        await fixture.Vm.Offline.AnalyzeAsync();
+        Assert.True(fixture.Vm.Plans.IsOfflineFile);
+        Assert.Equal(Sql, fixture.Vm.SqlText);
+        Assert.Equal(0, fixture.Workflow.EnrichmentCalls);
+        Assert.Equal(0, fixture.Explain.EstimatedCalls + fixture.Explain.ActualCalls);
+        var saved = Assert.Single(await fixture.SavedAsync()).Entry;
+        Assert.True(saved.IsPlanOnly);
+        Assert.Equal(0, saved.StatementIndex);
+        var visible = fixture.Vm.Plans.Original;
+        fixture.Vm.SqlText = "SELECT 7;";
+        fixture.Session.Clear(); fixture.Vm.RefreshConnectionStatus();
+        Assert.Same(visible, fixture.Vm.Plans.Original);
+        Assert.True(fixture.Vm.Plans.IsOfflineFile);
+        Assert.Single(await fixture.SavedAsync());
+    }
+
+    [Fact]
+    public async Task ReplacingOfflineInputDoesNotClearUnrelatedHistory()
+    {
+        using var fixture = await Fixture.CreateAsync();
+        await fixture.Vm.Offline.LoadJsonAsync("plan.json");
+        await fixture.Vm.Offline.AnalyzeAsync();
+        fixture.Vm.OpenHistory(Snapshot());
+        var visible = fixture.Vm.Plans.Original;
+        fixture.Reader.Text = "invalid json";
+        await fixture.Vm.Offline.LoadJsonAsync("broken.json");
+        Assert.True(fixture.Vm.Plans.IsHistory);
+        Assert.Same(visible, fixture.Vm.Plans.Original);
+        Assert.NotEmpty(fixture.Vm.Diagnostics.Items);
+    }
+
+    private static AnalysisHistoryEntry Snapshot()
+    {
+        var child = new PlanNode { NodeType = "Seq Scan", RelationName = "saved_table" };
+        var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, new(1, child)), [],
+            [new(child) { PlanIndex = 1, RuleId = "SEQ_SCAN", Title = "Mentett találat" }]);
+        return HistorySnapshot.Capture(result, "SELECT * FROM saved_table", true, label: "Mentett próba");
+    }
+
+    private sealed class Fixture : IDisposable
+    {
+        private readonly string _directory = Path.Combine(Path.GetTempPath(), "preview-integration", Guid.NewGuid().ToString("N"));
+        public DatabaseSession Session { get; } = new();
+        public Workflow Workflow { get; } = new();
+        public Explain Explain { get; } = new();
+        public Measurement Measurement { get; } = new();
+        public Reader Reader { get; } = new();
+        public QuickOptimizationViewModel Vm { get; private set; } = null!;
+        public static async Task<Fixture> CreateAsync(bool autosave = false)
+        {
+            var fixture = new Fixture();
+            var settings = new UserSettingsService(Path.Combine(fixture._directory, "settings.json"));
+            await settings.SaveAsync(new() { HistoryDirectory = Path.Combine(fixture._directory, "history"), SaveAnalysisHistory = autosave, IncludeSourceFiles = true });
+            fixture.Session.Set(new() { Database = "test", Username = "tester" }, "test-only-password");
+            fixture.Vm = new(new FileDialogService(), fixture.Reader, fixture.Session, fixture.Workflow,
+                new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), fixture.Measurement,
+                explainService: fixture.Explain, history: new QuickHistoryViewModel(settings));
+            fixture.Vm.SqlText = Sql;
+            return fixture;
+        }
+        public async Task<List<LoadedHistoryEntry>> SavedAsync() => (await new AnalysisHistoryService().LoadAllAsync(Path.Combine(_directory, "history"))).Entries;
+        public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
+    }
+    private sealed class Reader : ITextFileReader
+    {
+        public string Text = PlanJson;
+        public Task<string> ReadAsync(string path) => Task.FromResult(Text);
+    }
+    private sealed class Explain : IDatabaseExplainService
+    {
+        public int EstimatedCalls, ActualCalls;
+        public TaskCompletionSource<string>? Reply;
+        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
+        { EstimatedCalls++; return Reply?.Task ?? Task.FromResult(PlanJson); }
+        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
+        { ActualCalls++; return Reply?.Task ?? Task.FromResult(PlanJson); }
+    }
+    private sealed class Workflow : IAnalysisWorkflowService
+    {
+        public int SqlCalls, EnrichmentCalls;
+        public TaskCompletionSource<SqlDocumentAnalysis>? SqlReply;
+        public SqlParseSummary ParseSql(string sql) => new PostgreSqlQueryService().ParseSummary(sql);
+        public Task<SqlDocumentAnalysis> AnalyzeSqlAsync(string sql, CancellationToken token = default)
+        {
+            SqlCalls++;
+            return SqlReply?.Task ?? Task.FromResult(new SqlDocumentAnalysis(ParseSql(sql), [new() { StatementIndex = 1, RuleId = "SELECT_STAR", Title = "SQL próba" }]));
+        }
+        public Task<IReadOnlyList<PlanAnalysisFinding>> AnalyzePlansAsync(IReadOnlyList<ExecutionPlan> plans, CancellationToken token = default) =>
+            Task.FromResult<IReadOnlyList<PlanAnalysisFinding>>(plans.Select(p => new PlanAnalysisFinding(p.Root.Children.LastOrDefault() ?? p.Root)
+            { PlanIndex = p.PlanIndex, RuleId = "SEQ_SCAN", Title = "Terv próba" }).ToArray());
+        public List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null) => new PostgreSqlPlanService().ParsePlans(json, origin);
+        public CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings)
+        {
+            var result = new CombinedAnalysisResult(pair, sqlFindings, planFindings);
+            if (result.PlanFindings.FirstOrDefault() is { } finding) result.CombinedFindings.Add(new()
+            { RuleId = "LINKED", Title = "Kapcsolt próba", Description = "Leírás", Recommendation = "Javaslat", RelatedPlanFinding = finding, SqlObservation = "SQL", PlanObservation = "Terv" });
+            return result;
+        }
+        public Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default)
+        { EnrichmentCalls++; return Task.CompletedTask; }
+        public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw new InvalidOperationException("No metadata calls expected.");
+    }
+    private sealed class Measurement : IQuickOptimizationMeasurementService
+    {
+        public int Calls;
+        public SqlRewriteComparison? Last;
+        public Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password, int measurementPairs,
+            IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
+            var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
+            var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
+            Last = new(result, suggestion, suggestedPlan, [], [])
+            {
+                Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
+                    new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
+            };
+            return Task.FromResult(Last);
+        }
+    }
+    private static Task ExecuteAsync(ICommand command)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler? handler = null;
+        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; completion.TrySetResult(); };
+        command.CanExecuteChanged += handler;
+        command.Execute(null);
+        return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
+    }
+}

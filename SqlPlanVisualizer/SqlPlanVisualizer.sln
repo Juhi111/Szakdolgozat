@@ -13,6 +13,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SqlPlanVisualizer.Tests", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SqlPlanVisualizer.Desktop.Tests", "SqlPlanVisualizer.Desktop.Tests\SqlPlanVisualizer.Desktop.Tests.csproj", "{32582789-2770-4AF3-8996-6004FB97E5C1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SqlPlanVisualizer.ViewModels.Tests", "SqlPlanVisualizer.ViewModels.Tests\SqlPlanVisualizer.ViewModels.Tests.csproj", "{1DB1BB21-2DDC-4CE0-B454-1E9518EF617C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -39,6 +41,10 @@ Global
 		{32582789-2770-4AF3-8996-6004FB97E5C1}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{32582789-2770-4AF3-8996-6004FB97E5C1}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{32582789-2770-4AF3-8996-6004FB97E5C1}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1DB1BB21-2DDC-4CE0-B454-1E9518EF617C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1DB1BB21-2DDC-4CE0-B454-1E9518EF617C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1DB1BB21-2DDC-4CE0-B454-1E9518EF617C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1DB1BB21-2DDC-4CE0-B454-1E9518EF617C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

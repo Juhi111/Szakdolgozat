@@ -20,6 +20,7 @@ A Core tartalmazza a modelleket és szabályokat, az Infrastructure az adatbázi
 
 ## Funkciók és fejlesztési részletek
 
+- [Gyors optimalizálási felület: rutinbejárás, tudástár, kvíz, diagnosztika, offline elemzés és előzmények](docs/preview-rebuild.md)
 - [Rutinmódosítás: előnézet, paramétermegőrzés és tranzakció](docs/routine-updates.md)
 
 SZTE Szakdolgozat
@@ -50,10 +51,11 @@ Kézi ellenőrzés Windows alatt: ments egy profilt, indítsd újra az alkalmaz�
 
 Az **Adatbázis** menüben külön művelet a becsült terv lekérése és a SELECT-et végrehajtó mért terv lekérése. Futás közben mindkét menüpont letiltott, az állapotsor folyamatjelzőt mutat. Az Üzenetek fül rögzíti az indulást és az eredményt; szerverhiba esetén a PostgreSQL hibakódját és üzenetét is. A terv betöltése nem indít automatikus elemzést.
 
-A tesztek két projektben vannak, linkelt Desktop-források nélkül:
+A tesztek három projektben vannak:
 
 - `SqlPlanVisualizer.Tests`: Core/Infrastructure tesztek, Linuxon és Windowson futtathatók.
 - `SqlPlanVisualizer.Desktop.Tests`: a tényleges Desktop projektre hivatkozó ViewModel- és parancstesztek, Windows és .NET 8 Desktop runtime szükséges a futtatásukhoz.
+- `SqlPlanVisualizer.ViewModels.Tests`: az új felület tényleges ViewModel-forrásait és tesztjeit linkelő, Linuxon is futó készlet. A natív fájlválasztót helyettesíti; a WPF-nézeteket továbbra is a Windows-projekt ellenőrzi.
 
 Windows alatt a teljes készlet:
 
