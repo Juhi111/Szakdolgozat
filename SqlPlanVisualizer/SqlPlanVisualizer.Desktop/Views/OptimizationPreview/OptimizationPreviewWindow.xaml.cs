@@ -102,6 +102,12 @@ public partial class OptimizationPreviewWindow : Window
         }
     }
 
+    private void OpenArticle_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: string article } && DataContext is QuickOptimizationViewModel vm && vm.Knowledge.OpenArticle(article))
+            ScreenTabs.SelectedItem = KnowledgeTab;
+    }
+
     private void ShowComparison_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: QuickOptimizationSuggestionViewModel { Comparison: { } comparison } } && DataContext is QuickOptimizationViewModel vm)

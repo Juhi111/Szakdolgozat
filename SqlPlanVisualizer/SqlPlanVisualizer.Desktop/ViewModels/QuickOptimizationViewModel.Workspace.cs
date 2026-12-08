@@ -44,6 +44,7 @@ public partial class QuickOptimizationViewModel
         _currentAnalysis = _currentSuggested = null; _currentComparison = null; _currentSql = _currentLabel = null;
         _currentIsSqlOnly = false; _lastAnalyzedVersion = -1;
         InputSourceTabIndex = SelectedTabIndex = 0;
+        ResetNavigationHistory();
         StatusMessage = "Az elemzési felület üres. A kiválasztott kapcsolat és a mentett előzmények megmaradtak.";
         RefreshAvailability();
     }
@@ -69,7 +70,7 @@ public partial class QuickOptimizationViewModel
             cancellation.Token.ThrowIfCancellationRequested();
             if (workspace != _workspaceRevision || connection != _databaseSession.Version || _lastAnalyzedVersion != _sqlVersion) return;
             int version = _sqlVersion;
-            var cards = SuggestionCards.ToArray();
+            var cards = SuggestionCards.Where(card => !card.Suggestion.IsExperimental).ToArray();
             if (cards.Length == 0)
             {
                 await FetchPlanCoreAsync(true);

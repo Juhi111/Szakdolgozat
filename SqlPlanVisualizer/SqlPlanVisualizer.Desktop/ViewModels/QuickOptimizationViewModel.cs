@@ -43,6 +43,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         get => _rewriteSuggestions;
         private set
         {
+            ResetExperimental();
             _rewriteSuggestions = value;
             SuggestionCards = value.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement,
                 _routineContext?.Plan is { } plan && plan.Suggestion == s ? plan.Update : null,
@@ -81,6 +82,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         {
             if (_selectedTabIndex == value)
                 return;
+            RecordScreenNavigation(_selectedTabIndex, value);
             _selectedTabIndex = value;
             _navigationRevision++;
             OnPropertyChanged();
@@ -106,6 +108,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         OptimizeCommand = new AsyncRelayCommand(OptimizeAsync);
+        InitializeNavigation();
         InitializeWorkspaceCommands();
         InitializePlanAnalysis(explainService ?? new PostgreSqlExplainService());
         InitializeOfflineAnalysis();
@@ -179,6 +182,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         OnPropertyChanged(nameof(ConnectionSummary));
         if (_observedConnectionVersion != _databaseSession.Version)
         {
+            ResetExperimental();
             _observedConnectionVersion = _databaseSession.Version;
             ClearLiveAnalysis();
             InvalidateRoutineContext();
@@ -512,6 +516,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
             RewriteSuggestions = suggestions;
             ShowSqlAnalysis(analysis, sql, context is null ? "live" : "routine");
+            RefreshExperimental(analysis, sql);
             _lastAnalyzedVersion = version;
             StatusMessage = suggestions.Count == 0
                 ? "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."

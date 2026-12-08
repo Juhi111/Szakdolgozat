@@ -120,13 +120,14 @@ public sealed class QuickOptimizationTests
             Assert.Equal(Visibility.Visible, suggestions.Visibility);
             Assert.Same(suggestion, Assert.Single(suggestions.Items.Cast<QuickOptimizationSuggestionViewModel>()).Suggestion);
             Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(suggestion.SuggestedSql));
-            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Explanation);
+            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.BriefExplanation);
             var original = Assert.Single(Descendants(suggestions).OfType<Expander>());
-            Assert.Equal("Eredeti SQL és alkalmazási feltételek", original.Header);
+            Assert.Equal("Eredeti SQL és rövid tudnivalók", original.Header);
             Assert.False(original.IsExpanded);
             original.IsExpanded = true;
             Layout(window);
-            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Preconditions);
+            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.UserCheck);
+            Assert.DoesNotContain(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == suggestion.Preconditions);
             Assert.Contains(Descendants(suggestions).OfType<TextBox>(), t => t.Text == suggestion.OriginalSql);
             Assert.Equal(vm.StatusMessage, status.Text);
             Assert.DoesNotContain(Descendants((DependencyObject)window.Content).OfType<TextBlock>(), t => t.Text is "840 ms" or "12 ms" or "98,6%");
@@ -384,28 +385,33 @@ public sealed class QuickOptimizationTests
             var sqlBox = Descendants(suggestions).OfType<TextBox>().Single(t => t.IsReadOnly && t.Text == SqlDisplayFormatter.Format(card.Suggestion.SuggestedSql));
             Assert.Contains("\nWHERE", sqlBox.Text.Replace("\r\n", "\n"));
             Assert.Equal(SqlDisplayFormatter.Format(card.Suggestion.SuggestedSql), sqlBox.Text);
-            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == card.Suggestion.Explanation);
+            Assert.Contains(Descendants(suggestions).OfType<TextBlock>(), t => t.Text == card.Suggestion.BriefExplanation);
             Assert.Empty(Descendants(suggestions).OfType<PlanComparisonView>());
             SaveSnapshot(window, "suggested-sql");
 
             tabs.SelectedIndex = 4;
             Layout(window);
             var details = (ItemsControl)window.FindName("SuggestionDetailsList");
-            foreach (var expander in Descendants(details).OfType<Expander>()) expander.IsExpanded = true;
-            Layout(window);
             Assert.Same(card, Assert.Single(details.Items.Cast<QuickOptimizationSuggestionViewModel>()));
             var detailTexts = Descendants(details).OfType<TextBlock>().Select(t => t.Text).ToArray();
-            Assert.Contains(card.Comparison.PerformanceAssessment, detailTexts);
-            Assert.Contains(card.Comparison.EquivalenceStatus, detailTexts);
-            Assert.Contains(card.Comparison.MetadataCheck.Description, detailTexts);
-            Assert.Contains(card.Comparison.BenchmarkMethod, detailTexts);
+            Assert.All(card.Suggestion.ExplanationSteps, step => { Assert.Contains(step.Change, detailTexts); Assert.Contains(step.Reason, detailTexts); });
+            Assert.DoesNotContain(card.Comparison.MetadataCheck.Description, detailTexts);
+            Assert.DoesNotContain(card.Comparison.BenchmarkMethod, detailTexts);
+            Assert.All(Descendants(details).OfType<Expander>(), expander => Assert.False(expander.IsExpanded));
+            SaveSnapshot(window, "rewrite-explanations");
+            var measurementDetails = Descendants(details).OfType<Expander>().Single(e => Equals(e.Header, "Mérési adatok"));
+            measurementDetails.IsExpanded = true;
+            Layout(window);
+            detailTexts = Descendants(details).OfType<TextBlock>().Select(t => t.Text).ToArray();
+            Assert.Contains(card.VerificationSummary, detailTexts);
+            Assert.Contains(card.Comparison.DisplayTimingAssessment, detailTexts);
             var sampleGrid = Assert.Single(Descendants(details).OfType<DataGrid>());
             Assert.Equal(card.Comparison.Execution!.Benchmark.Samples, sampleGrid.Items.Cast<BenchmarkSample>());
             ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
                 card.MeasureCommand, card.CancelCommand, card.PreviewRoutineCommand, card.ApplyRoutineCommand, card.CancelRoutineCommand];
             // DataGrid's built-in selection commands remain available; this page must not start application work.
             Assert.DoesNotContain(Descendants(details).OfType<Button>(), b => b.Command is not null && applicationCommands.Contains(b.Command));
-            Assert.Empty(Descendants(details).OfType<TextBox>());
+            Assert.All(Descendants(details).OfType<TextBox>(), text => Assert.True(text.IsReadOnly));
             Assert.Empty(Descendants(details).OfType<PlanComparisonView>());
             SaveSnapshot(window, "measurement-details");
             Assert.Equal(1, measurement.Calls);
@@ -417,6 +423,59 @@ public sealed class QuickOptimizationTests
             measurement.Response.SetResult(Comparison(card.Suggestion));
             await running;
             Assert.False(card.HasMeasurement);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task KnowledgeLinksReturnToThePreviousPageWithoutStartingMeasurement() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            vm.SqlText = SingletonSql;
+            await ExecuteAsync(vm.OptimizeCommand);
+            Layout(window);
+            var cards = (ItemsControl)window.FindName("SuggestedSqlList");
+            var suggestion = Assert.Single(vm.SuggestionCards);
+            var link = Descendants(cards).OfType<Button>().Single(b => Equals(b.Content, "Miért történik az átírás?"));
+            link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(window);
+            Assert.Equal(5, vm.SelectedTabIndex);
+            var back = (Button)window.FindName("PreviewBackButton");
+            Assert.True(back.IsEnabled);
+            Assert.Same(vm.BackCommand, back.Command);
+            back.Command.Execute(null);
+            Layout(window);
+            Assert.Equal(3, vm.SelectedTabIndex);
+            Assert.Same(suggestion, Assert.Single(vm.SuggestionCards));
+            Assert.Equal(0, measurement.Calls);
+            Assert.Equal(SingletonSql, vm.SqlText);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task OptionalRewriteChoicesAreBoundInsideSuggestedSqlPage() => OnStaAsync(async () =>
+    {
+        var measurement = new DeferredMeasurement();
+        var vm = CreateViewModel(measurement: measurement);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            vm.SqlText = "SELECT customer_id FROM orders WHERE lower(status) = 'paid';";
+            await ExecuteAsync(vm.OptimizeCommand);
+            Layout(window);
+            var choices = (ExperimentalRewriteView)window.FindName("OptionalRewriteChoices");
+            Assert.Same(vm.Experimental, choices.DataContext);
+            Assert.Equal(Visibility.Visible, choices.Visibility);
+            Assert.True(choices.IsEnabled);
+            Assert.NotEmpty(vm.Experimental!.Options);
+            Assert.Contains(Descendants(choices).OfType<CheckBox>(), box => !string.IsNullOrWhiteSpace(box.Content as string));
+            SaveSnapshot(window, "optional-rewrites");
+            Assert.Equal(0, measurement.Calls);
         }
         finally { window.Close(); }
     });

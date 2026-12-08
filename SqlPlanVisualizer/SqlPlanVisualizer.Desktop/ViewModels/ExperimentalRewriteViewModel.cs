@@ -22,7 +22,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
     private readonly string _original;
     private readonly SqlRewriteSuggestion? _automatic;
     private readonly Action<SqlRewriteSuggestion> _publish;
-    private string _status = "A választásokból külön kísérleti változat készül. Az előnézet készítése nem futtat SQL-t.";
+    private string _status = "A változat készítése csak az SQL-t állítja össze. A futtatást külön indíthatod.";
     public IReadOnlyList<ExperimentalOptionViewModel> Options
     {
         get;
@@ -32,7 +32,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         get;
     }
     public bool HasOptions => Options.Count > 0;
-    public string Availability => HasOptions ? $"{Options.Count} alkalmazható kísérleti módosítás. Csak a kiinduló SQL-ben megtalált, támogatott alakok szerepelnek. A megjelölt feltételek mindegyikét átírjuk." : "Ehhez az SQL-változathoz jelenleg nincs alkalmazható kísérleti átírás. A további megfigyelések kézi döntést vagy új átírási szabályt igényelhetnek.";
+    public string Availability => HasOptions ? $"{Options.Count} választható módosítást találtunk." : "Ehhez az SQL-hez most nincs választható opcionális átírás.";
     public string Status
     {
         get => _status; private set
@@ -68,7 +68,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
             }
             var suggestion = ExperimentalRewriteService.Create(_original, _automatic, selected.Select(o => o.Key).ToArray(), selected.FirstOrDefault(o => o.NeedsColumns)?.Columns ?? "");
             _publish(suggestion);
-            Status = "A kísérleti változat elkészült az alábbi javaslatok között. Ellenőrizd az SQL-t; a futtatást külön indíthatod.";
+            Status = "Az opcionális változat elkészült a javaslatok között. Nézd át, majd külön elindíthatod a mérést.";
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { Status = ex.Message; }
     }
