@@ -32,7 +32,7 @@ public sealed class PlanControlPresentationTests
     });
 
     [Fact]
-    public Task ComparisonKeepsTwoTabsAndShowsSelectionBesideThePlans() => OnSta(() =>
+    public Task ComparisonShowsTheClickedNodeGuideWithoutSelectingACounterpart() => OnSta(() =>
     {
         var original = Result();
         var suggested = Result(1);
@@ -40,37 +40,39 @@ public sealed class PlanControlPresentationTests
         var view = new PlanComparisonView { Comparison = comparison };
         Layout(view);
         var tabs = (TabControl)view.FindName("ComparisonViews");
-        var details = (Border)view.FindName("NodeComparisonPanel");
-        var expander = (Expander)view.FindName("SelectionDetails");
+        var details = (Border)view.FindName("SelectedNodePanel");
         Assert.Equal(2, tabs.Items.Count);
         Assert.Null(view.FindName("SelectionViewTab"));
         Assert.Equal(Visibility.Collapsed, details.Visibility);
-        Assert.False(expander.IsExpanded);
+        Assert.Null(view.FindName("SelectionDetails"));
+        Assert.Null(view.FindName("NodeComparisonMetrics"));
 
         var originalGraph = (PlanGraphView)view.FindName("OriginalGraph");
         var suggestedGraph = (PlanGraphView)view.FindName("SuggestedGraph");
+        var untouchedSuggestedNode = suggestedGraph.SelectedNode;
         NodeButton(originalGraph, "Seq Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Layout(view);
         Assert.Equal(Visibility.Visible, details.Visibility);
-        Assert.False(expander.IsExpanded);
         Assert.Same(view.FindName("PlansViewTab"), tabs.SelectedItem);
-        Assert.Contains("kevesebbszer", ((TextBlock)view.FindName("NodeComparisonExplanation")).Text);
-        Assert.Same(suggested.Pair.Plan.Root.Children[0], suggestedGraph.SelectedNode);
-        Assert.True(originalGraph.ActualHeight > 500);
-        expander.IsExpanded = true;
-        Layout(view);
-        Assert.True(Contrast(Assert.IsType<SolidColorBrush>(((TextBlock)view.FindName("NodeComparisonTitle")).Foreground).Color, Assert.IsType<SolidColorBrush>(details.Background).Color) >= 4.5);
+        Assert.Equal("Eredeti terv • Seq Scan • events", ((TextBlock)view.FindName("SelectedNodeTitle")).Text);
+        AssertGuide((StackPanel)view.FindName("SelectedNodeDetails"));
+        Assert.Same(untouchedSuggestedNode, suggestedGraph.SelectedNode);
+        Assert.True(originalGraph.ActualHeight > 300);
+        Assert.True(Contrast(Assert.IsType<SolidColorBrush>(((TextBlock)view.FindName("SelectedNodeTitle")).Foreground).Color, Assert.IsType<SolidColorBrush>(details.Background).Color) >= 4.5);
         SaveScreenshot(view, "plan-selection-details.png");
 
         view.FocusNode(original, original.Pair.Plan.Root);
-        Assert.Contains("Sort", ((TextBlock)view.FindName("NodeComparisonMetrics")).Text);
-        Assert.Same(suggested.Pair.Plan.Root, suggestedGraph.SelectedNode);
+        Assert.Contains("Eredeti terv • Sort", ((TextBlock)view.FindName("SelectedNodeTitle")).Text);
+        Assert.Same(untouchedSuggestedNode, suggestedGraph.SelectedNode);
+        NodeButton(suggestedGraph, "Seq Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(view);
+        Assert.Equal("Javasolt terv • Seq Scan • events", ((TextBlock)view.FindName("SelectedNodeTitle")).Text);
+        Assert.Same(original.Pair.Plan.Root, originalGraph.SelectedNode);
         tabs.SelectedItem = view.FindName("ChangesViewTab");
         view.Comparison = null;
         Layout(view);
         Assert.Same(view.FindName("ChangesViewTab"), tabs.SelectedItem);
         Assert.Equal(Visibility.Collapsed, details.Visibility);
-        Assert.False(expander.IsExpanded);
     });
 
     [Fact]
@@ -92,8 +94,77 @@ public sealed class PlanControlPresentationTests
         Assert.Same(view.FindName("PlansViewTab"), tabs.SelectedItem);
         Assert.Same(before, ((PlanGraphView)view.FindName("OriginalGraph")).SelectedNode);
         Assert.Same(after, ((PlanGraphView)view.FindName("SuggestedGraph")).SelectedNode);
-        Assert.False(((Expander)view.FindName("SelectionDetails")).IsExpanded);
+        Assert.Equal(Visibility.Collapsed, ((Border)view.FindName("SelectedNodePanel")).Visibility);
         SaveScreenshot(view, "plan-comparison-clean.png");
+    });
+
+    [Fact]
+    public Task EstimatedNodeShowsUsefulGuideWithoutInventingFindings() => OnSta(() =>
+    {
+        var node = new PlanNode { NodeType = "Bitmap Heap Scan", RelationName = "orders", PlanRows = 27 };
+        var graph = new PlanGraphView { Result = new(new(new() { StatementIndex = 1 }, new(1, node)), [], []) };
+        Layout(graph);
+        var details = (StackPanel)graph.FindName("Details");
+        AssertGuide(details);
+        Assert.DoesNotContain(Descendants(details).OfType<TextBlock>(), text => text.Text.Contains("nincs külön javaslat"));
+        Assert.Empty(Descendants(details).OfType<KnowledgeLinkButton>());
+        SaveScreenshot(graph, "estimated-node-guide.png");
+    });
+
+    [Fact]
+    public Task RowHelpExplainsTheSelectedNodesOwnValuesWithoutOpeningTheMismatchArticle() => OnSta(() =>
+    {
+        var child = new PlanNode { NodeType = "Index Scan", PlanRows = 41, ActualRows = 9, ActualLoops = 1 };
+        var root = new PlanNode { NodeType = "Sort", PlanRows = 23, ActualRows = 7, ActualLoops = 1, Children = [child] };
+        var graph = new PlanGraphView { Result = new(new(new() { StatementIndex = 1 }, new(1, root)), [], []) };
+        Layout(graph);
+        var firstHelp = RowHelp(graph);
+        firstHelp.IsExpanded = true;
+        Layout(graph);
+        var firstText = string.Join(" ", Descendants(firstHelp).OfType<TextBlock>().Select(text => text.Text));
+        Assert.Contains("23", firstText);
+        Assert.Contains("7", firstText);
+        Assert.DoesNotContain(Descendants(graph).OfType<KnowledgeLinkButton>(), link => link.RuleId == "ROW_ESTIMATE_MISMATCH");
+
+        NodeButton(graph, "Index Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(graph);
+        var secondHelp = RowHelp(graph);
+        secondHelp.IsExpanded = true;
+        Layout(graph);
+        var secondText = string.Join(" ", Descendants(secondHelp).OfType<TextBlock>().Select(text => text.Text));
+        Assert.Contains("41", secondText);
+        Assert.Contains("9", secondText);
+        Assert.NotEqual(firstText, secondText);
+        Assert.DoesNotContain(Descendants(graph).OfType<KnowledgeLinkButton>(), link => link.RuleId == "ROW_ESTIMATE_MISMATCH");
+        SaveScreenshot(graph, "node-row-help.png");
+    });
+
+    [Fact]
+    public Task ComparisonPreservesAndShowsNodeAndLinkedSqlFindingsOnBothSides() => OnSta(() =>
+    {
+        var original = ResultWithFindings("Seq Scan", "Eredeti megfigyelés", "Eredeti SQL-kapcsolat");
+        var suggested = ResultWithFindings("Bitmap Heap Scan", "Javasolt megfigyelés", "Javasolt SQL-kapcsolat");
+        var comparison = new SqlRewriteComparison(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, suggested.Pair.Plan, [], suggested.PlanFindings);
+        var vm = new QueryPlansViewModel();
+        vm.ShowComparison(comparison, original, suggested);
+        var view = new QueryPlansView { DataContext = vm };
+        Layout(view);
+        var comparisonView = (PlanComparisonView)view.FindName("ComparisonGraph");
+        var originalGraph = (PlanGraphView)comparisonView.FindName("OriginalGraph");
+        var suggestedGraph = (PlanGraphView)comparisonView.FindName("SuggestedGraph");
+        Assert.Same(original, originalGraph.Result);
+        Assert.Same(suggested, suggestedGraph.Result);
+        NodeButton(originalGraph, "Seq Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(view);
+        var details = (StackPanel)comparisonView.FindName("SelectedNodeDetails");
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti megfigyelés");
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti SQL-kapcsolat");
+        NodeButton(suggestedGraph, "Bitmap Heap Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(view);
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Javasolt megfigyelés");
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Javasolt SQL-kapcsolat");
+        Assert.DoesNotContain(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti megfigyelés");
+        SaveScreenshot(view, "node-findings.png");
     });
 
     [Fact]
@@ -112,6 +183,22 @@ public sealed class PlanControlPresentationTests
 
     private static CombinedAnalysisResult Result(double loops = 100) => new(new(new() { StatementIndex = 1 }, new(1,
         new PlanNode { NodeType = "Sort", Children = [new() { NodeType = "Seq Scan", RelationName = "events", ActualLoops = loops }] })), [], []);
+    private static CombinedAnalysisResult ResultWithFindings(string nodeType, string title, string linkedTitle)
+    {
+        var node = new PlanNode { NodeType = nodeType, RelationName = "orders", ActualLoops = 1 };
+        var finding = new PlanAnalysisFinding(node) { RuleId = "test-plan", PlanIndex = 1, Title = title, Description = "Mért megfigyelés", Recommendation = "Vizsgáld meg a feltételt." };
+        var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, node)), [], [finding]);
+        result.CombinedFindings.Add(new() { RuleId = "test-linked", Title = linkedTitle, Description = "SQL és terv együtt", Recommendation = "Ellenőrizd a szűrést.", RelatedPlanFinding = finding, SqlObservation = "Átalakítás az SQL-ben", PlanObservation = "Szűrés a tervben" });
+        return result;
+    }
+    private static void AssertGuide(DependencyObject details)
+    {
+        var text = Descendants(details).OfType<TextBlock>().Select(block => block.Text).ToArray();
+        Assert.Contains("Mit csinál?", text);
+        Assert.Contains("Mikor jó?", text);
+        Assert.Contains("Mikor lehet lassú?", text);
+    }
+    private static Expander RowHelp(PlanGraphView graph) => Assert.Single(Descendants((StackPanel)graph.FindName("Details")).OfType<Expander>().Where(expander => Equals(expander.Header, "Mit jelentenek itt a sorszámok?")));
     private static Button NodeButton(PlanGraphView graph, string type) => ((Canvas)graph.FindName("GraphCanvas")).Children.OfType<Border>()
         .SelectMany(card => ((DockPanel)card.Child).Children.OfType<Button>()).Single(button => button.Content is StackPanel content && content.Children.OfType<TextBlock>().First().Text == type);
     private static void Layout(FrameworkElement element)

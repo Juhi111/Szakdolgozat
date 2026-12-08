@@ -202,7 +202,6 @@ public partial class PlanGraphView : UserControl
         foreach (var pair in _cards)
             pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         Details.Children.Clear();
-        void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Color("#171D2D"), FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
         foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup))
         {
             card.Value.BorderBrush = Brushes.DarkGoldenrod;
@@ -215,40 +214,8 @@ public partial class PlanGraphView : UserControl
         }
         if (IsExercise)
             return;
-        Text(node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), true);
-        Text("Mit csinál?", true);
-        Text(PlanOperatorGuide.Describe(node.NodeType));
-        Text("Mit mutatnak a számok?", true);
-        string averageTime = node.ActualTotalTime is null ? "nincs adat" : $"{Number(node.ActualTotalTime)} ms";
-        Text($"Becsült sor: {Rows(node.PlanRows)}\nMért sor végrehajtásonként: {Rows(node.ActualRows)}\nVégrehajtások száma: {Rows(node.ActualLoops)}\nÁtlagos idő: {averageTime}\nBecsült költség: {Number(node.TotalCost)}");
-        Text("Az idő a gyermekműveleteket is tartalmazza: a kártyák időit nem szabad összeadni. A költség nem ezredmásodperc. Hiányzó mérési adat nem jelent nullát.");
-        if (node.PlanRows is not null || node.ActualRows is not null)
-            Details.Children.Add(new KnowledgeLinkButton { RuleId = "ROW_ESTIMATE_MISMATCH", Content = "Hogyan olvassam a sorszámokat?" });
-        Text("Kapcsolódó megállapítások", true);
-        var findings = _result.PlanFindings.Where(f => ReferenceEquals(f.Node, node)).ToArray();
-        if (findings.Length == 0)
-            Text("Ehhez a művelethez most nincs külön javaslat.");
-        foreach (var finding in findings)
-        {
-            Text(finding.Title, true);
-            Text(finding.Brief);
-            Text(finding.NextStep);
-            Details.Children.Add(new KnowledgeLinkButton { RuleId = finding.RuleId });
-        }
-
-        var linked = _result.CombinedFindings.Where(f => ReferenceEquals(f.RelatedPlanFinding.Node, node)).ToArray();
-        if (linked.Length > 0)
-            Text("Kapcsolat az SQL-lel", true);
-        foreach (var finding in linked)
-        {
-            Text(finding.Title, true);
-            Text(finding.SqlObservation);
-            Text(finding.PlanObservation);
-        }
-        var raw = new StackPanel();
-        foreach (var property in node.AdditionalProperties.OrderBy(p => p.Key))
-            raw.Children.Add(new TextBlock { Text = property.Key + ": " + property.Value, Foreground = Color("#171D2D"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
-        Details.Children.Add(new Expander { Header = "Részletes EXPLAIN-adatok", Foreground = Color("#171D2D"), Content = raw, Margin = new Thickness(0, 16, 0, 0) });
+        PlanNodeDetailsBuilder.Fill(Details, _result, node);
+        Details.Children.Insert(0, new TextBlock { Text = node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), Foreground = Color("#171D2D"), FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
     }
     private void SetZoom(double value)
     {

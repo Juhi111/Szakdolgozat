@@ -13,6 +13,6 @@
   </StackPanel>
   <TextBlock Grid.Row="1" Text="Még nincs terv. Kérj le tervet, vagy indítsd el az optimalizálást és összehasonlítást." TextWrapping="Wrap" Margin="20" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasPlan}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
   <controls:PlanGraphView x:Name="SingleGraph" Grid.Row="1" Result="{Binding Original}" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}"/>
-  <views:PlanComparisonView x:Name="ComparisonGraph" Grid.Row="1" Comparison="{Binding Comparison}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
+  <views:PlanComparisonView x:Name="ComparisonGraph" Grid.Row="1" Comparison="{Binding Comparison}" OriginalResult="{Binding Original}" SuggestedResult="{Binding Suggested}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
  </Grid>
 </UserControl>

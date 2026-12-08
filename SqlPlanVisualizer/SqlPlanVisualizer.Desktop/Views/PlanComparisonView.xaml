@@ -31,21 +31,18 @@
                             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
                             <DockPanel Margin="0,0,6,0">
                                 <TextBlock DockPanel.Dock="Top" Text="Eredeti terv" FontWeight="SemiBold"/>
-                                <controls:PlanGraphView x:Name="OriginalGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.OriginalVisualization}" CounterpartRoot="{Binding Comparison.SuggestedPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                                <controls:PlanGraphView x:Name="OriginalGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" CounterpartRoot="{Binding Comparison.SuggestedPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
                             </DockPanel>
                             <DockPanel Grid.Column="1" Margin="6,0,0,0">
                                 <TextBlock DockPanel.Dock="Top" Text="Javasolt terv" FontWeight="SemiBold"/>
-                                <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" Result="{Binding Comparison.SuggestedVisualization}" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
+                                <controls:PlanGraphView x:Name="SuggestedGraph" NodeChosen="Graph_NodeChosen" PlanChanged="Graph_PlanChanged" CounterpartRoot="{Binding Comparison.ComparisonOriginalPlan.Root}" ShowDetails="False"  FocusGroup="{Binding SelectedItem.Key, ElementName=HighlightedChanges}"/>
                             </DockPanel>
                         </Grid>
-<Border x:Name="NodeComparisonPanel" Grid.Row="1" Visibility="Collapsed" Background="#EEE2BF" BorderBrush="#8A6519" BorderThickness="1" CornerRadius="6" Padding="10,6" Margin="6,6,6,0">
-    <Expander x:Name="SelectionDetails" IsExpanded="False" Foreground="#171D2D" Margin="0" Padding="0">
-        <Expander.Header><TextBlock x:Name="NodeComparisonTitle" FontWeight="SemiBold" TextWrapping="Wrap"/></Expander.Header>
-        <ScrollViewer MaxHeight="170" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Margin="0,6,0,0">
-            <TextBlock x:Name="NodeComparisonExplanation" TextWrapping="Wrap"/>
-            <Expander Header="Műveleti számok" IsExpanded="False" Margin="0,6,0,0"><TextBlock x:Name="NodeComparisonMetrics" TextWrapping="Wrap" Margin="0,6,0,0"/></Expander>
-        </StackPanel></ScrollViewer>
-    </Expander>
+<Border x:Name="SelectedNodePanel" Grid.Row="1" Visibility="Collapsed" Background="#E4EBF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="6,6,6,0">
+    <StackPanel>
+        <TextBlock x:Name="SelectedNodeTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
+        <ScrollViewer MaxHeight="235" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="SelectedNodeDetails"/></ScrollViewer>
+    </StackPanel>
 </Border>
 </Grid></TabItem>
 <TabItem x:Name="ChangesViewTab" Header="Változások"><ScrollViewer Foreground="#171D2D" x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><StackPanel><TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>

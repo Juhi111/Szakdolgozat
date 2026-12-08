@@ -240,7 +240,7 @@
                                         </Grid>
                                     </Grid>
                                     <WrapPanel Grid.Row="3" Margin="0,10,0,0" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}">
-                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeAndMeasureCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="A rutin SELECT-jének elemzése, eredményellenőrzése és mérése a megadott tesztértékekkel"/>
+                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeAndMeasureCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="Javaslatot készít és mér a megadott tesztértékekkel. A tárolt eljárást vagy függvényt nem írja át; a mentést külön indíthatod."/>
                                         <Button Content="Összes rutin vizsgálata…" Tag="batch" Click="Navigate_Click"/>
                                     </WrapPanel>
                                 </Grid>

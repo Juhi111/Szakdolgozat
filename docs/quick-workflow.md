@@ -17,13 +17,13 @@ A **Javasolt SQL → Opcionális átírások** részben külön választhatsz ki
 
 A **Részletek** fül minden átírásnál megmutatja, mi változott és miért segíthet. Az azonos szabályhoz tartozó magyarázat csak egyszer jelenik meg, a helyek számával. A mérési körök a lap alján külön lenyithatók.
 
-A tervben kattints egy műveletre a részleteihez. Összehasonlításkor két fül marad: a tervek és a változások. A kiválasztott művelet adatai közvetlenül a gráf alatt nyithatók le. Az eredeti és a javasolt terv JSON-ként is menthető a már elkészült mérésből, újrafuttatás nélkül. A forrás nélküli mentett előzményből nincs JSON-export.
+A tervben kattints egy műveletre a részleteihez. Összehasonlításkor két fül marad: a tervek és a változások. A kijelölt műveletről rövid ismertető jelenik meg: mit csinál, mikor jó és mikor lehet lassú. A kattintás nem keres hozzá párt a másik tervben. A tényleges terv- és SQL-megállapítások is itt láthatók, ha az elemzés talált ilyet. A sorszámok lenyitható magyarázata a kijelölt művelet saját adatait használja; nem visz el a tudástárba. Az eredeti és a javasolt terv JSON-ként is menthető a már elkészült mérésből, újrafuttatás nélkül. A forrás nélküli mentett előzményből nincs JSON-export.
 
 A további tervnézeti fejlesztések a [tervösszehasonlítás fejlesztési jegyzetében](plan-comparison-roadmap.md) szerepelnek.
 
 ## Rutinok és felületürítés
 
-- **Adatbázis → Egy rutin keresése és optimalizálása:** válassz függvényt vagy eljárást, add meg a tesztértékeket, majd használd a kijelölt rutin saját optimalizálási gombját.
+- **Adatbázis → Egy rutin keresése és optimalizálása:** válassz függvényt vagy eljárást, add meg a tesztértékeket, majd használd a kijelölt rutin saját optimalizálási gombját. Ez javaslatot készít és mér; a tárolt eljárást vagy függvényt nem írja át. A mentés külön lépés: **Javasolt SQL → Rutinmódosítás előnézete → Alkalmazás az adatbázison**.
 - **Adatbázis → Összes rutin vizsgálata és mérése:** bejárás, javítható SELECT-ek és kihagyási indokok, majd külön vagy tömeges mérés. A rutin definíciója ettől nem módosul. Az egyedi rutin adatbázisba írása továbbra is az ellenőrzött előnézet külön alkalmazási művelete.
 - **Fájl → Felület ürítése:** megszakítja az elemzéseket, eltávolítja a bemeneteket és az eredményeket. A kiválasztott kapcsolat és a lemezre mentett előzmények megmaradnak.
 - **Beállítások → Alkalmazás beállításai:** az automatikus előzménymentés és a forrásmegőrzés itt állítható.
