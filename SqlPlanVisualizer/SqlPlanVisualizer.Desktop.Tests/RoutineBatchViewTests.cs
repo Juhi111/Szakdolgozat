@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views;
 using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class RoutineBatchViewTests
         try
         {
             var tabs = (TabControl)window.FindName("ScreenTabs");
-            tabs.SelectedIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(tabs.SelectedContent);
             view.DataContext = vm;
