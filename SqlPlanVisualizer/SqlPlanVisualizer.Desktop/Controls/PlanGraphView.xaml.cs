@@ -219,7 +219,8 @@ public partial class PlanGraphView : UserControl
         Text("Mit csinál?", true);
         Text(PlanOperatorGuide.Describe(node.NodeType));
         Text("Mit mutatnak a számok?", true);
-        Text($"Becsült sor: {Rows(node.PlanRows)}\nMért sor végrehajtásonként: {Rows(node.ActualRows)}\nVégrehajtások száma: {Rows(node.ActualLoops)}\nÁtlagos idő: {Number(node.ActualTotalTime)} ms\nBecsült költség: {Number(node.TotalCost)}");
+        string averageTime = node.ActualTotalTime is null ? "nincs adat" : $"{Number(node.ActualTotalTime)} ms";
+        Text($"Becsült sor: {Rows(node.PlanRows)}\nMért sor végrehajtásonként: {Rows(node.ActualRows)}\nVégrehajtások száma: {Rows(node.ActualLoops)}\nÁtlagos idő: {averageTime}\nBecsült költség: {Number(node.TotalCost)}");
         Text("Az idő a gyermekműveleteket is tartalmazza: a kártyák időit nem szabad összeadni. A költség nem ezredmásodperc. Hiányzó mérési adat nem jelent nullát.");
         if (node.PlanRows is not null || node.ActualRows is not null)
             Details.Children.Add(new KnowledgeLinkButton { RuleId = "ROW_ESTIMATE_MISMATCH", Content = "Hogyan olvassam a sorszámokat?" });

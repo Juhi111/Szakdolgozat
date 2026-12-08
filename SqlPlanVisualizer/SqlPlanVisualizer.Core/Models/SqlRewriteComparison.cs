@@ -22,7 +22,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.RewriteImpact> RankedSteps => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Create(StepMeasurements);
     public string WorkChanges => SqlPlanVisualizer.Core.Visualization.PlanWorkComparison.Describe(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeStory> ChangeStories => SqlPlanVisualizer.Core.Visualization.PlanChangeStory.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public string ChangeStoriesSummary => ChangeStories.Count == 0 ? "A műveletcsoportok összetétele nem változott. A feltételek, az ismétlések és az időadatok ettől még eltérhetnek; kattints egy csomópontra." : $"{ChangeStories.Count} szerkezeti változás. A kártyák csoportokat mutatnak, nem a gyorsulás felosztását.";
+    public string ChangeStoriesSummary => ChangeStories.Count == 0 ? "A két terv ugyanazokat a műveleteket használja." : $"{ChangeStories.Count} változás: így dolgozik másként a javasolt lekérdezés.";
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
     public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();

@@ -24,7 +24,7 @@ public sealed class ExperimentalRewriteViewTests
         var columnsChoice = choices.Single(check => Equals(check.Content, "oszlopválasztás"));
         columnsChoice.IsChecked = true;
         Assert.True(vm.Options.Single(option => option.NeedsColumns).IsSelected);
-        var columnsInput = Assert.Single(Descendants(view).OfType<TextBox>().Where(text => !text.IsReadOnly));
+        var columnsInput = Assert.Single(Descendants(view).OfType<TextBox>().Where(text => !text.IsReadOnly && text.DataContext is ExperimentalOptionViewModel { NeedsColumns: true }));
         columnsInput.Text = "id, name";
         Assert.Equal("id, name", vm.Options.Single(option => option.NeedsColumns).Columns);
         var create = Descendants(view).OfType<Button>().Single(button => ReferenceEquals(button.Command, vm.CreateCommand));

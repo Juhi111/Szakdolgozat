@@ -519,7 +519,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             RefreshExperimental(analysis, sql);
             _lastAnalyzedVersion = version;
             StatusMessage = suggestions.Count == 0
-                ? "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
+                ? Experimental?.HasOptions == true
+                    ? "Automatikus SQL-javaslat nem készült. Az alábbi opcionális átírásokból választhatsz."
+                    : "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
             if (context is not null)
                 StatusMessage += context.Plan is null ? " A jelenlegi javaslatból nem készíthető paramétereket megőrző rutinmódosítás."
