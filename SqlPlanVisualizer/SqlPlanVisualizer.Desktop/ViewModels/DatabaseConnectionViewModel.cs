@@ -11,7 +11,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
     public class DatabaseConnectionViewModel : ViewModelBase
     {
         private readonly IDatabaseConnectionService _databaseConnectionService;
-        private string _statusMessage = "Nincs tesztelt kapcsolat.";
+        private string _statusMessage = "Nincs kijelölt kapcsolat.";
+        private string _lastTestSummary = "Ebben az ablakban még nem történt kapcsolatteszt.";
         private bool _isBusy;
         private readonly DatabaseSession _databaseSession;
         private readonly IDatabaseConnectionProfileService _profileService;
@@ -19,7 +20,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private string _profileName = string.Empty;
         private bool _profilesLoaded;
         private bool _isEditingProfile;
-        public bool CanUseConnection => !IsBusy && (SelectedProfile is not null || IsEditingProfile);
+        public bool CanUseConnection => !IsBusy && (SelectedProfile is not null || IsEditingProfile ||
+            HasActiveConnection && SameConnection(Options, _databaseSession.GetConnectionDetails().Options));
         public bool IsEditingProfile
         {
             get => _isEditingProfile;
@@ -30,6 +32,26 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanUseConnection));
             }
+        }
+
+        public bool HasActiveConnection => _databaseSession.HasConfiguration;
+        public string ActiveConnectionSummary
+        {
+            get
+            {
+                if (!HasActiveConnection) return "Nincs használatra kijelölt kapcsolat.";
+                var options = _databaseSession.GetConnectionDetails().Options;
+                string? name = Profiles.FirstOrDefault(profile => SameConnection(profile.Options, options))?.Name;
+                return (name is null ? "" : name + " · ") + Describe(options);
+            }
+        }
+        public string ActiveConnectionState => HasActiveConnection
+            ? "Használatra kijelölve. A lekérdezések ezt a kapcsolatot használják."
+            : "Válassz kapcsolatot, majd kattints a Kapcsolat használata gombra.";
+        public string LastTestSummary
+        {
+            get => _lastTestSummary;
+            private set { _lastTestSummary = value; OnPropertyChanged(); }
         }
 
         public ObservableCollection<DatabaseConnectionProfile> Profiles { get; } = new();
@@ -82,12 +104,15 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 foreach (var profile in profiles)
                     Profiles.Add(profile);
                 _profilesLoaded = true;
-                IsEditingProfile = Profiles.Count == 0;
-                StatusMessage = "Válassz mentett kapcsolatot, vagy add meg egy új kapcsolat adatait.";
+                RestoreActiveSelection();
+                StatusMessage = HasActiveConnection
+                    ? "A használatra kijelölt kapcsolat adatai betöltve. Új teszthez vagy másik kapcsolat használatához add meg a jelszót."
+                    : "Válassz mentett kapcsolatot, vagy add meg egy új kapcsolat adatait.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
                 DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
+                RestoreActiveSelection();
                 IsEditingProfile = true;
                 StatusMessage = "A mentett kapcsolatok nem tölthetők be. Ellenőrizd a profilfájlt és a hozzáférést, majd próbáld újra. A fájlt nem módosítottuk.";
             }
@@ -125,6 +150,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     Profiles.Remove(previous);
                 Profiles.Add(profile);
                 SelectedProfile = profile;
+                NotifyActiveConnection();
                 StatusMessage = $"A(z) „{profile.Name}” kapcsolat elmentve, jelszó nélkül. A mentés nem végez kapcsolattesztet.";
             }
             catch (ArgumentException ex)
@@ -151,10 +177,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 await _profileService.DeleteAsync(profile.Id);
                 SelectedProfile = null;
                 Profiles.Remove(profile);
-                IsEditingProfile = Profiles.Count == 0;
-                ProfileName = string.Empty;
-                Options = new();
-                OnPropertyChanged(nameof(Options));
+                RestoreActiveSelection();
                 StatusMessage = "A mentett profil törölve. A használatra kiválasztott kapcsolat változatlan maradt.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -178,9 +201,47 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             if (_databaseSession.HasConfiguration)
             {
                 Options = _databaseSession.GetConnectionDetails().Options;
-                StatusMessage = "A korábban kiválasztott kapcsolat beállításai betöltve. Új ellenőrzéshez add meg a jelszót.";
+                IsEditingProfile = true;
+                StatusMessage = "A használatra kijelölt kapcsolat beállításai betöltve. Új teszthez add meg a jelszót.";
             }
         }
+
+        private void RestoreActiveSelection()
+        {
+            if (HasActiveConnection)
+            {
+                var active = _databaseSession.GetConnectionDetails().Options;
+                SelectedProfile = Profiles.FirstOrDefault(profile => SameConnection(profile.Options, active));
+                // The live session remains authoritative even if a saved profile was changed or removed.
+                Options = active;
+                ProfileName = SelectedProfile?.Name ?? string.Empty;
+                IsEditingProfile = SelectedProfile is null;
+            }
+            else
+            {
+                SelectedProfile = null;
+                ProfileName = string.Empty;
+                Options = new();
+                IsEditingProfile = Profiles.Count == 0;
+            }
+            OnPropertyChanged(nameof(Options));
+            NotifyActiveConnection();
+        }
+
+        private void NotifyActiveConnection()
+        {
+            OnPropertyChanged(nameof(HasActiveConnection));
+            OnPropertyChanged(nameof(ActiveConnectionSummary));
+            OnPropertyChanged(nameof(ActiveConnectionState));
+            OnPropertyChanged(nameof(CanUseConnection));
+        }
+
+        private static bool SameConnection(DatabaseConnectionOptions first, DatabaseConnectionOptions second) =>
+            string.Equals(first.Host, second.Host, StringComparison.OrdinalIgnoreCase) && first.Port == second.Port &&
+            first.Database == second.Database && first.Username == second.Username && first.Schema == second.Schema && first.TlsMode == second.TlsMode;
+
+        private static string Describe(DatabaseConnectionOptions options) =>
+            $"{options.Host}:{options.Port} / {options.Database} · séma: {options.Schema} · felhasználó: {options.Username}";
 
         public DatabaseConnectionOptions Options { get; private set; } = new();
 
@@ -230,12 +291,13 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 return false;
 
             IsBusy = true;
+            // Pontosan azokat az adatokat tároljuk majd, amelyeket ellenőriztünk.
+            var options = Options.Copy();
             StatusMessage = "Kapcsolat ellenőrzése…";
+            LastTestSummary = "Teszt folyamatban: " + Describe(options);
 
             try
             {
-                // Pontosan azokat az adatokat tároljuk majd, amelyeket ellenőriztünk.
-                var options = Options.Copy();
 
                 var info = await _databaseConnectionService.TestConnectionAsync(options, password, cancellationToken);
 
@@ -245,9 +307,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 if (useConnection)
                 {
                     _databaseSession.Set(options, password);
+                    NotifyActiveConnection();
                 }
 
-                StatusMessage = $"Sikeres kapcsolódás! Adatbázis: {info.DatabaseName}, felhasználó: {info.Username}, PostgreSQL-verzió: {info.ServerVersion}.";
+                LastTestSummary = $"Legutóbbi sikeres teszt: {DateTimeOffset.Now:HH:mm:ss} · {Describe(options)}. A szerver a teszt idején elérhető volt.";
+                StatusMessage = $"Sikeres kapcsolódás! Adatbázis: {info.DatabaseName}, felhasználó: {info.Username}, PostgreSQL-verzió: {info.ServerVersion}. " +
+                    (useConnection ? "Ez a kapcsolat lett használatra kijelölve." : "A teszt nem változtatta meg a használatra kijelölt kapcsolatot.");
 
                 return true;
             }
@@ -255,16 +320,19 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 when (cancellationToken.IsCancellationRequested)
             {
                 StatusMessage = "A kapcsolatteszt megszakítva.";
+                LastTestSummary = "Megszakított teszt: " + Describe(options);
             }
             catch (SqlPlanVisualizer.Core.Models.Database.DatabaseOperationException ex)
             {
                 DiagnosticLog.Default.Write("ConnectionTest", ex);
                 StatusMessage = ex.Message;
+                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             catch (ArgumentException ex)
             {
                 DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = $"Hibás kapcsolati beállítás: {ex.Message}";
+                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             catch (Exception ex)
             {
@@ -272,6 +340,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 StatusMessage =
                     "Nem sikerült kapcsolódni. Ellenőrizd a szerver elérhetőségét, " +
                     "a bejelentkezési adatokat és a TLS-beállítást.";
+                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             finally
             {
