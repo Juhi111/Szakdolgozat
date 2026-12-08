@@ -1,11 +1,10 @@
 <UserControl x:Class="SqlPlanVisualizer.Desktop.Views.QueryPlansView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls" xmlns:views="clr-namespace:SqlPlanVisualizer.Desktop.Views">
+ xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls" xmlns:views="clr-namespace:SqlPlanVisualizer.Desktop.Views" Foreground="#171D2D">
  <UserControl.Resources><BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
  <Grid Margin="12">
-  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <TextBlock Text="{Binding SourceDescription}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-  <controls:PlanGraphView x:Name="SingleGraph" Grid.Row="1" Result="{Binding Original}" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}"/>
-  <views:PlanComparisonView x:Name="ComparisonGraph" Grid.Row="1" Comparison="{Binding Comparison}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
+  <TextBlock Text="Még nincs terv. Kérj le tervet, vagy indítsd el az optimalizálást és összehasonlítást." TextWrapping="Wrap" Margin="20" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasPlan}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+  <controls:PlanGraphView x:Name="SingleGraph" Result="{Binding Original}" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}"/>
+  <views:PlanComparisonView x:Name="ComparisonGraph" Comparison="{Binding Comparison}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
  </Grid>
 </UserControl>

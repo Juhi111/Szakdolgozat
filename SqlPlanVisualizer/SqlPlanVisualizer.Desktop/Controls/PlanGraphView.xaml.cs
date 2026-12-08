@@ -172,12 +172,12 @@ public partial class PlanGraphView : UserControl
             content.Children.Add(new TextBlock { Text = node.ActualLoops == 0 ? "Nem futott le (0 ismétlés)" : $"Mért sor / végrehajtás: {Number(node.ActualRows)}" });
             if (count > 0)
                 content.Children.Add(new TextBlock { Text = $"● {count} tervmegfigyelés", Foreground = Color("#AC5B09"), FontWeight = FontWeights.SemiBold });
-            var select = new Button { Content = content, HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = IsExercise ? null : PlanOperatorGuide.Describe(node.NodeType) };
+            var select = new Button { Content = content, Foreground = Color("#171D2D"), HorizontalContentAlignment = HorizontalAlignment.Left, Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(0), Background = Brushes.Transparent, BorderThickness = new Thickness(0), ToolTip = IsExercise ? null : PlanOperatorGuide.Describe(node.NodeType) };
             select.Click += (_, _) => { Select(node); NodeChosen?.Invoke(this, EventArgs.Empty); };
             var panel = new DockPanel();
             if (node.Children.Count > 0)
             {
-                var toggle = new Button { Content = item.Collapsed ? $"＋ {node.Children.Count} ág kibontása" : "− Ágak összecsukása", Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0), BorderThickness = new Thickness(0), Background = Color("#E5EDF5") };
+                var toggle = new Button { Foreground = Color("#171D2D"), Content = item.Collapsed ? $"＋ {node.Children.Count} ág kibontása" : "− Ágak összecsukása", Padding = new Thickness(4, 2, 4, 2), Margin = new Thickness(0), BorderThickness = new Thickness(0), Background = Color("#E5EDF5") };
                 DockPanel.SetDock(toggle, Dock.Bottom);
                 toggle.Click += (_, _) => { if (!_collapsed.Add(node)) _collapsed.Remove(node); _selected = node; Draw(); };
                 panel.Children.Add(toggle);
@@ -203,7 +203,7 @@ public partial class PlanGraphView : UserControl
         foreach (var pair in _cards)
             pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         Details.Children.Clear();
-        void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
+        void Text(string text, bool heading = false) => Details.Children.Add(new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Color("#171D2D"), FontSize = heading ? 17 : 13, FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal, Margin = new Thickness(0, heading ? 16 : 5, 0, 5) });
         foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup))
         {
             card.Value.BorderBrush = Brushes.DarkGoldenrod;
@@ -247,8 +247,8 @@ public partial class PlanGraphView : UserControl
         }
         var raw = new StackPanel();
         foreach (var property in node.AdditionalProperties.OrderBy(p => p.Key))
-            raw.Children.Add(new TextBlock { Text = property.Key + ": " + property.Value, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
-        Details.Children.Add(new Expander { Header = "Részletes EXPLAIN-adatok", Content = raw, Margin = new Thickness(0, 16, 0, 0) });
+            raw.Children.Add(new TextBlock { Text = property.Key + ": " + property.Value, Foreground = Color("#171D2D"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 4) });
+        Details.Children.Add(new Expander { Header = "Részletes EXPLAIN-adatok", Foreground = Color("#171D2D"), Content = raw, Margin = new Thickness(0, 16, 0, 0) });
     }
     private void SetZoom(double value)
     {

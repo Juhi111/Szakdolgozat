@@ -93,5 +93,6 @@ jobs:
           path: |
             TestResults/Windows/**/*.trx
             TestResults/Windows/knowledge/*.png
+            TestResults/Windows/preview/*.png
           if-no-files-found: warn
           retention-days: 14
