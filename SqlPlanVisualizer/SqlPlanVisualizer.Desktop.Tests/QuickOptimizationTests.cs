@@ -401,7 +401,10 @@ public sealed class QuickOptimizationTests
             Assert.Contains(card.Comparison.BenchmarkMethod, detailTexts);
             var sampleGrid = Assert.Single(Descendants(details).OfType<DataGrid>());
             Assert.Equal(card.Comparison.Execution!.Benchmark.Samples, sampleGrid.Items.Cast<BenchmarkSample>());
-            Assert.Empty(Descendants(details).OfType<Button>().Where(b => b.Command is not null));
+            ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
+                card.MeasureCommand, card.CancelCommand, card.PreviewRoutineCommand, card.ApplyRoutineCommand, card.CancelRoutineCommand];
+            // DataGrid's built-in selection commands remain available; this page must not start application work.
+            Assert.DoesNotContain(Descendants(details).OfType<Button>(), b => b.Command is not null && applicationCommands.Contains(b.Command));
             Assert.Empty(Descendants(details).OfType<TextBox>());
             Assert.Empty(Descendants(details).OfType<PlanComparisonView>());
             SaveSnapshot(window, "measurement-details");
@@ -893,8 +896,17 @@ public sealed class QuickOptimizationTests
         string? workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
         if (string.IsNullOrEmpty(workspace)) return;
         var root = (FrameworkElement)window.Content;
+        var content = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        content.Render(root);
+        var canvas = new DrawingVisual();
+        using (var drawing = canvas.RenderOpen())
+        {
+            var bounds = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
+            drawing.DrawRectangle(window.Background, null, bounds);
+            drawing.DrawImage(content, bounds);
+        }
         var target = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        target.Render(root);
+        target.Render(canvas);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(target));
         var directory = System.IO.Path.Combine(workspace, "TestResults", "Windows", "preview");
