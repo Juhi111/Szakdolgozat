@@ -129,9 +129,16 @@
                             <Button x:Name="TestConnectionButton" Content="Tesztelés" Click="TestConnectionButton_Click" Style="{StaticResource ConnectionAction}"/>
                         </WrapPanel>
                     </StackPanel>
-                    <TextBlock x:Name="ConnectionStatus" Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="#435466" Margin="0,8,0,0"/>
-                    <TextBlock x:Name="LastConnectionTest" Text="{Binding LastTestSummary}" FontSize="12" Foreground="#435466" Margin="0,10,0,0"/>
-                    <TextBlock Text="A kijelölés nem jelent folyamatosan nyitott kapcsolatot. Az elérhetőség a következő adatbázis-műveletnél újra ellenőrizhető." FontSize="12" Foreground="#435466" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="ConnectionStatus" Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="#173747" FontWeight="SemiBold" Margin="0,8,0,0">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusMessage}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusMessage}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                 </StackPanel>
             </Border>
         </ScrollViewer>

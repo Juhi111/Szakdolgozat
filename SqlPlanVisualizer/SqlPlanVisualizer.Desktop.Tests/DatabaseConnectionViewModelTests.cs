@@ -90,6 +90,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
             Assert.Contains("db.example:5433 / lab", vm.ActiveConnectionSummary);
             Assert.Contains("szakdoga_lab", vm.ActiveConnectionSummary);
             Assert.Contains("adam", vm.ActiveConnectionSummary);
+            Assert.Empty(vm.StatusMessage);
             Assert.DoesNotContain("memory-only-secret", vm.ActiveConnectionSummary + vm.ActiveConnectionState + vm.StatusMessage + vm.LastTestSummary);
             Assert.Contains("még nem történt", vm.LastTestSummary);
             Assert.Equal(0, service.Calls);
@@ -145,7 +146,9 @@ namespace SqlPlanVisualizer.Desktop.Tests
             var vm = new DatabaseConnectionViewModel(new FakeConnectionService(), session, profiles);
             await vm.LoadProfilesAsync();
             vm.SelectedProfile = Assert.Single(vm.Profiles);
+            Assert.Empty(vm.StatusMessage);
             Assert.True(await vm.TestConnectionAsync("other-secret"));
+            Assert.Equal("Sikeres kapcsolódás: other.", vm.StatusMessage);
             Assert.Contains("/ active", vm.ActiveConnectionSummary);
             Assert.Contains("/ other", vm.LastTestSummary);
             Assert.Contains("teszt idején", vm.LastTestSummary);
@@ -165,6 +168,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
             var vm = new DatabaseConnectionViewModel(service, session, new DatabaseConnectionProfileService(ProfilePath));
             await vm.LoadProfilesAsync();
             Assert.False(await vm.TestConnectionAsync("secret"));
+            Assert.False(string.IsNullOrWhiteSpace(vm.StatusMessage));
             Assert.True(vm.HasActiveConnection);
             Assert.Contains("/ active", vm.ActiveConnectionSummary);
             Assert.Contains("Sikertelen", vm.LastTestSummary);
@@ -199,6 +203,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
             Assert.False(vm.HasActiveConnection);
             Assert.False(vm.CanUseConnection);
             Assert.Contains("Nincs", vm.ActiveConnectionSummary);
+            Assert.Empty(vm.StatusMessage);
         }
 
         private sealed class FakeConnectionService : IDatabaseConnectionService

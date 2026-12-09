@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
     public class DatabaseConnectionViewModel : ViewModelBase
     {
         private readonly IDatabaseConnectionService _databaseConnectionService;
-        private string _statusMessage = "Nincs kijelölt kapcsolat.";
+        private string _statusMessage = string.Empty;
         private string _lastTestSummary = "Ebben az ablakban még nem történt kapcsolatteszt.";
         private bool _isBusy;
         private readonly DatabaseSession _databaseSession;
@@ -82,7 +82,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     ProfileName = value.Name;
                     OnPropertyChanged(nameof(Options));
                     IsEditingProfile = false;
-                    StatusMessage = "Kapcsolat betöltve. Add meg a jelszót, majd válaszd a Kapcsolat használata gombot.";
+                    StatusMessage = string.Empty;
                 }
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(CanDeleteProfile));
@@ -105,9 +105,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     Profiles.Add(profile);
                 _profilesLoaded = true;
                 RestoreActiveSelection();
-                StatusMessage = HasActiveConnection
-                    ? "A használatra kijelölt kapcsolat adatai betöltve. Új teszthez vagy másik kapcsolat használatához add meg a jelszót."
-                    : "Válassz mentett kapcsolatot, vagy add meg egy új kapcsolat adatait.";
+                StatusMessage = string.Empty;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -128,7 +126,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             ProfileName = string.Empty;
             Options = new();
             OnPropertyChanged(nameof(Options));
-            StatusMessage = "Add meg az új kapcsolat nevét és adatait. A mentéshez nem szükséges jelszó.";
+            StatusMessage = string.Empty;
         }
 
         public async Task SaveProfileAsync()
@@ -151,7 +149,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 Profiles.Add(profile);
                 SelectedProfile = profile;
                 NotifyActiveConnection();
-                StatusMessage = $"A(z) „{profile.Name}” kapcsolat elmentve, jelszó nélkül. A mentés nem végez kapcsolattesztet.";
+                StatusMessage = $"A(z) „{profile.Name}” kapcsolat elmentve.";
             }
             catch (ArgumentException ex)
             {
@@ -178,7 +176,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 SelectedProfile = null;
                 Profiles.Remove(profile);
                 RestoreActiveSelection();
-                StatusMessage = "A mentett profil törölve. A használatra kiválasztott kapcsolat változatlan maradt.";
+                StatusMessage = "A mentett profil törölve.";
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
             {
@@ -202,7 +200,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             {
                 Options = _databaseSession.GetConnectionDetails().Options;
                 IsEditingProfile = true;
-                StatusMessage = "A használatra kijelölt kapcsolat beállításai betöltve. Új teszthez add meg a jelszót.";
             }
         }
 
@@ -311,8 +308,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 }
 
                 LastTestSummary = $"Legutóbbi sikeres teszt: {DateTimeOffset.Now:HH:mm:ss} · {Describe(options)}. A szerver a teszt idején elérhető volt.";
-                StatusMessage = $"Sikeres kapcsolódás! Adatbázis: {info.DatabaseName}, felhasználó: {info.Username}, PostgreSQL-verzió: {info.ServerVersion}. " +
-                    (useConnection ? "Ez a kapcsolat lett használatra kijelölve." : "A teszt nem változtatta meg a használatra kijelölt kapcsolatot.");
+                StatusMessage = $"Sikeres kapcsolódás: {info.DatabaseName}." +
+                    (useConnection ? " A kapcsolat használatra kijelölve." : "");
 
                 return true;
             }
