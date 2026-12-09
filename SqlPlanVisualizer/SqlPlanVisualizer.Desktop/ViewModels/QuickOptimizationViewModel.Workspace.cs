@@ -11,12 +11,14 @@ public partial class QuickOptimizationViewModel
     private bool WorkflowCanRun => IsRunningWorkflow && !_quickWorkflowCancellation!.IsCancellationRequested && !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null && _databaseSession.HasConfiguration;
     public bool CanClearWorkspace => _routineUpdateCancellation is null;
     public ICommand OptimizeAndMeasureCommand { get; private set; } = null!;
+    public ICommand OptimizeSelectedRoutineCommand { get; private set; } = null!;
     public ICommand ClearWorkspaceCommand { get; private set; } = null!;
     public ICommand CancelAllCommand { get; private set; } = null!;
 
     private void InitializeWorkspaceCommands()
     {
         OptimizeAndMeasureCommand = new AsyncRelayCommand(OptimizeAndMeasureAsync);
+        OptimizeSelectedRoutineCommand = new AsyncRelayCommand(() => OptimizeAndMeasureCoreAsync(true));
         ClearWorkspaceCommand = new AsyncRelayCommand(() => { ClearWorkspace(); return Task.CompletedTask; });
         CancelAllCommand = new AsyncRelayCommand(() => { CancelAll(); return Task.CompletedTask; });
     }
@@ -65,10 +67,17 @@ public partial class QuickOptimizationViewModel
         RefreshAvailability();
     }
 
-    public async Task OptimizeAndMeasureAsync()
+    public Task OptimizeAndMeasureAsync() => OptimizeAndMeasureCoreAsync(false);
+
+    private async Task OptimizeAndMeasureCoreAsync(bool selectedRoutine)
     {
         RefreshConnectionStatus();
         if (!CanStartAnalysis) return;
+        if (selectedRoutine != (InputSourceTabIndex == 2))
+        {
+            StatusMessage = "A kiválasztott rutin vizsgálatához használd a Kiválasztott rutin optimalizálása gombot.";
+            return;
+        }
         if (!_databaseSession.HasConfiguration || _measurementService is null)
         {
             StatusMessage = "Az optimalizáláshoz és méréshez előbb válassz adatbázis-kapcsolatot.";
@@ -89,6 +98,14 @@ public partial class QuickOptimizationViewModel
             var cards = SuggestionCards.Where(card => !card.Suggestion.IsExperimental).ToArray();
             if (cards.Length == 0)
             {
+                if (selectedRoutine)
+                {
+                    StatusMessage = Experimental?.HasOptions == true
+                        ? "A rutinban nem találtunk automatikus átírást. A Javasolt SQL fülön opcionális változatokat próbálhatsz ki. A rutint nem módosítottuk."
+                        : "A kiválasztott rutinban a jelenlegi szabályok nem találtak átírható részt. Ezért nem készült új SQL vagy összehasonlítás. A rutint nem módosítottuk.";
+                    if (Experimental?.HasOptions == true && navigation == _navigationRevision) SelectedTabIndex = 3;
+                    return;
+                }
                 await FetchPlanCoreAsync(true);
                 if (!cancellation.IsCancellationRequested && version == _sqlVersion && connection == _databaseSession.Version && Plans.HasPlan)
                 {

@@ -673,7 +673,7 @@ public sealed class QuickOptimizationTests
         Assert.Equal(2, vm.InputSourceTabIndex);
         Assert.Single(vm.RoutineBrowser.Parameters).SqlValue = "42";
         await ExecuteAsync(vm.OptimizeCommand);
-        Assert.Equal(0, vm.InputSourceTabIndex);
+        Assert.Equal(2, vm.InputSourceTabIndex);
         Assert.Equal(3, vm.SelectedTabIndex);
         Assert.Contains("42::int", vm.SqlText);
         Assert.DoesNotContain("CREATE", vm.SqlText);

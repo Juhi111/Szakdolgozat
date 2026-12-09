@@ -9,6 +9,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
 using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Core.Models.History;
 using Microsoft.Win32;
@@ -76,6 +77,23 @@ public partial class OptimizationPreviewWindow : Window
     private void Navigate_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string target }) NavigateTo(target);
+    }
+
+    private void ShowSuggestedSql_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: QuickOptimizationSuggestionViewModel card }) return;
+        NavigateTo("suggestions");
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
+        {
+            if (ScreenTabs.SelectedItem != SuggestedSqlTab || !SuggestedSqlList.Items.Contains(card)) return;
+            SuggestedSqlList.UpdateLayout();
+            if (SuggestedSqlList.ItemContainerGenerator.ContainerFromItem(card) is not ContentPresenter presenter) return;
+            presenter.ApplyTemplate();
+            if (presenter.ContentTemplate.FindName("SuggestedSqlCard", presenter) is not FrameworkElement target) return;
+            target.Focus();
+            double top = target.TransformToAncestor(SuggestedSqlScroll).Transform(new Point()).Y;
+            SuggestedSqlScroll.ScrollToVerticalOffset(SuggestedSqlScroll.VerticalOffset + top);
+        }));
     }
 
     private void ExitMenu_Click(object sender, RoutedEventArgs e) => Close();

@@ -14,7 +14,7 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     private bool _isMeasuring;
     private bool _canCancel;
     private bool _canPreviewRoutine, _canApplyRoutine, _showRoutinePreview, _isApplyingRoutine;
-    private bool _routineUpdateSucceeded;
+    private bool _routineUpdateSucceeded, _routineUpdateFinished;
     private string _routineUpdateStatus = "Az alkalmazáshoz előbb ellenőrizd és mérd meg ezt a változatot.";
 
     public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
@@ -37,15 +37,17 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     public RoutineUpdateRequest? RoutineUpdate { get; }
     public string RoutineTarget { get; }
     public bool HasRoutineUpdate => RoutineUpdate is not null;
-    public bool RoutineUpdateFinished { get; internal set; }
-    public bool RoutineUpdateSucceeded { get => _routineUpdateSucceeded; internal set { _routineUpdateSucceeded = value; OnPropertyChanged(); } }
+    public bool RoutineUpdateFinished { get => _routineUpdateFinished; internal set { _routineUpdateFinished = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
+    public bool RoutineUpdateSucceeded { get => _routineUpdateSucceeded; internal set { _routineUpdateSucceeded = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
+    public string RoutineApplyButtonText => IsApplyingRoutine ? "Mentés folyamatban…"
+        : RoutineUpdateFinished ? RoutineUpdateSucceeded ? "Módosítás mentve" : "Módosítás lezárva" : "Alkalmazás az adatbázison";
     public ICommand PreviewRoutineCommand { get; }
     public ICommand ApplyRoutineCommand { get; }
     public ICommand CancelRoutineCommand { get; }
     public bool CanPreviewRoutine { get => _canPreviewRoutine; internal set { _canPreviewRoutine = value; OnPropertyChanged(); } }
     public bool CanApplyRoutine { get => _canApplyRoutine; internal set { _canApplyRoutine = value; OnPropertyChanged(); } }
     public bool ShowRoutinePreview { get => _showRoutinePreview; internal set { _showRoutinePreview = value; OnPropertyChanged(); } }
-    public bool IsApplyingRoutine { get => _isApplyingRoutine; internal set { _isApplyingRoutine = value; OnPropertyChanged(); } }
+    public bool IsApplyingRoutine { get => _isApplyingRoutine; internal set { _isApplyingRoutine = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
     public string RoutineUpdateStatus { get => _routineUpdateStatus; internal set { _routineUpdateStatus = value; OnPropertyChanged(); } }
     public bool CanMeasure { get => _canMeasure; internal set { _canMeasure = value; OnPropertyChanged(); } }
     public bool IsMeasuring { get => _isMeasuring; internal set { _isMeasuring = value; OnPropertyChanged(); } }

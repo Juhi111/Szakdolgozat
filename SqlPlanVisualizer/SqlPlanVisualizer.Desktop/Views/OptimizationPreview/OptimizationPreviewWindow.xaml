@@ -74,6 +74,20 @@
             <Setter Property="BorderBrush" Value="#006E70"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
         </Style>
+        <Style x:Key="CardAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="#264F65"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="BorderBrush" Value="#173747"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="MeasuredResultsAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Style.Triggers><DataTrigger Binding="{Binding HasMeasurement}" Value="True">
+                <Setter Property="Background" Value="#006466"/>
+                <Setter Property="Foreground" Value="White"/>
+                <Setter Property="BorderBrush" Value="#006466"/>
+                <Setter Property="FontWeight" Value="Bold"/>
+            </DataTrigger></Style.Triggers>
+        </Style>
         <Style TargetType="TabItem">
             <Setter Property="Padding" Value="14,8"/>
             <Setter Property="Background" Value="#DFE7ED"/>
@@ -160,10 +174,10 @@
                 <MenuItem Header="Kilépés" Click="ExitMenu_Click"/>
             </MenuItem>
             <MenuItem Header="_Elemzés">
-                <MenuItem Header="Optimalizálás és összehasonlítás" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanStartAnalysis}"/>
-                <MenuItem Header="Csak SQL-javaslatok készítése" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanStartAnalysis}"/>
+                <MenuItem Header="Optimalizálás és összehasonlítás" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanRunSqlActions}"/>
+                <MenuItem Header="Csak SQL-javaslatok készítése" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanRunSqlActions}"/>
                 <MenuItem Header="Végrehajtási terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}"/>
-                <MenuItem Header="Önálló tervlekérés: csak becslés (EXPLAIN)" IsCheckable="True" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanStartAnalysis}"/>
+                <MenuItem Header="Önálló tervlekérés: csak becslés (EXPLAIN)" IsCheckable="True" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanRunSqlActions}"/>
                 <Separator/>
                 <MenuItem Header="Művelet megszakítása" Command="{Binding CancelAllCommand}"/>
                 <Separator/>
@@ -193,10 +207,12 @@
                 <TextBlock Text="SqlPlanVisualizer" Foreground="White" FontSize="20" FontWeight="SemiBold"/>
             </DockPanel>
         </Border>
-        <StackPanel DockPanel.Dock="Bottom" Margin="18,0,18,10">
-            <TextBlock Text="{Binding StatusMessage}" Foreground="#435466" FontSize="12" TextWrapping="Wrap"/>
-            <TextBlock Text="{Binding History.ErrorMessage}" Foreground="#A52626" TextWrapping="Wrap"/>
-        </StackPanel>
+        <Border x:Name="WorkspaceStatusBanner" DockPanel.Dock="Bottom" Margin="18,0,18,10" Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="7" Padding="12,9">
+            <StackPanel>
+                <TextBlock x:Name="WorkspaceStatusText" Text="{Binding StatusMessage}" Foreground="#4F390D" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                <TextBlock Text="{Binding History.ErrorMessage}" Foreground="#A52626" TextWrapping="Wrap"/>
+            </StackPanel>
+        </Border>
         <TabControl x:Name="ScreenTabs" Margin="16,12,16,10" Background="Transparent" BorderThickness="0" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
             <TabItem x:Name="QuickTab" Header="SQL és rutin" Style="{StaticResource ScreenTab}">
                 <Grid x:Name="QuickInputPanel" TextElement.Foreground="#171D2D" Margin="0,12,0,0">
@@ -221,7 +237,7 @@
                                 </Border>
                             </TabItem>
                             <TabItem x:Name="RoutineSearchTab" Header="Függvény vagy eljárás">
-                                <Grid DataContext="{Binding RoutineBrowser}" Margin="0,10,0,0">
+                                <Grid DataContext="{Binding RoutineBrowser}" TextElement.Foreground="#171D2D" Margin="0,10,0,0">
                                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -255,7 +271,7 @@
                                         </Grid>
                                     </Grid>
                                     <WrapPanel Grid.Row="3" Margin="0,10,0,0" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}">
-                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeAndMeasureCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="Javaslatot készít és mér a megadott tesztértékekkel. A tárolt eljárást vagy függvényt nem írja át; a mentést külön indíthatod."/>
+                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="Javaslatot készít és mér a megadott tesztértékekkel. A tárolt eljárást vagy függvényt nem írja át; a mentést külön indíthatod."/>
                                         <Button Content="Összes rutin vizsgálata…" Tag="batch" Click="Navigate_Click"/>
                                     </WrapPanel>
                                 </Grid>
@@ -264,14 +280,14 @@
                     </Border>
                     <StackPanel Grid.Row="2" Margin="0,12,0,0">
                         <WrapPanel>
-                            <Button x:Name="OptimizeAndCompareButton" Content="Optimalizálás és összehasonlítás" Style="{StaticResource Primary}" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanStartAnalysis}" ToolTip="Javaslatkészítés, eredményellenőrzés és ismételt mérés. Az eredeti és javasolt SELECT-ek lefutnak; a rutin definíciója nem módosul."/>
-                            <Button Content="Csak SQL-javaslatok" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanStartAnalysis}" ToolTip="Átírási javaslatok készítése mérés nélkül"/>
+                            <Button x:Name="OptimizeAndCompareButton" Content="Optimalizálás és összehasonlítás" Style="{StaticResource Primary}" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Javaslatkészítés, eredményellenőrzés és ismételt mérés. Az eredeti és javasolt SELECT-ek lefutnak; a rutin definíciója nem módosul."/>
+                            <Button Content="Csak SQL-javaslatok" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Átírási javaslatok készítése mérés nélkül"/>
                             <Button Content="Terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}"/>
                             <Button Content="Megszakítás" Command="{Binding CancelAllCommand}"/>
                         </WrapPanel>
                         <WrapPanel Margin="0,10,0,0">
                             <CheckBox Content="Gyors mérés: 3 pár (alapból 5)" IsChecked="{Binding QuickMeasurement}" IsEnabled="{Binding CanStartAnalysis}" Margin="0,0,20,0"/>
-                            <CheckBox Content="Tervlekéréskor csak becslés" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanStartAnalysis}" ToolTip="Csak a külön tervlekérésre vonatkozik. Az optimalizálás és összehasonlítás mindig valódi mérést végez."/>
+                            <CheckBox Content="Tervlekéréskor csak becslés" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Csak a külön tervlekérésre vonatkozik. Az optimalizálás és összehasonlítás mindig valódi mérést végez."/>
                         </WrapPanel>
                     </StackPanel>
                 </Grid>
@@ -303,7 +319,7 @@
                                                 <Button Content="Ellenőrzés és mérés" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}" ToolTip="Az eredeti és javasolt SELECT ismételt ellenőrzése és mérése"/>
                                                 <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}"/>
                                                 <Button Content="Tervek megtekintése" Click="ShowComparison_Click" Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}"/>
-                                                <Button Content="Javasolt SQL" Tag="suggestions" Click="Navigate_Click"/>
+                                                <Button Content="Javasolt SQL" Style="{StaticResource CardAction}" Click="ShowSuggestedSql_Click"/>
                                                 <Button Content="Az átírás magyarázata" Tag="details" Click="Navigate_Click"/>
                                             </WrapPanel>
                                             <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="#435466"/>
@@ -319,14 +335,19 @@
                 <views:QueryPlansView Foreground="#171D2D" DataContext="{Binding Plans}"/>
             </TabItem>
             <TabItem x:Name="SuggestedSqlTab" Header="Javasolt SQL" Style="{StaticResource ScreenTab}">
-                <ScrollViewer Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer x:Name="SuggestedSqlScroll" Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
                         <TextBlock Text="Javasolt SQL és változások" FontSize="24" FontWeight="SemiBold"/>
                         <Border Style="{StaticResource Card}" Padding="14,10" Margin="0,10,0,12"><TextBlock x:Name="SuggestedSqlStatus" Text="{Binding StatusMessage}" TextWrapping="Wrap" Foreground="#435466"/></Border>
                         <views:ExperimentalRewriteView x:Name="OptionalRewriteChoices" DataContext="{Binding Experimental}" Visibility="{Binding DataContext.HasExperimental, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}" Margin="0,0,0,14"/>
                         <ItemsControl x:Name="SuggestedSqlList" ItemsSource="{Binding SuggestionCards}" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate><DataTemplate>
-                                <Border Style="{StaticResource Card}" Margin="0,0,0,14" Padding="16">
+                                <Border x:Name="SuggestedSqlCard" Margin="0,0,0,14" Padding="16" Focusable="True">
+                                    <Border.Style><Style TargetType="Border" BasedOn="{StaticResource Card}">
+                                        <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                            <Setter Property="BorderBrush" Value="#006466"/><Setter Property="BorderThickness" Value="2"/>
+                                        </Trigger></Style.Triggers>
+                                    </Style></Border.Style>
                                     <StackPanel>
                                         <TextBlock Text="{Binding Suggestion.Title}" TextWrapping="Wrap" FontSize="19" FontWeight="SemiBold"/>
                                         <TextBlock Text="Javasolt SQL" FontWeight="SemiBold" Margin="0,12,0,6"/>
@@ -344,14 +365,23 @@
                                             </StackPanel>
                                         </Expander>
                                         <WrapPanel Margin="0,12,0,0">
-                                            <Button Content="Ellenőrzés és mérés" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}"/>
+                                            <Button Content="Ellenőrzés és mérés" Style="{StaticResource CardAction}" Command="{Binding MeasureCommand}" IsEnabled="{Binding CanMeasure}"/>
                                             <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding CanCancel}" Visibility="{Binding IsMeasuring, Converter={StaticResource BoolToVisibility}}"/>
-                                            <Button Content="Eredmények megtekintése" Tag="results" Click="Navigate_Click"/>
-                                            <Button Content="Részletes magyarázat" Tag="details" Click="Navigate_Click"/>
+                                            <Button x:Name="ShowMeasuredResultsButton" Content="Eredmények megtekintése" Style="{StaticResource MeasuredResultsAction}" IsEnabled="{Binding HasMeasurement}" Tag="results" Click="Navigate_Click"/>
+                                            <Button Content="Részletes magyarázat" Style="{StaticResource CardAction}" Tag="details" Click="Navigate_Click"/>
                                         </WrapPanel>
-                                        <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="#435466"/>
+                                        <Border x:Name="MeasurementFeedback" Margin="0,10,0,0" CornerRadius="6">
+                                            <Border.Style><Style TargetType="Border">
+                                                <Setter Property="Padding" Value="0"/>
+                                                <Style.Triggers><DataTrigger Binding="{Binding HasMeasurement}" Value="True">
+                                                    <Setter Property="Background" Value="#D0EBDD"/><Setter Property="BorderBrush" Value="#37714D"/>
+                                                    <Setter Property="BorderThickness" Value="1"/><Setter Property="Padding" Value="12,9"/>
+                                                </DataTrigger></Style.Triggers>
+                                            </Style></Border.Style>
+                                            <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Foreground="#173747" FontWeight="SemiBold"/>
+                                        </Border>
                                         <StackPanel Visibility="{Binding HasRoutineUpdate, Converter={StaticResource BoolToVisibility}}" Margin="0,20,0,0">
-                                            <Button Content="Rutinmódosítás előnézete" Command="{Binding PreviewRoutineCommand}" IsEnabled="{Binding CanPreviewRoutine}" HorizontalAlignment="Left"/>
+                                            <Button Content="Rutinmódosítás előnézete" Style="{StaticResource CardAction}" Command="{Binding PreviewRoutineCommand}" IsEnabled="{Binding CanPreviewRoutine}" HorizontalAlignment="Left"/>
                                             <Border x:Name="RoutineUpdateFeedback" Margin="0,10,0,0" CornerRadius="6">
                                                 <Border.Style><Style TargetType="Border">
                                                     <Setter Property="Background" Value="Transparent"/>
@@ -384,7 +414,7 @@
                                                                 <TextBox Text="{Binding RoutineUpdate.ReplacementDefinition, Mode=OneWay, Converter={StaticResource FormatSql}}" IsReadOnly="True" MinHeight="160" MaxHeight="360"/>
                                                                 <TextBlock Text="Az alábbi gomb a megjelenített definíciót alkalmazza, majd véglegesíti a tranzakciót (COMMIT). Hiba esetén visszagörgetjük. A rutin paraméterei megmaradnak; az eredményellenőrzés a megadott tesztértékekre és az aktuális adatokra vonatkozik." TextWrapping="Wrap" Margin="0,12,0,0"/>
                                                                 <WrapPanel Margin="0,12,0,0">
-                                                                    <Button Content="Alkalmazás az adatbázison" Style="{StaticResource Primary}" Command="{Binding ApplyRoutineCommand}" IsEnabled="{Binding CanApplyRoutine}" ToolTip="Sikeres, nem üres eredményellenőrzés után alkalmazható a megjelenített rutinmódosítás"/>
+                                                                    <Button Content="{Binding RoutineApplyButtonText}" Style="{StaticResource Primary}" Command="{Binding ApplyRoutineCommand}" IsEnabled="{Binding CanApplyRoutine}" ToolTip="Sikeres, nem üres eredményellenőrzés után alkalmazható a megjelenített rutinmódosítás"/>
                                                                     <Button Content="Megszakítás" Command="{Binding CancelRoutineCommand}" Visibility="{Binding IsApplyingRoutine, Converter={StaticResource BoolToVisibility}}"/>
                                                                 </WrapPanel>
                                                             </StackPanel>
@@ -445,7 +475,6 @@
                                             <StackPanel Margin="8">
                                                 <TextBlock Text="{Binding VerificationSummary}" TextWrapping="Wrap"/>
                                                 <TextBlock Text="{Binding Comparison.DisplayTimingAssessment}" TextWrapping="Wrap" Margin="0,8"/>
-                                                <TextBlock Text="A két változatot többször lefuttattuk, felváltva. Az összegzésben a középső futásidőt mutatjuk, hogy egy szokatlanul lassú kör kevésbé torzítson." TextWrapping="Wrap" Margin="0,0,0,10"/>
                                                 <DataGrid x:Name="MeasurementSamples" ItemsSource="{Binding Comparison.Execution.Benchmark.Samples}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Background="#EAF0F5" Foreground="#172639" BorderBrush="#9EAFBD">
                                                     <DataGrid.Columns>
                                                         <DataGridTextColumn Header="Kör" Binding="{Binding Round}" Width="60"/>

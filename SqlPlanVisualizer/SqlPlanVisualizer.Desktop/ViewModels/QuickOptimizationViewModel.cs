@@ -37,7 +37,17 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private int _sqlVersion;
     private int _selectedTabIndex;
     private int _inputSourceTabIndex;
-    public int InputSourceTabIndex { get => _inputSourceTabIndex; set { _inputSourceTabIndex = value; OnPropertyChanged(); } }
+    public int InputSourceTabIndex
+    {
+        get => _inputSourceTabIndex;
+        set
+        {
+            if (_inputSourceTabIndex == value) return;
+            _inputSourceTabIndex = value;
+            OnPropertyChanged();
+            RefreshAvailability();
+        }
+    }
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
     {
         get => _rewriteSuggestions;
@@ -63,6 +73,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
     public bool CanStartAnalysis => !IsRunningWorkflow && !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null;
+    public bool CanRunSqlActions => InputSourceTabIndex != 2 && CanStartAnalysis;
     public bool QuickMeasurement
     {
         get => _quickMeasurement;
@@ -186,7 +197,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             foreach (var card in SuggestionCards)
             {
                 card.Comparison = null;
-                card.MeasurementStatus = "A kapcsolat megváltozott. Ellenőrizd és mérd újra ezt a változatot.";
+                card.MeasurementStatus = card.RoutineUpdateSucceeded
+                    ? "A rutin módosítását már elmentettük. Új vizsgálathoz töltsd be újra a rutint."
+                    : "A kapcsolat megváltozott. Ellenőrizd és mérd újra ezt a változatot.";
             }
             if (HasRewriteSuggestions)
                 StatusMessage = "A kapcsolat megváltozott. A korábbi mérések érvényüket vesztették.";
@@ -200,6 +213,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsRunningWorkflow));
         OnPropertyChanged(nameof(CanClearWorkspace));
         OnPropertyChanged(nameof(CanStartAnalysis));
+        OnPropertyChanged(nameof(CanRunSqlActions));
         OnPropertyChanged(nameof(CanFetchPlan));
         OnPropertyChanged(nameof(IsFetchingPlan));
         foreach (var card in SuggestionCards)
@@ -210,6 +224,23 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 card.Comparison?.Suggestion == card.Suggestion && card.Comparison.MetadataCheck.BlocksExecution == false &&
                 card.Comparison.Execution?.ResultCheck is { Status: ResultCheckStatus.MatchingRows, OriginalRows: > 0, SuggestedRows: > 0 };
         }
+    }
+
+    private void RefreshRoutineMeasurementStatus(QuickOptimizationSuggestionViewModel card)
+    {
+        if (!IsCurrentRoutine(card) || card.RoutineUpdateFinished || card.IsApplyingRoutine || card.IsMeasuring) return;
+        card.RoutineUpdateStatus = card.Comparison switch
+        {
+            { MetadataCheck.BlocksExecution: true } => "A módosítás egy feltétele nem teljesül. Nézd meg az ellenőrzés eredményét.",
+            { Execution.ResultCheck: { Status: ResultCheckStatus.MatchingRows, OriginalRows: > 0, SuggestedRows: > 0 } } =>
+                card.ShowRoutinePreview
+                    ? "Az ellenőrzés kész. Nézd át a definíciót, majd az Alkalmazás az adatbázison gombbal mentheted."
+                    : "Az ellenőrzés kész. A Rutinmódosítás előnézete gombbal nézheted át és mentheted a változtatást.",
+            { Execution.ResultCheck.BothEmpty: true } => "A lekérdezések nem adtak vissza sort. Adj meg olyan tesztértéket, amellyel ellenőrizhető az eredmény.",
+            { Execution.ResultCheck.Status: ResultCheckStatus.Different } => "Az eredmények eltérnek, ezért ezt a változatot nem lehet a rutinba menteni.",
+            { Execution: not null } => "Az eredmények egyezését nem sikerült igazolni. A rutin módosítása még nem alkalmazható.",
+            _ => "Az alkalmazáshoz előbb ellenőrizd és mérd meg ezt a változatot."
+        };
     }
 
     private bool IsCurrentRoutine(QuickOptimizationSuggestionViewModel card) => _routineContext is { } context &&
@@ -246,6 +277,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         if (!card.CanPreviewRoutine) return;
         card.ShowRoutinePreview = !card.ShowRoutinePreview;
         RefreshAvailability();
+        RefreshRoutineMeasurementStatus(card);
     }
 
     public void CancelRoutineUpdate() => _routineUpdateCancellation?.Cancel();
@@ -260,6 +292,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         card.IsApplyingRoutine = true;
         card.RoutineUpdateSucceeded = false;
         card.RoutineUpdateStatus = "A definíció ellenőrzése és alkalmazása tranzakcióban…";
+        StatusMessage = "A rutin módosításának mentése folyamatban…";
         RefreshAvailability();
         try
         {
@@ -267,6 +300,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             card.RoutineUpdateFinished = true;
             card.RoutineUpdateSucceeded = true;
             _routineContext = null;
+            card.MeasurementStatus = "Az ellenőrzés kész, a rutin módosítását elmentettük.";
             card.RoutineUpdateStatus = "A rutin módosítása sikeres, a tranzakció véglegesítve (COMMIT). Újabb módosításhoz töltsd be újra a rutint.";
         }
         catch (RoutineCommitUncertainException ex)
@@ -334,6 +368,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         card.Comparison = null;
         card.IsMeasuring = card.CanCancel = true;
         card.MeasurementStatus = "Az ellenőrzés és mérés előkészítése…";
+        if (card.HasRoutineUpdate && !card.RoutineUpdateFinished)
+            card.RoutineUpdateStatus = "Az ellenőrzés és mérés folyamatban van…";
         StatusMessage = "Az ellenőrzés és mérés folyamatban van. A részleteket a kiválasztott kártya mutatja.";
         RefreshAvailability();
 
@@ -387,6 +423,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             _measurementCancellation = null;
             _measuringCard = null;
             RefreshConnectionStatus();
+            RefreshRoutineMeasurementStatus(card);
         }
     }
 
@@ -437,7 +474,6 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 string[] values = RoutineBrowser.Parameters.Select(p => p.SqlValue).ToArray();
                 var plan = RoutineRewritePlan.Create(routine, definition, values);
                 _routineContext = new(routine, definition, values, _databaseSession.Version, RoutineBrowser.Revision, plan);
-                InputSourceTabIndex = 0;
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
             {
@@ -525,8 +561,11 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                     : "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
             if (context is not null)
-                StatusMessage += context.Plan is null ? " A jelenlegi javaslatból nem készíthető paramétereket megőrző rutinmódosítás."
-                    : " A rutinmódosításhoz az eredeti paramétereket megőrző átírások szerepelnek a javaslatban.";
+                StatusMessage += context.Plan is not null
+                    ? " A rutinmódosításhoz az eredeti paramétereket megőrző átírások szerepelnek a javaslatban."
+                    : suggestions.Count > 0
+                        ? " Ez a javaslat a megadott tesztértékekhez készült; a rutin definíciójába nem menthető vissza."
+                        : " A rutin definíciója változatlan maradt.";
             if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = 3;
             await RecordCurrentAsync();
         }

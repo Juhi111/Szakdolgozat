@@ -29,7 +29,7 @@ public partial class QuickOptimizationViewModel
     }
     public bool EstimatedOnly { get => !FetchActualPlan; set => FetchActualPlan = !value; }
     public bool IsFetchingPlan => _planCancellation is not null;
-    public bool CanFetchPlan => CanStartAnalysis && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
+    public bool CanFetchPlan => CanRunSqlActions && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
     public ICommand FetchPlanCommand { get; private set; } = null!;
     public ICommand CancelPlanCommand { get; private set; } = null!;
 
