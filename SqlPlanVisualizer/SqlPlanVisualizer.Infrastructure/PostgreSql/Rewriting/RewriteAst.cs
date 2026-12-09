@@ -102,12 +102,14 @@ internal static class RewriteAst
         new PostgreSqlAstWalker().Walk(node, 1, entry => { if (predicate(entry.Node)) found = true; });
         return found;
     }
-    public static List<(Node Node, Action<Node> Replace)> PredicateSlots(SelectStmt select)
+    public static List<(Node Node, Action<Node> Replace)> PredicateSlots(SelectStmt select, bool includeNegated = true)
     {
         var result = new List<(Node Node, Action<Node> Replace)>();
         void Visit(Node? node, Action<Node> replace)
         {
             if (node is null)
+                return;
+            if (!includeNegated && node.BoolExpr is { Boolop: BoolExprType.NotExpr })
                 return;
             result.Add((node, replace)); // Keep the OR as a candidate for OR -> IN as well.
             if (node.BoolExpr is { } boolean)

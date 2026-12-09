@@ -108,14 +108,16 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         }
         if (suggestion.RequiresRelationalMetadata || Rewriting.RelationalRewriteRule.IsRelationalRule(suggestion.RuleId))
             return await RelationalRewritePreflight.CheckAsync(suggestion, options.Copy(), password, relationalMetadataService, cancellationToken);
-        if (suggestion.RuleId == "DATE_TRUNC_RANGE_REWRITE")
+        if (suggestion.RuleId is "DATE_TRUNC_RANGE_REWRITE" or Rewriting.FormattedDateRangeRewriteRule.Id)
         {
             try
             {
-                var regenerated = new Rewriting.DateTruncRangeRewriteRule().Suggest(suggestion.OriginalSql)
+                ISqlRewriteRule rule = suggestion.RuleId == Rewriting.FormattedDateRangeRewriteRule.Id
+                    ? new Rewriting.FormattedDateRangeRewriteRule() : new Rewriting.DateTruncRangeRewriteRule();
+                var regenerated = rule.Suggest(suggestion.OriginalSql)
                     .FirstOrDefault(s => s.SuggestedSql == suggestion.SuggestedSql);
                 if (regenerated is null)
-                    return new(MetadataCheckStatus.Failed, "A dátumcsonkolás javaslata nem állítható elő újra. Készíts új elemzést.");
+                    return new(MetadataCheckStatus.Failed, "A dátumos javaslat nem állítható elő újra. Készíts új elemzést.");
                 suggestion = regenerated;
             }
             catch (FormatException) { return new(MetadataCheckStatus.Failed, "A javaslat eredeti SQL-je nem dolgozható fel."); }

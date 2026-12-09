@@ -89,7 +89,11 @@
     },
     {
       "Title": "Mikor ne alkalmazd automatikusan?",
-      "Text": "Timestamptz esetén az időzónát, date_trunc esetén a célhatár igazodását is ellenőrizd. A to_char tetszőleges formátuma nem általánosan tartományosítható."
+      "Text": "Időzónás adatnál az időszak határa a választott időzónától is függ. A date_trunc mellett a megadott dátumnak az időszak elejére kell esnie. Nem minden dátumos függvény cserélhető le ugyanarra a tartományra."
+    },
+    {
+      "Title": "Szöveggé alakított dátumok",
+      "Text": "A to_char YYYY, YYYY-MM és YYYY-MM-DD formátuma évre, hónapra vagy napra szűrhet. Pontos egyezésnél a program időhatárokat javasol, ha az oszlop igazoltan időzóna nélküli időpont. Más formátumot nem írunk át automatikusan. Mivel ezekből a formátumokból hiányzik az időszámítás jelölése, a megfelelő időszámítás előtti dátumok is külön tartományt kapnak."
     },
     {
       "Title": "Mit nézz a saját elemzésedben?",

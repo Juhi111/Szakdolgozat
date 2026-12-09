@@ -43,6 +43,10 @@ public static class SqlRewriteExplanations
             "Az időpontok kerekítése helyett közvetlenül a keresett időszakra szűrünk.",
             "A date_trunc például minden időpontot a hónap első napjára alakít. Ha inkább a hónap kezdetét és a következő hónap kezdetét adjuk meg, az eredeti időpontokra készített index is segíthet. Így a keresésnek nem kell minden vizsgált értéket előbb átalakítania.",
             "Ezt az átírást a program csak időzónát nem tároló időpontoknál engedi futtatni."),
+        ["TO_CHAR_DATE_RANGE_REWRITE"] = new(
+            "A dátum szöveggé alakítása helyett a keresett év, hónap vagy nap határaival szűrünk.",
+            "A to_char minden vizsgált időpontból szöveget készít. A közvetlen időhatárokhoz az időpontokra készített index is használható lehet. A formátumból hiányzó időszámítás-jelölés miatt az azonos szöveget adó régi dátumokat is megtartjuk.",
+            "Csak a YYYY, YYYY-MM és YYYY-MM-DD formátumot, pontos egyezést és időzóna nélküli időpontokat támogatjuk."),
         ["HAVING_GROUP_KEY_REWRITE"] = new(
             "A sorok szűrését a csoportosítás elé tettük.",
             "Ha például csak bizonyos ügyfelek kellenek, a többi ügyfél sorait már az összesítés előtt el lehet hagyni. Így kevesebb adat kerülhet a csoportosításba. A PostgreSQL ezt magától is felismerheti, ezért a terv nem minden esetben változik."),

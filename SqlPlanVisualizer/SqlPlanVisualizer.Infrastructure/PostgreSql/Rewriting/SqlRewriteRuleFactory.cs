@@ -14,6 +14,7 @@ public static class SqlRewriteRuleFactory
         new DateCastRangeRewriteRule(),
         new YearRangeRewriteRule(),
         new DateTruncRangeRewriteRule(),
+        new FormattedDateRangeRewriteRule(),
         new HavingGroupKeyRewriteRule(),
         new OrToInRewriteRule(),
         new SingletonInRewriteRule(),

@@ -10,7 +10,7 @@ public class SqlKnowledgeCatalogTests
     public void EveryRewriteAndFindingHasAConciseExplanation()
     {
         string[] rewriteIds = ["ARITHMETIC_EQUALITY_REWRITE", "COUNT_EXISTENCE_REWRITE", "LIKE_LITERAL_REWRITE", "BOOLEAN_CASE_REWRITE",
-            "DATE_CAST_RANGE_REWRITE", "YEAR_RANGE_REWRITE", "DATE_TRUNC_RANGE_REWRITE", "HAVING_GROUP_KEY_REWRITE", "OR_TO_IN_REWRITE",
+            "DATE_CAST_RANGE_REWRITE", "YEAR_RANGE_REWRITE", "DATE_TRUNC_RANGE_REWRITE", "TO_CHAR_DATE_RANGE_REWRITE", "HAVING_GROUP_KEY_REWRITE", "OR_TO_IN_REWRITE",
             "SINGLETON_IN_REWRITE", "DUPLICATE_IN_REWRITE", "NOT_IN_EXISTS_REWRITE", "LEFT_JOIN_ANTI_REWRITE", "REDUNDANT_DISTINCT_REWRITE",
             "DISTINCT_JOIN_EXISTS_REWRITE", "DISTINCT_ROW_NUMBER_REWRITE"];
         foreach (var id in rewriteIds.Concat(FindingTextCatalog.RuleIds).Concat(RuleCatalog.Entries.Select(r => r.RuleId)))
@@ -20,7 +20,7 @@ public class SqlKnowledgeCatalogTests
             Assert.False(string.IsNullOrWhiteSpace(article.Explanation), id);
             Assert.False(string.IsNullOrWhiteSpace(article.Caution), id);
         }
-        Assert.Equal(22, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
+        Assert.Equal(23, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
         Assert.Equal(SqlKnowledgeCatalog.Articles.Count, SqlKnowledgeCatalog.Articles.Select(a => a.Id).Distinct().Count());
         Assert.All(SqlKnowledgeCatalog.Articles.Where(a => a.Category == SqlKnowledgeCatalog.Rewrites), a => Assert.InRange((a.Explanation + a.Caution).Length, 1, 850));
     }

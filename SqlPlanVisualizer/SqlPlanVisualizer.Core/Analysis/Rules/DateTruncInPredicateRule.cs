@@ -12,7 +12,7 @@ public sealed class DateTruncInPredicateRule : ISqlAnalysisRule
             RuleId = "DATE_TRUNC_IN_PREDICATE",
             Title = "Csonkolt dátumra szűrünk",
             Description = $"A date_trunc('{o.Part}', {o.Column}) kifejezés az időbélyegnek csak egy időszakra csonkolt értékét vizsgálja.",
-            Recommendation = "Egy konkrét időszak keresése közvetlen alsó és felső határral is kifejezhető. Az automatikus javaslat nap, hónap vagy év kezdetére megadott egyenlőséget és igazolt timestamp típust támogat; más típusnál vagy időzónás értéknél külön ellenőrzés kell. A meglévő kifejezésindexet is vedd figyelembe.",
+            Recommendation = "A keresett időszak közvetlen határokkal is megadható. Másodperctől évig több időegységet támogatunk, a hetet és a negyedévet is. A megadott határ az időszak kezdete legyen; az oszlop típusát futtatás előtt ellenőrizzük. Egy meglévő kifejezésindex az eredeti alakhoz is jó lehet.",
             SourceOffset = o.SourceOffset,
             Assessment = new() { SourceOffset = o.SourceOffset, Evidence = [new(EvidenceSource.SqlSyntax, "date_trunc egy szűrésben")] }
         }).ToList();

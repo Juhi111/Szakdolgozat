@@ -7,7 +7,7 @@ public static class RewriteMetadataEvaluator
     public static RewriteMetadataCheck Evaluate(RewriteTypeRequirement requirement, DatabaseColumnMetadata? column)
     {
         if (requirement == RewriteTypeRequirement.Timestamp && (column is null || column.IsDomain || column.TypeSchema != "pg_catalog"))
-            return new(MetadataCheckStatus.Failed, "A dátumcsonkolás átírásához igazolt beépített timestamp oszlop szükséges. Ismeretlen típusnál nem futtatjuk a javaslatot.", column);
+            return new(MetadataCheckStatus.Failed, "Ehhez a dátumos átíráshoz igazolt, időzóna nélküli timestamp oszlop szükséges. Ismeretlen típusnál nem futtatjuk a javaslatot.", column);
         if (column is null)
             return RewriteMetadataCheck.NotChecked("Az oszlop nem található, vagy nincs hozzá olvasási jogosultság.");
         if (column.IsDomain || column.TypeSchema != "pg_catalog")

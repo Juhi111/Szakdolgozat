@@ -24,6 +24,7 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
         get;
     }
     protected abstract Node? Rewrite(Node predicate);
+    protected virtual bool IncludeNegatedPredicates => true;
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
@@ -35,12 +36,12 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
-            int count = RewriteAst.PredicateSlots(scopes[scopeIndex]).Count;
+            int count = RewriteAst.PredicateSlots(scopes[scopeIndex], IncludeNegatedPredicates).Count;
             for (int i = 0; i < count; i++)
             {
                 var candidate = parsed.Clone();
                 var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
-                var slot = RewriteAst.PredicateSlots(scope)[i];
+                var slot = RewriteAst.PredicateSlots(scope, IncludeNegatedPredicates)[i];
                 var requirement = RewriteColumnResolver.Resolve(RuleId, scope, slot.Node, candidate);
                 if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null)
                     continue;
