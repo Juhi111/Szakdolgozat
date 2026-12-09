@@ -19,15 +19,10 @@ public sealed class PlpgsqlSelectFragment
     {
         Number = number; Start = start; Length = length; OriginalText = originalText; Sql = sql; Context = context; IntoClause = intoClause;
         var parsed = new PostgreSqlQueryParser().Parse(sql);
-        var aliases = new HashSet<string>(StringComparer.Ordinal);
         var nodes = new List<Node>();
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
-        {
-            if (entry.Node is Node node) nodes.Add(node);
-            if (entry.Node is RangeVar table) aliases.Add(table.Alias?.Aliasname ?? table.Relname);
-            if (entry.Node is RangeSubselect { Alias: { } alias }) aliases.Add(alias.Aliasname);
-        });
+        new PostgreSqlAstWalker().Walk(parsed, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
         var names = variables.Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
+        var bindingKeys = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var node in nodes)
         {
             if (node.ParamRef is { Number: >= ReservedParameterStart })
@@ -37,8 +32,13 @@ public sealed class PlpgsqlSelectFragment
             bool variable = parts.Length == 1 && names.Contains(parts[0]) ||
                 parts.Length > 1 && (names.Contains(parts[0]) || qualifiers.Contains(parts[0]) && names.Contains(parts[1]));
             if (!variable) continue;
-            int id = ReservedParameterStart + _bindings.Count;
-            _bindings.Add(id, node.Clone());
+            string key = string.Join("\0", parts);
+            if (!bindingKeys.TryGetValue(key, out int id))
+            {
+                id = ReservedParameterStart + _bindings.Count;
+                bindingKeys.Add(key, id);
+                _bindings.Add(id, node.Clone());
+            }
             node.ParamRef = new() { Number = id };
         }
         RewriteSql = RoutineSqlPreparation.Deparse(parsed);
@@ -150,32 +150,38 @@ public sealed class PlpgsqlRoutineDocument
         var statements = new List<string>();
         var expressions = new List<PlpgsqlExpression>();
         var candidates = new List<Candidate>();
+        var expressionCandidates = new List<Candidate>();
         var qualifiers = new HashSet<string>(StringComparer.Ordinal) { function.Funcname.Last().String.Sval };
         var unsupported = new List<string>();
         var testBlocks = new List<string>();
+        bool hasDynamicSql = false;
         Visit(tree, "routine");
-        if (body.Contains("#variable_conflict", StringComparison.Ordinal))
+        if (hasDynamicSql) expressionCandidates.Clear();
+        var tokens = PlpgsqlNativeParser.Scan(body);
+        if (tokens.Select((token, index) => token.Text == "#" && index + 1 < tokens.Count && tokens[index + 1].Text.Equals("variable_conflict", StringComparison.OrdinalIgnoreCase)).Any(found => found))
         {
             unsupported.Add("A rutin egyéni változónév-feloldást használ; a SELECT-ek automatikus átírása kihagyva.");
             candidates.Clear();
+            expressionCandidates.Clear();
             testBlocks.Add("Az egyéni változónév-feloldású rutin teljes tesztje nem támogatott.");
         }
-        var tokens = PlpgsqlNativeParser.Scan(body);
         var occupied = new List<(int Start, int End)>();
         var fragments = new List<PlpgsqlSelectFragment>();
+        var hosts = new List<Span>();
         foreach (var candidate in candidates)
         {
             try
             {
                 var span = Locate(body, tokens, candidate, occupied);
                 occupied.Add((span.Start, span.End));
+                hosts.Add(span);
                 string sql = candidate.Sql;
                 string context = candidate.Context;
                 int start = span.Start, end = span.End;
                 var parsed = new PostgreSqlQueryParser().Parse(sql);
                 if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
                 var stmt = parsed.Stmts[0].Stmt;
-                if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningList.Count == 0 && insert.WithClause is null)
+                if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningList.Count == 0 && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
                 {
                     var sqlTokens = PlpgsqlNativeParser.Scan(sql);
                     int depth = 0;
@@ -197,21 +203,60 @@ public sealed class PlpgsqlRoutineDocument
                 unsupported.Add($"{candidate.Line}. sor: {ex.Message}");
             }
         }
+        // A scalar subquery also remains SQL when its enclosing statement is an assignment,
+        // IF condition, RETURN expression, UPDATE/DELETE predicate or INSERT VALUES expression.
+        foreach (var expression in expressionCandidates)
+        {
+            try
+            {
+                if (!ContainsParenthesizedSelect(expression.Sql)) continue;
+                var span = Locate(body, tokens, expression, []);
+                if (!hosts.Any(h => h.Start == span.Start && h.End == span.End)) hosts.Add(span);
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+            {
+                unsupported.Add($"{expression.Line}. sor: a beágyazott SELECT helye nem határozható meg. {ex.Message}");
+            }
+        }
+        foreach (var host in hosts)
+        {
+            var nested = ParenthesizedSelects(body[host.Start..host.End]).OrderBy(s => s.Start).ThenByDescending(s => s.End - s.Start);
+            foreach (var nestedSpan in nested)
+            {
+                int start = host.Start + nestedSpan.Start, end = host.Start + nestedSpan.End;
+                if (fragments.Any(f => start < f.Start + f.Length && end > f.Start)) continue;
+                string sql = body[start..end];
+                try
+                {
+                    new ExplainQueryValidator().Validate(sql);
+                    fragments.Add(new(0, start, end - start, sql, sql, "NestedQuery", null, variables, qualifiers));
+                }
+                catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+                {
+                    unsupported.Add($"A beágyazott SELECT nem írható át önállóan: {ex.Message}");
+                }
+            }
+        }
         fragments = fragments.OrderBy(f => f.Start).Select((f, i) => new PlpgsqlSelectFragment(i + 1, f.Start, f.Length, f.OriginalText, f.Sql, f.Context, f.IntoClause, variables, qualifiers)).ToList();
         return new(definition, body, bodyStart, delimiter, native.RootElement.GetRawText(), variables, statements, expressions, fragments, unsupported, testBlocks.Distinct().ToArray());
 
-        void Visit(JsonElement element, string context)
+        void Visit(JsonElement element, string context, int contextLine = 0, bool dynamicExpression = false)
         {
-            if (element.ValueKind == JsonValueKind.Array) { foreach (var item in element.EnumerateArray()) Visit(item, context); return; }
+            if (element.ValueKind == JsonValueKind.Array) { foreach (var item in element.EnumerateArray()) Visit(item, context, contextLine, dynamicExpression); return; }
             if (element.ValueKind != JsonValueKind.Object) return;
             foreach (var property in element.EnumerateObject())
             {
                 string next = context;
+                int nextLine = contextLine;
+                bool nextDynamic = dynamicExpression || property.Name == "dynquery";
+                if (property.Name == "PLpgSQL_var" && property.Value.TryGetProperty("lineno", out var declarationLine))
+                    nextLine = declarationLine.GetInt32();
                 if (property.Name.StartsWith("PLpgSQL_stmt_", StringComparison.Ordinal))
                 {
                     next = property.Name; statements.Add(next);
                     var statement = property.Value;
                     int line = statement.TryGetProperty("lineno", out var n) ? n.GetInt32() : 0;
+                    nextLine = line;
                     if (statement.TryGetProperty("label", out var label) && label.GetString() is { } labelName) qualifiers.Add(labelName);
                     (string? field, string kind) = next switch
                     {
@@ -222,17 +267,26 @@ public sealed class PlpgsqlRoutineDocument
                         _ => (null, "")
                     };
                     if (field is not null && statement.TryGetProperty(field, out var expression) && expression.TryGetProperty("PLpgSQL_expr", out var expr) && expr.TryGetProperty("query", out var query))
-                        candidates.Add(new(query.GetString()!, kind, line, statement.TryGetProperty("into", out var into) && into.GetBoolean()));
+                    {
+                        bool hasInto = statement.TryGetProperty("into", out var into) && into.GetBoolean();
+                        candidates.Add(new(query.GetString()!, hasInto ? "SelectInto" : kind, line, hasInto));
+                    }
                     if (next is "PLpgSQL_stmt_dynexecute" or "PLpgSQL_stmt_dynfors" || next == "PLpgSQL_stmt_return_query" && statement.TryGetProperty("dynquery", out _))
                     {
+                        hasDynamicSql = true;
                         unsupported.Add($"{line}. sor: a dinamikusan összeállított SQL kimarad az átírásból.");
                         testBlocks.Add("A dinamikus SQL-t futtató rutin teljes tesztje nem támogatott.");
                     }
                     if (next is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback") testBlocks.Add("A saját tranzakciókezelést tartalmazó rutin teljes tesztje nem támogatott.");
                 }
                 if (property.Name == "PLpgSQL_expr" && property.Value.TryGetProperty("query", out var text))
-                    expressions.Add(new(text.GetString()!, property.Value.TryGetProperty("parseMode", out var mode) ? mode.GetInt32() : 0, context));
-                Visit(property.Value, next);
+                {
+                    int parseMode = property.Value.TryGetProperty("parseMode", out var mode) ? mode.GetInt32() : 0;
+                    expressions.Add(new(text.GetString()!, parseMode, context));
+                    if (parseMode != 0 && contextLine > 0 && !dynamicExpression && !context.Contains("dyn", StringComparison.Ordinal))
+                        expressionCandidates.Add(new(text.GetString()!, "Expression", contextLine, false));
+                }
+                Visit(property.Value, next, nextLine, nextDynamic);
             }
         }
     }
@@ -266,7 +320,7 @@ public sealed class PlpgsqlRoutineDocument
         for (int i = 0; i < tokens.Count; i++)
         {
             var token = tokens[i];
-            if (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End)) continue;
+            if (candidate.Context != "Expression" && (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End))) continue;
             bool perform = candidate.Context == "Perform";
             if (!token.Text.Equals(perform ? "PERFORM" : first, StringComparison.OrdinalIgnoreCase)) continue;
             if (candidate.Context == "ReturnQuery" && (i < 2 || !tokens[i - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) || !tokens[i - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) || tokens[i - 2].Line != candidate.Line)) continue;
@@ -287,26 +341,64 @@ public sealed class PlpgsqlRoutineDocument
                 lastDifference = j;
             }
             if (!valid) continue;
+            int end = token.Start + Encoding.UTF8.GetCharCount(source.AsSpan(sourceStart, byteLength));
             string? into = null;
             if (candidate.Into)
             {
-                if (firstDifference < 0) continue;
-                into = Encoding.UTF8.GetString(actual.AsSpan(firstDifference, lastDifference - firstDifference + 1));
-                if (!into.StartsWith("INTO", StringComparison.OrdinalIgnoreCase)) continue;
-                // Every byte replaced by libpg_query between INTO and its target must be whitespace in the query.
-                if (query.AsSpan(firstDifference, lastDifference - firstDifference + 1).ContainsAnyExcept((byte)' ')) continue;
+                if (firstDifference < 0)
+                {
+                    // A final INTO clause is trimmed from the native query, rather than replaced by spaces.
+                    var tail = tokens.Skip(i + 1).SkipWhile(t => t.Start < end).TakeWhile(t => t.Text != ";").ToArray();
+                    if (tail.Length < 2 || !tail[0].Text.Equals("INTO", StringComparison.OrdinalIgnoreCase)) continue;
+                    into = body[tail[0].Start..tail[^1].End];
+                    end = tail[^1].End;
+                }
+                else
+                {
+                    into = Encoding.UTF8.GetString(actual.AsSpan(firstDifference, lastDifference - firstDifference + 1));
+                    if (!into.StartsWith("INTO", StringComparison.OrdinalIgnoreCase)) continue;
+                    // Every byte replaced by libpg_query between INTO and its target must be whitespace in the query.
+                    if (query.AsSpan(firstDifference, lastDifference - firstDifference + 1).ContainsAnyExcept((byte)' ')) continue;
+                }
             }
-            int end = token.Start + Encoding.UTF8.GetCharCount(source.AsSpan(sourceStart, byteLength));
             if (occupied.Any(s => token.Start < s.End && end > s.Start)) continue;
             matches.Add(new(token.Start, end, into));
         }
         // Grammar statements occur in source order; identical statements on the same line are consumed once.
         var ordered = matches.OrderBy(m => m.Start).ToArray();
         if (ordered.Length == 0) throw new InvalidOperationException("Az SQL pontos helye nem azonosítható; az automatikus visszaillesztés kihagyva.");
+        // Native declaration expressions precede statement bodies in the JSON tree. Count
+        // exact matches throughout the entire body before considering line positions; the
+        // owner of repeated scalar expressions cannot be inferred safely from traversal order.
+        if (candidate.Context == "Expression" && ordered.Length > 1)
+            throw new InvalidOperationException("A kifejezés többször szerepel a rutinban; a pontos helye nem egyértelmű, ezért változatlan maradt.");
         int firstLine = tokens.First(t => t.Start == ordered[0].Start).Line;
         if (firstLine != candidate.Line && candidate.Context is not "ReturnQuery" and not "ForQuery")
-            throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
+        {
+            int index = tokens.ToList().FindIndex(t => t.Start == ordered[0].Start);
+            bool expressionAfterKeyword = candidate.Context == "Expression" && FollowsExpressionKeyword(index);
+            if (!expressionAfterKeyword) throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
+        }
         return ordered[0];
+
+        bool FollowsExpressionKeyword(int index) => index > 0 && tokens[index - 1].Line == candidate.Line &&
+            new[] { "IF", "ELSIF", "WHILE", "RETURN", "WHEN", ":=", "=", "DEFAULT" }.Contains(tokens[index - 1].Text, StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static bool ContainsParenthesizedSelect(string sql) => ParenthesizedSelects(sql).Count > 0;
+    private static IReadOnlyList<Span> ParenthesizedSelects(string sql)
+    {
+        var tokens = PlpgsqlNativeParser.Scan(sql);
+        var openings = new Stack<int>();
+        var result = new List<Span>();
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i].Text == "(") openings.Push(i);
+            else if (tokens[i].Text == ")" && openings.TryPop(out int opening) && opening + 1 < i &&
+                (tokens[opening + 1].Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || tokens[opening + 1].Text.Equals("WITH", StringComparison.OrdinalIgnoreCase)))
+                result.Add(new(tokens[opening + 1].Start, tokens[i - 1].End, null));
+        }
+        return result;
     }
 
     private static bool TryDollarBody(string text, out string delimiter, out string body)

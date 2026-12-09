@@ -31,7 +31,7 @@ public sealed class PlpgsqlExtractionTests
         var document = PlpgsqlRoutineDocument.Parse(definition);
         Assert.Empty(document.UnsupportedReasons);
         Assert.Empty(document.TestBlockReasons);
-        Assert.Equal(["ReturnQuery", "Sql", "ForQuery"], document.Selects.Select(s => s.Context));
+        Assert.Equal(["ReturnQuery", "SelectInto", "ForQuery"], document.Selects.Select(s => s.Context));
         Assert.Contains(document.Variables, v => v.Name == "v_limit");
         Assert.Contains(document.Expressions, e => e.Context == "PLpgSQL_stmt_if" && e.ParseMode == 2);
         Assert.Equal("INTO STRICT n", document.Selects[1].IntoClause);
@@ -105,6 +105,20 @@ public sealed class PlpgsqlExtractionTests
         Assert.Equal("Perform", reparsed.Selects[1].Context);
     }
 
+    [Theory]
+    [InlineData("SELECT count(*) FROM orders WHERE id IN (1,1) INTO STRICT n")]
+    [InlineData("SELECT count(*) INTO n FROM orders WHERE id IN (1,1)")]
+    [InlineData("SELECT INTO n count(*) FROM orders WHERE id IN (1,1)")]
+    public void DifferentIntoPositionsKeepTheSameTarget(string statement)
+    {
+        var document = PlpgsqlRoutineDocument.Parse("CREATE PROCEDURE public.probe(OUT n integer) LANGUAGE plpgsql AS $$BEGIN " + statement + "; END;$$;");
+        var fragment = Assert.Single(document.Selects);
+        Assert.Empty(document.UnsupportedReasons);
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(fragment.RewriteSql)!.SuggestedSql });
+        var reparsed = PlpgsqlRoutineDocument.Parse(changed);
+        Assert.Equal(fragment.IntoClause, Assert.Single(reparsed.Selects).IntoClause);
+    }
+
     [Fact]
     public void DynamicSqlIsReportedButIndependentStaticQueryCanStillBeOptimized()
     {
@@ -146,6 +160,100 @@ public sealed class PlpgsqlExtractionTests
         Assert.Contains("p_id", changed);
         Assert.DoesNotContain("$100000", changed);
         Assert.Throws<InvalidOperationException>(() => document.BuildReplacement(new Dictionary<int, string> { [1] = "SELECT $1000999 FROM orders" }));
+    }
+
+    [Fact]
+    public void ScalarSubqueriesInDeclarationsAssignmentsConditionsAndReturnsAreExtracted()
+    {
+        string definition = """
+            CREATE FUNCTION public.scalar_probe(p_id integer) RETURNS integer LANGUAGE plpgsql AS $$
+            DECLARE n integer :=
+              (SELECT count(*) FROM orders WHERE id IN (1,1));
+            BEGIN
+              n := (SELECT count(*) FROM orders WHERE id IN (2,2));
+              IF
+                (SELECT count(*) FROM orders WHERE id IN (3,3)) > p_id THEN
+                RETURN (WITH source AS (SELECT id FROM orders) SELECT count(*) FROM source WHERE id IN (4,4));
+              END IF;
+              RETURN n;
+            END; $$;
+            """;
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Empty(document.UnsupportedReasons);
+        Assert.Equal(4, document.Selects.Count);
+        Assert.All(document.Selects, fragment => Assert.Equal("NestedQuery", fragment.Context));
+        var rewritten = document.Selects.ToDictionary(f => f.Number, f => Rewriter().SuggestCombined(f.RewriteSql)!.SuggestedSql);
+        string changed = document.BuildReplacement(rewritten);
+        Assert.Contains("DECLARE n integer :=", changed);
+        Assert.Contains("n := (SELECT", changed);
+        Assert.Contains(") > p_id THEN", changed);
+        Assert.Contains("RETURN (WITH", changed);
+        Assert.Equal(4, PlpgsqlRoutineDocument.Parse(changed).Selects.Count);
+    }
+
+    [Fact]
+    public void NestedSelectsInWriteStatementsPreserveTheirSurroundings()
+    {
+        string definition = """
+            CREATE PROCEDURE public.write_probe() LANGUAGE plpgsql AS $$
+            BEGIN
+              UPDATE target_table SET id=2 WHERE id IN (SELECT id FROM orders WHERE id IN (1,1));
+              DELETE FROM target_table WHERE id NOT IN (SELECT id FROM orders WHERE id IN (2,2));
+              INSERT INTO target_table(id) VALUES ((SELECT id FROM orders WHERE id IN (3,3) LIMIT 1));
+              RAISE NOTICE '(SELECT id FROM orders WHERE id IN (4,4))';
+            END; $$;
+            """;
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Empty(document.UnsupportedReasons);
+        Assert.Equal(3, document.Selects.Count);
+        var rewritten = document.Selects.ToDictionary(f => f.Number, f => Rewriter().SuggestCombined(f.RewriteSql)!.SuggestedSql);
+        string changed = document.BuildReplacement(rewritten);
+        Assert.Contains("UPDATE target_table SET id=2 WHERE id IN (SELECT", changed);
+        Assert.Contains("DELETE FROM target_table WHERE id NOT IN (SELECT", changed);
+        Assert.Contains("INSERT INTO target_table(id) VALUES ((SELECT", changed);
+        Assert.Contains("RAISE NOTICE '(SELECT id FROM orders WHERE id IN (4,4))';", changed);
+        Assert.Equal(3, PlpgsqlRoutineDocument.Parse(changed).Selects.Count);
+    }
+
+    [Fact]
+    public void AmbiguousIdenticalScalarExpressionsOnOneLineRemainUntouched()
+    {
+        var document = PlpgsqlRoutineDocument.Parse("CREATE PROCEDURE public.duplicate_probe() LANGUAGE plpgsql AS $$DECLARE n integer; BEGIN n := (SELECT count(*) FROM orders WHERE id IN (1,1)); n := (SELECT count(*) FROM orders WHERE id IN (1,1)); END;$$;");
+        Assert.Empty(document.Selects);
+        Assert.Contains(document.UnsupportedReasons, reason => reason.Contains("nem egyértelmű"));
+        Assert.Equal(document.Definition, document.BuildReplacement(new Dictionary<int, string>()));
+    }
+
+    [Theory]
+    [InlineData("DECLARE n text := (SELECT 'SELECT 1' FROM orders WHERE id IN (1,1) LIMIT 1); BEGIN PERFORM n; END;")]
+    [InlineData("DECLARE n text\n:=\n(SELECT 'SELECT 1' FROM orders WHERE id IN (1,1) LIMIT 1); BEGIN PERFORM n; END;")]
+    [InlineData("IF (SELECT 'SELECT 1' FROM orders WHERE id IN (1,1) LIMIT 1) = 'SELECT 1' THEN NULL; END IF;")]
+    public void ScalarExpressionCannotAttachToAnIdenticalEarlierDynamicBuilder(string statement)
+    {
+        string definition = "CREATE PROCEDURE public.ambiguous_probe() LANGUAGE plpgsql AS $$BEGIN EXECUTE (SELECT 'SELECT 1' FROM orders WHERE id IN (1,1) LIMIT 1); " + statement + " END;$$;";
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == "NestedQuery");
+        Assert.Contains(document.UnsupportedReasons, reason => reason.Contains("dinamikus"));
+        Assert.Equal(definition, document.BuildReplacement(new Dictionary<int, string>()));
+    }
+
+    [Fact]
+    public void DynamicQueryBuilderSubqueriesRemainExcluded()
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN RETURN QUERY EXECUTE (SELECT 'SELECT id FROM orders' FROM orders WHERE id IN (1,1) LIMIT 1); END;"));
+        Assert.Empty(document.Selects);
+        Assert.Contains(document.TestBlockReasons, reason => reason.Contains("dinamikus"));
+    }
+
+    [Fact]
+    public void VariableDirectivesInsideCommentsOrTextDoNotDisableExtraction()
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("-- #variable_conflict use_column\nBEGIN PERFORM '#variable_conflict use_column'; RETURN QUERY SELECT id FROM orders WHERE id IN (1,1); END;"));
+        Assert.Empty(document.UnsupportedReasons);
+        Assert.Equal(2, document.Selects.Count);
+        var guarded = PlpgsqlRoutineDocument.Parse(Function("#variable_conflict use_column\nBEGIN RETURN QUERY SELECT id FROM orders WHERE id IN (1,1); END;"));
+        Assert.Empty(guarded.Selects);
+        Assert.NotEmpty(guarded.UnsupportedReasons);
     }
 
     [Fact]
