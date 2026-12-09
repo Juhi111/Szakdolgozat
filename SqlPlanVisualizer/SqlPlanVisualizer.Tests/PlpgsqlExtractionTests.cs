@@ -1,0 +1,180 @@
+using Npgsql;
+using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+using Xunit;
+
+namespace SqlPlanVisualizer.Tests;
+
+public sealed class PlpgsqlExtractionTests
+{
+    private static string Function(string body) => $"CREATE OR REPLACE FUNCTION public.plpgsql_probe(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $body${body}$body$;";
+    private static SqlRewriteService Rewriter() => new(SqlRewriteRuleFactory.CreateDefault());
+
+    [Fact]
+    public void NativeGrammarFindsStaticQueriesInsideDeclarationsBranchesAndLoops()
+    {
+        string definition = Function("""
+
+            DECLARE v_limit integer := p_id; n integer; r record;
+            BEGIN
+              IF p_id > 0 THEN
+                RETURN QUERY SELECT o.id FROM orders o WHERE o.id IN (1,1) AND o.customer_id = v_limit;
+              ELSE
+                SELECT count(*) INTO STRICT n FROM orders WHERE customer_id = p_id;
+                FOR r IN SELECT o.id FROM orders o WHERE o.id IN (2,2) LOOP
+                  n := n + 1;
+                END LOOP;
+              END IF;
+            END;
+            """);
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Empty(document.UnsupportedReasons);
+        Assert.Empty(document.TestBlockReasons);
+        Assert.Equal(["ReturnQuery", "Sql", "ForQuery"], document.Selects.Select(s => s.Context));
+        Assert.Contains(document.Variables, v => v.Name == "v_limit");
+        Assert.Contains(document.Expressions, e => e.Context == "PLpgSQL_stmt_if" && e.ParseMode == 2);
+        Assert.Equal("INTO STRICT n", document.Selects[1].IntoClause);
+        Assert.DoesNotContain("v_limit", document.Selects[0].RewriteSql);
+        Assert.Contains("$1000000", document.Selects[0].RewriteSql);
+        Assert.Contains("v_limit", document.Selects[0].RestoreBindings(document.Selects[0].RewriteSql));
+        foreach (var fragment in document.Selects) Assert.Equal(fragment.OriginalText, document.Body.Substring(fragment.Start, fragment.Length));
+    }
+
+    [Fact]
+    public void ReinsertChangesOnlySelectedOccurrenceAndPreservesProceduralCode()
+    {
+        string definition = Function("BEGIN IF p_id>0 THEN RETURN QUERY SELECT id FROM orders WHERE id IN (1,1); RETURN QUERY SELECT id FROM orders WHERE id IN (1,1); END IF; END;");
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Equal(2, document.Selects.Count);
+        var second = document.Selects[1];
+        string changedSql = Rewriter().SuggestCombined(second.RewriteSql)!.SuggestedSql;
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [second.Number] = changedSql });
+        Assert.Contains("IF p_id>0 THEN", changed);
+        Assert.Contains("RETURN QUERY SELECT id FROM orders WHERE id IN (1,1);", changed);
+        Assert.Contains("WHERE id = 1", changed);
+        Assert.EndsWith("END IF; END;$body$;", changed);
+        Assert.Equal(2, PlpgsqlRoutineDocument.Parse(changed).Selects.Count);
+        Assert.Equal(definition, document.BuildReplacement(new Dictionary<int, string>()));
+    }
+
+    [Fact]
+    public void UnicodeCommentsQuotedSemicolonsAndFakeSqlStayOutsideSubstitution()
+    {
+        string definition = Function("""
+
+            -- őrizzük meg: SELECT id FROM orders WHERE id IN (1,1);
+            DECLARE szöveg text := $fake$RETURN QUERY SELECT id FROM orders; 'árvíz'$fake$;
+            BEGIN
+              /* ő; /* nested SELECT */ */
+              RETURN QUERY WITH source AS (SELECT id FROM orders WHERE status = 'ő; SELECT')
+                SELECT id FROM source WHERE id IN (1,1);
+            END;
+            """);
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        var fragment = Assert.Single(document.Selects);
+        string rewritten = Rewriter().SuggestCombined(fragment.RewriteSql)!.SuggestedSql;
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = rewritten });
+        Assert.Contains("-- őrizzük meg: SELECT id FROM orders WHERE id IN (1,1);", changed);
+        Assert.Contains("$fake$RETURN QUERY SELECT id FROM orders; 'árvíz'$fake$", changed);
+        Assert.Contains("/* ő; /* nested SELECT */ */", changed);
+        Assert.Contains("'ő; SELECT'", changed);
+        Assert.Single(PlpgsqlRoutineDocument.Parse(changed).Selects);
+    }
+
+    [Fact]
+    public void SelectIntoStrictAndPerformWrappersSurviveReinsertion()
+    {
+        string definition = """
+            CREATE PROCEDURE public.plpgsql_probe(IN p_id integer, OUT result integer) LANGUAGE plpgsql AS $$
+            BEGIN
+              SELECT /* ő */ count(*) INTO /* cél */ STRICT result FROM orders WHERE id IN (1,1);
+              PERFORM 1 FROM orders WHERE id IN (2,2);
+            END; $$;
+            """;
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Empty(document.UnsupportedReasons);
+        Assert.Equal(2, document.Selects.Count);
+        var rewrites = document.Selects.ToDictionary(f => f.Number, f => Rewriter().SuggestCombined(f.RewriteSql)!.SuggestedSql);
+        string changed = document.BuildReplacement(rewrites);
+        Assert.Contains("INTO /* cél */ STRICT result", changed);
+        Assert.Contains("PERFORM", changed);
+        var reparsed = PlpgsqlRoutineDocument.Parse(changed);
+        Assert.Equal(2, reparsed.Selects.Count);
+        Assert.Equal("INTO /* cél */ STRICT result", reparsed.Selects[0].IntoClause);
+        Assert.Equal("Perform", reparsed.Selects[1].Context);
+    }
+
+    [Fact]
+    public void DynamicSqlIsReportedButIndependentStaticQueryCanStillBeOptimized()
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'; RETURN QUERY SELECT id FROM orders WHERE id IN (2,2); END;"));
+        Assert.Single(document.Selects);
+        Assert.Contains(document.UnsupportedReasons, r => r.Contains("dinamikus"));
+        Assert.Contains(document.TestBlockReasons, r => r.Contains("dinamikus"));
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(document.Selects[0].RewriteSql)!.SuggestedSql });
+        Assert.Contains("EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'", changed);
+    }
+
+    [Fact]
+    public void InsertSelectPreservesInsertTargetAndDoesNotExtractSqlFromLiterals()
+    {
+        var document = PlpgsqlRoutineDocument.Parse("""
+            CREATE PROCEDURE public.plpgsql_probe() LANGUAGE plpgsql AS $$
+            BEGIN
+              INSERT INTO target_table(id) WITH source AS (SELECT id FROM orders) SELECT id FROM source WHERE id IN (1,1);
+              UPDATE target_table SET id=2 WHERE id=1;
+            END; $$;
+            """);
+        var fragment = Assert.Single(document.Selects);
+        Assert.Equal("InsertSelect", fragment.Context);
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(fragment.RewriteSql)!.SuggestedSql });
+        Assert.Contains("INSERT INTO target_table(id) WITH source", changed);
+        Assert.Contains("UPDATE target_table SET id=2 WHERE id=1;", changed);
+        Assert.Single(PlpgsqlRoutineDocument.Parse(changed).Selects);
+    }
+
+    [Fact]
+    public void VariableReferencesNeverBecomeColumnMetadataTargets()
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("DECLARE v_amount numeric := 10; BEGIN RETURN QUERY SELECT o.id FROM orders o WHERE v_amount+1>5 AND o.amount+1>5 AND o.id=p_id; END;"));
+        var fragment = Assert.Single(document.Selects);
+        var suggestion = Rewriter().SuggestCombined(fragment.RewriteSql)!;
+        Assert.DoesNotContain(suggestion.AppliedSteps, step => step.MetadataRequirement?.Column.Column == "v_amount");
+        string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = suggestion.SuggestedSql });
+        Assert.Contains("v_amount + 1", changed);
+        Assert.Contains("p_id", changed);
+        Assert.DoesNotContain("$100000", changed);
+        Assert.Throws<InvalidOperationException>(() => document.BuildReplacement(new Dictionary<int, string> { [1] = "SELECT $1000999 FROM orders" }));
+    }
+
+    [Fact]
+    public async Task ReinsertedFunctionAndProcedureCompileAndPreserveResultsInPostgresql()
+    {
+        string? connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION");
+        if (string.IsNullOrWhiteSpace(connectionString)) return;
+        await using var connection = new NpgsqlConnection(connectionString);
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        string schema = "plpgsql_extract_" + Guid.NewGuid().ToString("N");
+        await using (var setup = new NpgsqlCommand($"CREATE SCHEMA {schema}; CREATE TABLE {schema}.orders(id integer,customer_id integer); INSERT INTO {schema}.orders VALUES(1,1),(2,2),(3,1)", connection, transaction)) await setup.ExecuteNonQueryAsync();
+        string definition = $"CREATE FUNCTION {schema}.probe(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$ DECLARE n integer; r record; BEGIN IF p_id>0 THEN SELECT count(*) INTO STRICT n FROM {schema}.orders WHERE customer_id=p_id; FOR r IN SELECT id FROM {schema}.orders WHERE id IN (1,1,3) LOOP RETURN NEXT r.id; END LOOP; ELSE RETURN QUERY SELECT id FROM {schema}.orders WHERE id IN (2,2); END IF; END; $$";
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        Assert.Equal(3, document.Selects.Count);
+        var changes = document.Selects.Select(f => (f, suggestion: Rewriter().SuggestCombined(f.RewriteSql))).Where(x => x.suggestion is not null).ToDictionary(x => x.f.Number, x => x.suggestion!.SuggestedSql);
+        string changed = document.BuildReplacement(changes);
+        await using (var create = new NpgsqlCommand(definition, connection, transaction)) await create.ExecuteNonQueryAsync();
+        await using var query = new NpgsqlCommand($"SELECT array_agg(v ORDER BY v) FROM {schema}.probe(@id) v", connection, transaction);
+        query.Parameters.AddWithValue("id", 1);
+        var before = (int[])(await query.ExecuteScalarAsync())!;
+        await using (var create = new NpgsqlCommand(changed.Replace("CREATE FUNCTION", "CREATE OR REPLACE FUNCTION"), connection, transaction)) await create.ExecuteNonQueryAsync();
+        Assert.Equal(before, (int[])(await query.ExecuteScalarAsync())!);
+        string procedure = $"CREATE PROCEDURE {schema}.count_orders(OUT result integer) LANGUAGE plpgsql AS $$ BEGIN SELECT count(*) INTO STRICT result FROM {schema}.orders WHERE id IN (1,1); END; $$";
+        var procedureDoc = PlpgsqlRoutineDocument.Parse(procedure);
+        string procedureChanged = procedureDoc.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(procedureDoc.Selects[0].RewriteSql)!.SuggestedSql });
+        await using (var create = new NpgsqlCommand(procedureChanged, connection, transaction)) await create.ExecuteNonQueryAsync();
+        await using var call = new NpgsqlCommand($"CALL {schema}.count_orders(NULL)", connection, transaction);
+        Assert.Equal(1, (int)(await call.ExecuteScalarAsync())!);
+        await transaction.RollbackAsync();
+    }
+}

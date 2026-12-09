@@ -52,7 +52,7 @@ jobs:
       - name: PostgreSQL integration
         env:
           SQLPLAN_METADATA_TEST_CONNECTION: Host=localhost;Port=5432;Database=rewrite_tests;Username=postgres;Password=local_ci_only;SSL Mode=Disable
-        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~Rewrite|FullyQualifiedName~RoutineCatalog" --logger "trx;LogFileName=distinct-postgres.trx" --results-directory TestResults/Linux
+        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --no-build --no-restore --filter "FullyQualifiedName~Rewrite|FullyQualifiedName~Routine|FullyQualifiedName~Plpgsql" --logger "trx;LogFileName=distinct-postgres.trx" --results-directory TestResults/Linux
       - name: Portable preview ViewModel tests
         run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.ViewModels.Tests/SqlPlanVisualizer.ViewModels.Tests.csproj --configuration Release --logger "trx;LogFileName=preview-viewmodels.trx" --results-directory TestResults/Linux
       - name: Save test results
