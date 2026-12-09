@@ -63,7 +63,8 @@
                 <StackPanel DataContext="{Binding SelectedItem}" Margin="12,0,4,0">
                     <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Notices}" TextWrapping="Wrap" Margin="0,6,0,6"/>
-                    <Expander Header="{Binding Changes.Count, StringFormat=SQL-módosítások ({0})}" IsExpanded="False">
+                    <Expander x:Name="RoutineSqlChangesExpander" IsExpanded="False">
+                        <Expander.Header><TextBlock x:Name="RoutineSqlChangesHeading" Text="{Binding Changes.Count, StringFormat=SQL-módosítások ({0})}"/></Expander.Header>
                         <ItemsControl ItemsSource="{Binding Changes}" Margin="0,7,0,0"><ItemsControl.ItemTemplate><DataTemplate>
                             <Border Background="#E9EFF3" BorderBrush="#9EAFBD" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,0,0,10">
                                 <StackPanel>

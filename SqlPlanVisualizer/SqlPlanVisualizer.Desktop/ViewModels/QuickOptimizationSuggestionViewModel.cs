@@ -1,6 +1,5 @@
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.Commands;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
@@ -13,42 +12,16 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
     private bool _canMeasure;
     private bool _isMeasuring;
     private bool _canCancel;
-    private bool _canPreviewRoutine, _canApplyRoutine, _showRoutinePreview, _isApplyingRoutine;
-    private bool _routineUpdateSucceeded, _routineUpdateFinished;
-    private string _routineUpdateStatus = "Az alkalmazáshoz előbb ellenőrizd és mérd meg ezt a változatot.";
-
-    public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
-        RoutineUpdateRequest? update = null, string target = "", Action<QuickOptimizationSuggestionViewModel>? preview = null,
-        Func<QuickOptimizationSuggestionViewModel, Task>? apply = null, Action? cancelUpdate = null)
+    public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel)
     {
         Suggestion = suggestion;
         MeasureCommand = new AsyncRelayCommand(() => measure(this));
         CancelCommand = new AsyncRelayCommand(() => { cancel(); return Task.CompletedTask; });
-        RoutineUpdate = update;
-        RoutineTarget = target;
-        PreviewRoutineCommand = new AsyncRelayCommand(() => { preview?.Invoke(this); return Task.CompletedTask; });
-        ApplyRoutineCommand = new AsyncRelayCommand(() => apply?.Invoke(this) ?? Task.CompletedTask);
-        CancelRoutineCommand = new AsyncRelayCommand(() => { cancelUpdate?.Invoke(); return Task.CompletedTask; });
     }
 
     public SqlRewriteSuggestion Suggestion { get; }
     public ICommand MeasureCommand { get; }
     public ICommand CancelCommand { get; }
-    public RoutineUpdateRequest? RoutineUpdate { get; }
-    public string RoutineTarget { get; }
-    public bool HasRoutineUpdate => RoutineUpdate is not null;
-    public bool RoutineUpdateFinished { get => _routineUpdateFinished; internal set { _routineUpdateFinished = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
-    public bool RoutineUpdateSucceeded { get => _routineUpdateSucceeded; internal set { _routineUpdateSucceeded = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
-    public string RoutineApplyButtonText => IsApplyingRoutine ? "Mentés folyamatban…"
-        : RoutineUpdateFinished ? RoutineUpdateSucceeded ? "Módosítás mentve" : "Módosítás lezárva" : "Alkalmazás az adatbázison";
-    public ICommand PreviewRoutineCommand { get; }
-    public ICommand ApplyRoutineCommand { get; }
-    public ICommand CancelRoutineCommand { get; }
-    public bool CanPreviewRoutine { get => _canPreviewRoutine; internal set { _canPreviewRoutine = value; OnPropertyChanged(); } }
-    public bool CanApplyRoutine { get => _canApplyRoutine; internal set { _canApplyRoutine = value; OnPropertyChanged(); } }
-    public bool ShowRoutinePreview { get => _showRoutinePreview; internal set { _showRoutinePreview = value; OnPropertyChanged(); } }
-    public bool IsApplyingRoutine { get => _isApplyingRoutine; internal set { _isApplyingRoutine = value; OnPropertyChanged(); OnPropertyChanged(nameof(RoutineApplyButtonText)); } }
-    public string RoutineUpdateStatus { get => _routineUpdateStatus; internal set { _routineUpdateStatus = value; OnPropertyChanged(); } }
     public bool CanMeasure { get => _canMeasure; internal set { _canMeasure = value; OnPropertyChanged(); } }
     public bool IsMeasuring { get => _isMeasuring; internal set { _isMeasuring = value; OnPropertyChanged(); } }
     public bool CanCancel { get => _canCancel; internal set { _canCancel = value; OnPropertyChanged(); } }

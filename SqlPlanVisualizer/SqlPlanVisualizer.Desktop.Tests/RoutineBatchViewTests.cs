@@ -92,6 +92,38 @@ public sealed class RoutineBatchViewTests
         finally { window.Close(); }
     });
 
+    [Fact]
+    public Task SwitchingRoutineWorkspacesKeepsTheSqlChangesHeaderStable() => OnStaAsync(async () =>
+    {
+        var changed = new RoutineWorkspaceFixture();
+        await changed.Vm.LoadSelectedAsync(changed.Catalog.Source, ["42"]);
+        var unchanged = new RoutineWorkspaceFixture();
+        unchanged.Service.ProduceChanges = false;
+        await unchanged.Vm.LoadSelectedAsync(unchanged.Catalog.Source, ["42"]);
+        var empty = new RoutineWorkspaceFixture();
+        var view = new RoutineBatchView();
+        var window = new Window { Content = view };
+        try
+        {
+            Layout(window);
+            var expander = Named<Expander>(view, "RoutineSqlChangesExpander");
+            var heading = Named<TextBlock>(view, "RoutineSqlChangesHeading");
+            Assert.Same(heading, expander.Header);
+            (object? Workspace, int? Count)[] contexts = [
+                (changed.Vm, 1), (null, null), (empty.Vm, null), (unchanged.Vm, 0), (changed.Vm, 1)];
+            foreach (var context in contexts)
+            {
+                // DataContext inheritance must update text without replacing the header child.
+                view.DataContext = context.Workspace;
+                Layout(window);
+                Assert.Same(heading, expander.Header);
+                Assert.Same(heading, Named<TextBlock>(view, "RoutineSqlChangesHeading"));
+                if (context.Count is { } count) Assert.Contains($"({count})", heading.Text);
+            }
+        }
+        finally { window.Close(); }
+    });
+
     private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement => Descendants(root).OfType<T>().Single(element => element.Name == name);
 
     private static void Layout(Window window)

@@ -95,7 +95,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
-        IRoutineCatalogService? routineCatalog = null, IRoutineUpdateService? routineUpdate = null,
+        IRoutineCatalogService? routineCatalog = null,
         IRoutineScanCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null,
         QuickHistoryViewModel? history = null, IRoutineOptimizationService? routineOptimization = null)
     {

@@ -38,7 +38,7 @@ public sealed class PreviewExperimentalIntegrationTests
         Assert.True(card.Suggestion.IsExperimental);
         Assert.Null(card.Suggestion.ExperimentalBase);
         Assert.Contains("SELECT id, name", card.Suggestion.SuggestedSql);
-        Assert.False(card.HasRoutineUpdate);
+        AssertRoutineWorkflowUntouched(f);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Explain.Calls);
         Assert.Equal(3, f.Vm.SelectedTabIndex);
@@ -87,7 +87,7 @@ public sealed class PreviewExperimentalIntegrationTests
         Assert.Equal(2, f.Measurement.Calls);
         Assert.Same(optional.Suggestion, f.Measurement.LastSuggestion);
         Assert.Contains("eltérnek", optional.VerificationSummary);
-        Assert.False(optional.CanApplyRoutine);
+        AssertRoutineWorkflowUntouched(f);
         Assert.Same(measured, automatic.Comparison);
     }
 
@@ -155,12 +155,34 @@ public sealed class PreviewExperimentalIntegrationTests
         Assert.Contains("már szerepel", panel.Status);
     }
 
+    [Fact]
+    public void SqlSuggestionCardsHaveNoRoutineWriteEntryPoint()
+    {
+        var cardType = typeof(QuickOptimizationSuggestionViewModel);
+        Assert.DoesNotContain(cardType.GetConstructors().SelectMany(constructor => constructor.GetParameters()),
+            parameter => parameter.ParameterType == typeof(RoutineUpdateRequest));
+        Assert.Equal(new[] { "CancelCommand", "MeasureCommand" }, cardType.GetProperties()
+            .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType))
+            .Select(property => property.Name).OrderBy(name => name));
+        Assert.DoesNotContain(typeof(QuickOptimizationViewModel).GetConstructors().SelectMany(constructor => constructor.GetParameters()),
+            parameter => parameter.ParameterType == typeof(IRoutineUpdateService));
+    }
+
+    private static void AssertRoutineWorkflowUntouched(Fixture fixture)
+    {
+        Assert.Empty(fixture.Vm.RoutineBatch.Items);
+        Assert.Empty(fixture.RoutineService.Prepared);
+        Assert.Empty(fixture.RoutineService.Tests);
+        Assert.Equal(0, fixture.RoutineService.ApplyCalls);
+    }
+
     private sealed class Fixture : IDisposable
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "preview-optional", Guid.NewGuid().ToString("N"));
         public DatabaseSession Session { get; } = new();
         public Measurement Measurement { get; } = new();
         public Explain Explain { get; } = new();
+        public RoutineWorkflowFake RoutineService { get; } = new();
         public QuickOptimizationViewModel Vm { get; private set; } = null!;
         public static async Task<Fixture> CreateAsync(string sql)
         {
@@ -169,7 +191,7 @@ public sealed class PreviewExperimentalIntegrationTests
             await settings.SaveAsync(new() { SaveAnalysisHistory = false, HistoryDirectory = Path.Combine(f._directory, "history") });
             f.Session.Set(new() { Database = "test", Username = "tester" }, "");
             f.Vm = new(new FileDialogService(), new Reader(), f.Session, new Workflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()),
-                f.Measurement, explainService: f.Explain, history: new QuickHistoryViewModel(settings));
+                f.Measurement, explainService: f.Explain, history: new QuickHistoryViewModel(settings), routineOptimization: f.RoutineService);
             f.Vm.SqlText = sql;
             return f;
         }

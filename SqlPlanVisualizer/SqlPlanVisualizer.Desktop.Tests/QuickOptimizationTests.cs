@@ -408,7 +408,7 @@ public sealed class QuickOptimizationTests
             var sampleGrid = Assert.Single(Descendants(details).OfType<DataGrid>());
             Assert.Equal(card.Comparison.Execution!.Benchmark.Samples, sampleGrid.Items.Cast<BenchmarkSample>());
             ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
-                card.MeasureCommand, card.CancelCommand, card.PreviewRoutineCommand, card.ApplyRoutineCommand, card.CancelRoutineCommand];
+                card.MeasureCommand, card.CancelCommand];
             // DataGrid's built-in selection commands remain available; this page must not start application work.
             Assert.DoesNotContain(Descendants(details).OfType<Button>(), b => b.Command is not null && applicationCommands.Contains(b.Command));
             Assert.All(Descendants(details).OfType<TextBox>(), text => Assert.True(text.IsReadOnly));
