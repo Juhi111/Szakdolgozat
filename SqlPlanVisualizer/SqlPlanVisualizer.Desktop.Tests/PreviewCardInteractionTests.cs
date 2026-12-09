@@ -126,11 +126,11 @@ public sealed class PreviewCardInteractionTests
             Assert.False(item.CanTest);
             Assert.Null(item.Report);
             Assert.Equal("", Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue);
-            var status = (TextBlock)window.FindName("WorkspaceStatusText");
             var statusBanner = (Border)window.FindName("WorkspaceStatusBanner");
-            Assert.Equal(vm.StatusMessage, status.Text);
-            Assert.Equal(Visibility.Visible, statusBanner.Visibility);
-            Assert.NotEqual(Colors.Transparent, Assert.IsType<SolidColorBrush>(statusBanner.Background).Color);
+            Assert.Equal(Visibility.Collapsed, statusBanner.Visibility);
+            var workspace = Assert.IsAssignableFrom<FrameworkElement>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
+            Assert.Equal(vm.RoutineBatch.Status, Named<TextBlock>(workspace, "RoutineWorkspaceStatus").Text);
+            Assert.Contains(Descendants(workspace).OfType<TextBlock>(), text => text.Text == item.TestReadiness && text.Visibility == Visibility.Visible);
             Assert.Empty(vm.SuggestionCards);
             Assert.Equal(0, fixture.Measurement.Calls);
             SaveSnapshot(window, "routine-missing-parameter-feedback");
