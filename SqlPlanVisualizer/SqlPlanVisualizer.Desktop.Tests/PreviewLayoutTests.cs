@@ -65,7 +65,7 @@ public sealed class PreviewLayoutTests
             var useRoutine = (Button)window.FindName("UseSelectedRoutineButton");
             Assert.Equal(Visibility.Visible, useRoutine.Visibility);
             Assert.True(useRoutine.ActualHeight > 0);
-            Assert.Same(vm.OptimizeAndMeasureCommand, useRoutine.Command);
+            Assert.Same(vm.OptimizeSelectedRoutineCommand, useRoutine.Command);
         }
         finally { window.Close(); }
     });
