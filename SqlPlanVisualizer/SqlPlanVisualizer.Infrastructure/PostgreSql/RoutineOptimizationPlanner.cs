@@ -1,0 +1,163 @@
+using PgSqlParser;
+using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
+
+/// <summary>Az egyedi és a tömeges rutinmunkamenet közös, adatbázist nem futtató előkészítője.</summary>
+public sealed class RoutineOptimizationPlanner
+{
+    private readonly SqlRewriteService _rewrite;
+    public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
+
+    public RoutineOptimizationPlan Prepare(RoutineSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        var notices = new List<string>();
+        string language = "";
+        IReadOnlyList<RoutineInputParameter> parameters = [];
+        try
+        {
+            var parsed = new PostgreSqlQueryParser().Parse(source.Definition);
+            var routine = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.CreateFunctionStmt : null;
+            if (routine is null) throw new InvalidOperationException("Egyetlen függvény- vagy eljárásdefiníció szükséges.");
+            ValidateIdentity(source.Routine, routine);
+            var options = routine.Options.Select(n => n.DefElem).ToArray();
+            language = options.FirstOrDefault(o => o.Defname == "language")?.Arg.String?.Sval ?? "";
+            parameters = ReadParameters(routine);
+            if (language is not ("sql" or "plpgsql"))
+                throw new InvalidOperationException($"A(z) {language} nyelvű rutin még nem támogatott.");
+            if (options.Any(o => o.Defname is "security" or "set"))
+                throw new InvalidOperationException("A saját jogosultsági vagy munkamenet-beállítású rutint külön kell ellenőrizni.");
+            IReadOnlyList<PlpgsqlSelectFragment> fragments;
+            Func<IReadOnlyDictionary<int, string>, string> replace;
+            var blocks = new List<string>();
+            if (language == "plpgsql")
+            {
+                var document = PlpgsqlRoutineDocument.Parse(source.Definition);
+                fragments = document.Selects;
+                notices.AddRange(document.UnsupportedReasons);
+                blocks.AddRange(document.TestBlockReasons);
+                replace = document.BuildReplacement;
+            }
+            else
+            {
+                var bodyNode = options.FirstOrDefault(o => o.Defname == "as")?.Arg.List;
+                if (bodyNode?.Items.Count != 1 || bodyNode.Items[0].String is null)
+                    throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
+                string body = bodyNode.Items[0].String.Sval;
+                var statements = new PostgreSqlQueryParser().Parse(body);
+                var tokens = PlpgsqlNativeParser.Scan(body);
+                var queries = new List<PlpgsqlSelectFragment>();
+                var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
+                foreach (var statement in statements.Stmts)
+                {
+                    if (statement.Stmt.SelectStmt is null)
+                    {
+                        notices.Add("A SQL-nyelvű rutin nem SELECT utasítása változatlan maradt.");
+                        continue;
+                    }
+                    if (!PostgreSqlSourceOffsets.TryGetStatementRange(body, statement.StmtLocation, statement.StmtLen, out int start, out int length))
+                        throw new InvalidOperationException("A SELECT pontos helye nem határozható meg.");
+                    var rangeTokens = tokens.Where(t => t.Start >= start && t.End <= start + length && t.Text != ";").ToArray();
+                    if (rangeTokens.Length == 0) continue;
+                    start = rangeTokens[0].Start;
+                    int end = rangeTokens[^1].End;
+                    string sql = body[start..end];
+                    new ExplainQueryValidator().Validate(sql);
+                    queries.Add(new(queries.Count + 1, start, end - start, sql, sql, "SQL", null, variables,
+                        new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
+                }
+                fragments = queries;
+                replace = changes =>
+                {
+                    string rewritten = body;
+                    foreach (var fragment in queries.Where(f => changes.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
+                        rewritten = rewritten[..fragment.Start] + fragment.RestoreBindings(changes[fragment.Number]).Trim().TrimEnd(';') + rewritten[(fragment.Start + fragment.Length)..];
+                    _ = new PostgreSqlQueryParser().Parse(rewritten);
+                    var result = parsed.Clone();
+                    result.Stmts[0].Stmt.CreateFunctionStmt.Replace = true;
+                    result.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval = rewritten;
+                    return RoutineSqlPreparation.Deparse(result);
+                };
+            }
+
+            var edits = new Dictionary<int, string>();
+            var changes = new List<RoutineSqlChange>();
+            foreach (var fragment in fragments)
+            {
+                var suggestion = _rewrite.SuggestCombined(fragment.RewriteSql);
+                if (suggestion is null) continue;
+                string sql = fragment.RestoreBindings(suggestion.SuggestedSql);
+                edits.Add(fragment.Number, suggestion.SuggestedSql);
+                changes.Add(new(fragment.Number, ContextName(fragment.Context), fragment.Sql, sql, suggestion));
+            }
+            string replacement = changes.Count == 0 ? source.Definition : replace(edits);
+            if (changes.Count == 0) notices.Add("A jelenlegi szabályok nem találtak automatikusan átírható SELECT-et ebben a rutinban.");
+            string blockReason = string.Join(" ", blocks.Distinct());
+            return new(source, language, parameters, changes.AsReadOnly(), replacement, notices.Distinct().ToArray(),
+                changes.Count > 0 && blocks.Count == 0, blockReason);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+        {
+            notices.Add(ex.Message);
+            return new(source, language, parameters, [], source.Definition, notices.Distinct().ToArray(), false, ex.Message);
+        }
+    }
+
+    public static void ValidateUpdate(RoutineUpdateRequest update)
+    {
+        var expected = new RoutineOptimizationPlanner().Prepare(new(update.Routine, update.OriginalDefinition));
+        if (!expected.HasChanges || expected.ReplacementDefinition != update.ReplacementDefinition)
+            throw new InvalidOperationException("A módosítás nem állítható elő újra az eredeti rutinból. Készíts új elemzést.");
+    }
+
+    /// <summary>A szerver a fejlécet normalizálhatja; a név, típus, paraméterek és teljes törzs egyezését AST-ként ellenőrizzük.</summary>
+    public static bool DefinitionsMatch(string actual, string expected)
+    {
+        var left = new PostgreSqlQueryParser().Parse(actual);
+        var right = new PostgreSqlQueryParser().Parse(expected);
+        if (left.Stmts.Count != 1 || right.Stmts.Count != 1) return false;
+        var a = left.Stmts[0].Stmt.CreateFunctionStmt;
+        var b = right.Stmts[0].Stmt.CreateFunctionStmt;
+        if (a is null || b is null || a.IsProcedure != b.IsProcedure) return false;
+        a.Replace = b.Replace = true;
+        return RoutineSqlPreparation.Deparse(left) == RoutineSqlPreparation.Deparse(right);
+    }
+
+    private static IReadOnlyList<RoutineInputParameter> ReadParameters(CreateFunctionStmt function)
+    {
+        var result = new List<RoutineInputParameter>();
+        foreach (var node in function.Parameters)
+        {
+            var parameter = node.FunctionParameter;
+            if (parameter.Mode is FunctionParameterMode.FuncParamOut or FunctionParameterMode.FuncParamTable) continue;
+            if (parameter.Mode == FunctionParameterMode.FuncParamVariadic)
+                throw new InvalidOperationException("A változó számú paraméterrel hívható rutin tesztje még nem támogatott.");
+            result.Add(new(parameter.Name.Length > 0 ? parameter.Name : "$" + (result.Count + 1), TypeSql(parameter.ArgType),
+                parameter.Mode == FunctionParameterMode.FuncParamInout ? "INOUT" : "IN"));
+        }
+        return result.AsReadOnly();
+    }
+    private static string TypeSql(PgSqlParser.TypeName type)
+    {
+        var parsed = new PostgreSqlQueryParser().Parse("SELECT NULL::integer");
+        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.TypeCast.TypeName = type.Clone();
+        string sql = RoutineSqlPreparation.Deparse(parsed);
+        return sql[(sql.IndexOf("::", StringComparison.Ordinal) + 2)..].Trim().TrimEnd(';');
+    }
+    private static void ValidateIdentity(DatabaseRoutine routine, CreateFunctionStmt function)
+    {
+        if (function.Funcname.Count != 2 || function.Funcname[0].String.Sval != routine.Schema || function.Funcname[1].String.Sval != routine.Name ||
+            (function.IsProcedure ? "p" : "f") != routine.Kind)
+            throw new InvalidOperationException("A definíció nem a kiválasztott rutinhoz tartozik.");
+    }
+    private static string ContextName(string context) => context switch
+    {
+        "ReturnQuery" => "Visszaadott lekérdezés", "SelectInto" => "Változóba olvasott lekérdezés", "ForQuery" => "Ciklus lekérdezése",
+        "Perform" => "PERFORM", "InsertSelect" => "INSERT forrása", "NestedQuery" => "Beágyazott lekérdezés", _ => "SELECT"
+    };
+}

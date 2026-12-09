@@ -22,10 +22,19 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             throw new InvalidOperationException("A kiválasztott kapcsolat eltér az eredeti terv kapcsolatától. Válaszd vissza az eredeti kapcsolatot.");
     }
 
-    public async Task<RewriteMetadataCheck> CheckMetadataAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
+    public Task<RewriteMetadataCheck> CheckMetadataAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
         DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
     {
         ValidateSource(original, suggestion, options);
+        return CheckSuggestionMetadataAsync(suggestion, options, password, cancellationToken);
+    }
+
+    /// <summary>A rutinba visszaillesztendő SQL ugyanazon szabály- és típusellenőrzése, önálló SELECT-futtatás nélkül.</summary>
+    public async Task<RewriteMetadataCheck> CheckSuggestionMetadataAsync(SqlRewriteSuggestion suggestion,
+        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(suggestion);
+        ArgumentNullException.ThrowIfNull(options);
         cancellationToken.ThrowIfCancellationRequested();
         if (suggestion.IsExperimental)
         {
@@ -34,7 +43,9 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
                 throw new InvalidOperationException("A kísérleti változat nem állítható elő újra. Készíts új előnézetet.");
             if (suggestion.ExperimentalBase is { } baseline)
             {
-                var baseCheck = await CheckMetadataAsync(original, baseline, options, password, cancellationToken);
+                if (baseline.OriginalSql != suggestion.OriginalSql)
+                    throw new InvalidOperationException("A kísérleti változat alapja eltér az eredeti SQL-től.");
+                var baseCheck = await CheckSuggestionMetadataAsync(baseline, options, password, cancellationToken);
                 if (baseCheck.BlocksExecution)
                     return baseCheck;
             }

@@ -12,7 +12,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
     public async Task ApplyAsync(DatabaseConnectionOptions options, string password, RoutineUpdateRequest request, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        RoutineRewritePlan.Validate(request);
+        RoutineOptimizationPlanner.ValidateUpdate(request);
         var snapshot = options.Copy();
         await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(snapshot, password));
         await connection.OpenAsync(token);
@@ -36,7 +36,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
             }
             await Execute(request.ReplacementDefinition, token);
             string? updated = await ReadDefinition(token);
-            if (updated is null || RoutineSqlPreparation.Parse(updated).BodySql != RoutineSqlPreparation.Parse(request.ReplacementDefinition).BodySql)
+            if (updated is null || !RoutineOptimizationPlanner.DefinitionsMatch(updated, request.ReplacementDefinition))
                 throw new InvalidOperationException("A módosítás visszaellenőrzése nem sikerült; a tranzakció nem kerül véglegesítésre.");
             token.ThrowIfCancellationRequested();
             try
