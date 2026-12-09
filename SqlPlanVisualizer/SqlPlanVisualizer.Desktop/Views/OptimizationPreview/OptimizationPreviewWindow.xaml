@@ -208,6 +208,9 @@
             </DockPanel>
         </Border>
         <Border x:Name="WorkspaceStatusBanner" DockPanel.Dock="Bottom" Margin="18,0,18,10" Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="7" Padding="12,9">
+            <Border.Style><Style TargetType="Border">
+                <Style.Triggers><DataTrigger Binding="{Binding SelectedTabIndex}" Value="7"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+            </Style></Border.Style>
             <StackPanel>
                 <TextBlock x:Name="WorkspaceStatusText" Text="{Binding StatusMessage}" Foreground="#4F390D" FontWeight="SemiBold" TextWrapping="Wrap"/>
                 <TextBlock Text="{Binding History.ErrorMessage}" Foreground="#A52626" TextWrapping="Wrap"/>

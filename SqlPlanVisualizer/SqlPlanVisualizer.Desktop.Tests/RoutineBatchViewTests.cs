@@ -29,11 +29,15 @@ public sealed class RoutineBatchViewTests
             Layout(window);
             Assert.True(item.Report!.CanApply);
             Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text == item.ReportSummary);
-            Assert.Equal(Visibility.Visible, Named<Border>(view, "RoutineTestResultPanel").Visibility);
+            var resultPanel = Named<Border>(view, "RoutineTestResultPanel");
+            Assert.Equal(Visibility.Visible, resultPanel.Visibility);
+            Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(window.FindName("WorkspaceStatusBanner")).Visibility);
+            Assert.Equal(Visibility.Collapsed, Named<Expander>(view, "RoutineSkippedExpander").Visibility);
             Assert.Equal(vm.Status, Named<TextBlock>(view, "RoutineWorkspaceStatus").Text);
             Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("teljes rutin", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(Descendants(view).OfType<Button>(), button => Equals(button.Content, "Mért tervek megnyitása"));
             Assert.Single(service.Tests);
+            resultPanel.BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-whole-test-results");
 
             var preview = Named<Button>(view, "RoutinePreviewButton");
@@ -48,7 +52,7 @@ public sealed class RoutineBatchViewTests
             var apply = Named<Button>(view, "RoutineApplyButton");
             Assert.True(apply.IsEnabled);
             Assert.Equal(0, service.ApplyCalls);
-            definition.BringIntoView(); Layout(window);
+            Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-whole-preview");
             await RoutineWorkflowFake.ExecuteAsync(apply.Command);
             Layout(window);

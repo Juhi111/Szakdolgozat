@@ -125,7 +125,7 @@
                         </StackPanel>
                     </Border>
                     <Button x:Name="RoutinePreviewButton" Content="Teljes rutinmódosítás előnézete" Command="{Binding PreviewCommand}" IsEnabled="{Binding CanPreview}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
-                    <Border Visibility="{Binding IsPreviewVisible, Converter={StaticResource RoutineVisible}}" BorderBrush="#718B9B" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,8,0,10">
+                    <Border x:Name="RoutineReplacementPreviewPanel" Visibility="{Binding IsPreviewVisible, Converter={StaticResource RoutineVisible}}" BorderBrush="#718B9B" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,8,0,10">
                         <StackPanel>
                             <TextBlock Text="Javasolt teljes definíció" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
                             <TextBox x:Name="RoutineReplacementDefinition" Text="{Binding SuggestedDefinition, Mode=OneWay}" Style="{StaticResource RoutineCode}" MinHeight="160" MaxHeight="420"/>
@@ -144,7 +144,10 @@
             <Border Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10">
                 <TextBlock x:Name="RoutineWorkspaceStatus" Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap"/>
             </Border>
-            <Expander Header="Kihagyott rutinok és indoklás">
+            <Expander x:Name="RoutineSkippedExpander" Header="Kihagyott rutinok és indoklás">
+                <Expander.Style><Style TargetType="Expander">
+                    <Style.Triggers><DataTrigger Binding="{Binding Skipped.Count, FallbackValue=0}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                </Style></Expander.Style>
                 <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto"><ItemsControl ItemsSource="{Binding Skipped}"><ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="4,6"><TextBlock Text="{Binding Signature}" FontWeight="SemiBold"/><TextBlock Text="{Binding Reason}" TextWrapping="Wrap"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></ScrollViewer>
             </Expander>
         </StackPanel>
