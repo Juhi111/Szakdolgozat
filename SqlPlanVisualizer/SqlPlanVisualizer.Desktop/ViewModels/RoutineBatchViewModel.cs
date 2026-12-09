@@ -1,5 +1,5 @@
+using System.Collections.ObjectModel;
 using System.Windows.Input;
-using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -10,250 +10,339 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
+/// <summary>Egy vagy több teljes rutin ugyanazon előkészítési, tesztelési és mentési munkamenete.</summary>
 public sealed class RoutineBatchViewModel : ViewModelBase
 {
     private readonly IRoutineScanCatalogService _catalog;
-    private readonly DatabaseSession _session;
-    private readonly IQuickOptimizationMeasurementService? _measurement;
-    private readonly RoutineBatchAnalysisService _analysis;
+    private readonly DatabaseSession _sourceSession;
+    private readonly IRoutineOptimizationService _service;
     private CancellationTokenSource? _operation;
-    private long _connectionVersion, _revision;
-    private string _schema = "", _status = "A keresés az összes felhasználói rutint bejárja, és csak az átírható SELECT-eket listázza. Mérés külön kérésre indul.";
-    private RoutineBatchItemViewModel? _selected;
-    public RoutineBatchViewModel(IRoutineScanCatalogService catalog, DatabaseSession session, IAnalysisWorkflowService workflow,
-        SqlRewriteService rewrite, IQuickOptimizationMeasurementService? measurement = null)
+    private long _sourceVersion, _testVersion, _revision;
+    private string _schema = "", _status = "Válassz rutint, vagy gyűjtsd össze a séma átírható rutinjait.";
+    private bool _quickMeasurement, _isApplying;
+    private RoutineOptimizationItemViewModel? _selected;
+
+    public RoutineBatchViewModel(IRoutineScanCatalogService catalog, DatabaseSession sourceSession, IRoutineOptimizationService service, DatabaseSession? testSession = null)
     {
-        _catalog = catalog; _session = session; _measurement = measurement; _analysis = new(rewrite); _connectionVersion = session.Version;
+        _catalog = catalog; _sourceSession = sourceSession; _service = service; TestSession = testSession ?? new();
+        _sourceVersion = sourceSession.Version; _testVersion = TestSession.Version;
         ScanCommand = new AsyncRelayCommand(ScanAsync);
-        MeasureAllCommand = new AsyncRelayCommand(MeasureAllAsync);
+        TestAllCommand = new AsyncRelayCommand(TestAllAsync);
         CancelCommand = new AsyncRelayCommand(() => { Cancel(); return Task.CompletedTask; });
     }
-    public Func<SqlRewriteComparison, string, Task>? RecordMeasurement { get; set; }
-    public Action<SqlRewriteComparison>? ShowComparison { get; set; }
-    public Action<SqlRewriteComparison>? OpenComparison { get; set; }
-    public Action? InvalidateComparison { get; set; }
+
+    public DatabaseSession TestSession { get; }
     public ICommand ScanCommand { get; }
-    public ICommand MeasureAllCommand { get; }
+    public ICommand TestAllCommand { get; }
     public ICommand CancelCommand { get; }
     public bool IsBusy => _operation is not null;
-    public bool CanScan => !IsBusy && _session.HasConfiguration;
-    public bool CanMeasureAll => CanScan && _measurement is not null && Items.Any(i => i.IsReady && i.Cards.Count > 0);
-    public bool HasMeasurements => Items.Any(i => i.HasMeasurement);
-    public bool CanOpenMeasurements => !IsBusy && HasMeasurements;
-    public string NextStep => "Válassz balról egy megmért SELECT-et. Jobbra látod az új SQL-t és a mérési eredményeket; a Mért tervek megnyitása gomb a Tervek fülre visz. A rutin mentéséhez az SQL és rutin nézetben válaszd ki és ellenőrizd a rutint.";
-    public bool QuickMeasurement { get; set; }
+    public bool IsApplying => _isApplying;
+    public bool CanScan => !IsBusy && _sourceSession.HasConfiguration;
+    public bool CanTestAll => CanScan && TestSession.HasConfiguration && Items.Any(item => item.InputsReady && item.Plan.CanTest && item.Plan.HasChanges && !item.IsFinished);
+    public bool HasReports => Items.Any(item => item.Report is not null);
+    public string TestTargetSummary => !TestSession.HasConfiguration ? "Még nincs kiválasztva tesztadatbázis."
+        : Describe(TestSession.GetConnectionDetails().Options);
+    public string SourceSummary => !_sourceSession.HasConfiguration ? "Nincs forráskapcsolat." : Describe(_sourceSession.GetConnectionDetails().Options);
+    public bool QuickMeasurement
+    {
+        get => _quickMeasurement;
+        set { if (_quickMeasurement == value || IsBusy) return; _quickMeasurement = value; InvalidateReports("A mérési körök száma megváltozott. Indíts új tesztet."); OnPropertyChanged(); }
+    }
+    public int MeasurementPairs => QuickMeasurement ? 3 : 5;
     public string SchemaFilter
     {
         get => _schema;
-        set { if (_schema == value) return; _schema = value; Invalidate(); Status = "A séma megváltozott. Indíts új keresést."; OnPropertyChanged(); }
+        set { if (_schema == value) return; _schema = value; Reset(); Status = "A séma megváltozott. Indíts új keresést."; OnPropertyChanged(); }
     }
     public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
-    public IReadOnlyList<RoutineBatchItemViewModel> Items { get; private set; } = [];
-    public IReadOnlyList<RoutineBatchSkip> Skipped { get; private set; } = [];
-    public RoutineBatchItemViewModel? SelectedItem { get => _selected; set { _selected = value; OnPropertyChanged(); } }
+    public IReadOnlyList<RoutineOptimizationItemViewModel> Items { get; private set; } = [];
+    public IReadOnlyList<RoutineOptimizationSkip> Skipped { get; private set; } = [];
+    public RoutineOptimizationItemViewModel? SelectedItem { get => _selected; set { _selected = value; OnPropertyChanged(); } }
 
     public void RefreshConnection()
     {
-        if (_connectionVersion != _session.Version)
+        if (_sourceVersion != _sourceSession.Version)
         {
-            _connectionVersion = _session.Version; Invalidate(); Status = "A kapcsolat megváltozott. Indíts új keresést.";
+            _sourceVersion = _sourceSession.Version;
+            Reset();
+            Status = "A forráskapcsolat megváltozott. Töltsd be újra a rutinokat.";
         }
+        if (_testVersion != TestSession.Version)
+        {
+            _testVersion = TestSession.Version;
+            Cancel();
+            InvalidateReports("A tesztkapcsolat megváltozott. Indíts új tesztet.");
+        }
+        OnPropertyChanged(nameof(TestTargetSummary)); OnPropertyChanged(nameof(SourceSummary));
         RefreshAvailability();
     }
-    public void Cancel()
-    {
-        if (_operation is null) return;
-        _operation.Cancel(); Status = "A művelet megszakítása…";
-    }
-    private void Invalidate()
-    {
-        _revision++; Cancel(); Items = []; Skipped = []; SelectedItem = null; InvalidateComparison?.Invoke();
-        OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped)); RefreshAvailability();
-    }
+
     public void Reset()
     {
-        Invalidate();
-        Status = "A keresés az összes felhasználói rutint bejárja, és csak az átírható SELECT-eket listázza. Mérés külön kérésre indul.";
+        _revision++; Cancel(); Items = []; Skipped = []; SelectedItem = null;
+        OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
+        Status = "Válassz rutint, vagy gyűjtsd össze a séma átírható rutinjait.";
+        RefreshAvailability();
     }
+    public void Cancel() { if (_operation is null) return; _operation.Cancel(); Status = "A folyamat megszakítása…"; }
+    private void InvalidateReports(string message)
+    {
+        foreach (var item in Items) item.InvalidateReport(message);
+        RefreshAvailability();
+    }
+    private static string Describe(DatabaseConnectionOptions options) => $"{options.Database} · {options.Host}:{options.Port} · {options.Username}";
     private void RefreshAvailability()
     {
-        OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(CanScan)); OnPropertyChanged(nameof(CanMeasureAll));
-        OnPropertyChanged(nameof(HasMeasurements)); OnPropertyChanged(nameof(CanOpenMeasurements));
+        OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(IsApplying)); OnPropertyChanged(nameof(CanScan));
+        OnPropertyChanged(nameof(CanTestAll)); OnPropertyChanged(nameof(HasReports));
         foreach (var item in Items)
-        {
-            item.CanOpenMeasurement = !IsBusy && item.HasMeasurement;
-            foreach (var card in item.Cards) card.CanMeasure = !IsBusy && item.IsReady && _session.HasConfiguration && _measurement is not null;
-        }
+            item.RefreshAvailability(!IsBusy && _sourceSession.HasConfiguration, TestSession.HasConfiguration, MeasurementPairs);
     }
+    private RoutineOptimizationItemViewModel CreateItem(RoutineOptimizationPlan plan)
+        => new(plan, TestItemAsync, ApplyItemAsync, () => { Cancel(); RefreshAvailability(); });
 
-    public bool OpenMeasuredComparison(SqlRewriteComparison? comparison)
+    public Task LoadSelectedAsync(RoutineSource source, IReadOnlyList<string> values)
     {
         RefreshConnection();
-        if (IsBusy || comparison?.Execution is null || !Items.Any(item => item.Cards.Any(card => ReferenceEquals(card.Comparison, comparison)))) return false;
-        OpenComparison?.Invoke(comparison);
-        return OpenComparison is not null;
+        if (IsBusy) return Task.CompletedTask;
+        Reset();
+        try
+        {
+            var plan = _service.Prepare(source);
+            var item = CreateItem(plan);
+            Items = [item]; SelectedItem = item;
+            for (int i = 0; i < Math.Min(values.Count, item.Cases[0].Parameters.Count); i++) item.Cases[0].Parameters[i].SqlValue = values[i];
+            Status = plan.HasChanges ? "A rutin javasolt változata elkészült. A teljes rutint a kiválasztott tesztadatbázison ellenőrizheted."
+                : "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban.";
+        }
+        catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
+        {
+            Skipped = [new(source.Routine.Signature, ex.Message)]; Status = ex.Message;
+        }
+        OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped)); RefreshAvailability();
+        return Task.CompletedTask;
     }
 
     public async Task ScanAsync()
     {
         RefreshConnection(); if (!CanScan) return;
-        Invalidate();
-        long revision = _revision, connection = _session.Version;
-        var (options, password) = _session.GetConnectionDetails();
+        Reset();
+        long revision = _revision, sourceVersion = _sourceSession.Version;
+        var (options, password) = _sourceSession.GetConnectionDetails();
         using var cancellation = new CancellationTokenSource(); _operation = cancellation;
-        var token = cancellation.Token; Status = "A rutindefiníciók lekérése és a SELECT-ek vizsgálata…"; RefreshAvailability();
-        bool IsCurrent() => revision == _revision && connection == _session.Version;
+        Status = "A rutinok betöltése és az SQL-módosítások előkészítése…"; RefreshAvailability();
+        bool IsCurrent() => revision == _revision && sourceVersion == _sourceSession.Version;
         try
         {
-            var sources = await _catalog.ListAllAsync(options, password, SchemaFilter.Trim(), token);
-            var result = await Task.Run(() => _analysis.Scan(sources, token), token);
-            token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
-            Items = result.Candidates.Select(candidate => new RoutineBatchItemViewModel(candidate, _analysis, MeasureAsync, Cancel, () =>
+            var sources = await _catalog.ListAllAsync(options, password, SchemaFilter.Trim(), cancellation.Token);
+            var prepared = new List<RoutineOptimizationPlan>(); var skipped = new List<RoutineOptimizationSkip>();
+            foreach (var source in sources)
             {
-                Cancel(); InvalidateComparison?.Invoke(); RefreshAvailability();
-            }, comparison => OpenMeasuredComparison(comparison))).ToArray();
-            Skipped = result.Skipped; SelectedItem = Items.FirstOrDefault();
+                cancellation.Token.ThrowIfCancellationRequested();
+                try
+                {
+                    var plan = _service.Prepare(source);
+                    if (plan.HasChanges) prepared.Add(plan);
+                    else skipped.Add(new(source.Routine.Signature, string.Join(" ", plan.Notices.DefaultIfEmpty("Nincs alkalmazható átírás."))));
+                }
+                catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { skipped.Add(new(source.Routine.Signature, ex.Message)); }
+            }
+            cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
+            Items = prepared.Select(CreateItem).ToArray(); Skipped = skipped; SelectedItem = Items.FirstOrDefault();
             OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
-            Status = $"{result.RoutineCount} rutin, {result.SelectCount} vizsgált SELECT, {Items.Count} átírható SELECT; {Skipped.Count} kihagyás. Mérés nem történt. Paraméterfüggő átírásokhoz konkrét tesztértékek is szükségesek lehetnek.";
+            Status = $"{sources.Count} rutinból {Items.Count} rutinhoz készült módosítás; {Skipped.Count} kihagyás. A tesztelés külön indítható.";
         }
-        catch (OperationCanceledException) { if (IsCurrent()) Status = "A keresés megszakítva."; }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Default.Write("RoutineBatch.Scan", ex);
-            if (IsCurrent()) Status = "A rutinok vizsgálata nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat; a részletek a naplóban találhatók.";
-        }
+        catch (OperationCanceledException) { if (IsCurrent()) Status = "A rutinok összegyűjtése megszakadt."; }
+        catch (Exception ex) { DiagnosticLog.Default.Write("RoutineWorkspace.Scan", ex); if (IsCurrent()) Status = "A rutinok betöltése nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat."; }
         finally { if (_operation == cancellation) _operation = null; RefreshConnection(); }
     }
 
-    public Task MeasureAllAsync() => MeasureItemsAsync(null, null);
-    private Task MeasureAsync(RoutineBatchItemViewModel item, QuickOptimizationSuggestionViewModel card) => MeasureItemsAsync(item, card);
-    private async Task MeasureItemsAsync(RoutineBatchItemViewModel? selected, QuickOptimizationSuggestionViewModel? selectedCard)
+    public Task TestAllAsync() => TestItemsAsync(null);
+    public Task TestItemAsync(RoutineOptimizationItemViewModel item) => TestItemsAsync(item);
+    private async Task TestItemsAsync(RoutineOptimizationItemViewModel? selected)
     {
-        RefreshConnection(); if (!CanMeasureAll || _measurement is null) return;
-        var rows = selected is null ? Items.Where(i => i.IsReady).ToArray()
-            : Items.Contains(selected) && selected.IsReady && selected.Cards.Contains(selectedCard!) ? [selected] : [];
-        if (rows.Length == 0) return;
-        long revision = _revision, connection = _session.Version;
-        var (options, password) = _session.GetConnectionDetails();
-        int measurementPairs = QuickMeasurement ? 3 : 5;
-        using var cancellation = new CancellationTokenSource(); _operation = cancellation;
-        var token = cancellation.Token; RefreshAvailability();
-        int completed = 0, failed = 0, unready = selected is null ? Items.Count(i => !i.IsReady) : 0;
-        bool IsCurrent() => revision == _revision && connection == _session.Version;
+        RefreshConnection(); if (!CanTestAll) { if (!TestSession.HasConfiguration) Status = "Előbb válassz elkülönített tesztadatbázist."; return; }
+        var items = selected is null ? Items.Where(item => item.CanTest).ToArray() : Items.Contains(selected) && selected.CanTest ? [selected] : [];
+        if (items.Length == 0) return;
+        long revision = _revision, sourceVersion = _sourceSession.Version, testVersion = TestSession.Version;
+        var source = _sourceSession.GetConnectionDetails(); var test = TestSession.GetConnectionDetails();
+        using var cancellation = new CancellationTokenSource(); _operation = cancellation; RefreshAvailability();
+        bool IsCurrent() => revision == _revision && sourceVersion == _sourceSession.Version && testVersion == TestSession.Version;
+        int completed = 0, failed = 0;
         try
         {
-            foreach (var item in rows)
+            foreach (var item in items)
             {
-                token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
+                cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
                 long itemRevision = item.Revision;
-                string? currentDefinition = await _catalog.GetDefinitionAsync(options, password, item.Candidate.Source.Routine, token);
-                token.ThrowIfCancellationRequested(); if (!IsCurrent() || itemRevision != item.Revision) return;
-                if (!string.Equals(currentDefinition, item.Candidate.Source.Definition, StringComparison.Ordinal))
+                var cases = item.SnapshotCases(); int pairs = MeasurementPairs;
+                item.InvalidateReport("A teljes rutin tesztelése folyamatban…"); item.IsTesting = true;
+                Status = "Teljes rutin tesztelése: " + item.Title;
+                var progress = new Progress<string>(message =>
                 {
-                    item.MarkStale(); InvalidateComparison?.Invoke(); failed++; continue;
-                }
-                var cards = selectedCard is null ? item.Cards.ToArray() : [selectedCard];
-                foreach (var card in cards)
+                    if (ReferenceEquals(_operation, cancellation) && item.IsTesting && IsCurrent()
+                        && item.Revision == itemRevision && !cancellation.IsCancellationRequested)
+                        item.Status = message;
+                });
+                try
                 {
-                    token.ThrowIfCancellationRequested(); if (!IsCurrent() || itemRevision != item.Revision) return;
-                    card.Comparison = null; item.NotifyMeasurement(); card.IsMeasuring = card.CanCancel = true;
-                    Status = $"Ellenőrzés és mérés: {item.Title}";
-                    var progress = new Progress<string>(message =>
-                    {
-                        if (IsCurrent() && itemRevision == item.Revision && !token.IsCancellationRequested) card.MeasurementStatus = message;
-                    });
-                    try
-                    {
-                        var result = await _measurement.MeasureAsync(card.Suggestion, options, password, measurementPairs, progress, token);
-                        token.ThrowIfCancellationRequested(); if (!IsCurrent() || itemRevision != item.Revision) return;
-                        card.Comparison = result; completed++; card.MeasurementStatus = "Az ellenőrzés és mérés elkészült.";
-                        item.NotifyMeasurement(); ShowComparison?.Invoke(result);
-                        if (RecordMeasurement is not null)
-                        {
-                            try { await RecordMeasurement(result, item.Title); }
-                            catch (Exception ex)
-                            {
-                                DiagnosticLog.Default.Write("RoutineBatch.History", ex);
-                                card.MeasurementStatus = "A mérés elkészült, az előzmény mentése nem sikerült.";
-                            }
-                        }
-                    }
-                    catch (OperationCanceledException) { card.MeasurementStatus = "A mérés megszakítva."; throw; }
-                    catch (Exception ex)
-                    {
-                        DiagnosticLog.Default.Write("RoutineBatch.Measurement", ex); failed++;
-                        card.MeasurementStatus = ex is RewriteMetadataException metadata ? metadata.Check.Description
-                            : ex is DatabaseOperationException ? ex.Message : "A mérés nem sikerült. Ellenőrizd a tesztértékeket, a kapcsolatot és a naplót.";
-                    }
-                    finally { card.IsMeasuring = card.CanCancel = false; }
+                    var report = await _service.TestAsync(item.Plan, cases, pairs, source.Options, source.Password, test.Options, test.Password, progress, cancellation.Token);
+                    cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent() || item.Revision != itemRevision) return;
+                    var expected = new RoutineTestRequest(item.Plan.Source.Routine, item.Plan.Source.Definition, item.Plan.ReplacementDefinition, cases, pairs).Fingerprint;
+                    if (report.RequestFingerprint != expected) throw new InvalidOperationException("A teszteredmény nem ehhez a rutinverzióhoz és tesztesethez tartozik.");
+                    item.Report = report; item.Status = report.Message; completed++;
                 }
+                catch (OperationCanceledException) { item.Status = "A teljes rutin tesztelése megszakadt."; throw; }
+                catch (Exception ex) { DiagnosticLog.Default.Write("RoutineWorkspace.Test", ex); item.Status = ex is InvalidOperationException or ArgumentException or FormatException ? ex.Message : "A teljes rutin tesztelése nem sikerült. Ellenőrizd a tesztadatbázist és a megadott értékeket."; failed++; }
+                finally { item.IsTesting = false; }
             }
-            if (IsCurrent())
-            {
-                if (SelectedItem?.HasMeasurement != true) SelectedItem = Items.FirstOrDefault(item => item.HasMeasurement) ?? SelectedItem;
-                Status = $"{completed} ellenőrzés és mérés elkészült, {failed} nem sikerült vagy elavult; {unready} SELECT-hez még tesztérték vagy új keresés szükséges. A rutinokat nem módosítottuk.";
-            }
+            if (IsCurrent()) Status = $"{completed} rutin tesztelése befejeződött, {failed} nem sikerült. A forrásadatbázis rutinjait nem módosítottuk.";
         }
-        catch (OperationCanceledException) { if (IsCurrent()) Status = $"A mérés megszakítva. {completed} mérés készült el."; }
-        catch (Exception ex)
-        {
-            DiagnosticLog.Default.Write("RoutineBatch.MeasurementSource", ex);
-            if (IsCurrent()) Status = "A rutin aktuális definícióját nem sikerült ellenőrizni, a további mérések leálltak.";
-        }
+        catch (OperationCanceledException) { if (IsCurrent()) Status = "A tesztelés megszakadt. Az elkészült eredmények megmaradtak."; }
         finally { if (_operation == cancellation) _operation = null; RefreshConnection(); }
+    }
+
+    private async Task ApplyItemAsync(RoutineOptimizationItemViewModel item)
+    {
+        RefreshConnection();
+        if (!Items.Contains(item) || !item.CanApply || item.Report is not { } report) return;
+        var source = _sourceSession.GetConnectionDetails();
+        using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(60)); _operation = cancellation; _isApplying = true; item.IsApplying = true;
+        item.Status = "A rutin módosításának mentése folyamatban…"; Status = item.Status; RefreshAvailability();
+        try
+        {
+            await _service.ApplyAsync(item.Plan, report, source.Options, source.Password, cancellation.Token);
+            item.IsApplied = true; item.Status = "A rutin módosítását elmentettük (COMMIT). Újabb módosításhoz töltsd be újra a rutint.";
+        }
+        catch (RoutineCommitUncertainException ex) { item.MarkFinished(); item.Status = ex.Message; }
+        catch (OperationCanceledException) { item.InvalidateReport("A mentés megszakadt. A módosítás nem lett véglegesítve. Újabb mentés előtt indíts új tesztet."); }
+        catch (Exception ex) { DiagnosticLog.Default.Write("RoutineWorkspace.Apply", ex); item.Status = ex is InvalidOperationException ? ex.Message : "A mentés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat."; item.InvalidateReport(item.Status); }
+        finally
+        {
+            item.IsApplying = false; _isApplying = false;
+            if (_operation == cancellation) _operation = null;
+            string outcome = item.Status; RefreshConnection(); item.Status = outcome; Status = item.Title + " · " + Describe(source.Options) + ": " + outcome;
+        }
     }
 }
 
-public sealed class RoutineBatchItemViewModel : ViewModelBase
+public sealed record RoutineOptimizationSkip(string Signature, string Reason);
+
+public sealed class RoutineOptimizationItemViewModel : ViewModelBase
 {
-    private readonly RoutineBatchAnalysisService _analysis;
-    private readonly Func<RoutineBatchItemViewModel, QuickOptimizationSuggestionViewModel, Task> _measure;
-    private readonly Action _cancel, _changed;
-    private bool _stale, _canOpenMeasurement;
-    public RoutineBatchItemViewModel(RoutineBatchCandidate candidate, RoutineBatchAnalysisService analysis,
-        Func<RoutineBatchItemViewModel, QuickOptimizationSuggestionViewModel, Task> measure, Action cancel, Action changed, Action<SqlRewriteComparison> show)
+    private readonly Action _changed;
+    private bool _available, _testConfigured, _isPreviewVisible, _isTesting, _isApplying, _isApplied, _finished;
+    private int _pairs = 5;
+    private RoutineTestReport? _report;
+    private string _status;
+    public RoutineOptimizationItemViewModel(RoutineOptimizationPlan plan, Func<RoutineOptimizationItemViewModel, Task> test,
+        Func<RoutineOptimizationItemViewModel, Task> apply, Action changed)
     {
-        Candidate = candidate; _analysis = analysis; _measure = measure; _cancel = cancel; _changed = changed;
-        Parameters = candidate.Preparation.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.Type)).ToArray();
-        foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => { Revision++; Rebuild(); _changed(); };
-        ShowResultCommand = new AsyncRelayCommand(() => { if (CanOpenMeasurement && Cards.Select(c => c.Comparison).FirstOrDefault(c => c?.Execution is not null) is { } result) show(result); return Task.CompletedTask; });
-        Rebuild();
+        Plan = plan; _changed = changed; _status = plan.HasChanges ? plan.CanTest ? "Add meg a teszteseteket, majd indítsd a teljes rutin tesztelését." : plan.TestBlockReason : "Nincs alkalmazható átírás.";
+        TestCommand = new AsyncRelayCommand(() => test(this)); ApplyCommand = new AsyncRelayCommand(() => apply(this));
+        PreviewCommand = new AsyncRelayCommand(() => { if (CanPreview) IsPreviewVisible = !IsPreviewVisible; return Task.CompletedTask; });
+        AddCaseCommand = new AsyncRelayCommand(() => { if (CanEdit) AddCase(); return Task.CompletedTask; });
+        AddCase(false);
     }
-    public RoutineBatchCandidate Candidate { get; }
+    public RoutineOptimizationPlan Plan { get; }
+    public string Title => Plan.Source.Routine.Signature;
+    public string OriginalDefinition => Plan.Source.Definition;
+    public string SuggestedDefinition => Plan.ReplacementDefinition;
+    public string Notices => string.Join("\n", Plan.Notices);
+    public IReadOnlyList<RoutineSqlChange> Changes => Plan.Changes;
+    public ObservableCollection<RoutineTestCaseViewModel> Cases { get; } = [];
+    public ICommand TestCommand { get; }
+    public ICommand ApplyCommand { get; }
+    public ICommand PreviewCommand { get; }
+    public ICommand AddCaseCommand { get; }
     public long Revision { get; private set; }
-    public string Title => $"{Candidate.Source.Routine.Signature} · SELECT {Candidate.SelectNumber}";
+    public bool CanRemoveCases => Cases.Count > 1;
+    public bool InputsReady => Cases.Count > 0 && Cases.All(test => test.Parameters.All(parameter => !string.IsNullOrWhiteSpace(parameter.SqlValue)));
+    public bool IsFinished => _finished || IsApplied;
+    public bool CanEdit => _available && !IsFinished;
+    public bool CanTest => CanEdit && _testConfigured && Plan.CanTest && Plan.HasChanges && InputsReady;
+    public bool CanPreview => _available && Plan.HasChanges;
+    public string TestReadiness => IsApplied ? "A módosítás már mentve van. Új vizsgálathoz töltsd be újra a rutint."
+        : _finished ? "A mentés kimenetelét ellenőrizd az adatbázisban, majd töltsd be újra a rutint."
+        : !Plan.HasChanges ? "Nincs alkalmazható SQL-módosítás."
+        : !Plan.CanTest ? Plan.TestBlockReason
+        : !_testConfigured ? "A teszteléshez válassz elkülönített tesztadatbázist a fenti gombbal."
+        : !InputsReady ? "Hiányzó tesztérték: " + string.Join(", ", Cases.SelectMany(test => test.Parameters.Where(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)).Select(parameter => test.Name + " · " + parameter.Label)))
+        : IsTesting ? "A teljes rutin tesztelése folyamatban van."
+        : "A teljes rutin a megadott tesztesetekkel ellenőrizhető.";
+    public bool CanApply => _available && !_finished && !IsApplied && IsPreviewVisible && Report?.CanApply == true &&
+        Report.RequestFingerprint == new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases(), _pairs).Fingerprint;
+    public bool HasReport => Report is not null;
+    public bool IsPreviewVisible { get => _isPreviewVisible; private set { _isPreviewVisible = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanApply)); } }
+    public bool IsTesting { get => _isTesting; internal set { _isTesting = value; OnPropertyChanged(); OnPropertyChanged(nameof(TestReadiness)); } }
+    public bool IsApplying { get => _isApplying; internal set { _isApplying = value; OnPropertyChanged(); OnPropertyChanged(nameof(ApplyButtonText)); } }
+    public bool IsApplied { get => _isApplied; internal set { _isApplied = value; OnPropertyChanged(); OnPropertyChanged(nameof(TestReadiness)); OnPropertyChanged(nameof(ApplyButtonText)); } }
+    public string ApplyButtonText => IsApplying ? "Mentés folyamatban…" : IsApplied ? "Módosítás mentve" : "Alkalmazás a forrásadatbázison";
+    public string Status { get => _status; internal set { _status = value; OnPropertyChanged(); } }
+    public RoutineTestReport? Report { get => _report; internal set { _report = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasReport)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(ReportSummary)); OnPropertyChanged(nameof(TestResults)); } }
+    public string ReportSummary => Report is null ? "" : Report.CanApply ? "A megadott tesztesetek eredménye megegyezik. A módosítás menthető." : "A teszt nem igazolta minden eset egyezését. A módosítás nem menthető.";
+    public IReadOnlyList<RoutineCaseResultViewModel> TestResults => Report?.Cases.Select(test => new RoutineCaseResultViewModel(test)).ToArray() ?? [];
+    public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
+    public void AddCase(bool notify = true)
+    {
+        var test = new RoutineTestCaseViewModel($"{Cases.Count + 1}. eset", Plan.Parameters, InputsChanged, remove =>
+        {
+            if (!CanEdit || Cases.Count <= 1) return;
+            Cases.Remove(remove); OnPropertyChanged(nameof(CanRemoveCases)); InputsChanged();
+        });
+        Cases.Add(test); OnPropertyChanged(nameof(CanRemoveCases)); if (notify) InputsChanged();
+    }
+    private void InputsChanged()
+    {
+        Revision++; InvalidateReport("A tesztesetek megváltoztak. Indíts új tesztet."); _changed();
+    }
+    internal void InvalidateReport(string status)
+    {
+        Report = null;
+        if (!IsApplied && !_finished) { IsPreviewVisible = false; Status = Plan.HasChanges && !Plan.CanTest ? Plan.TestBlockReason : status; }
+        OnPropertyChanged(nameof(CanTest)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(TestReadiness));
+    }
+    internal void MarkFinished() { _finished = true; OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(CanEdit)); }
+    internal void RefreshAvailability(bool available, bool testConfigured, int pairs)
+    {
+        _available = available; _testConfigured = testConfigured; _pairs = pairs;
+        OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanTest)); OnPropertyChanged(nameof(CanPreview)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(TestReadiness));
+    }
+}
+
+public sealed class RoutineCaseResultViewModel(RoutineCaseTestReport result)
+{
+    public string Name => result.Name;
+    public string Message => result.Message;
+    public QueryBenchmark? Benchmark => result.Benchmark;
+    public string TimeChange
+    {
+        get
+        {
+            if (Benchmark is not { } benchmark) return "";
+            double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
+            if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
+                return "A futásidők különbsége itt nem értékelhető.";
+            bool overlap = benchmark.Samples.Min(sample => sample.OriginalMilliseconds) <= benchmark.Samples.Max(sample => sample.SuggestedMilliseconds)
+                && benchmark.Samples.Min(sample => sample.SuggestedMilliseconds) <= benchmark.Samples.Max(sample => sample.OriginalMilliseconds);
+            return Math.Abs(change) < 5 || overlap ? "A mérések alapján nincs egyértelmű különbség."
+                : $"Ebben a tesztben {Math.Abs(change):N1}%-kal {(change < 0 ? "rövidebb" : "hosszabb")} futásidő.";
+        }
+    }
+}
+
+public sealed class RoutineTestCaseViewModel : ViewModelBase
+{
+    private string _name;
+    private readonly Action _changed;
+    public RoutineTestCaseViewModel(string name, IReadOnlyList<RoutineInputParameter> parameters, Action changed, Action<RoutineTestCaseViewModel> remove)
+    {
+        _name = name; _changed = changed;
+        Parameters = parameters.Select(parameter => new RoutineParameterViewModel(parameter.Name, parameter.SqlType)).ToArray();
+        foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => _changed();
+        RemoveCommand = new AsyncRelayCommand(() => { remove(this); return Task.CompletedTask; });
+    }
+    public string Name { get => _name; set { if (_name == value) return; _name = value; OnPropertyChanged(); _changed(); } }
     public IReadOnlyList<RoutineParameterViewModel> Parameters { get; }
-    public IReadOnlyList<QuickOptimizationSuggestionViewModel> Cards { get; private set; } = [];
-    public bool IsReady { get; private set; }
-    public string PreparationStatus { get; private set; } = "";
-    public ICommand ShowResultCommand { get; }
-    public bool HasMeasurement => Cards.Any(c => c.HasMeasurement);
-    public bool CanOpenMeasurement { get => _canOpenMeasurement; internal set { _canOpenMeasurement = value; OnPropertyChanged(); } }
-    public string DisplayStatus => HasMeasurement ? $"{Cards.Count(c => c.HasMeasurement)} változat megmérve. Az eredmény és a tervek megnyithatók." : PreparationStatus;
-    public void NotifyMeasurement() { OnPropertyChanged(nameof(HasMeasurement)); OnPropertyChanged(nameof(DisplayStatus)); }
-    internal void MarkStale()
-    {
-        _stale = true; Revision++; IsReady = false;
-        foreach (var card in Cards) { card.Comparison = null; card.CanMeasure = false; }
-        PreparationStatus = "A rutin definíciója megváltozott vagy megszűnt. Indíts új keresést.";
-        OnPropertyChanged(nameof(IsReady)); OnPropertyChanged(nameof(PreparationStatus)); NotifyMeasurement();
-    }
-    private void Rebuild()
-    {
-        if (_stale) return;
-        IsReady = false;
-        IReadOnlyList<SqlRewriteSuggestion> suggestions = Candidate.Suggestions;
-        try
-        {
-            string sql = Candidate.Preparation.BuildSql(Parameters.Select(p => p.SqlValue).ToArray());
-            suggestions = _analysis.Suggest(sql); IsReady = suggestions.Count > 0;
-            PreparationStatus = IsReady ? "A tesztértékekkel előkészített SELECT külön kérésre mérhető." : "Ezekkel a tesztértékekkel nincs átírási javaslat.";
-        }
-        catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
-        {
-            PreparationStatus = ex.Message + " A megjelenített javaslat még az eredeti paraméterhivatkozásokat tartalmazza.";
-        }
-        Cards = suggestions.Select(s => new QuickOptimizationSuggestionViewModel(s, c => _measure(this, c), _cancel)).ToArray();
-        OnPropertyChanged(nameof(Cards)); OnPropertyChanged(nameof(IsReady)); OnPropertyChanged(nameof(PreparationStatus)); NotifyMeasurement();
-    }
+    public ICommand RemoveCommand { get; }
 }

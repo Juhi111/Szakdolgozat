@@ -14,7 +14,6 @@ public partial class QuickOptimizationViewModel
         History = history;
         ConfigureHistory(_ => throw new InvalidOperationException("Nincs beállítva PDF-mentési párbeszédablak."), _ => Task.FromResult(false));
         _recordCurrent = () => History.RecordAnalysisAsync(CaptureCurrent);
-        RoutineBatch.RecordMeasurement = (_, label) => { _currentLabel = label; return RecordCurrentAsync(); };
     }
 
     public void ConfigureHistory(Func<AnalysisHistoryEntry, Task> export, Func<HistoryDeleteRequest, Task<bool>> confirmDelete) =>
@@ -25,7 +24,7 @@ public partial class QuickOptimizationViewModel
         if (_currentAnalysis is null) return null;
         string label = _currentLabel ?? (_analysisSource switch
         {
-            "routine" => _routineContext?.Routine.Signature ?? "Rutin elemzése",
+            "routine" => "Rutin elemzése",
             "batch" => "Rutin SELECT-jének mérése",
             "offline" => "Offline elemzés: " + _currentAnalysis.Pair.Plan.Origin?.FileName,
             "history" => "Újra megnyitott előzmény",

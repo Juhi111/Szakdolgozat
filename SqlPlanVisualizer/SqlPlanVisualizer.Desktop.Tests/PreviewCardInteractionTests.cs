@@ -95,7 +95,7 @@ public sealed class PreviewCardInteractionTests
     });
 
     [Fact]
-    public Task RoutineTabDisablesSqlActionsAndShowsMissingParameterWithoutSwitchingSource() => OnStaAsync(async () =>
+    public Task RoutineTabDisablesSqlActionsAndOpensTheSharedWorkspaceForMissingParameters() => OnStaAsync(async () =>
     {
         using var fixture = await Fixture.CreateAsync();
         var vm = fixture.Vm;
@@ -121,8 +121,11 @@ public sealed class PreviewCardInteractionTests
             await ExecuteAsync(routine.Command);
             Layout(window);
             Assert.Equal(2, vm.InputSourceTabIndex);
-            Assert.Equal(0, vm.SelectedTabIndex);
-            Assert.Contains("p_day", vm.StatusMessage);
+            Assert.Equal(7, vm.SelectedTabIndex);
+            var item = Assert.Single(vm.RoutineBatch.Items);
+            Assert.False(item.CanTest);
+            Assert.Null(item.Report);
+            Assert.Equal("", Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue);
             var status = (TextBlock)window.FindName("WorkspaceStatusText");
             var statusBanner = (Border)window.FindName("WorkspaceStatusBanner");
             Assert.Equal(vm.StatusMessage, status.Text);
@@ -131,6 +134,7 @@ public sealed class PreviewCardInteractionTests
             Assert.Empty(vm.SuggestionCards);
             Assert.Equal(0, fixture.Measurement.Calls);
             SaveSnapshot(window, "routine-missing-parameter-feedback");
+            vm.SelectedTabIndex = 0;
             vm.InputSourceTabIndex = 0;
             Layout(window);
             Assert.True(primarySql.IsEnabled);
@@ -168,7 +172,7 @@ public sealed class PreviewCardInteractionTests
             var session = new DatabaseSession();
             session.Set(new() { Database = "test", Username = "tester" }, "");
             fixture.Vm = new(new FileDialogService(), new TextFileReader(), session, MainViewModelDependencies.Create(AppSettingsLoader.Load()).Workflow,
-                new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), fixture.Measurement, routineCatalog: new RoutineCatalog(), history: new QuickHistoryViewModel(settings));
+                new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), fixture.Measurement, routineCatalog: new RoutineCatalog(), history: new QuickHistoryViewModel(settings), routineOptimization: new RoutineWorkflowFake());
             return fixture;
         }
         public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }

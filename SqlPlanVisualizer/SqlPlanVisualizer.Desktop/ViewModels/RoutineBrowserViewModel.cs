@@ -17,33 +17,29 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     private string _name = "", _schema = "", _definition = "", _status = "Válassz kapcsolatot, majd keress név vagy névrészlet alapján. Üres névvel is kereshetsz.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
-    private RoutineSqlPreparation? _analysisPreparation;
+    private readonly IRoutineOptimizationService _optimization;
+    private RoutineOptimizationPlan? _plan;
     public long Revision { get; private set; }
     private void AdvanceRevision() { Revision++; OnPropertyChanged(nameof(Revision)); }
     public IReadOnlyList<RoutineParameterViewModel> Parameters { get; private set; } = [];
-    public string AnalysisHint { get; private set; } = "Válassz függvényt a SELECT előkészítéséhez.";
-    public bool CanPrepareAnalysis => _analysisPreparation is not null;
-
-    public string BuildAnalysisSql()
-    {
-        RefreshConnection();
-        if (IsBusy || _analysisPreparation is null) throw new InvalidOperationException(AnalysisHint);
-        return _analysisPreparation.BuildSql(Parameters.Select(p => p.SqlValue).ToArray());
-    }
+    public string AnalysisHint { get; private set; } = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
+    public bool CanPrepareAnalysis => _plan is not null;
 
     private void PrepareAnalysis()
     {
-        _analysisPreparation = null;
+        _plan = null;
         Parameters = [];
-        AnalysisHint = "Válassz függvényt a SELECT előkészítéséhez.";
+        AnalysisHint = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
         if (!string.IsNullOrEmpty(Definition))
         {
             try
             {
-                _analysisPreparation = RoutineSqlPreparation.Parse(Definition);
-                Parameters = _analysisPreparation.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.Type)).ToArray();
+                _plan = _optimization.Prepare(new RoutineSource(SelectedRoutine!, Definition));
+                Parameters = _plan.Parameters.Select(p => new RoutineParameterViewModel(p.Name, p.SqlType)).ToArray();
                 foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => AdvanceRevision();
-                AnalysisHint = "Add meg a tesztértékeket, majd kattints a Kiválasztott rutin optimalizálása gombra. Szöveget és dátumot aposztrófok közé írj, például '2025-01-01'. A rutin SELECT törzsét elemezzük; mentéshez a paramétereket megőrző átírásokat használjuk.";
+                AnalysisHint = !_plan.HasChanges ? "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban. " + string.Join(" ", _plan.Notices)
+                    : !_plan.CanTest ? _plan.TestBlockReason
+                    : "A teljes rutin javasolt változatát készítjük el. A tesztértékeket itt vagy a közös rutinmunkafelületen is megadhatod; a tesztelés elkülönített adatbázison történik.";
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { AnalysisHint = ex.Message; }
         }
@@ -52,10 +48,11 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanPrepareAnalysis));
     }
 
-    public RoutineBrowserViewModel(IRoutineCatalogService service, DatabaseSession session)
+    public RoutineBrowserViewModel(IRoutineCatalogService service, DatabaseSession session, IRoutineOptimizationService? optimization = null)
     {
         _service = service;
         _session = session;
+        _optimization = optimization ?? new RoutineOptimizationService();
         _connectionVersion = session.Version;
         SearchCommand = new AsyncRelayCommand(SearchAsync);
         CancelCommand = new AsyncRelayCommand(() => { Cancel(); return Task.CompletedTask; });

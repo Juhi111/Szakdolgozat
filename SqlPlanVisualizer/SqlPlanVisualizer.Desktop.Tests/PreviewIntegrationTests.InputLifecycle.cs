@@ -153,28 +153,5 @@ public sealed partial class PreviewIntegrationTests
         Assert.False(f.Vm.Plans.HasComparison);
     }
 
-    [Fact]
-    public async Task OpeningBatchMeasuredPlansNavigatesWithoutMeasuringAgainWhileBackgroundPublicationStaysPut()
-    {
-        using var f = await Fixture.CreateAsync();
-        await ExecuteAsync(f.Vm.OptimizeCommand);
-        await ExecuteAsync(Assert.Single(f.Vm.SuggestionCards).MeasureCommand);
-        var comparison = f.Measurement.Last!;
-        int measurements = f.Measurement.Calls, sqlCalls = f.Workflow.SqlCalls;
-        f.Vm.SelectedTabIndex = 7;
-
-        Assert.NotNull(f.Vm.RoutineBatch.ShowComparison);
-        f.Vm.RoutineBatch.ShowComparison(comparison);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
-        Assert.True(f.Vm.Plans.HasComparison);
-        Assert.NotNull(f.Vm.RoutineBatch.OpenComparison);
-        f.Vm.RoutineBatch.OpenComparison(comparison);
-
-        Assert.Equal(2, f.Vm.SelectedTabIndex);
-        Assert.True(f.Vm.Plans.HasComparison);
-        Assert.Equal(measurements, f.Measurement.Calls);
-        Assert.Equal(sqlCalls, f.Workflow.SqlCalls);
-    }
-
     private static TaskCompletionSource<SqlRewriteComparison> DeferredMeasurement() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

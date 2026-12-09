@@ -1,207 +1,501 @@
-using SqlPlanVisualizer.Core.Analysis;
+using System.IO;
+using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Desktop.ViewModels;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using Xunit;
 
 namespace SqlPlanVisualizer.Desktop.Tests;
 
 public sealed class RoutineBatchViewModelTests
 {
-    private const string Definition = "CREATE FUNCTION public.demo(p_id integer) RETURNS SETOF integer LANGUAGE sql AS $$SELECT id FROM items WHERE id = p_id AND status IN ('paid')$$;";
-    private static (RoutineBatchViewModel Vm, Catalog Catalog, Measurement Measurement, DatabaseSession Session) Create()
+    internal static async Task<(RoutineBatchViewModel ViewModel, RoutineWorkflowFake Service)> CreateMeasuredForPresentationAsync()
     {
-        var catalog = new Catalog(); var measurement = new Measurement(); var session = new DatabaseSession();
-        session.Set(new() { Host = "localhost", Database = "demo", Username = "test" }, "");
-        return (new(catalog, session, null!, new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), measurement), catalog, measurement, session);
-    }
-
-    internal static async Task<(RoutineBatchViewModel ViewModel, Func<int> MeasurementCalls)> CreateMeasuredForPresentationAsync()
-    {
-        var (vm, _, measurement, _) = Create();
-        await vm.ScanAsync();
-        vm.Items[0].Parameters[0].SqlValue = "42";
-        await vm.MeasureAllAsync();
-        return (vm, () => measurement.Calls);
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        f.Vm.Items[0].Cases[0].Parameters[0].SqlValue = "42";
+        await f.Vm.TestAllAsync();
+        return (f.Vm, f.Service);
     }
 
     [Fact]
-    public async Task ScanNeverMeasuresAndListsPendingParameters()
+    public async Task ScanPreparesWholeRoutinesWithoutTestingOrChangingTheDatabase()
     {
-        var (vm, catalog, measurement, _) = Create(); await vm.ScanAsync();
-        var item = Assert.Single(vm.Items); Assert.False(item.IsReady); Assert.False(vm.CanMeasureAll);
-        Assert.Equal(0, measurement.Calls); Assert.Equal(0, catalog.DefinitionReads);
-        item.Parameters[0].SqlValue = "42";
-        Assert.True(vm.CanMeasureAll); Assert.Contains("42::int", Assert.Single(item.Cards).Suggestion.OriginalSql);
-        Assert.Equal(0, measurement.Calls);
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+        Assert.Same(f.Catalog.Source, Assert.Single(f.Service.Prepared));
+        Assert.Contains("DECLARE", item.Plan.Source.Definition);
+        Assert.Contains("BEGIN", item.Plan.ReplacementDefinition);
+        Assert.Contains("p_id", item.Plan.ReplacementDefinition);
+        Assert.Single(item.Plan.Changes);
+        Assert.False(item.CanTest);
+        Assert.False(f.Vm.CanTestAll);
+        Assert.Empty(f.Service.Tests);
+        Assert.Equal(0, f.Service.ApplyCalls);
+        item.Cases[0].Parameters[0].SqlValue = "42";
+        Assert.True(item.CanTest);
+        Assert.True(f.Vm.CanTestAll);
+        Assert.Empty(f.Service.Tests);
     }
 
     [Fact]
-    public async Task ExplicitMeasureUsesPreparedSelectAndChecksSource()
+    public async Task SingleAndBatchUseTheSamePreparationAndEntireRoutineTestingContract()
     {
-        var (vm, catalog, measurement, _) = Create(); await vm.ScanAsync(); vm.Items[0].Parameters[0].SqlValue = "42";
-        await vm.MeasureAllAsync();
-        Assert.Equal(1, catalog.DefinitionReads); Assert.Equal(1, measurement.Calls);
-        Assert.Contains("42::int", measurement.Last!.OriginalSql); Assert.DoesNotContain("CREATE", measurement.Last.OriginalSql);
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var single = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(single);
+        var first = Assert.Single(f.Service.Tests);
+        Assert.Equal(f.Catalog.Source.Definition, first.Plan.Source.Definition);
+        Assert.Equal("42", Assert.Single(Assert.Single(first.Cases).Arguments));
+        Assert.Equal("source", first.Source.Database);
+        Assert.Equal("isolated_test", first.Test.Database);
+        Assert.True(single.Report!.CanApply);
+
+        await f.Vm.ScanAsync();
+        var batch = Assert.Single(f.Vm.Items);
+        batch.Cases[0].Parameters[0].SqlValue = "42";
+        await f.Vm.TestAllAsync();
+        Assert.Equal(2, f.Service.Prepared.Count);
+        Assert.Equal(2, f.Service.Tests.Count);
+        var second = f.Service.Tests[1];
+        Assert.Equal(first.Plan.Source, second.Plan.Source);
+        Assert.Equal(first.Plan.ReplacementDefinition, second.Plan.ReplacementDefinition);
+        Assert.Equal(first.Cases[0].Arguments, second.Cases[0].Arguments);
+        Assert.Equal(first.Pairs, second.Pairs);
+        Assert.Equal(first.Source.Database, second.Source.Database);
+        Assert.Equal(first.Test.Database, second.Test.Database);
+        Assert.Equal(0, f.Service.ApplyCalls);
     }
 
     [Fact]
-    public async Task ChangedDefinitionBlocksMeasurement()
+    public async Task BatchTestsReadyRoutinesSequentiallyWithTheSameItemRunner()
     {
-        var (vm, catalog, measurement, _) = Create(); await vm.ScanAsync(); vm.Items[0].Parameters[0].SqlValue = "42";
-        catalog.Definition = Definition.Replace("'paid'", "'new'");
-        await vm.MeasureAllAsync();
-        Assert.Equal(0, measurement.Calls); Assert.False(vm.Items[0].IsReady); Assert.False(vm.CanMeasureAll);
-        Assert.Contains("megváltozott", vm.Items[0].PreparationStatus);
+        var f = new RoutineWorkspaceFixture();
+        f.Catalog.Sources = [f.Catalog.Source, RoutineWorkflowFake.Source(2, "second")];
+        await f.Vm.ScanAsync();
+        Assert.Equal(2, f.Vm.Items.Count);
+        foreach (var item in f.Vm.Items) item.Cases[0].Parameters[0].SqlValue = "42";
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = f.Vm.TestAllAsync();
+        Assert.Single(f.Service.Tests);
+        Assert.True(f.Vm.IsBusy);
+        f.Service.TestReply.SetResult(RoutineWorkflowFake.Result(f.Service.Tests[0]));
+        await running;
+        Assert.Equal(new uint[] { 1, 2 }, f.Service.Tests.Select(t => t.Plan.Source.Routine.Oid));
+        Assert.All(f.Vm.Items, item => Assert.NotNull(item.Report));
+        Assert.False(f.Vm.IsBusy);
+        Assert.Equal(0, f.Service.ApplyCalls);
     }
 
     [Fact]
-    public async Task ChangingConnectionOrSchemaDiscardsCandidates()
+    public async Task MultipleCasesReachTheCommonServiceAndEditingAnyCaseInvalidatesTheReport()
     {
-        var (vm, _, _, session) = Create(); await vm.ScanAsync();
-        vm.SchemaFilter = "other"; Assert.Empty(vm.Items);
-        await vm.ScanAsync(); Assert.Single(vm.Items);
-        session.Clear(); vm.RefreshConnection(); Assert.Empty(vm.Items); Assert.False(vm.CanScan);
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
+        Assert.Equal(2, item.Cases.Count);
+        item.Cases[1].Name = "Másik ág";
+        item.Cases[1].Parameters[0].SqlValue = "7";
+        await f.Vm.TestItemAsync(item);
+        var test = Assert.Single(f.Service.Tests);
+        Assert.Equal(new[] { "42", "7" }, test.Cases.Select(c => c.Arguments[0]));
+        Assert.Equal("Másik ág", test.Cases[1].Name);
+        Assert.Equal(2, item.Report!.Cases.Count);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        item.Cases[1].Parameters[0].SqlValue = "8";
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.False(item.IsPreviewVisible);
+        Assert.Equal(0, f.Service.ApplyCalls);
     }
 
     [Fact]
-    public async Task InvalidParameterDisablesMeasurementAndNeverRunsSql()
+    public async Task TestConnectionIsRequiredAndChangingItInvalidatesExistingEvidence()
     {
-        var (vm, _, measurement, _) = Create(); await vm.ScanAsync(); var item = vm.Items[0];
-        item.Parameters[0].SqlValue = "42"; Assert.True(vm.CanMeasureAll);
-        item.Parameters[0].SqlValue = "42; DELETE FROM items"; Assert.False(vm.CanMeasureAll);
-        await vm.MeasureAllAsync(); Assert.Equal(0, measurement.Calls);
+        var f = new RoutineWorkspaceFixture();
+        f.TestSession.Clear();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        Assert.False(item.CanTest);
+        await f.Vm.TestAllAsync();
+        Assert.Empty(f.Service.Tests);
+        f.TestSession.Set(new() { Database = "isolated_test", Username = "tester" }, "");
+        f.Vm.RefreshConnection();
+        Assert.True(item.CanTest);
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        f.TestSession.Set(new() { Database = "another_test", Username = "tester" }, "");
+        f.Vm.RefreshConnection();
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.False(item.IsPreviewVisible);
+        Assert.Single(f.Vm.Items);
     }
 
     [Fact]
-    public async Task LateScanAfterSourceChangeCannotPublish()
+    public async Task SourceConnectionOrSchemaChangeDiscardsTheOldRoutineList()
     {
-        var (vm, catalog, _, _) = Create(); catalog.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task scan = vm.ScanAsync(); vm.SchemaFilter = "changed";
-        catalog.Pending.SetResult([catalog.Source]); await scan;
-        Assert.Empty(vm.Items); Assert.False(vm.IsBusy);
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        f.Vm.SchemaFilter = "other";
+        Assert.Empty(f.Vm.Items);
+        await f.Vm.ScanAsync();
+        Assert.Single(f.Vm.Items);
+        f.SourceSession.Clear();
+        f.Vm.RefreshConnection();
+        Assert.Empty(f.Vm.Items);
+        Assert.False(f.Vm.CanScan);
     }
 
     [Fact]
-    public async Task AcceptedMeasurementIsRecordedOnceAndParameterEditClearsResults()
+    public async Task LateScanAfterSchemaChangeCannotPublish()
     {
-        var (vm, _, _, _) = Create(); await vm.ScanAsync(); var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
-        int saved = 0, shown = 0, invalidated = 0;
-        vm.RecordMeasurement = (_, _) => { saved++; return Task.CompletedTask; };
-        vm.ShowComparison = _ => shown++; vm.InvalidateComparison = () => invalidated++;
-        await vm.MeasureAllAsync();
-        Assert.True(item.HasMeasurement); Assert.Equal(1, saved); Assert.Equal(1, shown);
-        item.Parameters[0].SqlValue = "7";
-        Assert.False(item.HasMeasurement); Assert.Equal(1, invalidated); Assert.Equal(1, saved);
+        var f = new RoutineWorkspaceFixture();
+        f.Catalog.ScanReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = f.Vm.ScanAsync();
+        f.Vm.SchemaFilter = "changed";
+        f.Catalog.ScanReply.SetResult([f.Catalog.Source]);
+        await running;
+        Assert.Empty(f.Vm.Items);
+        Assert.False(f.Vm.IsBusy);
     }
 
-    [Fact]
-    public async Task LateMeasurementAfterParameterEditIsNotPublishedOrSaved()
+    [Theory]
+    [InlineData("parameter")]
+    [InlineData("case-name")]
+    [InlineData("test-connection")]
+    [InlineData("source-connection")]
+    [InlineData("cancel")]
+    public async Task LateTestCannotRestoreInvalidatedOrCancelledEvidence(string change)
     {
-        var (vm, _, measurement, _) = Create(); await vm.ScanAsync(); var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
-        measurement.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        int saved = 0; vm.RecordMeasurement = (_, _) => { saved++; return Task.CompletedTask; };
-        Task work = vm.MeasureAllAsync(); Assert.Equal(1, measurement.Calls);
-        item.Parameters[0].SqlValue = "7";
-        measurement.Pending.SetResult(Measurement.Result(measurement.Last!)); await work;
-        Assert.False(item.HasMeasurement); Assert.Equal(0, saved); Assert.False(vm.IsBusy);
-    }
-
-    [Fact]
-    public async Task OpeningMeasuredPlansUsesTheExplicitNavigationCallbackWithoutRerunningOrRecording()
-    {
-        var (vm, _, measurement, _) = Create(); await vm.ScanAsync();
-        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
-        int published = 0, saved = 0; SqlRewriteComparison? opened = null;
-        vm.ShowComparison = _ => published++;
-        vm.RecordMeasurement = (_, _) => { saved++; return Task.CompletedTask; };
-        vm.OpenComparison = comparison => opened = comparison;
-        await vm.MeasureAllAsync();
-        Assert.Null(opened); Assert.Equal(1, published); Assert.True(vm.CanOpenMeasurements); Assert.True(item.CanOpenMeasurement);
-        item.ShowResultCommand.Execute(null);
-        Assert.Same(Assert.Single(item.Cards).Comparison, opened);
-        Assert.Equal(1, measurement.Calls); Assert.Equal(1, published); Assert.Equal(1, saved);
-    }
-
-    [Fact]
-    public async Task ParameterAndSourceChangesCannotReopenAnOldMeasurement()
-    {
-        var (vm, _, _, session) = Create(); await vm.ScanAsync();
-        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
-        int opened = 0; vm.OpenComparison = _ => opened++;
-        await vm.MeasureAllAsync(); var old = Assert.Single(item.Cards).Comparison;
-        item.Parameters[0].SqlValue = "7";
-        Assert.False(vm.OpenMeasuredComparison(old)); Assert.False(vm.HasMeasurements); Assert.False(item.CanOpenMeasurement);
-        item.ShowResultCommand.Execute(null); Assert.Equal(0, opened);
-        await vm.MeasureAllAsync(); old = Assert.Single(item.Cards).Comparison;
-        session.Clear();
-        Assert.False(vm.OpenMeasuredComparison(old)); Assert.Empty(vm.Items); Assert.Equal(0, opened);
-    }
-
-    [Fact]
-    public async Task BatchCompletionSelectsTheFirstMeasuredItemWhenTheCurrentItemIsNotReady()
-    {
-        var (vm, catalog, measurement, _) = Create();
-        catalog.OtherDefinition = Definition.Replace("public.demo", "public.other");
-        await vm.ScanAsync();
-        Assert.Equal(2, vm.Items.Count);
-        var pending = vm.Items[0]; var ready = vm.Items[1]; ready.Parameters[0].SqlValue = "42";
-        Assert.Same(pending, vm.SelectedItem);
-        await vm.MeasureAllAsync();
-        Assert.Same(ready, vm.SelectedItem); Assert.Equal(1, measurement.Calls);
-        Assert.True(vm.HasMeasurements); Assert.False(pending.HasMeasurement); Assert.True(ready.HasMeasurement);
-        Assert.Contains("megmérve", ready.DisplayStatus); Assert.Contains("Tervek fülre", vm.NextStep);
-    }
-
-    [Fact]
-    public async Task RepeatedMeasurementDisablesOpeningUntilTheFreshResultIsReady()
-    {
-        var (vm, _, measurement, _) = Create(); await vm.ScanAsync();
-        var item = vm.Items[0]; item.Parameters[0].SqlValue = "42";
-        int opened = 0; vm.OpenComparison = _ => opened++;
-        await vm.MeasureAllAsync(); var old = Assert.Single(item.Cards).Comparison;
-        measurement.Pending = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var work = vm.MeasureAllAsync();
-        Assert.False(item.CanOpenMeasurement); Assert.False(vm.CanOpenMeasurements); Assert.False(vm.OpenMeasuredComparison(old));
-        measurement.Pending.SetResult(Measurement.Result(measurement.Last!)); await work;
-        Assert.True(item.CanOpenMeasurement); Assert.False(vm.OpenMeasuredComparison(old));
-        Assert.True(vm.OpenMeasuredComparison(Assert.Single(item.Cards).Comparison)); Assert.Equal(1, opened);
-    }
-
-    private sealed class Catalog : IRoutineScanCatalogService
-    {
-        public string Definition { get; set; } = RoutineBatchViewModelTests.Definition;
-        public string? OtherDefinition { get; set; }
-        public RoutineSource Source => new(new(1, "public", "demo", "f", "p_id integer"), Definition);
-        public int DefinitionReads { get; private set; }
-        public TaskCompletionSource<IReadOnlyList<RoutineSource>>? Pending { get; set; }
-        public Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default) => Pending?.Task ?? Task.FromResult<IReadOnlyList<RoutineSource>>(OtherDefinition is { } other ? [Source, new(new(2, "public", "other", "f", "p_id integer"), other)] : [Source]);
-        public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default) { DefinitionReads++; return Task.FromResult(routine.Oid == 2 ? OtherDefinition : Definition); }
-        public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default) => throw new InvalidOperationException("The capped search must not be used by batch scanning.");
-    }
-    private sealed class Measurement : IQuickOptimizationMeasurementService
-    {
-        public int Calls { get; private set; }
-        public SqlRewriteSuggestion? Last { get; private set; }
-        public TaskCompletionSource<SqlRewriteComparison>? Pending { get; set; }
-        public Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = f.Vm.TestItemAsync(item);
+        var call = Assert.Single(f.Service.Tests);
+        switch (change)
         {
-            Calls++; Last = suggestion;
-            return Pending?.Task ?? Task.FromResult(Result(suggestion));
+            case "parameter": item.Cases[0].Parameters[0].SqlValue = "7"; break;
+            case "case-name": item.Cases[0].Name = "Changed case"; break;
+            case "test-connection": f.TestSession.Set(new() { Database = "changed_test", Username = "tester" }, ""); f.Vm.RefreshConnection(); break;
+            case "source-connection": f.SourceSession.Set(new() { Database = "changed_source", Username = "tester" }, ""); f.Vm.RefreshConnection(); break;
+            case "cancel": f.Vm.Cancel(); break;
         }
-        public static SqlRewriteComparison Result(SqlRewriteSuggestion suggestion)
+        f.Service.TestReply.SetResult(RoutineWorkflowFake.Result(call));
+        await running;
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.False(f.Vm.IsBusy);
+    }
+
+    [Theory]
+    [InlineData(ResultCheckStatus.Different, true)]
+    [InlineData(ResultCheckStatus.Inconclusive, true)]
+    [InlineData(ResultCheckStatus.MatchingRows, false)]
+    public async Task IncompleteVerificationNeverEnablesSourceApplication(ResultCheckStatus status, bool observable)
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.CheckStatus = status;
+        f.Service.Observable = observable;
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        Assert.False(item.Report!.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.False(item.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task SourceApplicationRequiresVerifiedReportAndReviewedPreviewAndCannotRepeat()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(0, f.Service.ApplyCalls);
+        await f.Vm.TestItemAsync(item);
+        Assert.False(item.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.True(item.IsApplying);
+        Assert.False(item.CanApply);
+        f.Service.ApplyReply.SetResult();
+        await applying;
+        Assert.True(item.IsApplied);
+        Assert.False(item.CanApply);
+        Assert.False(item.IsApplying);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(1, f.Service.ApplyCalls);
+        Assert.Equal("source", f.Service.AppliedTo!.Database);
+    }
+
+    [Fact]
+    public async Task ProgressPostedBeforeCompletionCannotOverwriteTheFinalResult()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        var queued = new QueuedProgressContext();
+        var previous = SynchronizationContext.Current;
+        try
         {
-            const string json = "[{\"Plan\":{\"Node Type\":\"Result\"}}]";
-            var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Result" });
-            var original = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 1, StatementType = "SELECT" }, plan), [], []);
-            return new(original, suggestion, plan, [], [])
-            {
-                Execution = new(new(ResultCheckStatus.MatchingRows, "same", 1, 1),
-                    new QueryBenchmark(Enumerable.Range(1, 3).Select(i => new BenchmarkSample(i, i % 2 == 1, 2, 1))), json, json, DateTimeOffset.UtcNow)
-            };
+            SynchronizationContext.SetSynchronizationContext(queued);
+            // The fake finishes synchronously; Progress<T> still posts its message.
+            var testing = f.Vm.TestItemAsync(item);
+            Assert.True(testing.IsCompletedSuccessfully);
         }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        Assert.True(item.Report!.CanApply);
+        queued.Deliver();
+        Assert.Equal(item.Report.Message, item.Status);
+    }
+
+    private sealed class QueuedProgressContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
+        public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
+        public void Deliver()
+        {
+            while (_pending.TryDequeue(out var pending)) pending.Callback(pending.State);
+        }
+    }
+
+    [Fact]
+    public async Task AReportForDifferentInputsIsRejectedBeforeApplication()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var testing = f.Vm.TestItemAsync(item);
+        var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests)) with { RequestFingerprint = "stale-report" };
+        f.Service.TestReply.SetResult(report);
+        await testing;
+        Assert.Null(item.Report);
+        Assert.Contains("nem ehhez", item.Status);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedOrUncertainApplicationNeverClaimsSuccessOrAllowsImmediateRetry(bool uncertain)
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.True(f.Vm.IsApplying);
+        Assert.False(item.CanEdit);
+        Exception failure = uncertain
+            ? new RoutineCommitUncertainException("A mentés eredménye nem ismert. Töltsd be újra a rutint.", new IOException("Connection lost"))
+            : new InvalidOperationException("A forrásrutin időközben megváltozott.");
+        f.Service.ApplyReply.SetException(failure);
+        await applying;
+        Assert.False(f.Vm.IsApplying);
+        Assert.False(item.IsApplied);
+        Assert.False(item.CanApply);
+        Assert.Equal(failure.Message, item.Status);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(1, f.Service.ApplyCalls);
+        if (uncertain) { Assert.False(item.CanTest); Assert.False(f.Vm.CanTestAll); }
+        else Assert.Null(item.Report);
+    }
+
+    [Fact]
+    public async Task CancelledApplicationRequiresAnotherFullRoutineTest()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        f.Vm.Cancel();
+        Assert.True(f.Service.LastToken.IsCancellationRequested);
+        f.Service.ApplyReply.SetException(new OperationCanceledException());
+        await applying;
+        Assert.Null(item.Report);
+        Assert.False(item.IsApplied);
+        Assert.False(item.CanApply);
+        Assert.True(item.CanTest);
+        Assert.False(f.Vm.IsApplying);
+        Assert.Equal(1, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task SourceRefreshCannotHideAnOutstandingApplication()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        f.SourceSession.Set(new() { Database = "another_source", Username = "tester" }, "");
+        f.Vm.RefreshConnection();
+        Assert.Empty(f.Vm.Items);
+        Assert.True(f.Vm.IsApplying);
+        Assert.True(f.Vm.IsBusy);
+        Assert.Equal("source", f.Service.AppliedTo!.Database);
+        // A server-side commit can already have completed when cancellation arrives.
+        f.Service.ApplyReply.SetResult();
+        await applying;
+        Assert.False(f.Vm.IsApplying);
+        Assert.False(f.Vm.IsBusy);
+        Assert.True(item.IsApplied);
+        Assert.Equal(1, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task UnsupportedAndUnchangedRoutinesExplainWhyNoTestIsStarted()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.AllowTesting = false;
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        Assert.True(item.Plan.HasChanges);
+        Assert.False(item.CanTest);
+        Assert.Equal(item.Plan.TestBlockReason, item.Status);
+        await f.Vm.TestItemAsync(item);
+        Assert.Empty(f.Service.Tests);
+        f.Service.ProduceChanges = false;
+        await f.Vm.ScanAsync();
+        Assert.Empty(f.Vm.Items);
+        Assert.Contains("Nincs alkalmazható átírás", Assert.Single(f.Vm.Skipped).Reason);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task FailedTestShowsItsReasonAndNeverCallsApply()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var testing = f.Vm.TestItemAsync(item);
+        f.Service.TestReply.SetException(new InvalidOperationException("A rutin definíciója megváltozott."));
+        await testing;
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.Contains("megváltozott", item.Status);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+}
+
+internal sealed class RoutineWorkspaceFixture
+{
+    public DatabaseSession SourceSession { get; } = new();
+    public DatabaseSession TestSession { get; } = new();
+    public RoutineWorkflowCatalog Catalog { get; } = new();
+    public RoutineWorkflowFake Service { get; } = new();
+    public RoutineBatchViewModel Vm { get; }
+    public RoutineWorkspaceFixture()
+    {
+        SourceSession.Set(new() { Host = "localhost", Database = "source", Username = "tester" }, "source-only-password");
+        TestSession.Set(new() { Host = "localhost", Database = "isolated_test", Username = "tester" }, "test-only-password");
+        Vm = new(Catalog, SourceSession, Service, TestSession);
+    }
+}
+
+internal sealed class RoutineWorkflowCatalog : IRoutineScanCatalogService
+{
+    public RoutineSource Source { get; } = RoutineWorkflowFake.Source();
+    public IReadOnlyList<RoutineSource>? Sources { get; set; }
+    public TaskCompletionSource<IReadOnlyList<RoutineSource>>? ScanReply { get; set; }
+    public Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default)
+        => ScanReply?.Task ?? Task.FromResult(Sources ?? [Source]);
+    public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
+        => Task.FromResult<IReadOnlyList<DatabaseRoutine>>((Sources ?? [Source]).Select(source => source.Routine).ToArray());
+    public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
+        => Task.FromResult((Sources ?? [Source]).FirstOrDefault(source => source.Routine == routine)?.Definition);
+}
+
+internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
+{
+    public sealed record TestCall(RoutineOptimizationPlan Plan, IReadOnlyList<RoutineTestCase> Cases, int Pairs, DatabaseConnectionOptions Source, DatabaseConnectionOptions Test);
+    public List<RoutineSource> Prepared { get; } = [];
+    public List<TestCall> Tests { get; } = [];
+    public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
+    public TaskCompletionSource? ApplyReply { get; set; }
+    public int ApplyCalls { get; private set; }
+    public DatabaseConnectionOptions? AppliedTo { get; private set; }
+    public ResultCheckStatus CheckStatus { get; set; } = ResultCheckStatus.MatchingRows;
+    public bool Observable { get; set; } = true;
+    public bool ProduceChanges { get; set; } = true;
+    public bool AllowTesting { get; set; } = true;
+    public CancellationToken LastToken { get; private set; }
+
+    public static RoutineSource Source(uint oid = 1, string name = "demo") => new(new(oid, "public", name, "f", "p_id integer"),
+        $"CREATE FUNCTION public.{name}(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$ DECLARE v_id integer := p_id; BEGIN IF v_id IS NOT NULL THEN RETURN QUERY SELECT id FROM public.items WHERE id=v_id AND status IN ('paid','paid'); END IF; END $$;");
+
+    public RoutineOptimizationPlan Prepare(RoutineSource source)
+    {
+        Prepared.Add(source);
+        var suggestion = new SqlRewriteSuggestion { RuleId = "SINGLETON_IN_REWRITE", Title = "Egyszerűbb feltétel", OriginalSql = "SELECT id FROM public.items WHERE id=v_id AND status IN ('paid','paid')", SuggestedSql = "SELECT id FROM public.items WHERE id=v_id AND status = 'paid'", Explanation = "Az ismétlődő értékeket elhagyjuk.", Preconditions = "" };
+        IReadOnlyList<RoutineSqlChange> changes = ProduceChanges ? [new(1, "RETURN QUERY", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)] : [];
+        return new(source, "plpgsql", [new("p_id", "integer")], changes,
+            ProduceChanges ? source.Definition.Replace("status IN ('paid','paid')", "status = 'paid'") : source.Definition,
+            [], AllowTesting && ProduceChanges, ProduceChanges ? "Ez a rutin nem tesztelhető." : "Nincs alkalmazható átírás.");
+    }
+
+    public async Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, DatabaseConnectionOptions testOptions, string testPassword,
+        IProgress<string>? progress = null, CancellationToken token = default)
+    {
+        var call = new TestCall(plan, cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray(), measurementPairs, sourceOptions.Copy(), testOptions.Copy());
+        Tests.Add(call);
+        LastToken = token;
+        progress?.Report("A teljes rutin tesztelése folyamatban…");
+        var pending = TestReply;
+        var report = pending is null ? Result(call, CheckStatus, Observable) : await pending.Task;
+        if (ReferenceEquals(TestReply, pending)) TestReply = null;
+        return report;
+    }
+
+    public async Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions, string sourcePassword, CancellationToken token = default)
+    {
+        ApplyCalls++;
+        AppliedTo = sourceOptions.Copy();
+        LastToken = token;
+        if (ApplyReply is not null) await ApplyReply.Task;
+    }
+
+    public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool observable = true)
+    {
+        var request = new RoutineTestRequest(call.Plan.Source.Routine, call.Plan.Source.Definition, call.Plan.ReplacementDefinition, call.Cases, call.Pairs);
+        return new(request.Fingerprint, call.Cases.Select(test => new RoutineCaseTestReport(test.Name, new(status, "Ellenőrzés kész.", 2, 2),
+            new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8))), "A teljes rutin lefutott.", observable)).ToArray(), DateTimeOffset.UtcNow, call.Test.Database, "A teljes rutin tesztelése elkészült.");
+    }
+
+    public static Task ExecuteAsync(ICommand command)
+    {
+        if (!command.CanExecute(null)) return Task.CompletedTask;
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        EventHandler? handler = null;
+        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; done.TrySetResult(); };
+        command.CanExecuteChanged += handler;
+        command.Execute(null);
+        return done.Task.WaitAsync(TimeSpan.FromSeconds(15));
     }
 }

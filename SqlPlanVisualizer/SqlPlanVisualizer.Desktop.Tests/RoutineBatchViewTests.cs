@@ -15,40 +15,84 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class RoutineBatchViewTests
 {
     [Fact]
-    public Task CompletedBatchShowsNextStepAndBothButtonsOpenTheExistingMeasurement() => OnStaAsync(async () =>
+    public Task WholeRoutineWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
     {
-        var (vm, measurementCalls) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
-        var expected = Assert.Single(Assert.Single(vm.Items).Cards).Comparison;
-        var opened = new List<SqlRewriteComparison>();
-        vm.OpenComparison = comparison => opened.Add(comparison);
+        var (vm, service) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
+        var item = Assert.Single(vm.Items);
         var window = new OptimizationPreviewWindow();
         try
         {
-            var tabs = (TabControl)window.FindName("ScreenTabs");
             Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
             Layout(window);
-            var view = Assert.IsType<RoutineBatchView>(tabs.SelectedContent);
+            var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = vm;
             Layout(window);
-            Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text == vm.NextStep);
-            Assert.Equal(Visibility.Visible, ((Border)view.FindName("BatchNextStepPanel")).Visibility);
-            var openItem = Assert.Single(Descendants(view).OfType<Button>().Where(button => Equals(button.Content, "Mért tervek megnyitása")));
-            var openVariant = Assert.Single(Descendants(view).OfType<Button>().Where(button => Equals(button.Content, "Ennek a változatnak a mért tervei")));
-            Assert.True(openItem.IsEnabled); Assert.True(openVariant.IsEnabled);
-            Assert.NotNull(openItem.Command);
-            openItem.Command.Execute(null);
-            openVariant.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Assert.Equal(2, opened.Count);
-            Assert.All(opened, comparison => Assert.Same(expected, comparison));
-            Assert.Equal(1, measurementCalls());
-            SaveSnapshot((FrameworkElement)window.Content);
-            vm.Items[0].Parameters[0].SqlValue = "7";
+            Assert.True(item.Report!.CanApply);
+            Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text == item.ReportSummary);
+            Assert.Equal(Visibility.Visible, Named<Border>(view, "RoutineTestResultPanel").Visibility);
+            Assert.Equal(vm.Status, Named<TextBlock>(view, "RoutineWorkspaceStatus").Text);
+            Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("teljes rutin", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(Descendants(view).OfType<Button>(), button => Equals(button.Content, "Mért tervek megnyitása"));
+            Assert.Single(service.Tests);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-whole-test-results");
+
+            var preview = Named<Button>(view, "RoutinePreviewButton");
+            Assert.True(preview.IsEnabled);
+            await RoutineWorkflowFake.ExecuteAsync(preview.Command);
             Layout(window);
-            Assert.False(openItem.IsEnabled);
-            Assert.Equal(Visibility.Collapsed, ((Border)view.FindName("BatchNextStepPanel")).Visibility);
+            Assert.True(item.IsPreviewVisible);
+            var definition = Named<TextBox>(view, "RoutineReplacementDefinition");
+            Assert.Equal(item.Plan.ReplacementDefinition, definition.Text);
+            Assert.Contains("DECLARE", definition.Text);
+            Assert.Contains("p_id", definition.Text);
+            var apply = Named<Button>(view, "RoutineApplyButton");
+            Assert.True(apply.IsEnabled);
+            Assert.Equal(0, service.ApplyCalls);
+            definition.BringIntoView(); Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-whole-preview");
+            await RoutineWorkflowFake.ExecuteAsync(apply.Command);
+            Layout(window);
+            Assert.True(item.IsApplied);
+            Assert.False(apply.IsEnabled);
+            Assert.Equal("Módosítás mentve", apply.Content);
+            Assert.Equal(1, service.ApplyCalls);
+            var feedback = Named<TextBlock>(view, "RoutineItemStatus");
+            Assert.Contains("COMMIT", feedback.Text);
+            feedback.BringIntoView(); Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-update-success");
         }
         finally { window.Close(); }
     });
+
+    [Fact]
+    public Task EditingAnotherTestCaseRemovesOldResultAndSourceApplication() => OnStaAsync(async () =>
+    {
+        var (vm, service) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
+        var item = Assert.Single(vm.Items);
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Layout(window);
+            var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
+            view.DataContext = vm; Layout(window);
+            await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+            Assert.True(item.CanApply);
+            await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
+            Layout(window);
+            Assert.Equal(2, item.Cases.Count);
+            Assert.Null(item.Report);
+            Assert.False(item.CanApply);
+            Assert.False(item.CanTest);
+            Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineTestResultPanel").Visibility);
+            Assert.Single(service.Tests);
+            Assert.Equal(0, service.ApplyCalls);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-multiple-test-cases");
+        }
+        finally { window.Close(); }
+    });
+
+    private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement => Descendants(root).OfType<T>().Single(element => element.Name == name);
 
     private static void Layout(Window window)
     {
@@ -59,7 +103,7 @@ public sealed class RoutineBatchViewTests
         window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         content.UpdateLayout();
     }
-    private static void SaveSnapshot(FrameworkElement content)
+    private static void SaveSnapshot(FrameworkElement content, string name)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
         var bitmap = new RenderTargetBitmap(1180, 780, 96, 96, PixelFormats.Pbgra32);
@@ -75,7 +119,7 @@ public sealed class RoutineBatchViewTests
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(composed));
         string directory = Path.Combine(workspace, "TestResults", "Windows", "preview");
         Directory.CreateDirectory(directory);
-        using var output = File.Create(Path.Combine(directory, "batch-measurement-next-step.png"));
+        using var output = File.Create(Path.Combine(directory, name + ".png"));
         encoder.Save(output);
     }
     private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)

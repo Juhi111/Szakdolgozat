@@ -1,30 +1,48 @@
-# Függvények és eljárások módosítása
+# Függvények és eljárások optimalizálása
 
-A gyors optimalizálás támogatott rutinokhoz `CREATE OR REPLACE FUNCTION` vagy `CREATE OR REPLACE PROCEDURE` előnézetet készít. A teljes megjelenített definíció egy külön, rövid tranzakcióban alkalmazható.
+Az egyenkénti és a tömeges vizsgálat ugyanazt az `IRoutineOptimizationService` szolgáltatást használja. Az egyedi kiválasztás egy rutint ad a közös munkafelülethez; a tömeges keresés több rutint gyűjt össze, és sorban ugyanazokat az előkészítési és tesztelési lépéseket hívja meg. Nincs külön, csak a tömeges módhoz tartozó SQL-átíró vagy mérési útvonal.
 
-## Kipróbálás
+## Használat
 
-1. Futtasd az [elemzési mintákat](../examples/szakdoga-lab-routines.sql) a tesztadatbázisban.
-2. A **Tárolt eljárás keresése** fülön keress a `szakdoga_lab` sémában `spv_demo_` névre.
-3. Válassz rutint, add meg a tesztértékeket, majd válaszd az **SQL-javaslatok készítése** gombot.
-4. Az **Eredmények** fülön indíts **Ellenőrzés és mérés** műveletet.
-5. Nyisd meg a **Rutinmódosítás előnézete** részt. A céladatbázis, a rutin teljes szignatúrája és a teljes módosító SQL is látható.
-6. Sikeres, nem üres eredményellenőrzés után az **Alkalmazás az adatbázison** gomb végrehajtja és véglegesíti a módosítást. Siker után újabb mentéshez újra be kell tölteni a rutint.
+1. A **Függvény vagy eljárás** lapon válassz rutint, majd kattints a **Kiválasztott rutin optimalizálása** gombra. Több rutinhoz az **Összes rutin vizsgálata** nyitja meg ugyanezt a munkafelületet.
+2. A javaslat az eredeti teljes definícióból készül. Az **SQL-módosítások** részen láthatók az érintett lekérdezések és az átírás rövid oka.
+3. Válassz **külön tesztadatbázist**. Ebben a forráséval egyező sémanevekkel legyenek meg a szükséges táblák és reprezentatív tesztadatok. A program nem másolja át automatikusan az adatbázist. A forráskapcsolat és a tesztkapcsolat nem mutathat ugyanarra az adatbázisra, más szervernéven keresztül sem.
+4. Adj meg egy vagy több tesztesetet. A paraméterek SQL-konstansok: például `42`, `'2025-01-01'`, `true`, `NULL`. Az **Új teszteset** gombbal külön bemeneteket adhatsz az elágazásokhoz. Legfeljebb 20 eset futtatható egy rutinon.
+5. A **Teljes rutin tesztelése**, illetve **Összes előkészített rutin tesztelése** az egész függvényt vagy eljárást futtatja. A visszaadott eredményt, üzeneteket és az érintett táblák adatváltozásait is összeveti.
+6. Sikeres teszt után nyisd meg a **Teljes rutinmódosítás előnézete** részt. A teljes új definíció ellenőrizhető; a mentés külön gombbal történik a forrásadatbázisban. A tömeges teszt nem menti automatikusan a rutinokat.
 
-A tranzakció a módosításkor kezdődik; az előnézet olvasása közben nem tartunk nyitott tranzakciót. Hibánál vagy véglegesítés előtti megszakításnál visszagörgetünk. Ha a COMMIT visszaigazolása kapcsolatvesztés miatt bizonytalan, a felület nem állítja, hogy visszagörgetés történt, és újrabetöltést kér.
+A tesztkapcsolatnak szüksége van a tesztmásolatok létrehozásához és a rutin által használt táblák eléréséhez szükséges jogosultságokra. A forráskapcsolat a teszt során csak ellenőrzésre szolgál; a forrásrutin módosítása kizárólag a külön mentési lépésben történik.
 
-## Paraméterek és támogatott rutinok
+## SELECT-ek kiemelése és visszaillesztése
 
-SQL-nyelvű, egyetlen SELECT-et tartalmazó függvények és csak IN paraméteres SQL-eljárások támogatottak. PL/pgSQL, több utasítás/lekérdezési szint, SECURITY DEFINER, saját SET-beállítás és az előkészítőben nem támogatott paramétertípus esetén automatikus módosítás nem készül.
+A PL/pgSQL feldolgozása a PostgreSQL parserére támaszkodik. A forrásban mért pontos pozíciók alapján csak a kiválasztott SQL-részeket cseréljük ki. A paraméterek, helyi változók, elágazások, ciklusok és az átírt SQL-en kívüli megjegyzések megmaradnak. A tesztértékek nem kerülnek bele a menthető definícióba.
 
-A mentendő javaslat az eredeti **paraméteres** törzsből készül. A tesztértékek kizárólag a mérési SQL-be kerülnek. Emiatt az átírások száma eltérhet a konkrét értékekkel beillesztett SELECT elemzésétől: a napi mintafüggvény dátumparaméterét nem alakítjuk egy rögzített nap határaivá; a LIKE és az aritmetikai feltétel egyszerűsítése alkalmazható. A paraméternevek, alapértékek, visszatérési típus és a rutin további tulajdonságai megmaradnak. Az SQL formázása és megjegyzései változhatnak.
+Támogatott alapformák: `RETURN QUERY SELECT`, `SELECT ... INTO [STRICT]`, `FOR ... IN SELECT`, `PERFORM`, valamint egyszerű `INSERT ... SELECT` forráslekérdezések. Értékadásban, feltételben, visszatérési kifejezésben és statikus UPDATE/DELETE/INSERT utasításban lévő zárójeles SELECT-ek is feldolgozhatók, ha a pontos helyük egyértelmű. Bizonytalan, azonos sorban ismétlődő kifejezéseket indoklással változatlanul hagyunk. SQL-nyelvű rutinban több SELECT is feldolgozható. Egy beágyazott SELECT-et nem írunk át kétszer: az átíró a befoglaló lekérdezésen belül is bejárja az SQL-fát.
 
-Az ellenőrzés a megadott paraméterértékekre és aktuális adatokra vonatkozik. Nem bizonyítja az összes lehetséges bemenet helyességét; a részletekben felsorolt alkalmazási feltételeket is figyelembe kell venni.
+Csak a meglévő automatikus szabályokból készül visszailleszthető rutinmódosítás. Az eredményt szándékosan megváltoztató opcionális átírások, például a `DISTINCT` elhagyása, nem kerülnek automatikusan a rutinba. Ha egy szabály csak konkrét dátumliterálra alkalmazható, a dátumparamétert nem cseréljük ki a megadott tesztnapra.
 
-## Azonosítás és tranzakció
+## Mit jelent a teljes rutin tesztje?
 
-A mentés az elemzéskor rögzített kapcsolaton, OID, séma, név, típus és teljes paraméterszignatúra alapján azonosítja a rutint, és összeveti a frissen lekért definíciót az eredetivel. Nem használ DROP/CREATE műveletsort. Az új definíciót a szolgáltatás újragenerálja és ellenőrzi; tetszőleges, szerkesztett DDL nem küldhető be ezen az útvonalon.
+A program két ideiglenes séma alatt létrehozza az eredeti és a javasolt rutin másolatát a tesztadatbázisban. Mindkét változat ugyanarról az adatállapotról indul. Minden hívás után visszagörgetjük a változásokat, a teljes teszt végén pedig eltávolítjuk a másolatokat is. A tesztszolgáltatásban nincs COMMIT útvonal.
 
-A tranzakció SERIALIZABLE módban fut; az alkalmazás mentéseit rutinonként tranzakciós advisory lock sorosítja. Ez az advisory lock az alkalmazáson kívüli DDL-klienseket nem kényszeríti együttműködésre, ezért párhuzamos külső rutinmódosításra nem ad általános kizárási garanciát. A szerver tulajdonosi és sémajogosultságait nem kerüljük meg.
+Egy bemelegítő pár után 3 vagy 5 mérési pár fut váltott sorrendben. A kijelzett idő a teljes rutinhívást és eredményének átvételét méri; ez nem egy kiragadott SELECT EXPLAIN-ideje. A táblák összehasonlítására fordított idő nincs benne. A visszaadott sorok sorrendjét is összehasonlítjuk. A rutinokhoz nem készítünk mesterséges, több különálló SELECT-ből összerakott végrehajtási tervet.
 
-Automatikus tesztek: paramétermegőrzés, SQL-eljárás, metaadat-ellenőrzés és mérés, tulajdonosi jogosultság, hibás DDL utáni rollback, megszakítás, megváltozott/újralétrehozott rutin elutasítása, felületi előnézet és ismételt mentés tiltása. Az adatbázisos tesztek a CI elkülönített PostgreSQL-példányán tesztszerepkört és eseménytriggert is létrehoznak, majd eltávolítanak.
+Egy kimenet nélküli eljárás is igazolható, ha megfigyelhető adatváltozást vagy üzenetet ad. Ha sem eredmény, sem üzenet, sem adatváltozás nincs, a futás nem oldja fel a mentést. Az egyezés a megadott tesztesetekre vonatkozik; a különböző elágazásokhoz érdemes külön bemeneteket megadni.
+
+## Jelenlegi határok
+
+A statikus SELECT, INSERT, UPDATE és DELETE köré épülő, támogatott beépített típusokat és műveleteket használó SQL- és PL/pgSQL-rutinok tesztelhetők. A dinamikus `EXECUTE`, saját tranzakciókezelés, más rutinok hívása, ideiglenes táblák létrehozása és egyéb DDL most kimarad. Ezeknél a felület kiírja az okot; egy részleges SQL-javaslat nem jelent sikeres teljes rutintesztet.
+
+Saját típusok, külső táblák, öröklődő/particionált táblák, egyéni sorjogosultságok, saját triggerek és bizonyos alapértelmezett vagy számított értékek szintén kizárhatják a tesztet. Egy teszt legfeljebb 20 módosított táblát hasonlít össze; eredményenként és táblánként 500 000 sor / 128 MB a felső határ. Túl nagy adathalmaznál kisebb tesztadatbázist kér a program.
+
+## Mentés és megváltozott állapot
+
+A kapcsolat, tesztérték vagy forrásdefiníció változása érvényteleníti a korábbi ellenőrzést. A szolgáltatás újragenerálja a javaslatot, ellenőrzi a szabályokhoz szükséges oszloptípusokat, majd a szerverről frissen lekért definíciót összeveti az eredetivel. A mentéshez az ugyanebben a munkamenetben sikeresen tesztelt teljes terv szükséges; tetszőleges szerkesztett DDL nem küldhető be.
+
+A mentés `CREATE OR REPLACE` utasítással, rövid SERIALIZABLE tranzakcióban történik. Siker után újabb mentéshez újra be kell tölteni a rutint. Hibánál visszagörgetünk. Ha a COMMIT visszaigazolása kapcsolatvesztés miatt bizonytalan, a felület újrabetöltést kér, nem állítja, hogy biztosan visszagörgetés történt. Az alkalmazás saját mentéseit rutinonként advisory lock sorosítja; a külső DDL-klienseknek ezt a zárat nem kötelező használniuk.
+
+## Fejlesztői ellenőrzés
+
+A `PlpgsqlExtractionTests` a forráspozíciókat, idézett szövegeket, változókat és a visszaillesztést ellenőrzi. A `RoutineFullExecutionIntegrationTests` teljes függvény- és eljáráshívásokat, kimeneteket, adatváltozásokat, hibát és megszakítást tesztel. A `RoutineOptimizationPipelineTests` a közös előkészítés–teszt–mentés folyamatot és az elavult eredmény elutasítását vizsgálja. A Desktop és hordozható ViewModel tesztek az egyedi és tömeges belépési pont azonosságát is ellenőrzik.
+
+Az adatbázisos tesztekhez a `SQLPLAN_METADATA_TEST_CONNECTION` szükséges. A `SQLPLAN_ROUTINE_TEST_CONNECTION` külön tesztadatbázist adhat meg; ha hiányzik, a pipeline teszt ideiglenes külön adatbázist hoz létre és a végén törli, amihez CREATE DATABASE jogosultság kell. Ezek a tesztek kizárólag erre kijelölt fejlesztői adatbázisokon futtathatók.

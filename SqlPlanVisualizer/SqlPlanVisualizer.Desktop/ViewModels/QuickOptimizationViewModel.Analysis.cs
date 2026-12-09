@@ -40,10 +40,6 @@ public partial class QuickOptimizationViewModel
         CancelPlanCommand = new AsyncRelayCommand(() => { CancelPlan(); return Task.CompletedTask; });
         Diagnostics.RuleRequested += OpenKnowledge;
         Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke("plans"); };
-        RoutineBatch.ShowComparison = comparison => ViewComparison(comparison, "batch");
-        RoutineBatch.OpenComparison = comparison => { ViewComparison(comparison, "batch"); SelectedTabIndex = 2; };
-        RoutineBatch.RecordMeasurement = (_, _) => RecordCurrentAsync();
-        RoutineBatch.InvalidateComparison = () => { if (_analysisSource == "batch") ClearLiveAnalysis(); };
     }
 
     private Task RecordCurrentAsync() => _recordCurrent?.Invoke() ?? Task.CompletedTask;
@@ -91,7 +87,7 @@ public partial class QuickOptimizationViewModel
         _currentSuggested = suggested;
         _currentSql = comparison.Suggestion.OriginalSql;
         _currentIsSqlOnly = false;
-        _analysisSource = source == "live" && _routineContext is not null ? "routine" : source;
+        _analysisSource = source;
         Plans.ShowComparison(_currentComparison, original, suggested);
         Diagnostics.Show(original, suggested);
     }

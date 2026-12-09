@@ -83,15 +83,14 @@ A rendszersémákat, aggregátumokat és ablakfüggvényeket nem listázzuk.
 A találatok sémát, nevet, típust és azonosító paraméterlistát mutatnak.
 Kiválasztáskor az OID és a szignatúra alapján lekérjük a CREATE OR REPLACE definíciót.
 A kód kijelölhető és másolható; a függvényt/eljárást nem futtatjuk.
-Az egyetlen SELECT-et tartalmazó SQL-nyelvű függvényekhez paramétermezők jelennek meg.
-Adj meg SQL-konstansokat (például `42`, `'2025-01-01'`, `NULL`), majd használd az
-SQL-javaslatok készítése gombot. Az alkalmazás a törzs SELECT-jét az AST-ben behelyettesített,
-a deklarált típusra konvertált értékekkel tölti az SQL mezőbe, és elindítja az elemzést.
-A teljes definíciót és a függvényt nem futtatja. A SELECT paraméternevű, egytagú
-hivatkozásait és a `$1` jellegű hivatkozásokat paraméterként értelmezi; az oszlopokat
-érdemes táblanévvel/aliasszal minősíteni a törzsben.
-PL/pgSQL, eljárások, több utasítás/lekérdezési szint, saját munkamenet-beállítás és
-nem támogatott paramétertípus esetén egyértelmű üzenet kéri a SELECT kézi előkészítését.
+A **Kiválasztott rutin optimalizálása** a közös rutinmunkafelületre visz. Ugyanez
+szolgál az összes rutin bejárására is. SQL- és PL/pgSQL-rutinokból statikus SELECT-eket
+emelünk ki, átírjuk őket, majd a pontos forráshelyükre illesztjük vissza. A tesztértékek
+nem kerülnek bele a menthető definícióba.
+
+A teljes rutin tesztje külön adatbázison, megadott tesztesetekkel fut; a kimenetet és
+az adatváltozásokat is összehasonlítja. A mentés külön, előnézet utáni művelet.
+Részletek és korlátok: [Rutinok optimalizálása](routine-updates.md).
 
 Új keresési feltétel, kapcsolatváltás, megszakítás vagy ablakbezárás érvényteleníti
 az aktuális lekérést. Későn visszaérkező eredmény nem jelenhet meg másik kapcsolatnál

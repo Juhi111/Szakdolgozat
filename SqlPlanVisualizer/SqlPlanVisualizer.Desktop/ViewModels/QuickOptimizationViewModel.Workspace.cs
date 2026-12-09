@@ -8,8 +8,9 @@ public partial class QuickOptimizationViewModel
     private CancellationTokenSource? _quickWorkflowCancellation;
     private int _workspaceRevision, _sqlFileLoad, _navigationRevision, _lastAnalyzedVersion = -1;
     public bool IsRunningWorkflow => _quickWorkflowCancellation is not null;
-    private bool WorkflowCanRun => IsRunningWorkflow && !_quickWorkflowCancellation!.IsCancellationRequested && !IsMeasuring && !_isAnalyzing && _routineUpdateCancellation is null && _planCancellation is null && _databaseSession.HasConfiguration;
-    public bool CanClearWorkspace => _routineUpdateCancellation is null;
+    private bool WorkflowCanRun => IsRunningWorkflow && !_quickWorkflowCancellation!.IsCancellationRequested && !IsMeasuring && !_isAnalyzing && !RoutineBatch.IsBusy && _planCancellation is null && _databaseSession.HasConfiguration;
+    public bool CanClearWorkspace => !RoutineBatch.IsApplying;
+    public bool CanChangeConnection => !RoutineBatch.IsApplying;
     public ICommand OptimizeAndMeasureCommand { get; private set; } = null!;
     public ICommand OptimizeSelectedRoutineCommand { get; private set; } = null!;
     public ICommand ClearWorkspaceCommand { get; private set; } = null!;
@@ -18,14 +19,13 @@ public partial class QuickOptimizationViewModel
     private void InitializeWorkspaceCommands()
     {
         OptimizeAndMeasureCommand = new AsyncRelayCommand(OptimizeAndMeasureAsync);
-        OptimizeSelectedRoutineCommand = new AsyncRelayCommand(() => OptimizeAndMeasureCoreAsync(true));
+        OptimizeSelectedRoutineCommand = new AsyncRelayCommand(OptimizeSelectedRoutineAsync);
         ClearWorkspaceCommand = new AsyncRelayCommand(() => { ClearWorkspace(); return Task.CompletedTask; });
         CancelAllCommand = new AsyncRelayCommand(() => { CancelAll(); return Task.CompletedTask; });
     }
 
     private void ResetForNewSql()
     {
-        InvalidateRoutineContext();
         _sqlVersion++;
         _lastAnalyzedVersion = -1;
         CancelMeasurement(); CancelPlan();
@@ -43,7 +43,7 @@ public partial class QuickOptimizationViewModel
     {
         _quickWorkflowCancellation?.Cancel();
         _sqlVersion++;
-        CancelMeasurement(); CancelPlan(); CancelRoutineUpdate();
+        CancelMeasurement(); CancelPlan();
         RoutineBrowser.Cancel(); RoutineBatch.Cancel(); Offline.Cancel();
         StatusMessage = "A folyamat megszakítása…";
     }
@@ -54,7 +54,6 @@ public partial class QuickOptimizationViewModel
         _workspaceRevision++; _sqlFileLoad++;
         CancelAll();
         _analysisSource = "live";
-        InvalidateRoutineContext();
         SqlText = "";
         RewriteSuggestions = [];
         RoutineBrowser.Reset(); RoutineBatch.Reset(); Offline.Reset();
@@ -67,13 +66,32 @@ public partial class QuickOptimizationViewModel
         RefreshAvailability();
     }
 
-    public Task OptimizeAndMeasureAsync() => OptimizeAndMeasureCoreAsync(false);
+    private async Task OptimizeSelectedRoutineAsync()
+    {
+        RefreshConnectionStatus();
+        if (!CanStartAnalysis || InputSourceTabIndex != 2) return;
+        if (RoutineBrowser.SelectedRoutine is not { } routine || !RoutineBrowser.HasDefinition || !RoutineBrowser.CanPrepareAnalysis)
+        {
+            StatusMessage = RoutineBrowser.AnalysisHint;
+            return;
+        }
+        var source = new SqlPlanVisualizer.Core.Interfaces.RoutineSource(routine, RoutineBrowser.Definition);
+        var values = RoutineBrowser.Parameters.Select(parameter => parameter.SqlValue).ToArray();
+        ResetForNewSql();
+        await RoutineBatch.LoadSelectedAsync(source, values);
+        RoutineBatch.QuickMeasurement = QuickMeasurement;
+        SelectedTabIndex = 7;
+        if (RoutineBatch.SelectedItem is { CanTest: true } item) await RoutineBatch.TestItemAsync(item);
+        StatusMessage = RoutineBatch.Status;
+    }
 
-    private async Task OptimizeAndMeasureCoreAsync(bool selectedRoutine)
+    public Task OptimizeAndMeasureAsync() => OptimizeAndMeasureCoreAsync();
+
+    private async Task OptimizeAndMeasureCoreAsync()
     {
         RefreshConnectionStatus();
         if (!CanStartAnalysis) return;
-        if (selectedRoutine != (InputSourceTabIndex == 2))
+        if (InputSourceTabIndex == 2)
         {
             StatusMessage = "A kiválasztott rutin vizsgálatához használd a Kiválasztott rutin optimalizálása gombot.";
             return;
@@ -98,14 +116,6 @@ public partial class QuickOptimizationViewModel
             var cards = SuggestionCards.Where(card => !card.Suggestion.IsExperimental).ToArray();
             if (cards.Length == 0)
             {
-                if (selectedRoutine)
-                {
-                    StatusMessage = Experimental?.HasOptions == true
-                        ? "A rutinban nem találtunk automatikus átírást. A Javasolt SQL fülön opcionális változatokat próbálhatsz ki. A rutint nem módosítottuk."
-                        : "A kiválasztott rutinban a jelenlegi szabályok nem találtak átírható részt. Ezért nem készült új SQL vagy összehasonlítás. A rutint nem módosítottuk.";
-                    if (Experimental?.HasOptions == true && navigation == _navigationRevision) SelectedTabIndex = 3;
-                    return;
-                }
                 await FetchPlanCoreAsync(true);
                 if (!cancellation.IsCancellationRequested && version == _sqlVersion && connection == _databaseSession.Version && Plans.HasPlan)
                 {
