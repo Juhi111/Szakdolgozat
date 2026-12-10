@@ -31,6 +31,19 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
 
     public RoutineOptimizationPlan Prepare(RoutineSource source) => _planner.Prepare(source);
 
+    public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        var source = sourceOptions.Copy();
+        plan = ValidatePlan(plan);
+        var arguments = currentArguments.ToArray();
+        await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
+        var suggestions = await new RoutineParameterSuggestionService().SuggestAsync(plan, arguments, source, sourcePassword, progress, token);
+        await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
+        return suggestions;
+    }
+
     public async Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {

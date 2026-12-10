@@ -75,6 +75,9 @@
                     </Expander>
                     <TextBlock Text="Tesztesetek" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,5"/>
                     <TextBlock Text="A SELECT-eket ezekkel a paraméterértékekkel ellenőrizzük. SQL-konstanst írj, például 42, '2025-01-01' vagy NULL." TextWrapping="Wrap" Margin="0,0,0,8"/>
+                    <Button x:Name="RoutineSuggestTestCasesButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"
+                            ToolTip="Az adatbázisból keres találatot adó értékeket, és új tesztesetként hozzáadja őket. A meglévő értékeket megtartjuk; a mérés külön indítható."/>
+                    <TextBlock Text="A keresés az első tesztesetből indul ki. A talált értékek külön tesztesetbe kerülnek." TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Cases}" IsEnabled="{Binding CanEdit}"><ItemsControl.ItemTemplate><DataTemplate>
                         <Border Background="#DCE8EF" BorderBrush="#8DA5B5" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
@@ -88,11 +91,12 @@
                                         <TextBox Grid.Column="1" Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" Padding="6" AcceptsReturn="False"/>
                                     </Grid>
                                 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                                <TextBlock Text="{Binding SourceDescription}" Visibility="{Binding HasSourceDescription, Converter={StaticResource RoutineVisible}}" TextWrapping="Wrap" Foreground="#20543B" FontWeight="SemiBold" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     <WrapPanel Margin="0,0,0,8">
-                        <Button Content="Új teszteset" Command="{Binding AddCaseCommand}" IsEnabled="{Binding CanEdit}"/>
+                        <Button Content="Új teszteset" Command="{Binding AddCaseCommand}" IsEnabled="{Binding CanAddCase}"/>
                         <Button x:Name="RoutineTestButton" Content="SELECT-ek ellenőrzése és mérése" Command="{Binding TestCommand}" IsEnabled="{Binding CanTest}" Style="{StaticResource RoutineAction}"/>
                     </WrapPanel>
                     <TextBlock Text="{Binding TestReadiness}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4F390D" Margin="0,0,0,8"/>
@@ -107,6 +111,7 @@
                         <StackPanel>
                             <TextBlock Text="A SELECT-ek mérési eredménye" FontSize="17" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding ReportSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,8"/>
+                            <Button x:Name="RoutineSuggestEmptyResultButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Visibility="{Binding Report.NeedsNonEmptyCase, Converter={StaticResource RoutineVisible}}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
                             <ItemsControl ItemsSource="{Binding TestResults}"><ItemsControl.ItemTemplate><DataTemplate>
                                 <StackPanel Margin="0,0,0,10">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>

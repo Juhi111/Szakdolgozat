@@ -129,6 +129,50 @@ public sealed class RoutineBatchViewTests
         finally { window.Close(); }
     });
 
+    [Fact]
+    public Task EmptyResultsStayAmberAndOfferDataBackedTestValues() => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.EmptyArguments.Add("42");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Layout(window);
+            var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
+            view.DataContext = f.Vm; Layout(window);
+            var panel = Named<Border>(view, "RoutineTestResultPanel");
+            Assert.False(item.Report!.CanApply);
+            Assert.Equal(Color.FromRgb(255, 243, 206), Assert.IsType<SolidColorBrush>(panel.Background).Color);
+            Assert.DoesNotContain("%", Assert.Single(item.TestResults).TimeChange);
+            var suggest = Named<Button>(view, "RoutineSuggestTestCasesButton");
+            Assert.True(suggest.IsEnabled);
+            Assert.Equal("Tesztértékek javaslása", suggest.Content);
+            var suggestEmpty = Named<Button>(view, "RoutineSuggestEmptyResultButton");
+            Assert.Equal(Visibility.Visible, suggestEmpty.Visibility);
+            Assert.True(suggestEmpty.IsEnabled);
+            Assert.Same(suggest.Command, suggestEmpty.Command);
+            panel.BringIntoView(); Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-empty-results");
+
+            await RoutineWorkflowFake.ExecuteAsync(suggestEmpty.Command);
+            Layout(window);
+            Assert.Equal(2, item.Cases.Count);
+            Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
+            Assert.Equal("7", item.Cases[1].Parameters[0].SqlValue);
+            Assert.Null(item.Report);
+            Assert.Single(f.Service.Tests);
+            Assert.Equal(0, f.Service.ApplyCalls);
+            var source = Descendants(view).OfType<TextBlock>().Single(text => text.Text.Contains("public.items.id", StringComparison.Ordinal));
+            source.BringIntoView(); Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-suggested-test-values");
+        }
+        finally { window.Close(); }
+    });
+
     private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement => Descendants(root).OfType<T>().Single(element => element.Name == name);
 
     private static void Layout(Window window)

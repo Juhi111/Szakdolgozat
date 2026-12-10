@@ -1,0 +1,283 @@
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using Xunit;
+
+namespace SqlPlanVisualizer.Desktop.Tests;
+
+public sealed class RoutineParameterSuggestionViewModelTests
+{
+    [Fact]
+    public async Task SuggestedValuesAreAddedAsANewCaseWithoutOverwritingInputsOrStartingMeasurement()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        Assert.True(item.CanSuggestTestCases);
+        await RoutineWorkflowFake.ExecuteAsync(item.SuggestTestCasesCommand);
+
+        var call = Assert.Single(f.Service.Suggestions);
+        Assert.Same(item.Plan, call.Plan);
+        Assert.Equal("42", Assert.Single(call.Arguments));
+        Assert.Equal("source", call.Source.Database);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
+        Assert.Equal("7", item.Cases[1].Parameters[0].SqlValue);
+        Assert.Contains("public.items.id", item.Cases[1].SourceDescription);
+        Assert.Empty(f.Service.Tests);
+        Assert.Equal(0, f.Service.ApplyCalls);
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.False(f.Vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task SuggestingFromUntouchedBlankInputsReplacesOnlyThePlaceholderWithAReadyCase()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+        Assert.False(item.InputsReady);
+        Assert.True(item.CanSuggestTestCases);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal("7", Assert.Single(item.Cases).Parameters[0].SqlValue);
+        Assert.True(item.InputsReady);
+        Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
+    public async Task NamedBlankCaseIsUserInputAndIsPreserved()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+        item.Cases[0].Name = "Később kitöltendő";
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.Equal("Később kitöltendő", item.Cases[0].Name);
+        Assert.Equal("", item.Cases[0].Parameters[0].SqlValue);
+        Assert.Equal("7", item.Cases[1].Parameters[0].SqlValue);
+    }
+
+    [Fact]
+    public async Task PartlyFilledCaseIsPreservedAlongsideACompleteSuggestion()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"], [1], "public.items")], "Javaslat kész.");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.Equal(new[] { "42", "" }, item.Cases[0].Parameters.Select(parameter => parameter.SqlValue));
+        Assert.Equal(new[] { "7", "'2024-01-01'" }, item.Cases[1].Parameters.Select(parameter => parameter.SqlValue));
+        Assert.False(item.InputsReady);
+    }
+
+    [Fact]
+    public async Task NoSuggestionDoesNotRemoveTheUntouchedBlankPlaceholder()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.SuggestedValues = new([], "Nem találtunk javaslatot.");
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal("", Assert.Single(item.Cases).Parameters[0].SqlValue);
+        Assert.Contains("Nem találtunk", item.Status);
+    }
+
+    [Fact]
+    public async Task AddingSuggestionInvalidatesOldEvidenceAndPreview()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Null(item.Report);
+        Assert.False(item.IsPreviewVisible);
+        Assert.False(item.CanApply);
+        Assert.Single(f.Service.Tests);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task EditingASuggestedValueRemovesTheOldFoundRowsClaim()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.SuggestTestCasesAsync(item);
+        var suggested = item.Cases[1];
+        Assert.False(string.IsNullOrWhiteSpace(suggested.SourceDescription));
+        suggested.Parameters[0].SqlValue = "99";
+        Assert.Equal("", suggested.SourceDescription);
+        Assert.False(suggested.HasSourceDescription);
+    }
+
+    [Fact]
+    public async Task RepeatedSuggestedValuesDoNotCreateDuplicateCases()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.SuggestedValues = new([
+            new("Already entered", ["42"], [1], "Existing"),
+            new("New", ["7"], [1], "Sample"),
+            new("Duplicate", ["7"], [1], "Sample")], "Értékek keresése kész.");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal(new[] { "42", "7" }, item.Cases.Select(c => c.Parameters[0].SqlValue));
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
+    public async Task NoSuggestionKeepsExistingCasesAndReportAndShowsTheReason()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.SuggestedValues = new([], "A megadott időkereten belül nem találtunk találatot adó értékeket.");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        var report = item.Report;
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Single(item.Cases);
+        Assert.Same(report, item.Report);
+        Assert.Contains("nem találtunk", item.Status);
+        Assert.Equal(item.Status, f.Vm.Status);
+        Assert.False(f.Vm.IsBusy);
+    }
+
+    [Theory]
+    [InlineData("parameter")]
+    [InlineData("case-name")]
+    [InlineData("source")]
+    [InlineData("reset")]
+    [InlineData("cancel")]
+    public async Task LateSuggestionCannotChangeInputsAfterItsContextHasChanged(string change)
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = f.Vm.SuggestTestCasesAsync(item);
+        Assert.True(f.Vm.IsBusy);
+        Assert.False(item.CanSuggestTestCases);
+        Assert.False(item.CanTest);
+        switch (change)
+        {
+            case "parameter": item.Cases[0].Parameters[0].SqlValue = "19"; break;
+            case "case-name": item.Cases[0].Name = "Másik eset"; break;
+            case "source": f.SourceSession.Set(new() { Database = "another", Username = "tester" }, ""); f.Vm.RefreshConnection(); break;
+            case "reset": f.Vm.Reset(); break;
+            case "cancel": f.Vm.Cancel(); break;
+        }
+        Assert.True(f.Service.LastToken.IsCancellationRequested);
+        f.Service.SuggestionReply.SetResult(f.Service.SuggestedValues);
+        await running;
+        Assert.Single(item.Cases);
+        Assert.Equal(change == "parameter" ? "19" : "42", item.Cases[0].Parameters[0].SqlValue);
+        Assert.False(f.Vm.IsBusy);
+        Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
+    public async Task FailedSuggestionShowsItsReasonAndDoesNotLoseEnteredValues()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = f.Vm.SuggestTestCasesAsync(item);
+        f.Service.SuggestionReply.SetException(new InvalidOperationException("A rutin időközben megváltozott."));
+        await running;
+        Assert.Single(item.Cases);
+        Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
+        Assert.Contains("megváltozott", item.Status);
+        Assert.Equal(item.Status, f.Vm.Status);
+        Assert.False(f.Vm.IsBusy);
+    }
+
+    [Fact]
+    public async Task SuggestionAndManualAddRespectTheMaximumNumberOfCases()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.SuggestedValues = new([
+            new("First", ["101"], [1], "Sample"),
+            new("Second", ["102"], [1], "Sample"),
+            new("Third", ["103"], [1], "Sample")], "Javaslatok elkészültek.");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["1"]);
+        var item = Assert.Single(f.Vm.Items);
+        for (int i = 2; i <= 19; i++)
+        {
+            item.AddCase();
+            item.Cases[^1].Parameters[0].SqlValue = i.ToString();
+        }
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Equal(20, item.Cases.Count);
+        Assert.Equal("101", item.Cases[^1].Parameters[0].SqlValue);
+        Assert.False(item.CanSuggestTestCases);
+        item.AddCase();
+        Assert.Equal(20, item.Cases.Count);
+        await f.Vm.SuggestTestCasesAsync(item);
+        Assert.Single(f.Service.Suggestions);
+    }
+
+    [Fact]
+    public async Task QueuedSuggestionProgressCannotReplaceTheCompletedFeedback()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        var queued = new QueuedSuggestionContext();
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(queued);
+            Assert.True(f.Vm.SuggestTestCasesAsync(item).IsCompletedSuccessfully);
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        string status = item.Status;
+        queued.Deliver();
+        Assert.Equal(status, item.Status);
+        Assert.Equal(status, f.Vm.Status);
+        Assert.Equal(2, item.Cases.Count);
+    }
+
+    private sealed class QueuedSuggestionContext : SynchronizationContext
+    {
+        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
+        public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
+        public void Deliver()
+        {
+            while (_pending.TryDequeue(out var pending)) pending.Callback(pending.State);
+        }
+    }
+
+    [Fact]
+    public async Task EmptyResultIsNotEnoughToApplyButMatchingNonemptyCaseCanSupplyEvidence()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.EmptyArguments.Add("42");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        Assert.False(item.Report!.CanApply);
+        Assert.Contains("találat", item.ReportSummary);
+        Assert.DoesNotContain("A rutinmódosítás menthető.", item.ReportSummary);
+        var empty = Assert.Single(item.TestResults);
+        Assert.DoesNotContain("%", empty.TimeChange);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.False(item.CanApply);
+        await f.Vm.SuggestTestCasesAsync(item);
+        await f.Vm.TestItemAsync(item);
+        Assert.Equal(2, item.Report!.Cases.Count);
+        Assert.True(item.Report.Cases[0].ResultCheck.BothEmpty);
+        Assert.True(item.Report.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+}

@@ -500,6 +500,11 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public sealed record TestCall(RoutineOptimizationPlan Plan, IReadOnlyList<RoutineTestCase> Cases, int Pairs, DatabaseConnectionOptions Source);
     public List<RoutineSource> Prepared { get; } = [];
     public List<TestCall> Tests { get; } = [];
+    public sealed record SuggestionCall(RoutineOptimizationPlan Plan, IReadOnlyList<string> Arguments, DatabaseConnectionOptions Source);
+    public List<SuggestionCall> Suggestions { get; } = [];
+    public TaskCompletionSource<RoutineTestValueSuggestions>? SuggestionReply { get; set; }
+    public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"], [1], "public.items.id · találatot adó érték")], "Találatot adó tesztértékeket találtunk.");
+    public HashSet<string> EmptyArguments { get; } = [];
     public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
     public TaskCompletionSource? ApplyReply { get; set; }
     public int ApplyCalls { get; private set; }
@@ -509,6 +514,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public bool ProduceChanges { get; set; } = true;
     public bool AllowTesting { get; set; } = true;
     public bool IncludeBlockedSelect { get; set; }
+    public IReadOnlyList<RoutineInputParameter>? InputParameters { get; set; }
     public CancellationToken LastToken { get; private set; }
 
     public static RoutineSource Source(uint oid = 1, string name = "demo") => new(new(oid, "public", name, "f", "p_id integer"),
@@ -522,7 +528,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         if (IncludeBlockedSelect && ProduceChanges)
             changes = [.. changes, new RoutineSqlChange(2, "SELECT INTO", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)
             { CanTest = false, TestBlockReason = "A SELECT helyi változó értékét használja." }];
-        return new(source, "plpgsql", [new("p_id", "integer")], changes,
+        return new(source, "plpgsql", InputParameters ?? [new("p_id", "integer")], changes,
             ProduceChanges ? source.Definition.Replace("status IN ('paid','paid')", "status = 'paid'") : source.Definition,
             [], AllowTesting && ProduceChanges, ProduceChanges ? "Ez a SELECT önállóan nem mérhető." : "Nincs alkalmazható átírás.");
     }
@@ -536,9 +542,21 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         LastToken = token;
         progress?.Report("A SELECT-ek ellenőrzése és mérése folyamatban…");
         var pending = TestReply;
-        var report = pending is null ? Result(call, CheckStatus, Observable) : await pending.Task;
+        var report = pending is null ? Result(call, CheckStatus, Observable, EmptyArguments) : await pending.Task;
         if (ReferenceEquals(TestReply, pending)) TestReply = null;
         return report;
+    }
+
+    public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
+    {
+        Suggestions.Add(new(plan, currentArguments.ToArray(), sourceOptions.Copy()));
+        LastToken = token;
+        progress?.Report("Tesztértékek keresése az érintett táblákban…");
+        var pending = SuggestionReply;
+        var result = pending is null ? SuggestedValues : await pending.Task;
+        if (ReferenceEquals(SuggestionReply, pending)) SuggestionReply = null;
+        return result;
     }
 
     public async Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions, string sourcePassword, CancellationToken token = default)
@@ -549,7 +567,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         if (ApplyReply is not null) await ApplyReply.Task;
     }
 
-    public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool observable = true)
+    public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool observable = true, IReadOnlySet<string>? emptyArguments = null)
     {
         var request = new RoutineTestRequest(call.Plan.Source.Routine, call.Plan.Source.Definition, call.Plan.ReplacementDefinition, call.Cases, call.Pairs);
         var results = call.Cases.SelectMany(test => call.Plan.Changes.Select(change =>
@@ -558,7 +576,8 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
                 return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}",
                     new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason, false)
                 { SqlNumber = change.Number, OriginalSql = change.OriginalSql, SuggestedSql = change.SuggestedSql };
-            var check = new QueryResultCheck(status, "Ellenőrzés kész.", 2, 2);
+            long rows = test.Arguments.Any(argument => emptyArguments?.Contains(argument) == true) ? 0 : 2;
+            var check = new QueryResultCheck(status, "Ellenőrzés kész.", rows, rows);
             var benchmark = new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8)));
             return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}", check, benchmark, "A SELECT-ek ellenőrzése elkészült.", observable)
             {

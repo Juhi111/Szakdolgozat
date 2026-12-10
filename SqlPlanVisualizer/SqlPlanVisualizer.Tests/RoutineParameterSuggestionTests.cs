@@ -1,0 +1,377 @@
+using Npgsql;
+using SqlPlanVisualizer.Core.Enums;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using Xunit;
+
+namespace SqlPlanVisualizer.Tests;
+
+public sealed class RoutineParameterSuggestionTests
+{
+    [PostgreSqlMetadataFact]
+    public async Task ValuesComeFromMatchingRowsAndTheRoutineIsNeverInvoked()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')");
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        var current = new[] { "999999" };
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, current, f.Options, f.Password);
+
+        Assert.InRange(suggestions.Cases.Count, 1, 3);
+        Assert.Equal("999999", current[0]);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Single(candidate.Arguments);
+            Assert.Contains(1, candidate.NonEmptySqlNumbers);
+            Assert.False(string.IsNullOrWhiteSpace(candidate.SourceDescription));
+            Assert.DoesNotContain("999999", candidate.Arguments);
+        });
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(4L, await f.RowCount());
+        Assert.Contains("The routine must never be invoked", plan.Source.Definition);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task DateRangeUsesDatesPresentInTheTable()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_from date, p_to date", $"SELECT o.id FROM {f.Schema}.orders o WHERE date(o.ordered_at) BETWEEN p_from AND p_to AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'1900-01-01'", "'1900-01-02'"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Equal(2, candidate.Arguments.Count));
+        Assert.DoesNotContain(suggestions.Cases, candidate => candidate.Arguments.Any(value => value.Contains("1900")));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task YearParameterComesFromAnExistingTimestamp()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_year integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE extract(year FROM o.ordered_at)=p_year AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["1900"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Contains(candidate.Arguments.Single(), new[] { "2023", "2024" }));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task TruncatedMonthParameterUsesTheMatchingMonthBoundary()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_month timestamp", $"SELECT o.id FROM {f.Schema}.orders o WHERE date_trunc('month',o.ordered_at)=p_month AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'1900-01-15 12:00:00'"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task UnmappedManualValueIsPreservedButAMissingValueIsNotGuessed()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer, p_floor numeric", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.amount > p_floor * 2 AND o.status IN ('paid','paid')");
+
+        var filled = await f.Service.SuggestTestCasesAsync(plan, ["999999", "0"], f.Options, f.Password);
+        var missing = await f.Service.SuggestTestCasesAsync(plan, ["999999", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(filled.Cases);
+        Assert.All(filled.Cases, candidate => Assert.Equal("0", candidate.Arguments[1]));
+        await f.AssertCandidatesReturnRows(plan, filled);
+        Assert.Empty(missing.Cases);
+        Assert.False(string.IsNullOrWhiteSpace(missing.Message));
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task CorrelatedDateScopesAndCountryUseDataAndDeclaredDefaults()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_from date, p_to date, p_country text DEFAULT 'HU', p_limit integer DEFAULT 100", $"""
+            SELECT c.id FROM {f.Schema}.customers c
+            WHERE lower(c.country)=lower(p_country)
+              AND c.id IN (SELECT o.customer_id FROM {f.Schema}.orders o
+                  WHERE date(o.ordered_at) BETWEEN p_from AND p_to AND o.status IN ('paid','paid'))
+              AND (SELECT count(*) FROM {f.Schema}.orders oc WHERE oc.customer_id=c.id
+                  AND date(oc.ordered_at) BETWEEN p_from AND p_to)>0
+            LIMIT p_limit
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Equal("100", candidate.Arguments[3]));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task YearWithinCteUsesExistingDataAndLiteralDefaults()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_year integer, p_floor numeric DEFAULT 0, p_limit integer DEFAULT 100", $"""
+            WITH sales AS (SELECT o.id, o.amount FROM {f.Schema}.orders o
+                WHERE extract(year FROM o.ordered_at)=p_year AND o.status IN ('paid','paid'))
+            SELECT s.id FROM sales s WHERE s.amount>p_floor*2 LIMIT p_limit
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Equal("0", candidate.Arguments[1]));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task QuotedTextFromDataStaysOneLiteralAndCannotBecomeSql()
+    {
+        await using var f = await Fixture.Create();
+        string name = $"O'Brien'; DELETE FROM {f.Schema}.orders; --";
+        await f.InsertCustomer(40, name);
+        await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
+        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND o.customer_id=40 AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Contains("O''Brien", candidate.Arguments[0]));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(5L, await f.RowCount());
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task BackslashesAndQuotesFromDataRemainOneTextValue()
+    {
+        await using var f = await Fixture.Create();
+        string name = @"C:\work\O'Brien\notes";
+        await f.InsertCustomer(40, name);
+        await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
+        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND o.customer_id=40 AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.StartsWith("E'", candidate.Arguments[0]));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(5L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ExclusiveDateUpperBoundIncludesTheSampledTimestamp()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_from date, p_to date", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.ordered_at>=p_from AND o.ordered_at<p_to AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.NotEqual(candidate.Arguments[0], candidate.Arguments[1]));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task SuggestionsPreferCoveringDifferentSelectsOverRedundantEarlyMatches()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE TABLE {f.Schema}.archived(id integer, customer_id integer, status text); INSERT INTO {f.Schema}.archived VALUES (100,999,'paid'); INSERT INTO {f.Schema}.orders SELECT id,id,'2024-05-01',20,'paid' FROM generate_series(5,14) id");
+        var plan = await f.Report("p_customer integer", $"""
+            SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid');
+            RETURN QUERY SELECT a.id FROM {f.Schema}.archived a WHERE a.customer_id=p_customer AND a.status IN ('paid','paid')
+            """);
+        Assert.Equal(2, plan.Changes.Count);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.InRange(suggestions.Cases.Count, 1, 3);
+        Assert.Equal(new[] { 1, 2 }, suggestions.Cases.SelectMany(c => c.NonEmptySqlNumbers).Distinct().Order());
+        var report = await f.Service.TestAsync(plan, suggestions.Cases.Select(c => new RoutineTestCase(c.Name, c.Arguments)).ToArray(), 3, f.Options, f.Password);
+        Assert.True(report.CanApply, report.Message);
+        Assert.All(report.Cases, row => Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status));
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task CandidateMustSatisfyTheOriginalJoinAndAllRemainingFilters()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer, p_country text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE o.customer_id=p_customer AND c.country=p_country AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999", "'missing'"], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Equal(2, candidate.Arguments.Count));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task NoCandidateIsAdvertisedWhenTheOriginalQueryCannotReturnRows()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.amount < 0 AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
+
+        Assert.Empty(suggestions.Cases);
+        Assert.False(string.IsNullOrWhiteSpace(suggestions.Message));
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task CandidateMustReturnAnActualRowWithoutHidingTargetErrors()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer", $"SELECT (1/(o.amount-o.amount))::integer FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
+
+        Assert.Empty(suggestions.Cases);
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task UnsafeFunctionIsNotExecutedEvenWhenAColumnCouldSupplyTheParameter()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE SEQUENCE {f.Schema}.effects");
+        var plan = await f.Report("p_customer integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND nextval('{f.Schema}.effects')>0 AND o.status IN ('paid','paid')");
+        Assert.False(plan.CanTest);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
+
+        Assert.Empty(suggestions.Cases);
+        Assert.False((bool)(await f.Scalar($"SELECT is_called FROM {f.Schema}.effects"))!);
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ChangedRoutineDefinitionBlocksSuggestionsFromTheStalePlan()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')");
+        await f.Execute(plan.Source.Definition.Replace("-- Keep the source unchanged.", "-- Source changed after preparation.", StringComparison.Ordinal));
+        string edited = await f.Definition();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password));
+
+        Assert.Contains("megváltozott", ex.Message);
+        Assert.Equal(edited, await f.Definition());
+    }
+
+    [Fact]
+    public async Task CancelledSearchDoesNotTryToOpenADatabaseConnection()
+    {
+        var service = new RoutineOptimizationService();
+        var plan = service.Prepare(new(new(42, "lab", "report", "f", "p_customer integer"), """
+            CREATE FUNCTION lab.report(p_customer integer) RETURNS SETOF integer LANGUAGE sql AS $$
+            SELECT o.id FROM lab.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')
+            $$;
+            """));
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.SuggestTestCasesAsync(plan, ["999999"],
+            new() { Host = "does-not-exist.invalid", Database = "unused", Username = "unused", Schema = "lab" }, "", token: cancellation.Token));
+    }
+
+    private sealed class Fixture(NpgsqlConnection connection, DatabaseConnectionOptions options, string password, string schema) : IAsyncDisposable
+    {
+        public string Schema => schema;
+        public DatabaseConnectionOptions Options => options;
+        public string Password => password;
+        public RoutineOptimizationService Service { get; } = new();
+
+        public async Task<RoutineOptimizationPlan> Report(string parameters, string query)
+        {
+            await Execute($$"""
+                CREATE FUNCTION {{schema}}.report({{parameters}}) RETURNS SETOF integer LANGUAGE plpgsql STABLE AS $body$
+                BEGIN
+                    -- Keep the source unchanged.
+                    RAISE EXCEPTION 'The routine must never be invoked';
+                    RETURN QUERY {{query}};
+                END;
+                $body$;
+                """);
+            var routine = Assert.Single((await new PostgreSqlRoutineCatalogService().SearchAsync(options, password, "report", schema)).Where(r => r.Name == "report"));
+            var plan = Service.Prepare(new RoutineSource(routine, await Definition()));
+            Assert.True(plan.HasChanges, string.Join(" ", plan.Notices));
+            return plan;
+        }
+        public async Task AssertCandidatesReturnRows(RoutineOptimizationPlan plan, RoutineTestValueSuggestions suggestions)
+        {
+            foreach (var candidate in suggestions.Cases)
+            {
+                var report = await Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, options, password);
+                Assert.NotEmpty(report.Cases);
+                Assert.All(report.Cases.Where(row => candidate.NonEmptySqlNumbers.Contains(row.SqlNumber)), row =>
+                {
+                    Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
+                    Assert.True(row.ResultCheck.OriginalRows > 0, row.Message);
+                    Assert.NotNull(row.Execution);
+                });
+            }
+        }
+        public async Task Execute(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await command.ExecuteNonQueryAsync();
+        }
+        public async Task<object?> Scalar(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            return await command.ExecuteScalarAsync();
+        }
+        public async Task<string> Definition()
+        {
+            await using var command = new NpgsqlCommand("SELECT pg_catalog.pg_get_functiondef(p.oid) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname='report'", connection);
+            command.Parameters.AddWithValue(schema);
+            return (string)(await command.ExecuteScalarAsync())!;
+        }
+        public async Task<long> RowCount() => (long)(await Scalar($"SELECT count(*) FROM {schema}.orders"))!;
+        public async Task InsertCustomer(int id, string name)
+        {
+            await using var command = new NpgsqlCommand($"INSERT INTO {schema}.customers VALUES ($1,$2,'HU')", connection);
+            command.Parameters.AddWithValue(id); command.Parameters.AddWithValue(name);
+            await command.ExecuteNonQueryAsync();
+        }
+        public static async Task<Fixture> Create()
+        {
+            var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!) { Pooling = false };
+            var connection = new NpgsqlConnection(builder.ConnectionString);
+            await connection.OpenAsync();
+            string schema = "routine_values_" + Guid.NewGuid().ToString("N");
+            var options = new DatabaseConnectionOptions
+            {
+                Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable
+            };
+            var fixture = new Fixture(connection, options, builder.Password ?? "", schema);
+            try
+            {
+                await fixture.Execute($$"""
+                    CREATE SCHEMA {{schema}};
+                    CREATE TABLE {{schema}}.customers(id integer PRIMARY KEY, name text, country text);
+                    CREATE TABLE {{schema}}.orders(id integer PRIMARY KEY, customer_id integer, ordered_at timestamp, amount numeric, status text);
+                    INSERT INTO {{schema}}.customers VALUES (10,'Anna','HU'), (20,'Bela','DE'), (30,'Empty','HU');
+                    INSERT INTO {{schema}}.orders VALUES
+                        (1,10,'2024-02-29 12:30',10,'paid'),
+                        (2,20,'2023-08-03 14:15',20,'paid'),
+                        (3,10,'2024-01-15 01:02',30,'cancelled'),
+                        (4,30,'2022-01-01 04:05',40,'cancelled');
+                    """);
+                return fixture;
+            }
+            catch { await fixture.DisposeAsync(); throw; }
+        }
+        public async ValueTask DisposeAsync()
+        {
+            try { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+            finally { await connection.DisposeAsync(); }
+        }
+    }
+}
