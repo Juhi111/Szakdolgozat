@@ -47,6 +47,7 @@ public sealed partial class PreviewIntegrationTests
         await ExecuteAsync(row.OpenPlansCommand);
         Assert.Equal("plans", destination);
         Assert.True(f.Vm.Plans.HasComparison);
+        Assert.Equal("Rutin SELECT-jének mérése", f.Vm.CaptureCurrent(includeSources: true)!.Label);
         Assert.Single(f.Service.Tests);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Explain.ActualCalls + f.Explain.EstimatedCalls);

@@ -36,14 +36,14 @@ public partial class OptimizationPreviewWindow : Window
         try
         {
             var settings = AppSettingsLoader.Load();
-            var dependencies = MainViewModelDependencies.Create(settings);
+            var analysis = AnalysisServiceFactory.Create(settings);
 
             var rewriteService = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
             var explain = new PostgreSqlExplainService();
-            var comparison = new SqlRewriteComparisonService(explain, dependencies.SqlAnalysis, AnalysisServiceFactory.CreatePlanAnalysisService(settings),
+            var comparison = new SqlRewriteComparisonService(explain, analysis.Sql, analysis.Plans,
                 new PostgreSqlMetadataService(), new PostgreSqlIndexMetadataService(), new PostgreSqlRewriteExecutionService());
-            var measurement = new QuickOptimizationMeasurementService(dependencies.Workflow, explain, comparison);
-            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, dependencies.Workflow, rewriteService, measurement);
+            var measurement = new QuickOptimizationMeasurementService(analysis.Workflow, explain, comparison);
+            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, analysis.Workflow, rewriteService, measurement);
 
             DataContext = _viewModel;
             _viewModel.ConfigureHistory(ExportHistoryAsync, ConfirmHistoryDeleteAsync);

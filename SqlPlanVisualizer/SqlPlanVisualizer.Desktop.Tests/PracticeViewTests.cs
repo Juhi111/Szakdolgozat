@@ -7,10 +7,12 @@ using SqlPlanVisualizer.Core.Practice;
 using SqlPlanVisualizer.Core.Visualization;
 using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.Views;
+using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
+using SqlPlanVisualizer.Desktop.ViewModels;
 using Xunit;
 namespace SqlPlanVisualizer.Desktop.Tests;
 
-public class PracticeWindowTests
+public class PracticeViewTests
 {
     [Fact]
     public void GuidedSessionSupportsNodeClicksChoicesRetryAndReview()
@@ -106,18 +108,25 @@ public class PracticeWindowTests
             Assert.Equal(0, picker.SelectedIndex);
         });
     }
-    private static void Click(PracticeWindow window, string name)
+    private sealed class PracticeHost : OptimizationPreviewWindow
+    {
+        public PracticeView PracticeContent => (PracticeView)FindName("EmbeddedPractice");
+        public PracticeSession Session => PracticeContent.Session;
+        public PracticeHost() => ((QuickOptimizationViewModel)DataContext).SelectedTabIndex = 6;
+    }
+
+    private static void Click(PracticeHost window, string name)
     {
         var button = (Button)window.PracticeContent.FindName(name);
         Assert.True(button.IsEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
-    private static void OnSta(Action<PracticeWindow> action)
+    private static void OnSta(Action<PracticeHost> action)
     {
         Exception? error = null;
         var thread = new Thread(() =>
         {
-            PracticeWindow? window = null;
+            PracticeHost? window = null;
             try
             {
                 window = new();
@@ -143,7 +152,7 @@ public class PracticeWindowTests
         if (error is not null)
             throw error;
     }
-    private static void Layout(PracticeWindow w, double width = 1360, double height = 900)
+    private static void Layout(PracticeHost w, double width = 1360, double height = 900)
     {
         var root = (FrameworkElement)w.Content;
         root.Measure(new Size(width, height));
@@ -152,7 +161,7 @@ public class PracticeWindowTests
         w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         root.UpdateLayout();
     }
-    private static void Snapshot(PracticeWindow w, string name)
+    private static void Snapshot(PracticeHost w, string name)
     {
         var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
         if (workspace is null)

@@ -4,14 +4,25 @@ using SqlPlanVisualizer.Core.Analysis.PlanRules;
 using SqlPlanVisualizer.Core.Analysis.Rules;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Desktop.Configuration;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.Services
 {
+    /// <summary>Az egy munkamenetben közösen használt SQL- és tervelemző szolgáltatások.</summary>
+    public sealed record AnalysisServices(SqlAnalysisService Sql, PlanAnalysisService Plans, AnalysisWorkflowService Workflow);
+
     /// <summary>
     /// Összeállítja az SQL- és tervelemző szolgáltatásokat a konfigurált szabályokkal.
     /// </summary>
     public static class AnalysisServiceFactory
     {
+        public static AnalysisServices Create(AppSettings settings)
+        {
+            var sql = CreateSqlAnalysisService(settings);
+            var plans = CreatePlanAnalysisService(settings);
+            return new(sql, plans, new AnalysisWorkflowService(sql, plans, CreateCombinedAnalysisService(), new PostgreSqlIndexMetadataService()));
+        }
+
         /// <summary>
         /// Létrehozza az SQL-elemző szolgáltatást és regisztrálja a szabályait.
         /// </summary>

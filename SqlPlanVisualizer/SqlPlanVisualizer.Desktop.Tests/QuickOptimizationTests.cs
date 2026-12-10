@@ -749,7 +749,7 @@ public sealed class QuickOptimizationTests
         }
     }
 
-    private static IAnalysisWorkflowService CreateWorkflow() => MainViewModelDependencies.Create(AppSettingsLoader.Load()).Workflow;
+    private static IAnalysisWorkflowService CreateWorkflow() => AnalysisServiceFactory.Create(AppSettingsLoader.Load()).Workflow;
 
     private static Task ExecuteAsync(ICommand command)
     {

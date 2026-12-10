@@ -37,7 +37,7 @@ public partial class QuickOptimizationViewModel
             if (!IsCurrent()) return;
             var original = _workflow.Combine(new(originalSql.Summary.Statements[0], originalPlans[0]), originalSql.Findings, originalFindings);
             var suggestion = change.Suggestion with { OriginalSql = result.OriginalSql, SuggestedSql = result.SuggestedSql };
-            ViewComparison(new(original, suggestion, suggestedPlans[0], suggestedSql.Findings, suggestedFindings) { Execution = execution });
+            ViewComparison(new(original, suggestion, suggestedPlans[0], suggestedSql.Findings, suggestedFindings) { Execution = execution }, "batch");
             StatusMessage = result.Name + " · A SELECT-ek korábban mért tervei.";
             NavigationRequested?.Invoke("plans");
             await RecordCurrentAsync();

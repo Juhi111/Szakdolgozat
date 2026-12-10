@@ -199,7 +199,7 @@ public sealed class PreviewCardInteractionTests
             await settings.SaveAsync(new() { SaveAnalysisHistory = false, HistoryDirectory = Path.Combine(fixture._directory, "history") });
             var session = new DatabaseSession();
             session.Set(new() { Database = "test", Username = "tester" }, "");
-            fixture.Vm = new(new FileDialogService(), new TextFileReader(), session, MainViewModelDependencies.Create(AppSettingsLoader.Load()).Workflow,
+            fixture.Vm = new(new FileDialogService(), new TextFileReader(), session, AnalysisServiceFactory.Create(AppSettingsLoader.Load()).Workflow,
                 new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), fixture.Measurement, routineCatalog: new RoutineCatalog(), history: new QuickHistoryViewModel(settings), routineOptimization: new RoutineWorkflowFake());
             return fixture;
         }

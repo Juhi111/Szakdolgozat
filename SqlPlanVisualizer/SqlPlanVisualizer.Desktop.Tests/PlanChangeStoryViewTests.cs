@@ -2,13 +2,16 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using System.IO;
 using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Visualization;
+using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.Views;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using Xunit;
 namespace SqlPlanVisualizer.Desktop.Tests;
-public class ChangeStoryWindowTests
+public class PlanChangeStoryViewTests
 {
     [Fact]
     public void StoryButtonsFocusBothPlansAndDetailsStartHidden()
@@ -26,37 +29,45 @@ public class ChangeStoryWindowTests
                 }, new(1, a)), [], []);
                 var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
                 var comparison = new SqlRewriteComparison(result, suggestion, new(1, b), [], []);
-                var window = new SqlRewriteWindow(new AnalysisSummaryViewModel(result));
-                var tab = (TabItem)window.FindName("ComparisonTab");
-                tab.DataContext = new
-                {
-                    Comparison = comparison
-                };
-                ((TabControl)window.FindName("RewriteTabs")).SelectedItem = tab;
-                var root = (FrameworkElement)window.Content;
+                var vm = new QueryPlansViewModel();
+                vm.ShowComparison(comparison);
+                var root = new QueryPlansView { DataContext = vm };
+                var view = (PlanComparisonView)root.FindName("ComparisonGraph");
                 void Layout()
                 {
                     root.Measure(new Size(1400, 950));
                     root.Arrange(new Rect(0, 0, 1400, 950));
                     root.UpdateLayout();
+                    root.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+                    root.UpdateLayout();
                 }
                 Layout();
-                var details = (Border)window.FindName("NodeComparisonPanel");
+                var details = (Border)view.FindName("SelectedNodePanel");
                 Assert.Equal(Visibility.Collapsed, details.Visibility);
-                var views = (TabControl)window.FindName("ComparisonViews");
-                Assert.IsType<Grid>(tab.Content);
-                Assert.Empty(Descendants((DependencyObject)((TabItem)window.FindName("PlansViewTab")).Content).OfType<ScrollViewer>().Where(scroll => Descendants(scroll).OfType<SqlPlanVisualizer.Desktop.Controls.PlanGraphView>().Any()));
-                views.SelectedItem = window.FindName("ChangesViewTab");
+                var views = (TabControl)view.FindName("ComparisonViews");
+                Assert.Equal(2, views.Items.Count);
+                Assert.Empty(Descendants((DependencyObject)((TabItem)view.FindName("PlansViewTab")).Content).OfType<ScrollViewer>().Where(scroll => Descendants(scroll).OfType<PlanGraphView>().Any()));
+                views.SelectedItem = view.FindName("ChangesViewTab");
                 Layout();
                 var buttons = Descendants(root).OfType<Button>().Where(x => x.Content as string == "Mutasd a tervekben").ToArray();
                 Assert.Equal(3, buttons.Length);
-                buttons[0].RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                Layout();
-                Assert.Equal(Visibility.Visible, details.Visibility);
-                Assert.Same(window.FindName("PlansViewTab"), views.SelectedItem);
-                Assert.True(((TabItem)window.FindName("SelectionViewTab")).IsEnabled);
-                Assert.True(((SqlPlanVisualizer.Desktop.Controls.PlanGraphView)window.FindName("OriginalGraph")).ActualHeight > 200);
-                Assert.Contains("Eredeti:", ((TextBlock)window.FindName("NodeComparisonExplanation")).Text);
+                var originalGraph = (PlanGraphView)view.FindName("OriginalGraph");
+                var suggestedGraph = (PlanGraphView)view.FindName("SuggestedGraph");
+                foreach (var button in buttons)
+                {
+                    var story = Assert.IsType<PlanChangeStory>(button.DataContext);
+                    button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                    Layout();
+                    Assert.Same(view.FindName("PlansViewTab"), views.SelectedItem);
+                    Assert.Same(Assert.Single(story.OriginalNodes), originalGraph.SelectedNode);
+                    Assert.Same(Assert.Single(story.SuggestedNodes), suggestedGraph.SelectedNode);
+                    Assert.Equal(Visibility.Collapsed, details.Visibility);
+                    Assert.True(originalGraph.ActualHeight > 200);
+                }
+                Assert.Equal(2, a.Children.Count);
+                Assert.Equal(2, b.Children.Count);
+                Assert.Same(result.Pair.Plan, originalGraph.Result!.Pair.Plan);
+                Assert.Same(comparison.SuggestedPlan, suggestedGraph.Result!.Pair.Plan);
                 string? workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
                 if (workspace is not null)
                 {
@@ -68,9 +79,9 @@ public class ChangeStoryWindowTests
                     Directory.CreateDirectory(dir);
                     using (var file = File.Create(Path.Combine(dir, "comparison-stories.png")))
                         encoder.Save(file);
-                    views.SelectedItem = window.FindName("ChangesViewTab");
+                    views.SelectedItem = view.FindName("ChangesViewTab");
                     Layout();
-                    ((ScrollViewer)window.FindName("ChangesScroll")).ScrollToTop();
+                    ((ScrollViewer)view.FindName("ChangesScroll")).ScrollToTop();
                     Layout();
                     bitmap = new RenderTargetBitmap(1400, 950, 96, 96, PixelFormats.Pbgra32);
                     bitmap.Render(root);
@@ -79,7 +90,11 @@ public class ChangeStoryWindowTests
                     using (var file = File.Create(Path.Combine(dir, "comparison-cards.png")))
                         encoder.Save(file);
                 }
-                window.Close();
+                vm.Clear();
+                Layout();
+                Assert.Null(originalGraph.Result);
+                Assert.Null(suggestedGraph.Result);
+                Assert.Equal(Visibility.Collapsed, details.Visibility);
             }
             catch (Exception ex) { error = ex; }
         });
