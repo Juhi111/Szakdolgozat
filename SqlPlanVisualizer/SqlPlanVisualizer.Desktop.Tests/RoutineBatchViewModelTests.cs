@@ -503,6 +503,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public sealed record SuggestionCall(RoutineOptimizationPlan Plan, IReadOnlyList<string> Arguments, DatabaseConnectionOptions Source);
     public List<SuggestionCall> Suggestions { get; } = [];
     public TaskCompletionSource<RoutineTestValueSuggestions>? SuggestionReply { get; set; }
+    public Func<SuggestionCall, Task<RoutineTestValueSuggestions>>? SuggestionHandler { get; set; }
     public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"], [1], "public.items.id · találatot adó érték")], "Találatot adó tesztértékeket találtunk.");
     public HashSet<string> EmptyArguments { get; } = [];
     public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
@@ -550,9 +551,11 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {
-        Suggestions.Add(new(plan, currentArguments.ToArray(), sourceOptions.Copy()));
+        var call = new SuggestionCall(plan, currentArguments.ToArray(), sourceOptions.Copy());
+        Suggestions.Add(call);
         LastToken = token;
         progress?.Report("Tesztértékek keresése az érintett táblákban…");
+        if (SuggestionHandler is not null) return await SuggestionHandler(call);
         var pending = SuggestionReply;
         var result = pending is null ? SuggestedValues : await pending.Task;
         if (ReferenceEquals(SuggestionReply, pending)) SuggestionReply = null;

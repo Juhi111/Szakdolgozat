@@ -41,10 +41,42 @@ public sealed class RoutineBatchViewTests
             Assert.Contains("\nRETURNS TABLE", text.Text.Replace("\r\n", "\n", StringComparison.Ordinal));
             Assert.Equal(replacement, item.Plan.ReplacementDefinition);
             Assert.Equal(definition, item.Plan.Source.Definition);
+            var summary = Named<ItemsControl>(view, "RoutineChangeSummary");
+            Assert.Equal(item.ChangeSummary, summary.Items.Cast<SqlRewriteExplanation>());
+            Assert.Contains(Descendants(summary).OfType<TextBlock>(), block => block.Text == item.ChangeSummary[0].Change);
+            Assert.DoesNotContain(Descendants(view).OfType<Expander>(), expander => Equals(expander.Header, "Eredeti teljes definíció"));
             Assert.Empty(f.Service.Tests);
             Assert.Equal(0, f.Service.ApplyCalls);
             Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-formatted-definition");
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task BulkTestValueActionTargetsTheWholeWorkspaceWithoutStartingMeasurements() => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Catalog.Sources = [f.Catalog.Source, RoutineWorkflowFake.Source(2, "second")];
+        var view = new RoutineBatchView { DataContext = f.Vm };
+        var window = new Window { Content = view };
+        try
+        {
+            Layout(window);
+            var button = Named<Button>(view, "RoutineSuggestAllTestCasesButton");
+            Assert.False(button.IsEnabled);
+            Assert.Same(f.Vm.SuggestAllTestCasesCommand, button.Command);
+            await f.Vm.ScanAsync(); Layout(window);
+            Assert.True(button.IsEnabled);
+            Assert.Empty(f.Service.Suggestions);
+            Assert.Contains("minden megadott tesztesetre", Named<TextBlock>(view, "RoutineAllCasesHelp").Text);
+            await RoutineWorkflowFake.ExecuteAsync(button.Command);
+            Layout(window);
+            Assert.Equal(new uint[] { 1, 2 }, f.Service.Suggestions.Select(call => call.Plan.Source.Routine.Oid));
+            Assert.All(f.Vm.Items, item => Assert.Equal("7", Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue));
+            Assert.Empty(f.Service.Tests);
+            Assert.Equal(0, f.Service.ApplyCalls);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-bulk-test-values");
         }
         finally { window.Close(); }
     });
