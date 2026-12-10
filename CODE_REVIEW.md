@@ -29,6 +29,15 @@ Az áttekintés a Core, Infrastructure és Desktop rétegekre, valamint a hozzá
 - A rövid alapfogalmak/átírási magyarázatok és a részletes tudástár összekapcsolt nézetek; nem két versengő optimalizáló folyamat.
 - A fájlspecifikus adat-előállítás, felülírási engedély és mappalétrehozás a hívóknál maradt. Csak az írás közös mechanizmusa került egy helyre.
 
+## A szabályok következő javítási köre
+
+- A relációs átírások a katalógusban ténylegesen feloldott, séma nélküli SQL-táblanevekkel is működnek. A javaslat rögzíti a sémát, a futás előtti ellenőrzés újra feloldja az eredeti neveket. Bizonytalan kötés és CTE-névütközés esetén kimarad az átírás.
+- Az aktív SQL- és rutinelőkészítés közös metaadat-szolgáltatást használ. Az egyedi és tömeges rutinút is ugyanazt az aszinkron előkészítést hívja. Rutinban a hívófüggő, séma nélküli táblanevekre nem alapozunk új kulcsfüggő átírást.
+- A dátumcast és a `date_trunc` a támogatott környezetben típus nélküli ISO literált is kezel. A DISTINCT → ROW_NUMBER alternatíva az EXTRACT kimenetére explicit aliast kér a verziófüggő oszlopnév helyett.
+- A Cartesian-felismerés az egyszerű WHERE és AND/OR feltételágak kapcsolatait is vizsgálja. A különálló táblacsoportokat megnevezi; az összetett, bizonytalan alakokat továbbra is kihagyja.
+- A konkrét SQL-találathoz hozzárendelhető a kifejezésindex, az érintett NOT IN oszlop nullázhatósága és a DISTINCT kimenetébe eső teljes kulcs. A megosztott találatok változatlanok, a bizonyíték az adott elemzés pillanatképéhez tartozik, és az előzményben is megmarad. A normál mérés eredményéhez a ténylegesen mért eredeti terv alapján kérjük le ezt a kiegészítést.
+- Külön indítható [értékelési összeállítás](docs/evaluation/README.md) készült hét szabályhoz. A nyers párokat, terveket és a lassabb vagy változatlan eredményeket is megtartja; nem állít általános pontosságot a kis, kézzel kiválasztott korpuszból.
+
 ## Később mérlegelhető
 
 1. A szabályonként megismételt SQL-parszolás további csökkentése. Ehhez az ISqlRewriteRule szerződését és az AST módosíthatóságát együtt kell áttervezni; a mostani változás csak a felesleges teljes másolatokat hagyja el.

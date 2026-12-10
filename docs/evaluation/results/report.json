@@ -1,0 +1,598 @@
+{
+  "Context": {
+    "captured_at_utc": "2026-12-10T15:14:15.5334347\u002B00:00",
+    "source_revision": "2fdbf0f1b56d41cbe2336897279e2675240208a8",
+    "runtime": ".NET 8.0.34",
+    "client_os": "Debian GNU/Linux 13 (trixie)",
+    "client_visible_processors": "9",
+    "data": "customers=5000; orders=50000; nullable_orders=50001; nincs v\u00E9letlen adatgener\u00E1l\u00E1s",
+    "measurement": "5 v\u00E1ltott sorrend\u0171 m\u00E9r\u00E9si p\u00E1r, egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n; csak olvashat\u00F3 REPEATABLE READ",
+    "application_overrides": "search_path=pg_catalog,\u003Cm\u00E9r\u00E9si s\u00E9ma\u003E,pg_temp; statement_timeout=10s; lock_timeout=3s",
+    "postgresql": "PostgreSQL 17.12 (Debian 17.12-0\u002Bdeb13u1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+    "DateStyle": "ISO, MDY",
+    "TimeZone": "Europe/Budapest",
+    "effective_cache_size": "524288 8kB",
+    "jit": "on",
+    "max_parallel_workers_per_gather": "2",
+    "random_page_cost": "4",
+    "seq_page_cost": "1",
+    "shared_buffers": "16384 8kB",
+    "work_mem": "4096 kB"
+  },
+  "Cases": [
+    {
+      "Id": "date-cast-positive",
+      "Rule": "DATE_CAST_RANGE_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "Napi sz\u0171r\u00E9s be\u00E9p\u00EDtett timestamp oszlopon.",
+      "OriginalSql": "SELECT o.id, o.amount FROM spv_rule_evaluation.orders o WHERE o.ordered_at::date = DATE \u00272024-06-15\u0027",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT o.id, o.amount FROM spv_rule_evaluation.orders o WHERE o.ordered_at \u003E= \u00272024-06-15\u0027::date AND o.ordered_at \u003C \u00272024-06-16\u0027::date",
+      "Alternative": false,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 137,
+          "SuggestedRows": 137,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 137 sor; javasolt: 137 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 10.414,
+              "SuggestedMilliseconds": 0.249
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 9.441,
+              "SuggestedMilliseconds": 0.115
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 8.761,
+              "SuggestedMilliseconds": 0.113
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 4.387,
+              "SuggestedMilliseconds": 0.172
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 4.69,
+              "SuggestedMilliseconds": 0.208
+            }
+          ],
+          "OriginalMedian": 8.761,
+          "SuggestedMedian": 0.172,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 8.761 ms, javasolt 0.172 ms. Eredeti / javasolt ar\u00E1ny: 50.94\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022orders\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022o\u0022,\n      \u0022Startup Cost\u0022: 0.00,\n      \u0022Total Cost\u0022: 1118.00,\n      \u0022Plan Rows\u0022: 250,\n      \u0022Plan Width\u0022: 14,\n      \u0022Actual Startup Time\u0022: 0.028,\n      \u0022Actual Total Time\u0022: 8.746,\n      \u0022Actual Rows\u0022: 137,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022, \u0022amount\u0022],\n      \u0022Filter\u0022: \u0022((o.ordered_at)::date = \u00272024-06-15\u0027::date)\u0022,\n      \u0022Rows Removed by Filter\u0022: 49863,\n      \u0022Shared Hit Blocks\u0022: 368,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.030,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 8.761\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Bitmap Heap Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022orders\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022o\u0022,\n      \u0022Startup Cost\u0022: 5.65,\n      \u0022Total Cost\u0022: 271.80,\n      \u0022Plan Rows\u0022: 133,\n      \u0022Plan Width\u0022: 14,\n      \u0022Actual Startup Time\u0022: 0.022,\n      \u0022Actual Total Time\u0022: 0.154,\n      \u0022Actual Rows\u0022: 137,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022, \u0022amount\u0022],\n      \u0022Recheck Cond\u0022: \u0022((o.ordered_at \u003E= \u00272024-06-15\u0027::date) AND (o.ordered_at \u003C \u00272024-06-16\u0027::date))\u0022,\n      \u0022Rows Removed by Index Recheck\u0022: 0,\n      \u0022Exact Heap Blocks\u0022: 137,\n      \u0022Lossy Heap Blocks\u0022: 0,\n      \u0022Shared Hit Blocks\u0022: 139,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Bitmap Index Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Index Name\u0022: \u0022orders_ordered_at\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 5.62,\n          \u0022Plan Rows\u0022: 133,\n          \u0022Plan Width\u0022: 0,\n          \u0022Actual Startup Time\u0022: 0.011,\n          \u0022Actual Total Time\u0022: 0.012,\n          \u0022Actual Rows\u0022: 137,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Index Cond\u0022: \u0022((o.ordered_at \u003E= \u00272024-06-15\u0027::date) AND (o.ordered_at \u003C \u00272024-06-16\u0027::date))\u0022,\n          \u0022Shared Hit Blocks\u0022: 2,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.032,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.172\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:16.9676891+00:00"
+      },
+      "OriginalShape": "Node Type=Seq Scan;Relation Name=orders;Parallel Aware=False",
+      "SuggestedShape": "Node Type=Bitmap Heap Scan;Relation Name=orders;Parallel Aware=False(Node Type=Bitmap Index Scan;Index Name=orders_ordered_at;Parent Relationship=Outer;Parallel Aware=False)",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "date-cast-negative",
+      "Rule": "DATE_CAST_RANGE_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "A nem ISO d\u00E1tumsz\u00F6veg \u00E9rtelmez\u00E9se DateStyle-f\u00FCgg\u0151.",
+      "OriginalSql": "SELECT o.id FROM spv_rule_evaluation.orders o WHERE o.ordered_at::date = DATE \u002706/07/2024\u0027",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "date-trunc-positive",
+      "Rule": "DATE_TRUNC_RANGE_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "A havi hat\u00E1r id\u0151szakkezd\u0151.",
+      "OriginalSql": "SELECT o.id FROM spv_rule_evaluation.orders o WHERE date_trunc(\u0027month\u0027, o.ordered_at) = TIMESTAMP \u00272024-06-01\u0027",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT o.id FROM spv_rule_evaluation.orders o WHERE o.ordered_at \u003E= \u00272024-06-01 00:00:00\u0027::timestamp AND o.ordered_at \u003C \u00272024-07-01 00:00:00\u0027::timestamp",
+      "Alternative": false,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 4110,
+          "SuggestedRows": 4110,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 4,110 sor; javasolt: 4,110 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 19.637,
+              "SuggestedMilliseconds": 2.275
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 7.897,
+              "SuggestedMilliseconds": 0.777
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 10.774,
+              "SuggestedMilliseconds": 0.871
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 6.679,
+              "SuggestedMilliseconds": 0.766
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 5.815,
+              "SuggestedMilliseconds": 0.78
+            }
+          ],
+          "OriginalMedian": 7.897,
+          "SuggestedMedian": 0.78,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 7.897 ms, javasolt 0.780 ms. Eredeti / javasolt ar\u00E1ny: 10.12\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022orders\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022o\u0022,\n      \u0022Startup Cost\u0022: 0.00,\n      \u0022Total Cost\u0022: 1118.00,\n      \u0022Plan Rows\u0022: 250,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 0.025,\n      \u0022Actual Total Time\u0022: 7.737,\n      \u0022Actual Rows\u0022: 4110,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022],\n      \u0022Filter\u0022: \u0022(date_trunc(\u0027month\u0027::text, o.ordered_at) = \u00272024-06-01 00:00:00\u0027::timestamp without time zone)\u0022,\n      \u0022Rows Removed by Filter\u0022: 45890,\n      \u0022Shared Hit Blocks\u0022: 368,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.022,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 7.897\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Bitmap Heap Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022orders\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022o\u0022,\n      \u0022Startup Cost\u0022: 90.90,\n      \u0022Total Cost\u0022: 521.25,\n      \u0022Plan Rows\u0022: 4157,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 0.165,\n      \u0022Actual Total Time\u0022: 0.601,\n      \u0022Actual Rows\u0022: 4110,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022],\n      \u0022Recheck Cond\u0022: \u0022((o.ordered_at \u003E= \u00272024-06-01 00:00:00\u0027::timestamp without time zone) AND (o.ordered_at \u003C \u00272024-07-01 00:00:00\u0027::timestamp without time zone))\u0022,\n      \u0022Rows Removed by Index Recheck\u0022: 0,\n      \u0022Exact Heap Blocks\u0022: 166,\n      \u0022Lossy Heap Blocks\u0022: 0,\n      \u0022Shared Hit Blocks\u0022: 180,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Bitmap Index Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Index Name\u0022: \u0022orders_ordered_at\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 89.86,\n          \u0022Plan Rows\u0022: 4157,\n          \u0022Plan Width\u0022: 0,\n          \u0022Actual Startup Time\u0022: 0.146,\n          \u0022Actual Total Time\u0022: 0.146,\n          \u0022Actual Rows\u0022: 4110,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Index Cond\u0022: \u0022((o.ordered_at \u003E= \u00272024-06-01 00:00:00\u0027::timestamp without time zone) AND (o.ordered_at \u003C \u00272024-07-01 00:00:00\u0027::timestamp without time zone))\u0022,\n          \u0022Shared Hit Blocks\u0022: 14,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.137,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.780\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:17.1871931+00:00"
+      },
+      "OriginalShape": "Node Type=Seq Scan;Relation Name=orders;Parallel Aware=False",
+      "SuggestedShape": "Node Type=Bitmap Heap Scan;Relation Name=orders;Parallel Aware=False(Node Type=Bitmap Index Scan;Index Name=orders_ordered_at;Parent Relationship=Outer;Parallel Aware=False)",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "date-trunc-negative",
+      "Rule": "DATE_TRUNC_RANGE_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "A havi hat\u00E1r nem id\u0151szakkezd\u0151; ehhez a liter\u00E1lmint\u00E1hoz nincs \u00E1t\u00EDr\u00E1s.",
+      "OriginalSql": "SELECT o.id FROM spv_rule_evaluation.orders o WHERE date_trunc(\u0027month\u0027, o.ordered_at) = TIMESTAMP \u00272024-06-02\u0027",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "having-positive",
+      "Rule": "HAVING_GROUP_KEY_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "K\u00F6zvetlen csoportos\u00EDt\u00F3 oszlop sz\u0171r\u00E9se.",
+      "OriginalSql": "SELECT c.cohort, count(*) AS n FROM spv_rule_evaluation.customers c GROUP BY c.cohort HAVING c.cohort = 3",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT c.cohort, count(*) AS n FROM spv_rule_evaluation.customers c WHERE c.cohort = 3 GROUP BY c.cohort",
+      "Alternative": false,
+      "MetadataStatus": "Unknown",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 1,
+          "SuggestedRows": 1,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 1 sor; javasolt: 1 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 0.371,
+              "SuggestedMilliseconds": 0.379
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 0.344,
+              "SuggestedMilliseconds": 0.309
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 0.341,
+              "SuggestedMilliseconds": 0.331
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 0.298,
+              "SuggestedMilliseconds": 0.322
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 0.374,
+              "SuggestedMilliseconds": 0.419
+            }
+          ],
+          "OriginalMedian": 0.344,
+          "SuggestedMedian": 0.331,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 0.344 ms, javasolt 0.331 ms. Eredeti / javasolt ar\u00E1ny: 1.04\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Aggregate\u0022,\n      \u0022Strategy\u0022: \u0022Sorted\u0022,\n      \u0022Partial Mode\u0022: \u0022Simple\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Startup Cost\u0022: 0.00,\n      \u0022Total Cost\u0022: 95.76,\n      \u0022Plan Rows\u0022: 1,\n      \u0022Plan Width\u0022: 12,\n      \u0022Actual Startup Time\u0022: 0.334,\n      \u0022Actual Total Time\u0022: 0.335,\n      \u0022Actual Rows\u0022: 1,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022cohort\u0022, \u0022count(*)\u0022],\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022customers\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022c\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 94.50,\n          \u0022Plan Rows\u0022: 500,\n          \u0022Plan Width\u0022: 4,\n          \u0022Actual Startup Time\u0022: 0.032,\n          \u0022Actual Total Time\u0022: 0.307,\n          \u0022Actual Rows\u0022: 500,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022id\u0022, \u0022cohort\u0022, \u0022name\u0022],\n          \u0022Filter\u0022: \u0022(c.cohort = 3)\u0022,\n          \u0022Rows Removed by Filter\u0022: 4500,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.029,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.344\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Aggregate\u0022,\n      \u0022Strategy\u0022: \u0022Sorted\u0022,\n      \u0022Partial Mode\u0022: \u0022Simple\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Startup Cost\u0022: 0.00,\n      \u0022Total Cost\u0022: 95.76,\n      \u0022Plan Rows\u0022: 1,\n      \u0022Plan Width\u0022: 12,\n      \u0022Actual Startup Time\u0022: 0.321,\n      \u0022Actual Total Time\u0022: 0.322,\n      \u0022Actual Rows\u0022: 1,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022cohort\u0022, \u0022count(*)\u0022],\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022customers\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022c\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 94.50,\n          \u0022Plan Rows\u0022: 500,\n          \u0022Plan Width\u0022: 4,\n          \u0022Actual Startup Time\u0022: 0.006,\n          \u0022Actual Total Time\u0022: 0.295,\n          \u0022Actual Rows\u0022: 500,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022id\u0022, \u0022cohort\u0022, \u0022name\u0022],\n          \u0022Filter\u0022: \u0022(c.cohort = 3)\u0022,\n          \u0022Rows Removed by Filter\u0022: 4500,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.027,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.331\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:17.3581973+00:00"
+      },
+      "OriginalShape": "Node Type=Aggregate;Strategy=Sorted;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False)",
+      "SuggestedShape": "Node Type=Aggregate;Strategy=Sorted;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False)",
+      "SameOperatorTree": true,
+      "Error": null
+    },
+    {
+      "Id": "having-negative",
+      "Rule": "HAVING_GROUP_KEY_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "Az aggreg\u00E1lt eredm\u00E9ny sz\u0171r\u00E9s\u00E9t nem helyezhetj\u00FCk a csoportos\u00EDt\u00E1s el\u00E9.",
+      "OriginalSql": "SELECT c.cohort, count(*) AS n FROM spv_rule_evaluation.customers c GROUP BY c.cohort HAVING count(*) \u003E 10",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "not-in-positive",
+      "Rule": "NOT_IN_EXISTS_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "Mindk\u00E9t bigint kulcs NOT NULL; a bels\u0151 halmaz ism\u00E9tl\u0151d\u00E9seket is tartalmaz.",
+      "OriginalSql": "SELECT c.id FROM spv_rule_evaluation.customers c WHERE c.id NOT IN (SELECT o.customer_id FROM spv_rule_evaluation.orders o)",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT c.id FROM spv_rule_evaluation.customers c WHERE NOT EXISTS (SELECT 1 FROM spv_rule_evaluation.orders o WHERE o.customer_id = c.id)",
+      "Alternative": false,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 1000,
+          "SuggestedRows": 1000,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 1,000 sor; javasolt: 1,000 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 14.623,
+              "SuggestedMilliseconds": 11.246
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 13.935,
+              "SuggestedMilliseconds": 10.828
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 14.414,
+              "SuggestedMilliseconds": 11.376
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 13.461,
+              "SuggestedMilliseconds": 10.713
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 13.334,
+              "SuggestedMilliseconds": 11.406
+            }
+          ],
+          "OriginalMedian": 13.935,
+          "SuggestedMedian": 11.246,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 13.935 ms, javasolt 11.246 ms. Eredeti / javasolt ar\u00E1ny: 1.24\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022customers\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022c\u0022,\n      \u0022Startup Cost\u0022: 993.00,\n      \u0022Total Cost\u0022: 1087.50,\n      \u0022Plan Rows\u0022: 2500,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 13.722,\n      \u0022Actual Total Time\u0022: 13.883,\n      \u0022Actual Rows\u0022: 1000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022c.id\u0022],\n      \u0022Filter\u0022: \u0022(NOT (ANY (c.id = (hashed SubPlan 1).col1)))\u0022,\n      \u0022Rows Removed by Filter\u0022: 4000,\n      \u0022Shared Hit Blocks\u0022: 400,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022SubPlan\u0022,\n          \u0022Subplan Name\u0022: \u0022SubPlan 1\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022orders\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022o\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 868.00,\n          \u0022Plan Rows\u0022: 50000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 0.003,\n          \u0022Actual Total Time\u0022: 4.409,\n          \u0022Actual Rows\u0022: 50000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022o.customer_id\u0022],\n          \u0022Shared Hit Blocks\u0022: 368,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.047,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 13.935\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Hash Join\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Join Type\u0022: \u0022Right Anti\u0022,\n      \u0022Startup Cost\u0022: 144.50,\n      \u0022Total Cost\u0022: 1588.75,\n      \u0022Plan Rows\u0022: 1000,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 10.986,\n      \u0022Actual Total Time\u0022: 11.124,\n      \u0022Actual Rows\u0022: 1000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022c.id\u0022],\n      \u0022Inner Unique\u0022: true,\n      \u0022Hash Cond\u0022: \u0022(o.customer_id = c.id)\u0022,\n      \u0022Shared Hit Blocks\u0022: 400,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022orders\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022o\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 868.00,\n          \u0022Plan Rows\u0022: 50000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 0.004,\n          \u0022Actual Total Time\u0022: 3.444,\n          \u0022Actual Rows\u0022: 50000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022o.id\u0022, \u0022o.customer_id\u0022, \u0022o.ordered_at\u0022, \u0022o.amount\u0022],\n          \u0022Shared Hit Blocks\u0022: 368,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        },\n        {\n          \u0022Node Type\u0022: \u0022Hash\u0022,\n          \u0022Parent Relationship\u0022: \u0022Inner\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Startup Cost\u0022: 82.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 1.030,\n          \u0022Actual Total Time\u0022: 1.031,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022c.id\u0022],\n          \u0022Hash Buckets\u0022: 8192,\n          \u0022Original Hash Buckets\u0022: 8192,\n          \u0022Hash Batches\u0022: 1,\n          \u0022Original Hash Batches\u0022: 1,\n          \u0022Peak Memory Usage\u0022: 260,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0,\n          \u0022Plans\u0022: [\n            {\n              \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n              \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n              \u0022Parallel Aware\u0022: false,\n              \u0022Async Capable\u0022: false,\n              \u0022Relation Name\u0022: \u0022customers\u0022,\n              \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n              \u0022Alias\u0022: \u0022c\u0022,\n              \u0022Startup Cost\u0022: 0.00,\n              \u0022Total Cost\u0022: 82.00,\n              \u0022Plan Rows\u0022: 5000,\n              \u0022Plan Width\u0022: 8,\n              \u0022Actual Startup Time\u0022: 0.005,\n              \u0022Actual Total Time\u0022: 0.533,\n              \u0022Actual Rows\u0022: 5000,\n              \u0022Actual Loops\u0022: 1,\n              \u0022Output\u0022: [\u0022c.id\u0022],\n              \u0022Shared Hit Blocks\u0022: 32,\n              \u0022Shared Read Blocks\u0022: 0,\n              \u0022Shared Dirtied Blocks\u0022: 0,\n              \u0022Shared Written Blocks\u0022: 0,\n              \u0022Local Hit Blocks\u0022: 0,\n              \u0022Local Read Blocks\u0022: 0,\n              \u0022Local Dirtied Blocks\u0022: 0,\n              \u0022Local Written Blocks\u0022: 0,\n              \u0022Temp Read Blocks\u0022: 0,\n              \u0022Temp Written Blocks\u0022: 0\n            }\n          ]\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 9,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.127,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 11.246\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:17.5372793+00:00"
+      },
+      "OriginalShape": "Node Type=Seq Scan;Relation Name=customers;Parallel Aware=False(Node Type=Seq Scan;Relation Name=orders;Parent Relationship=SubPlan;Parallel Aware=False)",
+      "SuggestedShape": "Node Type=Hash Join;Join Type=Right Anti;Parallel Aware=False(Node Type=Seq Scan;Relation Name=orders;Parent Relationship=Outer;Parallel Aware=False,Node Type=Hash;Parent Relationship=Inner;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False))",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "not-in-negative",
+      "Rule": "NOT_IN_EXISTS_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "A bels\u0151 kulcs null\u00E1zhat\u00F3 \u00E9s tartalmaz NULL-t.",
+      "OriginalSql": "SELECT c.id FROM spv_rule_evaluation.customers c WHERE c.id NOT IN (SELECT o.customer_id FROM spv_rule_evaluation.nullable_orders o)",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "left-anti-positive",
+      "Rule": "LEFT_JOIN_ANTI_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "A jobb oldali IS NULL egy garant\u00E1ltan nem NULL kulcsot vizsg\u00E1l.",
+      "OriginalSql": "SELECT c.id FROM spv_rule_evaluation.customers c LEFT JOIN spv_rule_evaluation.orders o ON o.customer_id = c.id WHERE o.id IS NULL",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT c.id FROM spv_rule_evaluation.customers c WHERE NOT EXISTS (SELECT 1 FROM spv_rule_evaluation.orders o WHERE o.customer_id = c.id)",
+      "Alternative": false,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 1000,
+          "SuggestedRows": 1000,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 1,000 sor; javasolt: 1,000 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 11.805,
+              "SuggestedMilliseconds": 10.145
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 11.11,
+              "SuggestedMilliseconds": 10.498
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 12.132,
+              "SuggestedMilliseconds": 11.558
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 11.603,
+              "SuggestedMilliseconds": 12.525
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 11.973,
+              "SuggestedMilliseconds": 10.747
+            }
+          ],
+          "OriginalMedian": 11.805,
+          "SuggestedMedian": 10.747,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 11.805 ms, javasolt 10.747 ms. Eredeti / javasolt ar\u00E1ny: 1.10\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Hash Join\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Join Type\u0022: \u0022Right\u0022,\n      \u0022Startup Cost\u0022: 144.50,\n      \u0022Total Cost\u0022: 1143.86,\n      \u0022Plan Rows\u0022: 1,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 11.613,\n      \u0022Actual Total Time\u0022: 11.755,\n      \u0022Actual Rows\u0022: 1000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022c.id\u0022],\n      \u0022Inner Unique\u0022: true,\n      \u0022Hash Cond\u0022: \u0022(o.customer_id = c.id)\u0022,\n      \u0022Filter\u0022: \u0022(o.id IS NULL)\u0022,\n      \u0022Rows Removed by Filter\u0022: 50000,\n      \u0022Shared Hit Blocks\u0022: 400,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022orders\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022o\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 868.00,\n          \u0022Plan Rows\u0022: 50000,\n          \u0022Plan Width\u0022: 16,\n          \u0022Actual Startup Time\u0022: 0.005,\n          \u0022Actual Total Time\u0022: 3.382,\n          \u0022Actual Rows\u0022: 50000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022o.id\u0022, \u0022o.customer_id\u0022, \u0022o.ordered_at\u0022, \u0022o.amount\u0022],\n          \u0022Shared Hit Blocks\u0022: 368,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        },\n        {\n          \u0022Node Type\u0022: \u0022Hash\u0022,\n          \u0022Parent Relationship\u0022: \u0022Inner\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Startup Cost\u0022: 82.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 1.073,\n          \u0022Actual Total Time\u0022: 1.074,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022c.id\u0022],\n          \u0022Hash Buckets\u0022: 8192,\n          \u0022Original Hash Buckets\u0022: 8192,\n          \u0022Hash Batches\u0022: 1,\n          \u0022Original Hash Batches\u0022: 1,\n          \u0022Peak Memory Usage\u0022: 260,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0,\n          \u0022Plans\u0022: [\n            {\n              \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n              \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n              \u0022Parallel Aware\u0022: false,\n              \u0022Async Capable\u0022: false,\n              \u0022Relation Name\u0022: \u0022customers\u0022,\n              \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n              \u0022Alias\u0022: \u0022c\u0022,\n              \u0022Startup Cost\u0022: 0.00,\n              \u0022Total Cost\u0022: 82.00,\n              \u0022Plan Rows\u0022: 5000,\n              \u0022Plan Width\u0022: 8,\n              \u0022Actual Startup Time\u0022: 0.006,\n              \u0022Actual Total Time\u0022: 0.387,\n              \u0022Actual Rows\u0022: 5000,\n              \u0022Actual Loops\u0022: 1,\n              \u0022Output\u0022: [\u0022c.id\u0022],\n              \u0022Shared Hit Blocks\u0022: 32,\n              \u0022Shared Read Blocks\u0022: 0,\n              \u0022Shared Dirtied Blocks\u0022: 0,\n              \u0022Shared Written Blocks\u0022: 0,\n              \u0022Local Hit Blocks\u0022: 0,\n              \u0022Local Read Blocks\u0022: 0,\n              \u0022Local Dirtied Blocks\u0022: 0,\n              \u0022Local Written Blocks\u0022: 0,\n              \u0022Temp Read Blocks\u0022: 0,\n              \u0022Temp Written Blocks\u0022: 0\n            }\n          ]\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 9,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.235,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 11.805\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Hash Join\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Join Type\u0022: \u0022Right Anti\u0022,\n      \u0022Startup Cost\u0022: 144.50,\n      \u0022Total Cost\u0022: 1588.75,\n      \u0022Plan Rows\u0022: 1000,\n      \u0022Plan Width\u0022: 8,\n      \u0022Actual Startup Time\u0022: 10.562,\n      \u0022Actual Total Time\u0022: 10.694,\n      \u0022Actual Rows\u0022: 1000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022c.id\u0022],\n      \u0022Inner Unique\u0022: true,\n      \u0022Hash Cond\u0022: \u0022(o.customer_id = c.id)\u0022,\n      \u0022Shared Hit Blocks\u0022: 400,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022orders\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022o\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 868.00,\n          \u0022Plan Rows\u0022: 50000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 0.004,\n          \u0022Actual Total Time\u0022: 3.325,\n          \u0022Actual Rows\u0022: 50000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022o.id\u0022, \u0022o.customer_id\u0022, \u0022o.ordered_at\u0022, \u0022o.amount\u0022],\n          \u0022Shared Hit Blocks\u0022: 368,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        },\n        {\n          \u0022Node Type\u0022: \u0022Hash\u0022,\n          \u0022Parent Relationship\u0022: \u0022Inner\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Startup Cost\u0022: 82.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 8,\n          \u0022Actual Startup Time\u0022: 0.909,\n          \u0022Actual Total Time\u0022: 0.910,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022c.id\u0022],\n          \u0022Hash Buckets\u0022: 8192,\n          \u0022Original Hash Buckets\u0022: 8192,\n          \u0022Hash Batches\u0022: 1,\n          \u0022Original Hash Batches\u0022: 1,\n          \u0022Peak Memory Usage\u0022: 260,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0,\n          \u0022Plans\u0022: [\n            {\n              \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n              \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n              \u0022Parallel Aware\u0022: false,\n              \u0022Async Capable\u0022: false,\n              \u0022Relation Name\u0022: \u0022customers\u0022,\n              \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n              \u0022Alias\u0022: \u0022c\u0022,\n              \u0022Startup Cost\u0022: 0.00,\n              \u0022Total Cost\u0022: 82.00,\n              \u0022Plan Rows\u0022: 5000,\n              \u0022Plan Width\u0022: 8,\n              \u0022Actual Startup Time\u0022: 0.005,\n              \u0022Actual Total Time\u0022: 0.418,\n              \u0022Actual Rows\u0022: 5000,\n              \u0022Actual Loops\u0022: 1,\n              \u0022Output\u0022: [\u0022c.id\u0022],\n              \u0022Shared Hit Blocks\u0022: 32,\n              \u0022Shared Read Blocks\u0022: 0,\n              \u0022Shared Dirtied Blocks\u0022: 0,\n              \u0022Shared Written Blocks\u0022: 0,\n              \u0022Local Hit Blocks\u0022: 0,\n              \u0022Local Read Blocks\u0022: 0,\n              \u0022Local Dirtied Blocks\u0022: 0,\n              \u0022Local Written Blocks\u0022: 0,\n              \u0022Temp Read Blocks\u0022: 0,\n              \u0022Temp Written Blocks\u0022: 0\n            }\n          ]\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 9,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.166,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 10.747\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:17.8797578+00:00"
+      },
+      "OriginalShape": "Node Type=Hash Join;Join Type=Right;Parallel Aware=False(Node Type=Seq Scan;Relation Name=orders;Parent Relationship=Outer;Parallel Aware=False,Node Type=Hash;Parent Relationship=Inner;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False))",
+      "SuggestedShape": "Node Type=Hash Join;Join Type=Right Anti;Parallel Aware=False(Node Type=Seq Scan;Relation Name=orders;Parent Relationship=Outer;Parallel Aware=False,Node Type=Hash;Parent Relationship=Inner;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False))",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "left-anti-negative",
+      "Rule": "LEFT_JOIN_ANTI_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "A jobb oldali IS NULL null\u00E1zhat\u00F3, nem kapcsol\u00E1si oszlopra vonatkozik.",
+      "OriginalSql": "SELECT c.id FROM spv_rule_evaluation.customers c LEFT JOIN spv_rule_evaluation.orders o ON o.customer_id = c.id WHERE o.amount IS NULL",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "distinct-key-positive",
+      "Rule": "REDUNDANT_DISTINCT_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "A teljes els\u0151dleges kulcs szerepel a kimenetben.",
+      "OriginalSql": "SELECT DISTINCT c.id, c.name FROM spv_rule_evaluation.customers c",
+      "SuggestionCount": 1,
+      "SuggestedSql": "SELECT c.id, c.name FROM spv_rule_evaluation.customers c",
+      "Alternative": false,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 5000,
+          "SuggestedRows": 5000,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 5,000 sor; javasolt: 5,000 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 1.967,
+              "SuggestedMilliseconds": 0.59
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 2.114,
+              "SuggestedMilliseconds": 0.61
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 2.33,
+              "SuggestedMilliseconds": 0.822
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 2.218,
+              "SuggestedMilliseconds": 0.818
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 1.947,
+              "SuggestedMilliseconds": 0.648
+            }
+          ],
+          "OriginalMedian": 2.114,
+          "SuggestedMedian": 0.648,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 2.114 ms, javasolt 0.648 ms. Eredeti / javasolt ar\u00E1ny: 3.26\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Aggregate\u0022,\n      \u0022Strategy\u0022: \u0022Hashed\u0022,\n      \u0022Partial Mode\u0022: \u0022Simple\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Startup Cost\u0022: 107.00,\n      \u0022Total Cost\u0022: 157.00,\n      \u0022Plan Rows\u0022: 5000,\n      \u0022Plan Width\u0022: 15,\n      \u0022Actual Startup Time\u0022: 1.277,\n      \u0022Actual Total Time\u0022: 1.895,\n      \u0022Actual Rows\u0022: 5000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022, \u0022name\u0022],\n      \u0022Group Key\u0022: [\u0022c.id\u0022, \u0022c.name\u0022],\n      \u0022Planned Partitions\u0022: 0,\n      \u0022HashAgg Batches\u0022: 1,\n      \u0022Peak Memory Usage\u0022: 465,\n      \u0022Disk Usage\u0022: 0,\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022customers\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022c\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 15,\n          \u0022Actual Startup Time\u0022: 0.004,\n          \u0022Actual Total Time\u0022: 0.320,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022id\u0022, \u0022cohort\u0022, \u0022name\u0022],\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.023,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 2.114\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Relation Name\u0022: \u0022customers\u0022,\n      \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n      \u0022Alias\u0022: \u0022c\u0022,\n      \u0022Startup Cost\u0022: 0.00,\n      \u0022Total Cost\u0022: 82.00,\n      \u0022Plan Rows\u0022: 5000,\n      \u0022Plan Width\u0022: 15,\n      \u0022Actual Startup Time\u0022: 0.005,\n      \u0022Actual Total Time\u0022: 0.437,\n      \u0022Actual Rows\u0022: 5000,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022id\u0022, \u0022name\u0022],\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.015,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.648\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:18.208991+00:00"
+      },
+      "OriginalShape": "Node Type=Aggregate;Strategy=Hashed;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False)",
+      "SuggestedShape": "Node Type=Seq Scan;Relation Name=customers;Parallel Aware=False",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "distinct-key-negative",
+      "Rule": "REDUNDANT_DISTINCT_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "Az ism\u00E9tl\u0151d\u0151 csoportk\u00F3d nem egyedi kulcs.",
+      "OriginalSql": "SELECT DISTINCT c.cohort FROM spv_rule_evaluation.customers c",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    },
+    {
+      "Id": "row-number-positive",
+      "Rule": "DISTINCT_ROW_NUMBER_REWRITE",
+      "ExpectSuggestion": true,
+      "Reason": "Ism\u00E9tl\u0151d\u0151 csoportk\u00F3dok DISTINCT-je; k\u00FCl\u00F6n v\u00E1laszthat\u00F3 alternat\u00EDva.",
+      "OriginalSql": "SELECT DISTINCT c.cohort FROM spv_rule_evaluation.customers c",
+      "SuggestionCount": 1,
+      "SuggestedSql": "WITH __spv_input(__spv_col_0) AS MATERIALIZED (SELECT c.cohort FROM spv_rule_evaluation.customers c), __spv_ranked AS (SELECT __spv_col_0, pg_catalog.row_number() OVER (PARTITION BY __spv_col_0) AS __spv_rn FROM __spv_input) SELECT __spv_col_0 AS cohort FROM __spv_ranked WHERE __spv_rn = 1",
+      "Alternative": true,
+      "MetadataStatus": "Passed",
+      "Execution": {
+        "ResultCheck": {
+          "Status": 1,
+          "Message": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek.",
+          "OriginalRows": 10,
+          "SuggestedRows": 10,
+          "BothEmpty": false,
+          "Description": "A visszaadott sorok \u00E9s ism\u00E9tl\u0151d\u00E9seik megegyeztek. Eredeti: 10 sor; javasolt: 10 sor. Az ellen\u0151rz\u00E9s a mostani adatokra vonatkozik, a sorok sorrendj\u00E9t nem vizsg\u00E1lja. V\u00E9letlen vagy v\u00E1ltoz\u00F3 \u00E9rt\u00E9kek (p\u00E9ld\u00E1ul random()), illetve nem egy\u00E9rtelm\u0171 sorrenddel haszn\u00E1lt LIMIT eset\u00E9n k\u00E9t helyes futtat\u00E1s eredm\u00E9nye is elt\u00E9rhet; ez \u00F6nmag\u00E1ban nem bizony\u00EDt hib\u00E1s \u00E1t\u00EDr\u00E1st."
+        },
+        "Benchmark": {
+          "Samples": [
+            {
+              "Round": 1,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 0.948,
+              "SuggestedMilliseconds": 2.047
+            },
+            {
+              "Round": 2,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 0.983,
+              "SuggestedMilliseconds": 2.076
+            },
+            {
+              "Round": 3,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 0.996,
+              "SuggestedMilliseconds": 1.946
+            },
+            {
+              "Round": 4,
+              "OriginalFirst": false,
+              "OriginalMilliseconds": 1.093,
+              "SuggestedMilliseconds": 2.013
+            },
+            {
+              "Round": 5,
+              "OriginalFirst": true,
+              "OriginalMilliseconds": 1.057,
+              "SuggestedMilliseconds": 1.993
+            }
+          ],
+          "OriginalMedian": 0.996,
+          "SuggestedMedian": 2.013,
+          "Summary": "5 m\u00E9r\u00E9si p\u00E1r medi\u00E1nja: eredeti 0.996 ms, javasolt 2.013 ms. Eredeti / javasolt ar\u00E1ny: 0.49\u00D7.",
+          "Method": "Egy bemeleg\u00EDt\u0151 p\u00E1r ut\u00E1n, v\u00E1ltogatott sorrendben futtatott EXPLAIN ANALYZE m\u00E9r\u00E9sek, egy kapcsolaton \u00E9s k\u00F6z\u00F6s REPEATABLE READ adatpillanatban. A bemeleg\u00EDt\u00E9s nincs a statisztik\u00E1ban. A terhel\u00E9s \u00E9s a gyors\u00EDt\u00F3t\u00E1r tov\u00E1bbra is befoly\u00E1solhatja az id\u0151ket; ez nem tart\u00F3s gyorsul\u00E1si garancia."
+        },
+        "OriginalPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Aggregate\u0022,\n      \u0022Strategy\u0022: \u0022Hashed\u0022,\n      \u0022Partial Mode\u0022: \u0022Simple\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Startup Cost\u0022: 94.50,\n      \u0022Total Cost\u0022: 94.60,\n      \u0022Plan Rows\u0022: 10,\n      \u0022Plan Width\u0022: 4,\n      \u0022Actual Startup Time\u0022: 0.985,\n      \u0022Actual Total Time\u0022: 0.986,\n      \u0022Actual Rows\u0022: 10,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022cohort\u0022],\n      \u0022Group Key\u0022: [\u0022c.cohort\u0022],\n      \u0022Planned Partitions\u0022: 0,\n      \u0022HashAgg Batches\u0022: 1,\n      \u0022Peak Memory Usage\u0022: 24,\n      \u0022Disk Usage\u0022: 0,\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022customers\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022c\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 4,\n          \u0022Actual Startup Time\u0022: 0.005,\n          \u0022Actual Total Time\u0022: 0.340,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022id\u0022, \u0022cohort\u0022, \u0022name\u0022],\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.019,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 0.996\n  }\n]",
+        "SuggestedPlanJson": "[\n  {\n    \u0022Plan\u0022: {\n      \u0022Node Type\u0022: \u0022Subquery Scan\u0022,\n      \u0022Parallel Aware\u0022: false,\n      \u0022Async Capable\u0022: false,\n      \u0022Alias\u0022: \u0022__spv_ranked\u0022,\n      \u0022Startup Cost\u0022: 489.21,\n      \u0022Total Cost\u0022: 639.19,\n      \u0022Plan Rows\u0022: 25,\n      \u0022Plan Width\u0022: 4,\n      \u0022Actual Startup Time\u0022: 1.414,\n      \u0022Actual Total Time\u0022: 1.929,\n      \u0022Actual Rows\u0022: 10,\n      \u0022Actual Loops\u0022: 1,\n      \u0022Output\u0022: [\u0022__spv_ranked.__spv_col_0\u0022],\n      \u0022Filter\u0022: \u0022(__spv_ranked.__spv_rn = 1)\u0022,\n      \u0022Rows Removed by Filter\u0022: 0,\n      \u0022Shared Hit Blocks\u0022: 32,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0,\n      \u0022Plans\u0022: [\n        {\n          \u0022Node Type\u0022: \u0022Seq Scan\u0022,\n          \u0022Parent Relationship\u0022: \u0022InitPlan\u0022,\n          \u0022Subplan Name\u0022: \u0022CTE __spv_input\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Relation Name\u0022: \u0022customers\u0022,\n          \u0022Schema\u0022: \u0022spv_rule_evaluation\u0022,\n          \u0022Alias\u0022: \u0022c\u0022,\n          \u0022Startup Cost\u0022: 0.00,\n          \u0022Total Cost\u0022: 82.00,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 4,\n          \u0022Actual Startup Time\u0022: 0.007,\n          \u0022Actual Total Time\u0022: 0.377,\n          \u0022Actual Rows\u0022: 5000,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022c.cohort\u0022],\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0\n        },\n        {\n          \u0022Node Type\u0022: \u0022WindowAgg\u0022,\n          \u0022Parent Relationship\u0022: \u0022Subquery\u0022,\n          \u0022Parallel Aware\u0022: false,\n          \u0022Async Capable\u0022: false,\n          \u0022Startup Cost\u0022: 407.21,\n          \u0022Total Cost\u0022: 494.69,\n          \u0022Plan Rows\u0022: 5000,\n          \u0022Plan Width\u0022: 12,\n          \u0022Actual Startup Time\u0022: 1.413,\n          \u0022Actual Total Time\u0022: 1.927,\n          \u0022Actual Rows\u0022: 10,\n          \u0022Actual Loops\u0022: 1,\n          \u0022Output\u0022: [\u0022__spv_input.__spv_col_0\u0022, \u0022row_number() OVER (?)\u0022],\n          \u0022Run Condition\u0022: \u0022(row_number() OVER (?) \u003C= 1)\u0022,\n          \u0022Shared Hit Blocks\u0022: 32,\n          \u0022Shared Read Blocks\u0022: 0,\n          \u0022Shared Dirtied Blocks\u0022: 0,\n          \u0022Shared Written Blocks\u0022: 0,\n          \u0022Local Hit Blocks\u0022: 0,\n          \u0022Local Read Blocks\u0022: 0,\n          \u0022Local Dirtied Blocks\u0022: 0,\n          \u0022Local Written Blocks\u0022: 0,\n          \u0022Temp Read Blocks\u0022: 0,\n          \u0022Temp Written Blocks\u0022: 0,\n          \u0022Plans\u0022: [\n            {\n              \u0022Node Type\u0022: \u0022Sort\u0022,\n              \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n              \u0022Parallel Aware\u0022: false,\n              \u0022Async Capable\u0022: false,\n              \u0022Startup Cost\u0022: 407.19,\n              \u0022Total Cost\u0022: 419.69,\n              \u0022Plan Rows\u0022: 5000,\n              \u0022Plan Width\u0022: 4,\n              \u0022Actual Startup Time\u0022: 1.410,\n              \u0022Actual Total Time\u0022: 1.615,\n              \u0022Actual Rows\u0022: 5000,\n              \u0022Actual Loops\u0022: 1,\n              \u0022Output\u0022: [\u0022__spv_input.__spv_col_0\u0022],\n              \u0022Sort Key\u0022: [\u0022__spv_input.__spv_col_0\u0022],\n              \u0022Sort Method\u0022: \u0022quicksort\u0022,\n              \u0022Sort Space Used\u0022: 193,\n              \u0022Sort Space Type\u0022: \u0022Memory\u0022,\n              \u0022Shared Hit Blocks\u0022: 32,\n              \u0022Shared Read Blocks\u0022: 0,\n              \u0022Shared Dirtied Blocks\u0022: 0,\n              \u0022Shared Written Blocks\u0022: 0,\n              \u0022Local Hit Blocks\u0022: 0,\n              \u0022Local Read Blocks\u0022: 0,\n              \u0022Local Dirtied Blocks\u0022: 0,\n              \u0022Local Written Blocks\u0022: 0,\n              \u0022Temp Read Blocks\u0022: 0,\n              \u0022Temp Written Blocks\u0022: 0,\n              \u0022Plans\u0022: [\n                {\n                  \u0022Node Type\u0022: \u0022CTE Scan\u0022,\n                  \u0022Parent Relationship\u0022: \u0022Outer\u0022,\n                  \u0022Parallel Aware\u0022: false,\n                  \u0022Async Capable\u0022: false,\n                  \u0022CTE Name\u0022: \u0022__spv_input\u0022,\n                  \u0022Alias\u0022: \u0022__spv_input\u0022,\n                  \u0022Startup Cost\u0022: 0.00,\n                  \u0022Total Cost\u0022: 100.00,\n                  \u0022Plan Rows\u0022: 5000,\n                  \u0022Plan Width\u0022: 4,\n                  \u0022Actual Startup Time\u0022: 0.008,\n                  \u0022Actual Total Time\u0022: 1.083,\n                  \u0022Actual Rows\u0022: 5000,\n                  \u0022Actual Loops\u0022: 1,\n                  \u0022Output\u0022: [\u0022__spv_input.__spv_col_0\u0022],\n                  \u0022Shared Hit Blocks\u0022: 32,\n                  \u0022Shared Read Blocks\u0022: 0,\n                  \u0022Shared Dirtied Blocks\u0022: 0,\n                  \u0022Shared Written Blocks\u0022: 0,\n                  \u0022Local Hit Blocks\u0022: 0,\n                  \u0022Local Read Blocks\u0022: 0,\n                  \u0022Local Dirtied Blocks\u0022: 0,\n                  \u0022Local Written Blocks\u0022: 0,\n                  \u0022Temp Read Blocks\u0022: 0,\n                  \u0022Temp Written Blocks\u0022: 0\n                }\n              ]\n            }\n          ]\n        }\n      ]\n    },\n    \u0022Settings\u0022: {\n      \u0022search_path\u0022: \u0022pg_catalog, spv_rule_evaluation, pg_temp\u0022\n    },\n    \u0022Planning\u0022: {\n      \u0022Shared Hit Blocks\u0022: 0,\n      \u0022Shared Read Blocks\u0022: 0,\n      \u0022Shared Dirtied Blocks\u0022: 0,\n      \u0022Shared Written Blocks\u0022: 0,\n      \u0022Local Hit Blocks\u0022: 0,\n      \u0022Local Read Blocks\u0022: 0,\n      \u0022Local Dirtied Blocks\u0022: 0,\n      \u0022Local Written Blocks\u0022: 0,\n      \u0022Temp Read Blocks\u0022: 0,\n      \u0022Temp Written Blocks\u0022: 0\n    },\n    \u0022Planning Time\u0022: 0.045,\n    \u0022Triggers\u0022: [\n    ],\n    \u0022Execution Time\u0022: 2.013\n  }\n]",
+        "CapturedAt": "2026-12-10T15:14:18.283162+00:00"
+      },
+      "OriginalShape": "Node Type=Aggregate;Strategy=Hashed;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=Outer;Parallel Aware=False)",
+      "SuggestedShape": "Node Type=Subquery Scan;Parallel Aware=False(Node Type=Seq Scan;Relation Name=customers;Parent Relationship=InitPlan;Parallel Aware=False,Node Type=WindowAgg;Parent Relationship=Subquery;Parallel Aware=False(Node Type=Sort;Parent Relationship=Outer;Parallel Aware=False(Node Type=CTE Scan;Parent Relationship=Outer;Parallel Aware=False)))",
+      "SameOperatorTree": false,
+      "Error": null
+    },
+    {
+      "Id": "row-number-negative",
+      "Rule": "DISTINCT_ROW_NUMBER_REWRITE",
+      "ExpectSuggestion": false,
+      "Reason": "V\u00E1ltoz\u00F3 \u00E9rt\u00E9k\u0171 f\u00FCggv\u00E9ny; az alternat\u00EDv \u00E1t\u00EDr\u00E1s sz\u00E1nd\u00E9kosan kimarad.",
+      "OriginalSql": "SELECT DISTINCT random() AS sample FROM spv_rule_evaluation.customers c",
+      "SuggestionCount": 0,
+      "SuggestedSql": null,
+      "Alternative": false,
+      "MetadataStatus": null,
+      "Execution": null,
+      "OriginalShape": null,
+      "SuggestedShape": null,
+      "SameOperatorTree": null,
+      "Error": null
+    }
+  ]
+}

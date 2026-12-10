@@ -72,6 +72,24 @@ AND order_date < p_day::date + 1
 
 A rövid alak véges dátumot feltételez, amelyhez még hozzáadható egy nap. A korábbi generátor ismert CASE-es dátumtartományait az újragyűjtés felismeri és egyszerűsítésre ajánlja; egyedi CASE-logikát nem bont fel. Az évkivonás és a `date_trunc` saját szélsőérték-kezelése megmarad.
 
+Típus nélküli ISO literál is megadható, például `order_date::date = '2024-01-01'` vagy `date_trunc('month', order_date) = '2024-01-01'`. A `date_trunc` időzóna nélküli ISO időbélyeget is elfogad, ha pontos időszakkezdő. A kétértelmű dátumformátumokat és időzónás szövegeket nem alakítjuk át; az oszloptípus ellenőrzése megmarad.
+
+## Átírások és elemzési bizonyítékok
+
+Az adatbázisos SQL-előkészítés a kulcsokra és NULL-feltételekre épülő szabályokhoz is lekéri a szükséges metaadatokat. A séma nélküli `FROM orders` az alkalmazás kapcsolatának keresési útvonalán oldódik fel. A javaslat a feloldott sémát is tartalmazza; mérés előtt az eredeti név feloldását és az átírás feltételeit újra ellenőrizzük. Metaadat nélkül vagy bizonytalan névfeloldásnál ezek a szabályok nem találgatnak.
+
+A rutinok előkészítése ugyanennek a szolgáltatásnak a rutinokra korlátozott változatát használja. A kulcsokra épülő relációs átírásokhoz itt a forrásban is sémával megadott táblák szükségesek: a rutin későbbi hívója más keresési útvonalat használhat. A többi támogatott átírás ettől függetlenül megmarad. Egyedi és tömeges kereséskor azonos előkészítés történik; ez nem futtatja a rutin SELECT-jeit.
+
+A Cartesian-felismerés a vesszővel felsorolt közvetlen táblák egyszerű WHERE-feltételeit is vizsgálja. Például `FROM a, b WHERE a.x > 5` esetén jelzi a hiányzó kapcsolat lehetőségét. Az AND/OR feltételágakat külön figyelembe veszi; bizonytalan oszlopfeloldást, összetett függvényeket és explicit JOIN-fákat nem értékel automatikusan ezzel a szabállyal.
+
+A DISTINCT és a sorrend nélküli LIMIT tájékoztató megfigyelés, önmagában egyik sem hiba. A megfelelő SQL-találathoz a részletekben hozzárendeljük az elérhető oszlop-, kulcs- vagy kifejezésindex-adatokat. Egy index puszta létezése nem bizonyítja, hogy gyorsítja a lekérdezést.
+
+A választható DISTINCT → ROW_NUMBER átírás az EXTRACT kimenetéhez explicit nevet kér, például `EXTRACT(YEAR FROM ordered_at) AS order_year`. Így nem függ a PostgreSQL-verzió által választott alapértelmezett oszlopnévtől.
+
+## A szabályok mért értékelése
+
+A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) hét szabály pozitív és negatív kontrollját futtatja, eredményegyezést ellenőriz és ismételt futásidőket exportál. Nem követeli meg, hogy minden átírás gyorsulást adjon. A [mérési jelentés](docs/evaluation/results/report.md) a konkrét adatokra és környezetre vonatkozik; nem az összes szabály általános pontosságát méri.
+
 ## Kódszerkezet
 
 | Projekt | Feladat |
