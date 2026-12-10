@@ -246,6 +246,40 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Equal(2, item.Cases.Count);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProgressDeliveredDuringFinalStatusNotificationCannotReplaceTheOutcome(bool failure)
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        var item = Assert.Single(f.Vm.Items);
+        string outcome = failure ? "A rutin megváltozott." : "Nem találtunk javaslatot.";
+        f.Service.SuggestedValues = new([], outcome);
+        if (failure) f.Service.SuggestionHandler = _ => Task.FromException<RoutineTestValueSuggestions>(new InvalidOperationException(outcome));
+        var queued = new QueuedSuggestionContext();
+        bool delivered = false;
+        item.PropertyChanged += (_, args) =>
+        {
+            if (delivered || args.PropertyName != nameof(item.Status) || item.Status != outcome) return;
+            delivered = true;
+            // A végső üzenet közzététele közben érkezik meg egy korábban sorba állított állapotjelzés.
+            queued.Deliver();
+        };
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(queued);
+            Assert.True(f.Vm.SuggestTestCasesAsync(item).IsCompletedSuccessfully);
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        Assert.True(delivered);
+        Assert.Equal(outcome, item.Status);
+        Assert.Equal(outcome, f.Vm.Status);
+        Assert.False(f.Vm.IsBusy);
+        Assert.False(item.IsSuggestingTestCases);
+    }
+
     private sealed class QueuedSuggestionContext : SynchronizationContext
     {
         private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();

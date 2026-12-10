@@ -198,14 +198,20 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 string prefix = selected is null ? $"{completed + 1}/{items.Length} · {item.Title}: " : "";
                 Status = prefix + (item.Status = "Találatot adó tesztértékek keresése az adatbázisban…");
                 bool ItemIsCurrent() => IsCurrent() && Items.Contains(item) && item.Revision == itemRevision;
+                var progressGate = new object();
+                bool acceptingProgress = true;
+                void StopProgress() { lock (progressGate) acceptingProgress = false; }
                 var progress = new Progress<string>(message =>
                 {
-                    if (ReferenceEquals(_operation, cancellation) && item.IsSuggestingTestCases && ItemIsCurrent() && !cancellation.IsCancellationRequested)
-                        Status = prefix + (item.Status = message);
+                    lock (progressGate)
+                        if (acceptingProgress && ReferenceEquals(_operation, cancellation) && item.IsSuggestingTestCases && ItemIsCurrent() && !cancellation.IsCancellationRequested)
+                            Status = prefix + (item.Status = message);
                 });
                 try
                 {
                     var suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, source.Options, source.Password, progress, cancellation.Token);
+                    // A sorban álló állapotjelzéseket még a végső üzenet előtt lezárjuk; másik szálról sem írhatják azt felül.
+                    StopProgress();
                     cancellation.Token.ThrowIfCancellationRequested();
                     if (!ItemIsCurrent()) return;
                     int added;
@@ -225,11 +231,13 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
+                    StopProgress();
                     if (ItemIsCurrent()) item.Status = "A tesztértékek keresése megszakadt. A megadott értékek megmaradtak.";
                     throw;
                 }
                 catch (Exception ex)
                 {
+                    StopProgress();
                     DiagnosticLog.Default.Write("RoutineWorkspace.TestValues", ex);
                     if (!ItemIsCurrent()) return;
                     item.Status = ex is ArgumentException or FormatException or InvalidOperationException ? ex.Message
@@ -237,7 +245,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                     Status = prefix + item.Status;
                     failed++;
                 }
-                finally { item.IsSuggestingTestCases = false; }
+                finally { StopProgress(); item.IsSuggestingTestCases = false; }
                 completed++;
             }
             if (selected is null && IsCurrent())
