@@ -447,7 +447,7 @@
             <TabItem x:Name="PracticeTab" Header="Kvíz" Style="{StaticResource SecondaryScreen}">
                 <views:PracticeView x:Name="EmbeddedPractice" Foreground="#171D2D" ArticleRequested="Practice_ArticleRequested"/>
             </TabItem>
-            <TabItem x:Name="RoutineBatchTab" Header="Rutinok vizsgálata" Style="{StaticResource SecondaryScreen}">
+            <TabItem x:Name="RoutineBatchTab" Header="Rutinok" Style="{StaticResource ScreenTab}" ToolTip="Visszatérés a rutinok javaslataihoz, teszteseteihez és mérési eredményeihez.">
                 <views:RoutineBatchView Foreground="#171D2D" DataContext="{Binding RoutineBatch}"/>
             </TabItem>
             <TabItem x:Name="DiagnosticsTab" Header="Diagnosztika" Style="{StaticResource SecondaryScreen}">

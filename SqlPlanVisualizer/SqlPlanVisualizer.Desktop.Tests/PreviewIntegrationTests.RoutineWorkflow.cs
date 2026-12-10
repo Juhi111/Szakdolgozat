@@ -54,6 +54,37 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
+    public async Task ReturningToRoutinesKeepsThePreparedCasesResultsAndPreviewWithoutRepeatingWork()
+    {
+        using var f = await RoutineFixture.CreateAsync();
+        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        var item = Assert.Single(f.Vm.RoutineBatch.Items);
+        var report = item.Report;
+        var testCase = Assert.Single(item.Cases);
+        await ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.IsPreviewVisible);
+        int prepared = f.Service.Prepared.Count;
+        f.Catalog.Sources = [];
+
+        f.Vm.SelectedTabIndex = 2;
+        Assert.Equal("Vissza: Rutinok", f.Vm.BackToolTip);
+        f.Vm.SelectedTabIndex = 1;
+        f.Vm.SelectedTabIndex = 7;
+
+        Assert.Same(item, Assert.Single(f.Vm.RoutineBatch.Items));
+        Assert.Same(item, f.Vm.RoutineBatch.SelectedItem);
+        Assert.Same(testCase, Assert.Single(item.Cases));
+        Assert.Equal("42", Assert.Single(testCase.Parameters).SqlValue);
+        Assert.Same(report, item.Report);
+        Assert.True(item.IsPreviewVisible);
+        Assert.Equal(prepared, f.Service.Prepared.Count);
+        Assert.Single(f.Service.Tests);
+        Assert.Empty(f.Service.Suggestions);
+        Assert.Equal(0, f.Service.ApplyCalls);
+        Assert.False(f.Vm.RoutineBatch.IsBusy);
+    }
+
+    [Fact]
     public async Task StartingARoutineClearsPreviousSqlResultsWithoutChangingTheRoutineSourceTab()
     {
         using var f = await RoutineFixture.CreateAsync();

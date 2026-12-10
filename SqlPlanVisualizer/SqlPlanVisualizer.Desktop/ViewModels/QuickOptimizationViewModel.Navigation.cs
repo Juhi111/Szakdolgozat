@@ -57,7 +57,7 @@ public partial class QuickOptimizationViewModel
     private static string ScreenName(int index) => index switch
     {
         0 => "SQL és rutin", 1 => "Eredmények", 2 => "Tervek", 3 => "Javasolt SQL", 4 => "Részletek",
-        5 => "Tudástár", 6 => "Kvíz", 7 => "Rutinok vizsgálata", 8 => "Diagnosztika", 9 => "Offline elemzés", 10 => "Előzmények",
+        5 => "Tudástár", 6 => "Kvíz", 7 => "Rutinok", 8 => "Diagnosztika", 9 => "Offline elemzés", 10 => "Előzmények",
         _ => "előző oldal"
     };
 

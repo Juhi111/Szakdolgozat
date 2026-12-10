@@ -35,14 +35,14 @@ public sealed class PreviewLayoutTests
     });
 
     [Fact]
-    public Task FiveTaskTabsReplaceViewMenuAndNavigationDoesNotRunCommands() => OnSta(() =>
+    public Task SixTaskTabsIncludeTheRoutineWorkspaceAndNavigationDoesNotRunCommands() => OnSta(() =>
     {
         var window = new OptimizationPreviewWindow();
         try
         {
             Layout(window, 1240, 880);
             var tabs = (TabControl)window.FindName("ScreenTabs");
-            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
+            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek", "Rutinok" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
             var menu = (Menu)window.FindName("MainMenu");
             var items = MenuItems(menu.Items).ToArray();
             Assert.DoesNotContain(items, i => Equals(i.Header, "_Nézet"));
@@ -58,6 +58,16 @@ public sealed class PreviewLayoutTests
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("RoutineBatchTab"), tabs.SelectedItem);
             Assert.IsType<RoutineBatchView>(tabs.SelectedContent);
+            var routineView = tabs.SelectedContent;
+            tabs.SelectedItem = window.FindName("PlansTab");
+            Layout(window, 1240, 880);
+            var routineTab = Assert.IsType<TabItem>(window.FindName("RoutineBatchTab"));
+            Assert.Equal(Visibility.Visible, routineTab.Visibility);
+            Assert.True(routineTab.ActualWidth > 0);
+            tabs.SelectedItem = routineTab;
+            Layout(window, 1240, 880);
+            Assert.Same(routineView, tabs.SelectedContent);
+            Assert.False(vm.RoutineBatch.IsBusy);
             items.Single(i => Equals(i.Tag, "routine")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Equal(0, vm.SelectedTabIndex);

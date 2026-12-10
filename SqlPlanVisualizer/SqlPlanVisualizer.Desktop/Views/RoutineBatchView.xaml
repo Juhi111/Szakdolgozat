@@ -43,7 +43,7 @@
             <WrapPanel>
                 <TextBlock Text="Séma (üresen mind):" VerticalAlignment="Center" Margin="0,0,8,5"/>
                 <TextBox Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanScan}" Width="160" Padding="6" Margin="0,0,12,5" AcceptsReturn="False"/>
-                <Button Content="Rutinok összegyűjtése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}"/>
+                <Button Content="Rutinok összegyűjtése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}" ToolTip="A megadott séma rutinjaiból új javaslatlistát készít. Üres séma esetén a rendszersémák kivételével mindenhol keres. Csak a definíciókat olvassa; a mérés és a mentés külön indítható."/>
                 <Button Content="Összes előkészített SELECT mérése" Command="{Binding TestAllCommand}" IsEnabled="{Binding CanTestAll}" Style="{StaticResource RoutineAction}"/>
                 <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}"/>
             </WrapPanel>
