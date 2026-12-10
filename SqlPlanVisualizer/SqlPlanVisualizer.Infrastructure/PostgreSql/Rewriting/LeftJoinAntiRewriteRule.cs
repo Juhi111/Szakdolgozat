@@ -18,9 +18,9 @@ public sealed class LeftJoinAntiRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         if (index < 0 || conditions.Where((_, i) => i != index).Any(slot => !OnlyLeft(slot.Node, left, lt)))
             return false;
         var remaining = conditions.Where((_, i) => i != index).Select(slot => slot.Node.Clone()).ToList();
-        ReplaceJoin(s, left, right, join.Quals, true);
+        var notExists = ReplaceJoin(s, left, right, join.Quals, true);
         if (remaining.Count > 0)
-            s.WhereClause = RewriteAst.And(remaining.Append(s.WhereClause));
+            s.WhereClause = RewriteAst.And(remaining.Append(notExists));
         return true;
     }
 }

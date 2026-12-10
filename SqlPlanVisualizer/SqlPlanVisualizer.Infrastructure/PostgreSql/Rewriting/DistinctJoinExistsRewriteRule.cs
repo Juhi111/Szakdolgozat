@@ -13,9 +13,9 @@ public sealed class DistinctJoinExistsRewriteRule(IEnumerable<DatabaseTableMetad
         if (!PlainDistinct(s) || !Join(s, JoinType.JoinInner, out var join, out var left, out var right, out var lt, out _) || !UniqueProjection(s, left, lt) || !OnlyLeft(s.WhereClause, left, lt))
             return false;
         var filter = s.WhereClause?.Clone();
-        ReplaceJoin(s, left, right, join.Quals, false);
+        var exists = ReplaceJoin(s, left, right, join.Quals, false);
         if (filter is not null)
-            s.WhereClause = RewriteAst.And([filter, s.WhereClause]);
+            s.WhereClause = RewriteAst.And([filter, exists]);
         s.DistinctClause.Clear();
         return true;
     }

@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
         /// <exception cref="ArgumentNullException">A kontextus null.</exception>
         public string Format(AstVisitContext context)
         {
-            ArgumentNullException.ThrowIfNull(nameof(context));
+            ArgumentNullException.ThrowIfNull(context);
 
             Stack<string> pathSegments = new();
             AstVisitContext? current = context;

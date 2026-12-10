@@ -37,19 +37,20 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
-            int count = RewriteAst.PredicateSlots(scopes[scopeIndex], IncludeNegatedPredicates).Count;
-            for (int i = 0; i < count; i++)
+            var predicates = RewriteAst.PredicateSlots(scopes[scopeIndex], IncludeNegatedPredicates);
+            for (int i = 0; i < predicates.Count; i++)
             {
-                var candidate = parsed.Clone();
-                var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
-                var slot = RewriteAst.PredicateSlots(scope, IncludeNegatedPredicates)[i];
-                var predicate = PredicateForRewrite(slot.Node);
-                var requirement = RewriteColumnResolver.Resolve(RuleId, scope, predicate, candidate);
+                // A sikertelen próbákhoz csak a feltételt másoljuk. A szabály esetleges módosítása így sem érinti a többi jelöltet.
+                var predicate = PredicateForRewrite(predicates[i].Node.Clone());
+                var requirement = RewriteColumnResolver.Resolve(RuleId, scopes[scopeIndex], predicate, parsed);
                 if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null)
                     continue;
                 var replacement = Rewrite(predicate);
                 if (replacement is null)
                     continue;
+                var candidate = parsed.Clone();
+                var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
+                var slot = RewriteAst.PredicateSlots(scope, IncludeNegatedPredicates)[i];
                 slot.Replace(replacement);
                 var deparsed = Parser.Deparse(candidate);
                 if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))

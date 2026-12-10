@@ -178,10 +178,10 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         not.Args.Add(exists);
         return new Node { BoolExpr = not };
     }
-    protected static void ReplaceJoin(SelectStmt s, RangeVar left, RangeVar right, Node predicate, bool negated)
+    protected static Node ReplaceJoin(SelectStmt s, RangeVar left, RangeVar right, Node predicate, bool negated)
     {
         s.FromClause.Clear();
         s.FromClause.Add(new Node { RangeVar = left.Clone() });
-        s.WhereClause = Exists(right, predicate, negated);
+        return s.WhereClause = Exists(right, predicate, negated);
     }
 }

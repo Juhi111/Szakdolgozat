@@ -14,13 +14,13 @@ internal static class DistinctStarExpansion
         var expanded = new List<Node>();
         foreach (var target in query.TargetList)
         {
-            var fields = target.ResTarget?.Val?.ColumnRef?.Fields;
-            if (fields is null || fields.Count == 0 || fields[^1].AStar is null)
+            if (target.ResTarget is not { } resultTarget || resultTarget.Val?.ColumnRef?.Fields is not { } fields ||
+                fields.Count == 0 || fields[^1].AStar is null)
             {
                 expanded.Add(target);
                 continue;
             }
-            if (!string.IsNullOrEmpty(target.ResTarget.Name) || fields.Count > 3)
+            if (!string.IsNullOrEmpty(resultTarget.Name) || fields.Count > 3)
                 return false;
             var selected = fields.Count == 1 ? relations : relations.Where(r =>
                 fields.Count == 2 && fields[0].String?.Sval == (r.Alias?.Aliasname ?? r.Relname) ||

@@ -19,6 +19,8 @@ public static class RewriteColumnResolver
             "BOOLEAN_CASE_REWRITE" => RewriteTypeRequirement.Boolean,
             _ => null
         };
+        if (type is null)
+            return null;
         var relations = new List<RangeVar>();
         var hidden = new List<string>();
         bool Visit(Node node)
@@ -45,8 +47,6 @@ public static class RewriteColumnResolver
             return false;
         }
         if (!select.FromClause.All(Visit))
-            return null;
-        if (type is null)
             return null;
         var columns = new List<ColumnRef>();
         RewriteAst.Contains(predicate, n => { if (n is ColumnRef column) columns.Add(column); return false; });

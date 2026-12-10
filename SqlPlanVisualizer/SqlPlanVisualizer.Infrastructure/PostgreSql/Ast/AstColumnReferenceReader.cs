@@ -25,7 +25,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
             columnName = string.Empty;
             qualifier = null;
 
-            ArgumentNullException.ThrowIfNull(nameof(column));
+            ArgumentNullException.ThrowIfNull(column);
 
             if (column.Fields.Count == 0)
                 return false;

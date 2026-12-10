@@ -10,8 +10,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         public void Collect(AstVisitEntry entry, SqlStatementSummary summary)
         {
 
-            ArgumentNullException.ThrowIfNull(nameof(entry));
-            ArgumentNullException.ThrowIfNull(nameof(summary));
+            ArgumentNullException.ThrowIfNull(entry);
+            ArgumentNullException.ThrowIfNull(summary);
 
             if (entry.Node is not TNode node)
                 return;
