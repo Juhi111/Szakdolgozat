@@ -8,7 +8,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
     protected override string RuleId => "DATE_TRUNC_RANGE_REWRITE";
     protected override string Title => "Dátumcsonkolás helyett közvetlen időintervallum";
     protected override string Explanation => "Az időszak kezdetére csonkolt időbélyeg összehasonlítását zárt alsó és nyílt felső határral fejeztük ki.";
-    protected override string Preconditions => "Csak beépített, időzóna nélküli timestamp oszlopra futtatható, ellenőrzött metaadatokkal. A jobb oldal DATE/TIMESTAMP literál vagy ismert date/timestamp paraméter. Paraméternél az időszak kezdetét ellenőrizzük; más értéknél megmarad az eredeti feltétel. Timestamptz és egyéni függvény nem támogatott.";
+    protected override string Preconditions => "Csak beépített, időzóna nélküli timestamp oszlopra futtatható, ellenőrzött metaadatokkal. A határ DATE/TIMESTAMP literál, ISO alakú dátum vagy időzóna nélküli időbélyeg, illetve ismert date/timestamp paraméter. Paraméternél az időszak kezdetét ellenőrizzük; más értéknél megmarad az eredeti feltétel. Timestamptz és egyéni függvény nem támogatott.";
     protected override Node? Rewrite(Node predicate)
     {
         var op = RewriteAst.Op(predicate.AExpr);
@@ -44,11 +44,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             return ParameterizedDatePredicate.Guard(predicate, condition,
                 ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(f.Args[1]), op, lower, $"({lower} + INTERVAL '{interval}')"));
         }
-        if (right?.TypeCast is not { } cast || !(RewriteAst.Type(cast.TypeName, "date") || RewriteAst.Type(cast.TypeName, "timestamp")) ||
-            !RewriteAst.Text(cast.Arg, out var text))
-            return null;
-        if (!DateTime.TryParseExact(text, ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFF"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ||
-            start.Year > 9998)
+        if (!TryBoundary(right, out var start))
             return null;
         bool aligned = part switch
         {
@@ -87,5 +83,24 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             "<" => $"{column} < {lo}",
             _ => $"{column} < {hi}"
         });
+    }
+
+    private static bool TryBoundary(Node? node, out DateTime start)
+    {
+        start = default;
+        bool dateOnly = false;
+        if (node?.TypeCast is { } cast)
+        {
+            dateOnly = RewriteAst.Type(cast.TypeName, "date");
+            if (!dateOnly && !RewriteAst.Type(cast.TypeName, "timestamp"))
+                return false;
+            node = cast.Arg;
+        }
+        // A típus nélküli ISO szöveg a bizonyított TIMESTAMP bal oldalhoz igazodik. Nem fogadunk el időzónát,
+        // DateStyle-függő alakot vagy DATE literálba írt időt, amelyet PostgreSQL a konverziókor elhagyna.
+        string[] formats = dateOnly ? ["yyyy-MM-dd"] :
+            ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFF", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss.FFFFFF"];
+        return RewriteAst.Text(node, out var text) &&
+            DateTime.TryParseExact(text, formats, CultureInfo.InvariantCulture, DateTimeStyles.None, out start) && start.Year <= 9998;
     }
 }

@@ -51,6 +51,21 @@ public class DistinctRowNumberRewriteTests
     [InlineData("invalid sql")]
     public void UnsupportedShapes_AreNotRewritten(string sql) => Assert.Empty(Rule().Suggest(sql));
 
+    [Theory]
+    [InlineData("SELECT DISTINCT EXTRACT(year FROM created_at) FROM lab.events")]
+    [InlineData("SELECT DISTINCT id, EXTRACT(month FROM created_at) FROM lab.events")]
+    public void VersionDependentExtractNameNeedsExplicitAlias(string sql) => Assert.Empty(Rule().Suggest(sql));
+
+    [Theory]
+    [InlineData("EXTRACT(year FROM created_at) AS year_value", "year_value")]
+    [InlineData("EXTRACT(year FROM created_at) AS \"Year value\"", "\"Year value\"")]
+    [InlineData("date_part('year', created_at)", "date_part")]
+    public void ExplicitExtractAliasAndStableFunctionNamesArePreserved(string projection, string name)
+    {
+        var result = Assert.Single(Rule().Suggest("SELECT DISTINCT " + projection + " FROM lab.events"));
+        Assert.Contains("AS " + name, result.SuggestedSql);
+    }
+
     [Fact]
     public async Task StructuralCheck_DoesNotRequireTableMetadataAndRejectsTamperedSql()
     {
@@ -98,5 +113,27 @@ public class DistinctRowNumberRewriteTests
                 Assert.Equal(await Names(original), await Names(rewritten));
             }
         await transaction.RollbackAsync();
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveExtractWithAliasPreservesResultNamesTypesAndRows()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        const string original = "SELECT DISTINCT EXTRACT(year FROM created_at) AS event_year FROM (VALUES (TIMESTAMP '2024-01-01'), (TIMESTAMP '2024-06-01'), (NULL::timestamp), (NULL::timestamp), (TIMESTAMP '2025-01-01')) events(created_at) ORDER BY event_year";
+        string changed = Assert.Single(Rule().Suggest(original)).SuggestedSql;
+        async Task<(string Name, string Type, string[] Rows)> Read(string sql)
+        {
+            await using var command = new NpgsqlCommand(sql, connection);
+            await using var reader = await command.ExecuteReaderAsync();
+            var rows = new List<string>();
+            while (await reader.ReadAsync()) rows.Add(reader.IsDBNull(0) ? "NULL" : reader.GetValue(0).ToString()!);
+            return (reader.GetName(0), reader.GetDataTypeName(0), rows.ToArray());
+        }
+        var before = await Read(original);
+        var after = await Read(changed);
+        Assert.Equal(before.Name, after.Name);
+        Assert.Equal(before.Type, after.Type);
+        Assert.Equal(before.Rows, after.Rows);
     }
 }

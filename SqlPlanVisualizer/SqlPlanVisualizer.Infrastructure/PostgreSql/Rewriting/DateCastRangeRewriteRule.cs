@@ -9,7 +9,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     protected override string RuleId => "DATE_CAST_RANGE_REWRITE";
     protected override string Title => "Dátumra alakítás helyett napi időintervallum";
     protected override string Explanation => "A dátumra alakított oszlop összehasonlítását közvetlen időhatárokkal fejeztük ki. Az oszlopon így nincs cast, ami segítheti egy megfelelő index használatát.";
-    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlophoz, DATE literállal vagy ismert date paraméterrel használható, BETWEEN esetén is. Véges dátumot adj meg, amelyhez a következő nap is létezik; az infinity értékek nem támogatottak. Időzónás oszlopnál azonos időzónával hasonlítsd össze a változatokat; a napkezdetet érintő óraátállítás külön ellenőrzést igényel.";
+    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlophoz, DATE literállal, 'YYYY-MM-DD' alakú dátummal vagy ismert date paraméterrel használható, BETWEEN esetén is. Véges dátumot adj meg, amelyhez a következő nap is létezik; az infinity értékek nem támogatottak. Időzónás oszlopnál azonos időzónával hasonlítsd össze a változatokat; a napkezdetet érintő óraátállítás külön ellenőrzést igényel.";
     internal static string Reverse(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
 
     protected override Node PredicateForRewrite(Node predicate) => OriginalDatePredicate(predicate);
@@ -99,7 +99,9 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
             bound = new(parameter, $"({parameter} + 1)");
             return true;
         }
-        if (node?.TypeCast is not { } date || !RewriteAst.Type(date.TypeName, "date") || !RewriteAst.Text(date.Arg, out string text) ||
+        // A puszta szöveget itt a másik operandus DATE típusa határozza meg. Más explicit típust nem hagyunk el.
+        var literal = node?.TypeCast is { } date ? RewriteAst.Type(date.TypeName, "date") ? date.Arg : null : node;
+        if (!RewriteAst.Text(literal, out string text) ||
             !DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) || start == DateOnly.MaxValue)
             return false;
         string end = start.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);

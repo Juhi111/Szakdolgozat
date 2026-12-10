@@ -89,7 +89,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
                 "Az eredeti rendezés, LIMIT/OFFSET vagy FETCH csak ezután érvényesül. Nem legfrissebb vagy legjobb sort választunk. " +
                 "A materializálás, WindowAgg és rendezés többletmunkát is okozhat: a gyorsulást a mérés döntse el.",
             Preconditions = "PostgreSQL 12 vagy újabb szükséges a MATERIALIZED CTE-hez. A kimeneti kifejezéseket explicit felsorolásban várjuk; " +
-                "összetett, nem egyértelmű nevű kifejezéshez adj AS oszlopnevet. DISTINCT ON, fel nem oldható csillagkimenet, zárolás, adatot módosító CTE és ismeretlen vagy változó eredményű függvény nem támogatott. " +
+                "EXTRACT és összetett, nem egyértelmű nevű kifejezés esetén adj AS oszlopnevet. DISTINCT ON, fel nem oldható csillagkimenet, zárolás, adatot módosító CTE és ismeretlen vagy változó eredményű függvény nem támogatott. " +
                 "Teljes rendezés nélkül a LIMIT/OFFSET által kiválasztott sorok és az azonos rendezési kulcsú sorok sorrendje eltérhet. " +
                 "A beépített függvények szokásos jelentését feltételezzük. Az eredményazonosságot és a futásidőt külön ellenőrizd."
         }];
@@ -119,7 +119,11 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         if (RewriteAst.Column(value))
             return value.ColumnRef.Fields.Last().String.Sval;
         if (value?.FuncCall is { } function)
-            return function.Funcname.LastOrDefault()?.String?.Sval;
+        {
+            string? name = function.Funcname.LastOrDefault()?.String?.Sval;
+            // Az EXTRACT alapértelmezett oszlopneve szerververziótól függ. A helyi parser nem a szerver verzióját használja.
+            return name == "extract" ? null : name;
+        }
         if (value?.AExpr?.Kind == A_Expr_Kind.AexprNullif)
             return "nullif";
         if (value?.AConst is not null || value?.AExpr is not null || value?.BoolExpr is not null)
