@@ -265,7 +265,7 @@ public sealed class RoutineOptimizationPipelineTests
         });
         Assert.Equal(f.OriginalDefinition, await f.Definition());
         Assert.Equal(f.Baseline, await f.Rows());
-        // Invoking this routine would raise; a successful report proves only its SELECTs ran.
+        // A rutin meghívása hibát dobna; a sikeres jelentés igazolja, hogy csak a SELECT-ek futottak.
         Assert.Contains("RAISE EXCEPTION 'The routine must never be invoked'", f.OriginalDefinition);
 
         await service.ApplyAsync(plan, report, f.Options, f.Password);

@@ -9,7 +9,7 @@ public sealed record PlanGraph(IReadOnlyList<PlanGraphNode> Nodes, IReadOnlyList
     public const double CardWidth = 236;
     public const double CardHeight = 150;
 
-    // A collapsed subtree occupies one leaf slot; parent cards are centered over their children.
+    // Az összecsukott részfa egy levél helyét foglalja; a szülőkártyák a gyermekeik fölé, középre kerülnek.
     public static PlanGraph Build(PlanNode root, ISet<PlanNode>? collapsed = null)
     {
         ArgumentNullException.ThrowIfNull(root);

@@ -188,7 +188,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
             var suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, source.Options, source.Password, progress, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested();
             if (!IsCurrent()) return;
-            // Inserting new cases invalidates old measurements, but must not cancel our completed lookup.
+            // Az új tesztesetek érvénytelenítik a régi mérést, de nem szakíthatják meg a már befejezett keresést.
             _operation = null;
             RefreshAvailability();
             int added = item.AddSuggestedCases(suggestions.Cases);

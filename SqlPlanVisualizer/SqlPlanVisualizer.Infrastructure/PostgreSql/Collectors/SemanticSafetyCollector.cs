@@ -20,7 +20,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
 
     private static void Between(A_Expr e, SqlStatementSummary summary)
     {
-        // Only ordinary BETWEEN and ISO date-only endpoints; never assume a column type from its name.
+        // Csak szokásos BETWEEN és ISO-formátumú napra pontos határok használhatók; az oszlop nevéből nem következtetünk a típusára.
         if (e.Kind != A_Expr_Kind.AexprBetween || e.Rexpr?.List?.Items.Count != 2)
             return;
         var left = e.Lexpr;
@@ -55,7 +55,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
     {
         if (select.DistinctClause.Count == 0 || select.DistinctClause.Any(n => n.ColumnRef is null))
             return;
-        // If the output consists only of grouping columns, the chosen representative is not observable.
+        // Ha a kimenet csak csoportosító oszlopokat tartalmaz, a kiválasztott reprezentáns nem különböztethető meg.
         if (select.TargetList.All(t => t.ResTarget?.Val is { } value && select.DistinctClause.Any(d => RewriteAst.SameColumn(d, value))))
             return;
         if (select.SortClause.Any(s => s.SortBy?.Node is not { } value || !select.DistinctClause.Any(d => RewriteAst.SameColumn(d, value))))
@@ -70,7 +70,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
 
     private static void LeftJoin(SelectStmt select, SqlStatementSummary summary)
     {
-        // Deliberately narrow scope: two direct relations and a top-level AND conjunct.
+        // Szándékosan szűk feltétel: két közvetlen táblahivatkozás és felső szintű AND-tag.
         if (select.WithClause is not null || select.FromClause.Count != 1 ||
             select.FromClause[0].JoinExpr is not { Jointype: JoinType.JoinLeft, Alias: null, IsNatural: false } join ||
             join.UsingClause.Count != 0 || join.Larg?.RangeVar is not { } lhs || join.Rarg?.RangeVar is not { } rhs ||

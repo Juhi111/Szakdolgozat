@@ -1,7 +1,7 @@
 using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Core.Visualization;
 
-/// <summary>Groups observed strategies, without claiming node equivalence or causal time savings.</summary>
+/// <summary>A megfigyelt végrehajtási módokat csoportosítja, csomópontegyezés vagy a gyorsulás okának állítása nélkül.</summary>
 public sealed record PlanChangeStory(string Title, string Before, string After, string Explanation,
     IReadOnlyList<PlanNode> OriginalNodes, IReadOnlyList<PlanNode> SuggestedNodes)
 {

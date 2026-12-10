@@ -54,7 +54,7 @@ public sealed class ExplainCommandTests
         Assert.False(vm.CanFetchExplain);
         Assert.Equal(actual, service.Actual);
         Assert.Equal("SELECT 1", service.Sql!.Trim().TrimEnd(';'));
-        // The other command must not start a second request.
+        // A másik parancs nem indíthat újabb kérést.
         (actual ? vm.FetchEstimatedPlanCommand : vm.FetchActualPlanCommand).Execute(null);
         Assert.Equal(1, service.Calls);
 
@@ -120,7 +120,7 @@ public sealed class ExplainCommandTests
         Task request = ExecuteAsync(vm.FetchActualPlanCommand);
         service.Response.SetResult(PlanJson);
         await request;
-        Assert.Empty(vm.PlansForSummary); // Retrieval alone must not analyze or pair.
+        Assert.Empty(vm.PlansForSummary); // A lekérés önmagában nem indíthat elemzést vagy párosítást.
         Assert.Single(vm.PlanRoots);
         await AnalyzeLoadedForTest(vm);
         Assert.Equal(2, vm.SelectedSummaryStatement!.StatementIndex);
@@ -129,7 +129,7 @@ public sealed class ExplainCommandTests
         Assert.Contains("Automatikusan párosítva", vm.SummaryStatus);
 
         vm.SelectedSummaryStatement = vm.StatementsForSummary[0];
-        await ExecuteAsync(vm.CreateSummaryCommand); // Must reject before opening a WPF window.
+        await ExecuteAsync(vm.CreateSummaryCommand); // A kérést még a WPF-ablak megnyitása előtt el kell utasítani.
         Assert.Null(vm.SelectedSummaryPlan);
         Assert.DoesNotContain("Automatikusan párosítva", vm.SummaryStatus);
 

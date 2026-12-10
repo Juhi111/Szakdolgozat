@@ -55,7 +55,7 @@ public sealed class RewriteExecutionTests
         Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
         Assert.Equal(new[] { true, false, true }, report.Benchmark.Samples.Select(s => s.OriginalFirst));
         Assert.Contains("Gyors próba", report.Benchmark.Method);
-        Assert.Equal(9, progress.Messages.Count); // verification, two warmups, six measured executions
+        Assert.Equal(9, progress.Messages.Count); // Ellenőrzés, két bemelegítő és hat mért végrehajtás.
         Assert.Contains("3/3", progress.Messages[^1]);
     }
 

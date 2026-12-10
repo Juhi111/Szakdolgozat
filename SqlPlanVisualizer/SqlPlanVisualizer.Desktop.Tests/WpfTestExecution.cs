@@ -1,4 +1,4 @@
 using Xunit;
-// WPF pack-resource caches are process-wide; each test owns its STA dispatcher.
-// Do not load shared dictionaries concurrently from independent dispatchers.
+// A WPF erőforrás-gyorsítótára közös a folyamatban; minden teszt saját STA-dispatchert használ.
+// A közös erőforrásszótárakat nem töltjük párhuzamosan külön dispatcherekből.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]

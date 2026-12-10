@@ -73,7 +73,7 @@ public sealed class PreviewWorkflowIntegrationTests
     {
         using var f = await Fixture.CreateAsync();
         f.Vm.SqlText = "SELECT 42;";
-        f.Vm.FetchActualPlan = false; // The one-click action still explicitly requests a measured plan.
+        f.Vm.FetchActualPlan = false; // Az egykattintásos művelet ekkor is mért tervet kér.
         f.Explain.Block = Reply<string>();
         var navigations = new List<string>();
         f.Vm.NavigationRequested += navigations.Add;
@@ -104,7 +104,7 @@ public sealed class PreviewWorkflowIntegrationTests
         f.Vm.ClearWorkspace();
         string clearStatus = f.Vm.StatusMessage;
         Assert.True(f.Measurement.Cancellation.IsCancellationRequested);
-        f.Measurement.Complete(); // Uncooperative service deliberately returns a stale result.
+        f.Measurement.Complete(); // A tesztszolgáltatás szándékosan elavult eredménnyel tér vissza.
         await running;
         Assert.Equal("", f.Vm.SqlText);
         Assert.Empty(f.Vm.SuggestionCards);

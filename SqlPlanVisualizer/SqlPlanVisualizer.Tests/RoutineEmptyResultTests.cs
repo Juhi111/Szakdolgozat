@@ -112,7 +112,7 @@ public sealed class RoutineEmptyResultTests
             Assert.DoesNotContain("kedvezőbbnek", text);
             Assert.DoesNotContain("csökkent", text);
         }
-        // Raw measured times remain available for the plan and detailed timing views.
+        // A nyers mérési idők továbbra is elérhetők a terv- és a részletes mérési nézetekben.
         Assert.Equal(original, benchmark.OriginalMedian);
         Assert.Equal(suggested, benchmark.SuggestedMedian);
     }

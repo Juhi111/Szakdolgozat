@@ -15,7 +15,7 @@ namespace SqlPlanVisualizer.Core.Models.History
         [System.Text.Json.Serialization.JsonIgnore]
         public string NextStep => SqlPlanVisualizer.Core.Analysis.FindingTextCatalog.Get(RuleId, Description, Recommendation).NextStep;
 
-        // Optional fields keep older history files readable.
+        // Az opcionális mezők a régebbi előzményfájlok olvashatóságát is megőrzik.
         public string? EvidenceKey
         {
             get; set;

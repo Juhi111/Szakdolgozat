@@ -78,7 +78,7 @@ public sealed partial class PreviewIntegrationTests
         await f.Vm.LoadSqlAsync("same-input.sql");
         string loadedStatus = f.Vm.StatusMessage;
         Assert.True(f.Measurement.Cancellation.IsCancellationRequested);
-        f.Measurement.Reply.SetResult(f.Measurement.Last!); // The fake deliberately ignores cancellation.
+        f.Measurement.Reply.SetResult(f.Measurement.Last!); // A tesztszolgáltatás szándékosan figyelmen kívül hagyja a megszakítást.
         await running;
 
         Assert.False(card.HasMeasurement);

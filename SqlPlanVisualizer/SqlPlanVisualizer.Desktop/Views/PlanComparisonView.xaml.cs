@@ -19,8 +19,8 @@ public partial class PlanComparisonView : UserControl
     private void RefreshResults()
     {
         if (OriginalGraph is null || SuggestedGraph is null) return;
-        // Keep the full analyzed result, including findings that connect the SQL and plan.
-        // A result from a previous comparison must not be shown during binding updates.
+        // Megőrizzük a teljes elemzési eredményt, az SQL-t és a tervet összekötő találatokkal együtt.
+        // A kötések frissítése közben nem jelenhet meg a korábbi összehasonlítás eredménye.
         OriginalGraph.Result = Comparison is null ? null : OriginalResult is { } original && ReferenceEquals(original.Pair.Plan, Comparison.ComparisonOriginalPlan)
             ? original : Comparison.OriginalVisualization;
         SuggestedGraph.Result = Comparison is null ? null : SuggestedResult is { } suggested && ReferenceEquals(suggested.Pair.Plan, Comparison.SuggestedPlan)
@@ -62,7 +62,7 @@ public partial class PlanComparisonView : UserControl
     {
         if (view.Result is null || view.SelectedNode is not { } node) return;
         HighlightedChanges.SelectedItem = null;
-        // Clicking a node explains only that node; it does not guess a matching node in the other plan.
+        // Kattintáskor csak a kijelölt csomópont magyarázatát mutatjuk; a másik tervben nem keresünk feltételezett párt.
         OriginalGraph.FocusComparisonNodes([]);
         SuggestedGraph.FocusComparisonNodes([]);
         string side = ReferenceEquals(view, OriginalGraph) ? "Eredeti terv" : "Javasolt terv";

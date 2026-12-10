@@ -55,7 +55,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
                 {
                     var observations = Evaluate(table, origin.SqlText!, result.Pair.Plan.Root).ToList();
                     observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
-                    // General foreign-key/index advice belongs to the explicit schema review.
+                    // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
                     tables.Add(new(table, observations));
                 }
             }

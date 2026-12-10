@@ -2,7 +2,7 @@ using System.Text;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
-/// <summary>Converts native UTF-8 byte positions only at a .NET string/UI boundary. AST locations stay unchanged.</summary>
+/// <summary>A natív UTF-8 bájtpozíciókat csak a .NET-szöveg és a felület határán alakítja át. Az AST-pozíciók változatlanok.</summary>
 public static class PostgreSqlSourceOffsets
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
@@ -18,7 +18,7 @@ public static class PostgreSqlSourceOffsets
             characterOffset = StrictUtf8.GetCharCount(bytes, 0, byteOffset);
             return true;
         }
-        catch (ArgumentException) { return false; } // Invalid Unicode or a position inside a UTF-8 character.
+        catch (ArgumentException) { return false; } // Érvénytelen Unicode vagy UTF-8 karakter belsejére mutató pozíció.
     }
 
     internal static bool TryGetStatementRange(string sql, int byteStart, int byteLength, out int characterStart, out int characterLength)
@@ -28,7 +28,7 @@ public static class PostgreSqlSourceOffsets
         {
             byte[] bytes = StrictUtf8.GetBytes(sql);
             if (byteStart < 0 || byteStart > bytes.Length || byteLength < 0 || byteLength > bytes.Length - byteStart) return false;
-            // libpg_query uses zero length for the final statement, which extends to the end of the document.
+            // A libpg_query az utolsó, a dokumentum végéig tartó utasítás hosszát nullával jelöli.
             if (byteLength == 0) byteLength = bytes.Length - byteStart;
             characterStart = StrictUtf8.GetCharCount(bytes, 0, byteStart);
             characterLength = StrictUtf8.GetCharCount(bytes, byteStart, byteLength);

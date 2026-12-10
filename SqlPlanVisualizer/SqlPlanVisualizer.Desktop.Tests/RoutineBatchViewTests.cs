@@ -153,7 +153,7 @@ public sealed class RoutineBatchViewTests
                 (changed.Vm, 1), (null, null), (empty.Vm, null), (unchanged.Vm, 0), (changed.Vm, 1)];
             foreach (var context in contexts)
             {
-                // DataContext inheritance must update text without replacing the header child.
+                // A DataContext öröklése a fejléc gyermekelemének cseréje nélkül frissítse a szöveget.
                 view.DataContext = context.Workspace;
                 Layout(window);
                 Assert.Same(heading, expander.Header);

@@ -65,7 +65,7 @@ public class ComplexSqlRewriteLiveTests
             for (int i = 0; i < examples.Length; i++)
             {
                 string sql = examples[i].Replace("szakdoga_lab", schema);
-                // Exercise the grouped result as well as the uploaded OFFSET that returns an empty set here.
+                // A csoportosított eredményt is vizsgáljuk az itt üres eredményt adó OFFSET mellett.
                 if (i == 3)
                     sql = sql.Replace("OFFSET 20000", "OFFSET 0");
                 var suggestion = engine.SuggestCombined(sql)!;
@@ -76,7 +76,7 @@ public class ComplexSqlRewriteLiveTests
                 }
                 if (i == 1)
                 {
-                    // random() intentionally remains; compare stable values and multiplicity, not random numbers.
+                    // A random() szándékosan megmarad; az állandó értékeket és az ismétlődéseket hasonlítjuk össze.
                     await Equal($"SELECT customer_id,first_name,last_name,email FROM ({sql}) q", $"SELECT customer_id,first_name,last_name,email FROM ({suggestion.SuggestedSql}) q");
                 }
                 else

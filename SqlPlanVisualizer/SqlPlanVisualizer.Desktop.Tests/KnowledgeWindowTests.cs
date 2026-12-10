@@ -113,8 +113,8 @@ public class KnowledgeWindowTests
     }
     private static void Layout(KnowledgeWindow window, double width = 1220, double height = 850)
     {
-        // A never-shown Window has no HWND/client size. Lay out its actual content
-        // explicitly so screenshots and geometry assertions cover real controls.
+        // A még meg nem jelenített ablaknak nincs HWND-je és kliensmérete. A tartalmat külön rendezzük el,
+        // hogy a képek és a méretellenőrzések valódi vezérlőket vizsgáljanak.
         var root = (FrameworkElement)window.Content;
         root.Measure(new Size(width, height));
         root.Arrange(new Rect(0, 0, width, height));

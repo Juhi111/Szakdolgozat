@@ -6,7 +6,7 @@ namespace SqlPlanVisualizer.Core.Practice;
 
 public static class PracticeCatalog
 {
-    // Fresh models per session: selecting or expanding a training plan cannot mutate another session.
+    // Minden gyakorláshoz új modellek készülnek, így egy terv kijelölése vagy kinyitása nem módosít másik gyakorlást.
     public static IReadOnlyList<PracticeExercise> Load()
     {
         var assembly = typeof(PracticeCatalog).Assembly;

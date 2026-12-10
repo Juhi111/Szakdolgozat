@@ -5,7 +5,7 @@ namespace SqlPlanVisualizer.Core.Visualization;
 
 public sealed record PlanNodeBar(string Label, string Metrics, double Width, bool IsOriginal);
 
-/// <summary>Side-by-side operator groups, not causal attribution or node pairing.</summary>
+/// <summary>Egymás mellé helyezett műveletcsoportok; nem rendel össze csomópontokat és nem állapít meg ok-okozati kapcsolatot.</summary>
 public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyList<PlanNodeBar> Bars)
 {
     public string Key { get; init; } = "";

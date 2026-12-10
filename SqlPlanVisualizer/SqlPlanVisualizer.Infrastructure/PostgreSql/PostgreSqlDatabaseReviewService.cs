@@ -4,7 +4,7 @@ using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
-/// <summary>Bounded, opt-in catalog review of one schema. Does not scan application rows or execute DDL.</summary>
+/// <summary>Egy séma korlátozott, külön indítható katalógusvizsgálata. Nem olvas alkalmazásadatokat és nem futtat DDL-t.</summary>
 public sealed class PostgreSqlDatabaseReviewService : IDatabaseReviewService
 {
     public const int MaximumTables = 64;

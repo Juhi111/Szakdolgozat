@@ -7,7 +7,7 @@ using SqlPlanVisualizer.Infrastructure.Diagnostics;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-/// <summary>Independent file inputs. There is deliberately no database service or main editor dependency.</summary>
+/// <summary>Önálló fájlbemenetek; nem függ adatbázis-szolgáltatástól vagy a fő SQL-szerkesztőtől.</summary>
 public sealed class OfflineAnalysisViewModel : ViewModelBase
 {
     private readonly IAnalysisWorkflowService _workflow;
@@ -236,7 +236,7 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
             SetStatus(hasSql ? "Az offline SQL- és tervelemzés elkészült. Adatbázis-művelet nem történt." : "Az önálló tervelemzés elkészült. Adatbázis-művelet nem történt.");
             if (RecordAnalysis is not null)
             {
-                // Preserve the full document: statement indices and source offsets refer to it.
+                // Megőrizzük a teljes dokumentumot, mert az utasítások sorszáma és forráspozíciója erre vonatkozik.
                 try { await RecordAnalysis(result, hasSql ? sql : ""); }
                 catch (Exception ex)
                 {

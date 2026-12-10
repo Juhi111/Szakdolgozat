@@ -33,6 +33,16 @@ SZTE Szakdolgozat
 - [Felületi tesztek: SQL–JSON mintapárok](examples/combined-analysis/README.md)
 
 
+## A gyors felület használata
+
+A **Javasolt SQL** fül minden javaslatánál az **SQL letöltése (.sql)** gomb az adott változat formázott SQL-jét menti UTF-8 fájlba. Az opcionális változatok külön is menthetők.
+
+Az **Archív** menüben az **Offline elemzés** és a **Mentett előzmények** érhető el. Az aktuális SQL- és tervmegfigyeléseket a **Részletek → Elemzési megállapítások** mutatja; ezek megnyitása nem indít új futtatást.
+
+A függvény- és eljáráskereső üres névvel csak olyan rutinokat listáz, amelyekhez a jelenlegi szabályok átírási javaslatot találnak. A szűréshez a definíciókat olvassuk és elemezzük, ezért a keresés nagyobb rutinkatalógusnál tovább tarthat. Névvel vagy névrészlettel a korábbi keresés működik, így az át nem írható rutin is megnyitható. Kapcsolat nélkül, illetve sikertelen lekérésnél a kereső kiemelt üzenetet ad.
+
+A **Rutinok** fül **Átírható rutinok keresése** gombja a tömeges munkához készít új javaslatlistát. A korábbi lista teszteseteit és méréseit lecseréli; a rutint nem futtatja és nem módosítja. A SELECT-ek mérése és a definíció mentése külön indítható.
+
 ## SQL- és PL/pgSQL-rutinok SELECT-jeinek optimalizálása
 
 Az egyenkénti és a tömeges rutinoptimalizálás ugyanazt a folyamatot használja. A program kiemeli a támogatott, statikus SELECT-eket, elkészíti az átírásukat, majd külön kérésre összeveti az eredeti és a javasolt lekérdezés eredményét és futásidejét. A mérés a kiválasztott adatbázison történik; külön tesztadatbázist nem hoz létre, és nem hívja meg a teljes függvényt vagy eljárást.

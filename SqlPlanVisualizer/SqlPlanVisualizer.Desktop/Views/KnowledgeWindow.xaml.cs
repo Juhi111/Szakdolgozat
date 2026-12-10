@@ -62,7 +62,7 @@ public partial class KnowledgeWindow : Window
     private void RenderArticle()
     {
         ArticleContent.Children.Clear();
-        // Detach before reusing the example panel in another article.
+        // A példapanelt leválasztjuk, mielőtt másik cikkben újra felhasználjuk.
         if (_example.Parent is Border parent)
             parent.Child = null;
         var a = ViewModel.SelectedArticle;

@@ -89,7 +89,7 @@ public sealed class FormattedDateRewriteTests
     {
         const string sql = "SELECT id FROM lab.events WHERE to_char(ts,'YYYY-MM')='2024-01' AND id+1>5";
         var combined = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(sql)!;
-        // A saved candidate cannot bypass the check by losing its metadata requirement.
+        // A mentett javaslatból hiányzó metaadat-feltétel nem kerülheti meg az ellenőrzést.
         combined = combined with { AppliedSteps = combined.AppliedSteps.Select(s => s with { MetadataRequirement = null }).ToArray() };
         var explain = new FakeExplain();
         var service = new SqlRewriteComparisonService(explain, new SqlAnalysisService([]), new PlanAnalysisService([]),
@@ -111,7 +111,7 @@ public sealed class FormattedDateRewriteTests
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        // A session-local table keeps this fixture isolated from other live tests.
+        // A munkamenethez kötött tábla elkülöníti a tesztadatokat a többi adatbázisos teszttől.
         await using (var setup = new NpgsqlCommand("""
             CREATE TEMP TABLE formatted_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamp);
             INSERT INTO formatted_date_events(ts) VALUES

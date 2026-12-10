@@ -48,7 +48,7 @@ public sealed class PlanOriginTests
         var result = new CombinedAnalysisResult(new StatementPlanPair(statement, plan), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
         var entry = new AnalysisHistoryMapper().Map(result, includeSources, Document, "[]");
         Assert.Equal(includeSources ? origin.SqlText : null, entry.PlanOrigin!.SqlText);
-        Assert.Equal(origin.SqlText, plan.Origin!.SqlText); // Redaction must not mutate the live plan.
+        Assert.Equal(origin.SqlText, plan.Origin!.SqlText); // Az érzékeny adatok eltávolítása nem módosíthatja az élő tervet.
         Assert.Equal("lab", entry.PlanOrigin.Schema);
         string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
         try

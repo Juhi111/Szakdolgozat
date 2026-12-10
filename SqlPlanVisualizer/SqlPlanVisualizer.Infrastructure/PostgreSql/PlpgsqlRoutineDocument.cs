@@ -10,7 +10,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public sealed record PlpgsqlVariable(string Name, string TypeName);
 public sealed record PlpgsqlExpression(string Sql, int ParseMode, string Context);
 
-/// <summary>A static SQL statement together with its verified source location inside a PL/pgSQL body.</summary>
+/// <summary>Statikus SQL-utasítás a PL/pgSQL-törzsön belüli, ellenőrzött forráspozíciójával együtt.</summary>
 public sealed class PlpgsqlSelectFragment
 {
     private const int ReservedParameterStart = 1000000;
@@ -133,7 +133,7 @@ public sealed class PlpgsqlSelectFragment
     }
 }
 
-/// <summary>Uses the real PL/pgSQL parse tree; substitutions never replace text in strings or comments.</summary>
+/// <summary>A PL/pgSQL valódi szintaxisfáját használja; a cserék nem érintik a szövegliterálokat és megjegyzéseket.</summary>
 public sealed class PlpgsqlRoutineDocument
 {
     private readonly int _bodyStart;
@@ -242,8 +242,8 @@ public sealed class PlpgsqlRoutineDocument
                 unsupported.Add($"{candidate.Line}. sor: {ex.Message}");
             }
         }
-        // A scalar subquery also remains SQL when its enclosing statement is an assignment,
-        // IF condition, RETURN expression, UPDATE/DELETE predicate or INSERT VALUES expression.
+        // A skalár allekérdezés akkor is SQL marad, ha értékadás, IF-feltétel, RETURN-kifejezés,
+        // UPDATE/DELETE-feltétel vagy INSERT VALUES-kifejezés része.
         foreach (var expression in expressionCandidates)
         {
             try
@@ -386,7 +386,7 @@ public sealed class PlpgsqlRoutineDocument
             {
                 if (firstDifference < 0)
                 {
-                    // A final INTO clause is trimmed from the native query, rather than replaced by spaces.
+                    // A lezáró INTO részt a natív elemző levágja a lekérdezésről, nem szóközökre cseréli.
                     var tail = tokens.Skip(i + 1).SkipWhile(t => t.Start < end).TakeWhile(t => t.Text != ";").ToArray();
                     if (tail.Length < 2 || !tail[0].Text.Equals("INTO", StringComparison.OrdinalIgnoreCase)) continue;
                     into = body[tail[0].Start..tail[^1].End];
@@ -396,19 +396,19 @@ public sealed class PlpgsqlRoutineDocument
                 {
                     into = Encoding.UTF8.GetString(actual.AsSpan(firstDifference, lastDifference - firstDifference + 1));
                     if (!into.StartsWith("INTO", StringComparison.OrdinalIgnoreCase)) continue;
-                    // Every byte replaced by libpg_query between INTO and its target must be whitespace in the query.
+                    // Az INTO és célja között a libpg_query által lecserélt minden bájtnak szóköznek kell lennie a lekérdezésben.
                     if (query.AsSpan(firstDifference, lastDifference - firstDifference + 1).ContainsAnyExcept((byte)' ')) continue;
                 }
             }
             if (occupied.Any(s => token.Start < s.End && end > s.Start)) continue;
             matches.Add(new(token.Start, end, into));
         }
-        // Grammar statements occur in source order; identical statements on the same line are consumed once.
+        // Az utasítások forrássorrendben következnek; az egy sorban ismétlődő azonos utasításokat egyenként használjuk fel.
         var ordered = matches.OrderBy(m => m.Start).ToArray();
         if (ordered.Length == 0) throw new InvalidOperationException("Az SQL pontos helye nem azonosítható; az automatikus visszaillesztés kihagyva.");
-        // Native declaration expressions precede statement bodies in the JSON tree. Count
-        // exact matches throughout the entire body before considering line positions; the
-        // owner of repeated scalar expressions cannot be inferred safely from traversal order.
+        // A natív JSON-fában a deklarációk kifejezései megelőzik az utasítások törzsét. A sorpozíciók
+        // vizsgálata előtt a teljes törzsben megszámoljuk a pontos egyezéseket; az ismétlődő skalár
+        // kifejezések tulajdonosa nem határozható meg biztonságosan a bejárás sorrendjéből.
         if (candidate.Context == "Expression" && ordered.Length > 1)
             throw new InvalidOperationException("A kifejezés többször szerepel a rutinban; a pontos helye nem egyértelmű, ezért változatlan maradt.");
         int firstLine = tokens.First(t => t.Start == ordered[0].Start).Line;

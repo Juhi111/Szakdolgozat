@@ -8,7 +8,7 @@ using SqlPlanVisualizer.Core.Visualization;
 
 namespace SqlPlanVisualizer.Desktop.Controls;
 
-/// <summary>Presentation-only graph: opening and selecting nodes never executes SQL.</summary>
+/// <summary>Csak megjelenítésre szolgáló gráf: a csomópontok megnyitása és kijelölése nem futtat SQL-t.</summary>
 public partial class PlanGraphView : UserControl
 {
     public event EventHandler? NodeChosen;
@@ -86,7 +86,7 @@ public partial class PlanGraphView : UserControl
     {
         get => (string?)GetValue(FocusGroupProperty); set => SetValue(FocusGroupProperty, value);
     }
-    // Exercise mode shows evidence without automatically explaining the answer.
+    // Gyakorló módban a tervadatokat mutatjuk meg, a válasz magyarázatát nem.
     public bool IsExercise
     {
         get; set;

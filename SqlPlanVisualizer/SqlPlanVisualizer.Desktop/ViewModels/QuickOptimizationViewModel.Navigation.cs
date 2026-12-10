@@ -14,7 +14,7 @@ public partial class QuickOptimizationViewModel
 
     private void InitializeNavigation() => BackCommand = new ScreenBackCommand(() => CanGoBack, GoBack);
 
-    // Called before SelectedTabIndex changes so the outgoing page can be restored.
+    // A SelectedTabIndex módosítása előtt fut, hogy az elhagyott oldal visszaállítható legyen.
     private void RecordScreenNavigation(int oldIndex, int newIndex)
     {
         if (_restoringScreen || oldIndex == newIndex || oldIndex < 0 || newIndex < 0) return;

@@ -13,7 +13,7 @@ public partial class MainViewModel
             if (_analyzedSqlText == SqlText && _summaryPair is { } pair && ReferenceEquals(pair.Plan, plan) &&
                 ReferenceEquals(pair.Statement, SelectedSummaryStatement) && _preparedResults.TryGetValue(plan, out var result))
                 return result;
-            // Before explicit pairing, show only findings tied to this exact plan; do not infer an SQL link.
+            // Kifejezett párosítás előtt csak a saját terv találatait mutatjuk; SQL-kapcsolatot nem feltételezünk.
             return new CombinedAnalysisResult(new(new()
             {
                 StatementIndex = 1

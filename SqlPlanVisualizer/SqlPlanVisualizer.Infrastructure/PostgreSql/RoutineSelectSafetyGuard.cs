@@ -7,7 +7,7 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
-/// <summary>Conservative eligibility checks for independently measured routine SELECTs. Never runs the routine.</summary>
+/// <summary>Óvatos alkalmassági ellenőrzés az önállóan mért rutinbeli SELECT-ekhez. A rutint nem futtatja.</summary>
 public static class RoutineSelectSafetyGuard
 {
     private static readonly HashSet<string> Functions = new(StringComparer.Ordinal)
@@ -53,7 +53,7 @@ public static class RoutineSelectSafetyGuard
                     result.Functions.Add(name);
                     break;
                 case A_Expr expression:
-                    // BETWEEN stores its SQL keyword in Name, not a callable operator name.
+                    // A BETWEEN a Name mezőben SQL-kulcsszót tárol, nem hívható operátornevet.
                     if (expression.Kind is A_Expr_Kind.AexprBetween or A_Expr_Kind.AexprNotBetween or A_Expr_Kind.AexprBetweenSym or A_Expr_Kind.AexprNotBetweenSym) break;
                     if (expression.Name.Count > 0 && !Operators.Contains(BuiltinName(expression.Name.Select(n => n.String?.Sval).ToArray())))
                         throw new InvalidOperationException("Egyéni operátort használó SELECT-et nem mérünk automatikusan.");
@@ -61,7 +61,7 @@ public static class RoutineSelectSafetyGuard
                 case SortBy { UseOp.Count: > 0 }:
                     throw new InvalidOperationException("Saját rendezési operátort használó SELECT-et nem mérünk automatikusan.");
                 case PgSqlParser.TypeName type:
-                    // Also covers XMLTABLE/JSON typed columns, whose input conversion is not a TypeCast node.
+                    // Az XMLTABLE/JSON típusos oszlopait is kezeli, amelyek bemeneti konverziója nem TypeCast csomópont.
                     if (!Types.Contains(BuiltinName(type.Names.Select(n => n.String?.Sval).ToArray())))
                         throw new InvalidOperationException("Egyéni típusra alakító SELECT-et nem mérünk automatikusan.");
                     break;
@@ -87,7 +87,7 @@ public static class RoutineSelectSafetyGuard
         return names[^1]!;
     }
 
-    // Called after search_path and READ ONLY have been set, before EXPLAIN or any user expression is evaluated.
+    // A search_path és a READ ONLY beállítása után, az EXPLAIN vagy bármely felhasználói kifejezés kiértékelése előtt fut.
     internal static async Task ValidateEnvironmentAsync(string original, string suggested, string schema,
         NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token, IReadOnlyCollection<string>? routineInputNames = null)
     {
@@ -109,7 +109,7 @@ public static class RoutineSelectSafetyGuard
                 oid = reader.GetFieldValue<uint>(0);
                 resolved = Quote(reader.GetString(1)) + "." + Quote(reader.GetString(2));
             }
-            // Hold the relation identity/definition stable during all comparisons. No user SQL has run yet.
+            // A tábla azonosítóját és definícióját az összehasonlítások alatt rögzítjük. Felhasználói SQL még nem futott.
             await using (var relationLock = new NpgsqlCommand($"LOCK TABLE ONLY {resolved} IN ACCESS SHARE MODE", connection, transaction))
                 await relationLock.ExecuteNonQueryAsync(token);
             await using var check = new NpgsqlCommand("""
@@ -131,7 +131,7 @@ public static class RoutineSelectSafetyGuard
                     throw new InvalidOperationException($"A(z) {reference} nem ellenőrizhető egyszerű táblaként. Ideiglenes táblát, nézetet, partíciót és saját végrehajtási szabályokat használó táblát most nem mérünk külön.");
             }
             await CheckParameterNamesAsync(oid, reference, routineInputNames, connection, transaction, token);
-            // The planner can evaluate expressions in indexes and CHECK constraints, even for an ordinary SELECT.
+            // A tervező egyszerű SELECT esetén is kiértékelheti az indexek és CHECK-megszorítások kifejezéseit.
             await using var expressions = new NpgsqlCommand("""
                 SELECT pg_catalog.pg_get_expr(i.indexprs, i.indrelid) FROM pg_catalog.pg_index i WHERE i.indrelid=$1 AND i.indexprs IS NOT NULL
                 UNION ALL SELECT pg_catalog.pg_get_expr(i.indpred, i.indrelid) FROM pg_catalog.pg_index i WHERE i.indrelid=$1 AND i.indpred IS NOT NULL
@@ -142,7 +142,7 @@ public static class RoutineSelectSafetyGuard
             while (await expressionReader.ReadAsync(token))
                 functionNames.UnionWith(Inspect("SELECT " + expressionReader.GetString(0)).Functions);
         }
-        // pg_catalog is first in search_path, but a more specific user overload can still win resolution.
+        // A pg_catalog a search_path első eleme, de egy pontosabban illeszkedő felhasználói túlterhelés még elsőbbséget kaphat.
         await using var overloads = new NpgsqlCommand("""
             SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname=ANY($2)),
                 EXISTS (SELECT 1 FROM pg_catalog.pg_operator o JOIN pg_catalog.pg_namespace n ON n.oid=o.oprnamespace WHERE n.nspname=$1)
@@ -154,7 +154,7 @@ public static class RoutineSelectSafetyGuard
             throw new InvalidOperationException("A kiválasztott séma saját függvényváltozatot vagy operátort tartalmaz. Ennek mellékhatását nem tudjuk kizárni, ezért a SELECT-et nem futtatjuk.");
     }
 
-    /// <summary>Rechecks named parameter resolution before saving; does not execute either SELECT.</summary>
+    /// <summary>Mentés előtt újra ellenőrzi a névvel hivatkozott paraméterek feloldását; egyik SELECT-et sem futtatja.</summary>
     public static async Task ValidateParameterNamesAsync(DatabaseConnectionOptions options, string password, string original,
         string suggested, IReadOnlyCollection<string> routineInputNames, CancellationToken token = default)
     {

@@ -34,7 +34,7 @@ internal sealed class RoutineSelectContext
                 int assignment = tokens.ToList().FindIndex(t => t.Text is ":=" or "=");
                 if (assignment > 0)
                 {
-                    // libpg_query omits a zero-valued varno; identify the grammar-confirmed assignment target instead.
+                    // A libpg_query elhagyja a nulla értékű varno mezőt; ilyenkor az elemző által azonosított értékadási célt használjuk.
                     string targetSql = "SELECT " + expression.Sql[..tokens[assignment].Start];
                     try
                     {
@@ -63,7 +63,7 @@ internal sealed class RoutineSelectContext
             {
                 if (property.Name == "varno" && property.Value.TryGetInt32(out int id) && id >= 0 && id < names.Count)
                     result._changedParameters.Add(names[id]);
-                // Targets of FOR/FOREACH and SELECT INTO can be serialized as datum objects.
+                // A FOR/FOREACH és SELECT INTO céljai datum objektumként is megjelenhetnek a szerializált fában.
                 if (property.Name == "refname" && property.Value.ValueKind == JsonValueKind.String)
                     result._changedParameters.Add(property.Value.GetString()!);
                 if (property.Name == "name" && property.Value.ValueKind == JsonValueKind.String)
@@ -108,7 +108,7 @@ internal sealed class RoutineSelectContext
                 if (target is not null) _writtenRelations.Add(target.Relname);
                 if (entry.Node is FuncCall call)
                 {
-                    // A standalone expression elsewhere in the routine may hide a write or an external action.
+                    // A rutin más részén álló önálló kifejezés írást vagy külső műveletet is rejthet.
                     try { RoutineSelectSafetyGuard.ValidateSyntax("SELECT " + FunctionSql(call)); }
                     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
                     { _unknownState = "A rutin egy másik kifejezése ismeretlen mellékhatású függvényt hívhat. A függő SELECT-et nem futtatjuk önállóan."; }

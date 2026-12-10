@@ -2,7 +2,7 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-/// <summary>Presentation state only. Switching plans and selecting nodes never executes SQL.</summary>
+/// <summary>Csak a megjelenítés állapotát tárolja. A tervváltás és a csomópontkijelölés nem futtat SQL-t.</summary>
 public sealed partial class QueryPlansViewModel : ViewModelBase
 {
     public CombinedAnalysisResult? Original { get; private set; }

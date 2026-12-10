@@ -11,7 +11,7 @@ public static class PlanWorkComparison
             foreach (var node in Nodes(child))
                 yield return node;
     }
-    // Matching requires an identical subtree and conditions, not just an operator name or tree position.
+    // Az egyezéshez azonos részfa és feltételek kellenek; a művelet neve vagy fán belüli helye önmagában nem elég.
     private static string Signature(PlanNode node) => System.Text.Json.JsonSerializer.Serialize(new
     {
         node.NodeType,

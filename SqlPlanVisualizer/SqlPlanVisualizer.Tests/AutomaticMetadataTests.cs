@@ -68,7 +68,7 @@ public class AutomaticMetadataTests
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = "meta_test_" + Guid.NewGuid().ToString("N"), TlsMode = DatabaseTlsMode.Disable };
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        string schema = options.Schema; // Generated only by this test; never user-provided SQL.
+        string schema = options.Schema; // Kizárólag ez a teszt állítja elő; nem felhasználói SQL.
         try
         {
             await using var setup = new NpgsqlCommand($"""

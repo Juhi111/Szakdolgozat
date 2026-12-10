@@ -6,7 +6,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
 {
     public class PostgreSqlPlanParserTests
     {
-        //helyes Explain JSON tesztelése
+        // Helyes EXPLAIN JSON tesztelése.
         [Fact]
         public void Parse_ValidNestedPlan_ReturnsPlanWithChild()
         {
@@ -24,7 +24,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
             Assert.Empty(explain.Plan.Plans[0].Plans);
         }
 
-        //helytelen Explain JSON tesztelése, ahol a child node hiányzik a Node Type mezőből
+        // Hibás EXPLAIN JSON tesztelése: a gyermekcsomópontból hiányzik a Node Type mező.
         [Fact]
         public void Parse_ChildWithoutNodeType_ThrowsJsonException()
         {

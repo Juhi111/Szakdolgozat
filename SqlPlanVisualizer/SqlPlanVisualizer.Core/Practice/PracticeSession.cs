@@ -8,7 +8,7 @@ public enum PracticeMode
 public sealed record PracticeAttempt(string Answer, bool Correct, bool UsedHint);
 public sealed record PracticeTopicResult(string Topic, int Correct, int Answered, int Total);
 
-/// <summary>In-memory learning session. No database, files or application analysis state.</summary>
+/// <summary>Memóriában tárolt gyakorlás, adatbázis, fájlok és az alkalmazás elemzési állapota nélkül.</summary>
 public sealed class PracticeSession
 {
     private readonly Dictionary<string, PracticeAttempt> _first = new();

@@ -21,8 +21,8 @@ public static class KnowledgeCatalog
             return words.All(w => searchable.Contains(w, StringComparison.Ordinal));
         });
     }
-    // Hungarian ö/ő/ü/ű are distinct letters in linguistic collation. Explicit folding
-    // makes accent-free search behave consistently on Windows NLS and Linux ICU.
+    // A magyar ö/ő/ü/ű a nyelvi összehasonlításban külön betű. Az ékezetek eltávolítása
+    // egységessé teszi az ékezet nélküli keresést Windows NLS és Linux ICU használatakor.
     private static string Fold(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
 

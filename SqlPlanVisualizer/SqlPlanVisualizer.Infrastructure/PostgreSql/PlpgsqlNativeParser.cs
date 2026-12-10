@@ -6,7 +6,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
-/// <summary>UTF-8 boundary for the PostgreSQL PL/pgSQL grammar and scanner bundled with pgsqlparser.</summary>
+/// <summary>UTF-8 illesztés a pgsqlparser csomag PostgreSQL PL/pgSQL-elemzőjéhez és tokenizálójához.</summary>
 internal static class PlpgsqlNativeParser
 {
     private static readonly UTF8Encoding Utf8 = new(false, true);

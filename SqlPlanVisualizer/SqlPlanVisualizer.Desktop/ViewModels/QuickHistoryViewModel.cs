@@ -8,10 +8,10 @@ using System.Windows.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-/// <summary>The exact files shown in the deletion confirmation. New files are never added afterwards.</summary>
+/// <summary>A törlés megerősítésekor felsorolt fájlok. Később nem kerülhet új fájl a listába.</summary>
 public sealed record HistoryDeleteRequest(string Directory, IReadOnlyList<LoadedHistoryEntry> Entries);
 
-/// <summary>History for the quick workspace. Opening a snapshot only calls the supplied display callback.</summary>
+/// <summary>A gyors munkafelület előzményei. Pillanatkép megnyitásakor csak a megjelenítő visszahívás fut.</summary>
 public sealed class QuickHistoryViewModel : ViewModelBase
 {
     private readonly UserSettingsService _settings;
@@ -102,10 +102,10 @@ public sealed class QuickHistoryViewModel : ViewModelBase
         }, "Nem sikerült elmenteni az elemzést.");
     }
 
-    /// <summary>Call once after a successful analysis or measurement; never when displaying old results.</summary>
+    /// <summary>Sikeres elemzés vagy mérés után egyszer hívható, korábbi eredmények megjelenítésekor nem.</summary>
     public Task RecordAnalysisAsync(Func<bool, AnalysisHistoryEntry?> capture)
     {
-        // Capture now, before settings I/O or waiting for another operation can change the live selection.
+        // A beállítások beolvasása és más műveletek megvárása előtt rögzítjük az aktuális kijelölést.
         AnalysisHistoryEntry? captured;
         try { captured = capture(true); }
         catch (Exception ex) { Fail("Nem sikerült előkészíteni az automatikus mentést.", ex); return Task.CompletedTask; }

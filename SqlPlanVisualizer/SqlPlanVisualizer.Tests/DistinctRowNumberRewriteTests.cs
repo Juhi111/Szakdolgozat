@@ -74,7 +74,7 @@ public class DistinctRowNumberRewriteTests
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        // Transaction-scoped fixture: rollback removes all objects, even after an assertion failure.
+        // A tesztadatokat tranzakció védi: visszagörgetéskor minden objektum eltűnik, hibás ellenőrzés után is.
         await using var transaction = await connection.BeginTransactionAsync();
         string schema = "rn_" + Guid.NewGuid().ToString("N");
         await using (var setup = new NpgsqlCommand($"CREATE SCHEMA {schema}; CREATE TABLE {schema}.customers(id bigint, customer_id bigint, name text); " +

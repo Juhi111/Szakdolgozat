@@ -3,7 +3,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Typed parameters only: a bare $1 does not establish a date or integer type.</summary>
+/// <summary>Csak ismert típusú paramétereket kezel: a puszta $1 nem igazol dátum- vagy egésztípust.</summary>
 internal static class ParameterizedDatePredicate
 {
     public static bool TryParameter(Node? node, string[] allowedTypes, out string sql)
@@ -25,7 +25,7 @@ internal static class ParameterizedDatePredicate
 
     public static Node Guard(Node original, string condition, string range)
     {
-        // Retaining the original predicate also preserves NULL and unusual input behaviour.
+        // Az eredeti feltétel megtartása a NULL és a szokatlan bemenetek viselkedését is megőrzi.
         var result = RewriteAst.Expression($"CASE WHEN {condition} THEN ({range}) ELSE FALSE END");
         result.CaseExpr.Defresult = original.Clone();
         return result;

@@ -16,7 +16,7 @@ public partial class QuickOptimizationViewModel
             RoutineBatch.Items.Any(item => item.Report?.Cases.Contains(result) == true);
         try
         {
-            // These are the saved plans from the SELECT measurement; opening them does not execute SQL.
+            // Ezek a SELECT-méréskor elmentett tervek; megnyitásuk nem futtat SQL-t.
             var originalSql = await _workflow.AnalyzeSqlAsync(result.OriginalSql, CancellationToken.None);
             var suggestedSql = await _workflow.AnalyzeSqlAsync(result.SuggestedSql, CancellationToken.None);
             if (!originalSql.Summary.IsSuccess || originalSql.Summary.Statements.Count != 1 ||

@@ -75,7 +75,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         var parsed = RewriteAst.Parse(sql);
         var references = new HashSet<DatabaseTableReference>();
         var ctes = RewriteAst.CteNames(parsed);
-        // Explicit schemas cannot refer to CTE names, and do not depend on search_path resolution.
+        // A sémával megadott név nem hivatkozhat CTE-re, és nem függ a search_path feloldásától.
         new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
         {
             if (entry.Node is RangeVar relation && string.IsNullOrEmpty(relation.Catalogname) &&

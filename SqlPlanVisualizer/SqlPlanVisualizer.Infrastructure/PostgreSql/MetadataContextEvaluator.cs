@@ -38,7 +38,7 @@ public static class MetadataContextEvaluator
             yield return new("Miért kellett visszaolvasni a táblát?", visibility + " Ez katalógusadat, nem a visibility map élő mérése. " +
                 "A közelmúltbeli módosítások és a VACUUM állapota is számíthat; ne indíts karbantartást csak ebből az arányból. " + s.Description);
         }
-        // Session settings describe the metadata connection, not a particular scan or the original capture.
+        // A munkamenet-beállítások a metaadatkapcsolatot írják le, nem egy konkrét beolvasást vagy az eredeti mérés környezetét.
         if (planIds.Any(id => id.Contains("SPILL") || id is "HASH_MULTIPLE_BATCHES" or "LOSSY_BITMAP_HEAP_SCAN"))
             yield return new("A memóriahasználat háttere", $"A metaadat-kapcsolat work_mem értéke: {Setting(table, "work_mem")}; hash_mem_multiplier: {Setting(table, "hash_mem_multiplier")}. " +
                 "A memóriaigény műveletenként és dolgozónként összeadódhat. Először a feldolgozott adatmennyiséget vizsgáld meg. A terv lekérésekor más beállítás is érvényben lehetett.");
@@ -80,7 +80,7 @@ public static class MetadataContextEvaluator
         if (!RewriteAst.Supported(select) || select!.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))
             yield break;
         var relation = select.FromClause[0].RangeVar;
-        // Do not guess which schema an unqualified name resolves to.
+        // A sémanév nélküli hivatkozás sémáját nem találgatjuk.
         if (relation.Schemaname != table.Schema || relation.Relname != table.Table || relation.Alias?.Colnames.Count > 0)
             yield break;
         if (ids.Contains("LEADING_WILDCARD_SEARCH"))

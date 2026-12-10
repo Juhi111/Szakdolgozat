@@ -319,7 +319,7 @@ public sealed class RoutineBatchViewModelTests
         try
         {
             SynchronizationContext.SetSynchronizationContext(queued);
-            // The fake finishes synchronously; Progress<T> still posts its message.
+            // A tesztszolgáltatás szinkron módon befejeződik, de a Progress<T> később küldi az üzenetet.
             var testing = f.Vm.TestItemAsync(item);
             Assert.True(testing.IsCompletedSuccessfully);
         }
@@ -424,7 +424,7 @@ public sealed class RoutineBatchViewModelTests
         Assert.True(f.Vm.IsApplying);
         Assert.True(f.Vm.IsBusy);
         Assert.Equal("source", f.Service.AppliedTo!.Database);
-        // A server-side commit can already have completed when cancellation arrives.
+        // A szerveroldali véglegesítés a megszakítás megérkezésekor már befejeződhetett.
         f.Service.ApplyReply.SetResult();
         await applying;
         Assert.False(f.Vm.IsApplying);

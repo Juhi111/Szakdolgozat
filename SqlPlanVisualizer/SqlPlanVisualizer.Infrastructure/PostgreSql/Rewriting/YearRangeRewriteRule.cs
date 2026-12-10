@@ -29,7 +29,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
         string column = RewriteAst.ColumnSql(f.Args[1]);
         if (ParameterizedDatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))
         {
-            // Clamp the boundary expression itself: it stays valid even if PostgreSQL folds it before the outer CASE.
+            // Magát a határkifejezést is korlátozzuk, így akkor is érvényes, ha a PostgreSQL a külső CASE előtt kiértékeli.
             string safeYear = $"greatest(1, least({parameter}, 9998))";
             string lower = $"pg_catalog.make_date({safeYear}, 1, 1)";
             string upper = $"pg_catalog.make_date({safeYear} + 1, 1, 1)";

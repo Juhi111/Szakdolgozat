@@ -21,7 +21,7 @@ public sealed class FindingAssessment
     {
         get; init;
     }
-    // Inclusive, per execution. Never interpret as exclusive wall-clock impact.
+    // Végrehajtásonkénti, a gyermekműveleteket is tartalmazó idő; nem önálló hozzájárulás a teljes futásidőhöz.
     public double? InclusiveTimePerLoopMs
     {
         get; init;

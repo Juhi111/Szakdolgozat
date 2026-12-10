@@ -54,7 +54,7 @@ public class EvidenceRulesLiveTests
             string json = (string)(await explain.ExecuteScalarAsync())!;
             var plan = new PostgreSqlPlanService().ParsePlans(json)[0];
             var summary = new PostgreSqlQueryService().ParseSummary(scalarSql).Statements[0];
-            // Very low time threshold here tests mapping, not machine-dependent performance.
+            // Az alacsony időhatárral a mezők megfeleltetését vizsgáljuk, nem a gép teljesítményét.
             var findings = new PlanAnalysisService([new RepeatedSubplanRule(100, .001)]).AnalyzePlans([plan]);
             var result = new CombinedAnalysisResult(new(summary, plan), new CorrelatedScalarSubqueryRule().Analyze(summary), findings);
             Assert.Single(new CorrelatedScalarWithRepeatedSubplanRule().Analyze(result));

@@ -23,7 +23,7 @@ public sealed class ParameterizedDateRewriteTests
         Assert.Contains("CASE", suggestion.SuggestedSql);
         Assert.Contains("$1", suggestion.SuggestedSql);
         Assert.Contains("ELSE", suggestion.SuggestedSql);
-        Assert.Empty(Rule(rule).Suggest(suggestion.SuggestedSql)); // Do not repeatedly rewrite the fallback.
+        Assert.Empty(Rule(rule).Suggest(suggestion.SuggestedSql)); // A tartalék feltételt nem írjuk át újra és újra.
     }
 
     [Theory]
@@ -228,7 +228,7 @@ public sealed class ParameterizedDateRewriteTests
             await using var command = new NpgsqlCommand("EXPLAIN (FORMAT JSON) EXECUTE parameter_date_index_check('2024-02-29')", connection);
             using var document = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
             JsonElement plan = document.RootElement[0].GetProperty("Plan");
-            // This proves that both bounds can be index conditions, not that every data set will prefer an index.
+            // Ez a két határ indexfeltételként való használhatóságát igazolja, nem az index minden adathalmaznál előnyös voltát.
             Assert.Equal("Index Scan", plan.GetProperty("Node Type").GetString());
             string condition = plan.GetProperty("Index Cond").GetString()!;
             Assert.Contains("ts >= $1", condition);
@@ -291,7 +291,7 @@ public sealed class ParameterizedDateRewriteTests
             string original = "SELECT id FROM parameter_date_events WHERE " + condition;
             string rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql;
             await Execute(connection, $"PREPARE parameter_date_check({types}) AS SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) differences");
-            // Both PL/pgSQL's possible cached plan and its per-value plan must handle the same edge values.
+            // A PL/pgSQL közös gyorsítótárazott és paraméterértékenként készített tervének is kezelnie kell a szélsőértékeket.
             foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
             {
                 await Execute(connection, $"SET plan_cache_mode = {mode}");

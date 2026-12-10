@@ -209,7 +209,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             {
                 var active = _databaseSession.GetConnectionDetails().Options;
                 SelectedProfile = Profiles.FirstOrDefault(profile => SameConnection(profile.Options, active));
-                // The live session remains authoritative even if a saved profile was changed or removed.
+                // Az aktuális munkamenet az irányadó akkor is, ha a mentett profilt módosították vagy törölték.
                 Options = active;
                 ProfileName = SelectedProfile?.Name ?? string.Empty;
                 IsEditingProfile = SelectedProfile is null;

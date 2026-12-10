@@ -71,7 +71,7 @@ public class DateTruncRewriteTests
     {
         const string sql = "SELECT * FROM lab.events WHERE date_trunc('month',ts)=DATE '2024-01-01'";
         var suggestion = Assert.Single(new DateTruncRangeRewriteRule().Suggest(sql));
-        // Even a missing requirement in a stored candidate must be regenerated, not trusted.
+        // A mentett javaslat hiányzó feltételét is újrageneráljuk; nem hagyatkozunk a tárolt adatra.
         suggestion = suggestion with
         {
             MetadataRequirement = null

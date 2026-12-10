@@ -7,7 +7,7 @@ namespace SqlPlanVisualizer.Core.Visualization;
 
 public sealed record NodeComparisonSelection(IReadOnlyList<PlanNode> Original, IReadOnlyList<PlanNode> Suggested, string Title, string Explanation, string Metrics);
 
-/// <summary>Conservative structural correspondence, never a claim of causal time savings.</summary>
+/// <summary>Óvatos szerkezeti megfeleltetés; nem állítja, hogy ez okozta a futásidő csökkenését.</summary>
 public static class PlanNodeComparison
 {
     private static readonly string[] IdentityFields = ["Schema", "Alias", "Index Name", "Filter", "Index Cond", "Recheck Cond", "Join Filter", "Hash Cond", "Merge Cond", "Join Type", "Strategy", "Group Key", "Sort Key", "Output", "Subplan Name", "Parent Relationship", "CTE Name", "Function Name", "Parallel Aware"];

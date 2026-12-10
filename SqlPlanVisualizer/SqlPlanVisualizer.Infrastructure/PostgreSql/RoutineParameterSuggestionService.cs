@@ -47,7 +47,7 @@ internal sealed class RoutineParameterSuggestionService
                 setup.Parameters.AddWithValue(options.Schema);
                 if (await setup.ExecuteScalarAsync(workToken) is not string) throw new InvalidOperationException("A kijelölt séma nem érhető el.");
             }
-            // Validate every original query before reading sample data, including functions hidden behind catalog objects.
+            // Mintaolvasás előtt minden eredeti lekérdezést ellenőrzünk, a katalógusobjektumok mögötti függvényekkel együtt.
             foreach (var change in changes)
                 await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(change.Suggestion.OriginalSql, change.Suggestion.OriginalSql,
                     options.Schema, connection, transaction, workToken, change.UnqualifiedInputNames);
@@ -100,7 +100,7 @@ internal sealed class RoutineParameterSuggestionService
                     await transaction.SaveAsync("probe", workToken);
                     try
                     {
-                        // Fetch one actual output row: EXISTS could hide errors in an unused target expression.
+                        // Egy valódi eredménysort kérünk le: az EXISTS elfedhetné egy nem használt kimeneti kifejezés hibáját.
                         await using var command = new NpgsqlCommand($"SELECT * FROM ({sql}) AS spv_probe LIMIT 1", connection, transaction);
                         await using var reader = await command.ExecuteReaderAsync(workToken);
                         if (await reader.ReadAsync(workToken)) nonEmpty.Add(change.Number);
@@ -152,7 +152,7 @@ internal sealed class RoutineParameterSuggestionService
             if (value is null && inputs[i].Defexpr?.AConst is not null) value = ExpressionSql(inputs[i].Defexpr);
             if (value is not null)
             {
-                // No SQL expression supplied by the user or a default expression is evaluated while finding samples.
+                // A mintakeresés nem értékeli ki a felhasználó által megadott SQL-kifejezéseket és az alapérték-kifejezéseket.
                 RoutineSelectPreparation.ReadValues([plan.Parameters[i]], [value]);
                 seeds[i] = value;
             }
@@ -163,7 +163,7 @@ internal sealed class RoutineParameterSuggestionService
             {
                 if (TryParameter(scope.LimitCount, change.InputBindings, out int limit) &&
                     (seeds[limit] is null || !long.TryParse(seeds[limit], out long count) || count <= 0))
-                    seeds[limit] = "10"; // A known LIMIT gets a small positive probe value, never a guessed filter.
+                    seeds[limit] = "10"; // Az ismert LIMIT kis pozitív próbaértéket kap; szűrési értéket nem találgatunk.
             }
         }
         return seeds;

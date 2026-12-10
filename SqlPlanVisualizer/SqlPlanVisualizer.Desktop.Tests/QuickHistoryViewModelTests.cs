@@ -33,7 +33,7 @@ public sealed class QuickHistoryViewModelTests : IDisposable
     {
         await SaveSettingsAsync(automatic: true, sources: false);
         var model = NewModel();
-        model.IncludeSources = true; // Manual override must not control automatic saving.
+        model.IncludeSources = true; // A kézi felülbírálás nem befolyásolhatja az automatikus mentést.
         await model.RecordAnalysisAsync(_ => Entry("select secret from private_table"));
         var saved = Assert.Single((await _history.LoadAllAsync(HistoryDirectory)).Entries).Entry;
         Assert.Null(saved.SqlText);

@@ -55,7 +55,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         _publish = publish;
         Options = ExperimentalRewriteService.Discover(original, automatic).Select(c => new ExperimentalOptionViewModel(c)).ToArray();
         WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
-        // Keep the remaining observations visible even when a category has only partially supported shapes.
+        // A többi megfigyelés akkor is maradjon látható, ha egy kategória nem minden alakot támogat.
         AdviceOnly = (findings ?? automatic?.RemainingFindings ?? Array.Empty<SqlAnalysisFinding>()).ToArray();
         CreateCommand = new AsyncRelayCommand(() => { Create(); return Task.CompletedTask; });
     }

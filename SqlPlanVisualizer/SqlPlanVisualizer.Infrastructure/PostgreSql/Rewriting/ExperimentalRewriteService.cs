@@ -3,7 +3,7 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Explicit opt-in semantic changes. Never registered among automatic rewrite rules.</summary>
+/// <summary>Külön kiválasztandó, jelentésváltozással járó átírások. Nem kerülnek az automatikus szabályok közé.</summary>
 public static class ExperimentalRewriteService
 {
     public static string ChoiceTitle(string choice) => choice switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "SELECT * cseréje oszlopokra", _ => choice };

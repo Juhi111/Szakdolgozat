@@ -72,13 +72,13 @@ public class RelationalRewriteLiveTests
                 {
                     var rewrite = Assert.Single(rules.Suggest(sql).Where(s => !s.IsAlternative));
                     string rewritten = rewrite.SuggestedSql.TrimEnd().TrimEnd(';');
-                    // EXCEPT ALL in both directions checks both values and duplicate multiplicities.
+                    // A kétirányú EXCEPT ALL az értékeket és az ismétlődések számát is ellenőrzi.
                     await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({sql}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({sql}))) differences", connection);
                     Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
                 }
             }
             string nullableNotIn = $"SELECT c.id FROM {schema}.customers c WHERE c.id NOT IN (SELECT o.customer_id FROM {schema}.nullable_orders o)";
-            Assert.Empty(rules.Suggest(nullableNotIn)); // Empty today is not a substitute for a NOT NULL constraint.
+            Assert.Empty(rules.Suggest(nullableNotIn)); // A jelenlegi üres eredmény nem helyettesíti a NOT NULL megszorítást.
             await Execute($"ALTER TABLE {schema}.orders ALTER COLUMN customer_id DROP NOT NULL");
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(await Metadata("customers", "orders"))).Suggest(cases[0]));
             if (connection.PostgreSqlVersion.Major >= 18)

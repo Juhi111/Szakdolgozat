@@ -118,7 +118,7 @@ public sealed class RoutineSelectSafetyTests
         var measured = await f.Run(sql, sql, ["p_floor"]);
         Assert.Equal(ResultCheckStatus.MatchingRows, measured.ResultCheck.Status);
         await f.CheckNames(sql, ["p_floor"]);
-        // A column added after measurement makes the original unqualified name ambiguous.
+        // A mérés után felvett oszlop kétértelművé teszi az eredeti, minősítés nélküli nevet.
         await f.Execute($"ALTER TABLE {f.Schema}.orders ADD COLUMN p_floor integer");
         var error = await Assert.ThrowsAsync<InvalidOperationException>(() => f.Run(sql, sql, ["p_floor"]));
         Assert.Contains("p_floor", error.Message);

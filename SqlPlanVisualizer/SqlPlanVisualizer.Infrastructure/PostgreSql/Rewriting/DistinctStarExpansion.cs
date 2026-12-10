@@ -3,14 +3,14 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Expand stars only from complete ordered catalog columns, never a partial privilege-filtered list.</summary>
+/// <summary>A csillagokat csak a teljes, sorrendezett katalógusbeli oszloplistából bontja ki, részleges jogosultsági listából nem.</summary>
 internal static class DistinctStarExpansion
 {
     public static bool Expand(SelectStmt query, IReadOnlyList<DatabaseTableMetadata> tables, HashSet<string> ctes)
     {
         var relations = RewriteAst.DirectRelations(query);
         if (relations is null)
-            return false; // USING/NATURAL/derived output needs separate output-schema resolution.
+            return false; // A USING/NATURAL és a származtatott kimenet oszlopszerkezetét külön kell feloldani.
         var expanded = new List<Node>();
         foreach (var target in query.TargetList)
         {

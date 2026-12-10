@@ -64,8 +64,8 @@ public static class RewriteColumnResolver
         if (matches.Length != 1 || parts.Length > 1 && hidden.Contains(parts[0]))
             return null;
         var relation = matches[0];
-        // A CTE is not a physical table, even when a table of the same name exists.
-        // Conservative across sibling scopes; explicit schema references remain unambiguous.
+        // A CTE nem fizikai tábla, akkor sem, ha létezik azonos nevű tábla.
+        // A szomszédos lekérdezési szinteknél is óvatosak vagyunk; a megadott sémanév egyértelmű marad.
         if (string.IsNullOrEmpty(relation.Schemaname) && document is not null &&
             RewriteAst.CteNames(document).Contains(relation.Relname))
             return null;

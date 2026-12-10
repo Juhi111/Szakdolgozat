@@ -1,7 +1,7 @@
 using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Core.Visualization;
 
-/// <summary>Counts operator kinds, relations and named indexes. Does not claim one-to-one node matching.</summary>
+/// <summary>Műveletfajtákat, táblákat és névvel hivatkozott indexeket számol. Nem állít egy-egy értelmű csomópontegyezést.</summary>
 public static class PlanStructureComparison
 {
     public static string Key(PlanNode node)

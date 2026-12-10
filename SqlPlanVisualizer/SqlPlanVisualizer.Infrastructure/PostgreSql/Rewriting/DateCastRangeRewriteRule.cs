@@ -15,8 +15,8 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     protected override Node PredicateForRewrite(Node predicate) => OriginalDatePredicate(predicate);
     protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
 
-    // Only unwrap the exact CASE emitted by the former version of this rule.
-    // The returned predicate is also used to resolve its one source column and find test values.
+    // Csak a szabály korábbi változata által előállított pontos CASE-mintát bontjuk ki.
+    // A visszaadott feltételből oldjuk fel az egyetlen forrásoszlopot és keressük a tesztértékeket is.
     internal static Node OriginalDatePredicate(Node predicate)
     {
         if (predicate.CaseExpr is not { Arg: null, Args.Count: 1, Defresult: not null } guarded)
@@ -35,8 +35,8 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         foreach (var node in nodes)
             if (node.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date"))
             {
-                // Loading a saved routine adds its declared parameter cast again. These
-                // identical built-in DATE casts and their qualification have the same meaning.
+                // A mentett rutin betöltése ismét hozzáadja a paraméter deklarált típuskonverzióját. Az azonos
+                // beépített DATE-konverziók a sémamegjelöléstől függetlenül ugyanazt jelentik.
                 while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, "date"))
                     cast.Arg = inner.Arg;
                 cast.TypeName = dateType.Clone();
@@ -94,8 +94,8 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
                 bound = new(safeDate, $"({safeDate} + 1)", $"{parameter} BETWEEN DATE '0001-01-01' AND DATE '9998-12-31'");
                 return true;
             }
-            // The declared contract is finite dates with a representable following day.
-            // Keeping DATE bounds also avoids an unnecessary conversion to TIMESTAMP.
+            // A feltétel véges dátumot vár, amelynek következő napja még ábrázolható.
+            // A DATE határok megtartásával a felesleges TIMESTAMP-konverziót is elkerüljük.
             bound = new(parameter, $"({parameter} + 1)");
             return true;
         }

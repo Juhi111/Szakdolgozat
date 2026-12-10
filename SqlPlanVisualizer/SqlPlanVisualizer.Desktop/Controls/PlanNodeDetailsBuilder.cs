@@ -8,7 +8,7 @@ using SqlPlanVisualizer.Core.Visualization;
 
 namespace SqlPlanVisualizer.Desktop.Controls;
 
-/// <summary>Explains the selected node without inferring a counterpart in another plan.</summary>
+/// <summary>A kijelölt csomópontot magyarázza el, és nem keres hozzá feltételezett párt a másik tervben.</summary>
 internal static class PlanNodeDetailsBuilder
 {
     private static readonly Brush Ink = new SolidColorBrush(Color.FromRgb(23, 29, 45));

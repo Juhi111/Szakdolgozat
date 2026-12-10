@@ -77,7 +77,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.True(fixture.Vm.IsFetchingPlan);
         if (change == "sql") fixture.Vm.SqlText = "SELECT 1;";
         else { fixture.Session.Set(new() { Database = "other", Username = "test" }, ""); fixture.Vm.RefreshConnectionStatus(); }
-        fixture.Explain.Reply.SetResult(PlanJson); // Service deliberately ignores cancellation.
+        fixture.Explain.Reply.SetResult(PlanJson); // A tesztszolgáltatás szándékosan figyelmen kívül hagyja a megszakítást.
         await fetching;
         Assert.False(fixture.Vm.Plans.HasPlan);
         Assert.Empty(fixture.Vm.Diagnostics.Items);

@@ -5,7 +5,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Wraps the complete source query, then deduplicates its output before sorting/pagination.</summary>
+/// <summary>A teljes eredeti lekérdezést beágyazza, majd rendezés és lapozás előtt eltávolítja az ismétlődő kimeneti sorokat.</summary>
 public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetadata>? tables = null) : ISqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? [];
@@ -34,11 +34,11 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         var names = original.TargetList.Select(t => OutputName(t.ResTarget)).ToArray();
         if (names.Length == 0 || names.Any(n => n is null))
             return [];
-        // Star expansion needs complete, scope-aware output metadata, not just accessible columns.
+        // A csillag kibontásához a megfelelő lekérdezési szint teljes kimeneti metaadata kell, nem csak az elérhető oszlopok.
         if (original.TargetList.Any(t => t.ResTarget is null ||
             RewriteAst.Contains(t.ResTarget.Val, n => n is A_Star)))
             return [];
-        // Do not turn volatile samples/side effects into an alleged equivalent alternative.
+        // Változó értékű vagy mellékhatásos kifejezést nem alakítunk át egyenértékűnek feltételezett változattá.
         if (RewriteAst.Contains(parsed, n => n is FuncCall f && !SafeFunction(f)))
             return [];
 
@@ -98,7 +98,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
     private static bool PlainDistinct(SelectStmt s) => s.Op == SetOperation.SetopNone &&
         s.DistinctClause.Count == 1 && s.DistinctClause[0].NodeCase == Node.NodeOneofCase.None;
 
-    // Unknown functions can be volatile or have side effects; spelling alone cannot prove them safe.
+    // Az ismeretlen függvény lehet változó értékű vagy mellékhatásos; a neve önmagában nem igazolja a biztonságát.
     private static bool SafeFunction(FuncCall f) => RewriteAst.Name(f) is
         "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or" or "every" or
         "array_agg" or "string_agg" or "jsonb_agg" or "jsonb_build_object" or "jsonb_build_array" or
@@ -126,7 +126,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
             return "?column?";
         if (value?.CoalesceExpr is not null)
             return "coalesce";
-        // Casts, CASE, sublinks and composite fields have PostgreSQL-specific implicit naming.
+        // A castok, CASE-ek, allekérdezések és összetett mezők implicit elnevezése PostgreSQL-specifikus.
         return null;
     }
 

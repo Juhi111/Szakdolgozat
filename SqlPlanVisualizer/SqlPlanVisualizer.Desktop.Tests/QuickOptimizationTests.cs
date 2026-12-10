@@ -238,7 +238,7 @@ public sealed class QuickOptimizationTests
         Assert.True(measurement.Token.IsCancellationRequested);
         Assert.False(card.CanCancel);
         Assert.False(card.CanMeasure);
-        measurement.Response.SetResult(Comparison(card.Suggestion)); // The fake deliberately ignores cancellation.
+        measurement.Response.SetResult(Comparison(card.Suggestion)); // A tesztszolgáltatás szándékosan figyelmen kívül hagyja a megszakítást.
         await running;
         Assert.False(card.HasMeasurement);
         Assert.Contains("megszakítva", card.MeasurementStatus);
@@ -289,7 +289,7 @@ public sealed class QuickOptimizationTests
         var running = ExecuteAsync(card.MeasureCommand);
         measurement.Response.SetResult(Comparison(card.Suggestion));
         await running;
-        vm.RefreshConnectionStatus(); // Opening and cancelling the dialog keeps the result.
+        vm.RefreshConnectionStatus(); // Az ablak megnyitása és bezárása megtartja az eredményt.
         Assert.True(card.HasMeasurement);
 
         session.Set(new DatabaseConnectionOptions { Database = "other", Username = "tester" }, "other-password");
@@ -299,7 +299,7 @@ public sealed class QuickOptimizationTests
         measurement.Response = new(TaskCreationOptions.RunContinuationsAsynchronously);
         running = ExecuteAsync(card.MeasureCommand);
         Assert.Equal("other", measurement.Options!.Database);
-        session.Clear(); // Even before a UI refresh, an old connection's result cannot be published.
+        session.Clear(); // A régi kapcsolat eredménye a felület frissítése előtt sem jelenhet meg.
         measurement.Response.SetResult(Comparison(card.Suggestion));
         await running;
         Assert.False(card.HasMeasurement);
@@ -409,7 +409,7 @@ public sealed class QuickOptimizationTests
             Assert.Equal(card.Comparison.Execution!.Benchmark.Samples, sampleGrid.Items.Cast<BenchmarkSample>());
             ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
                 card.MeasureCommand, card.CancelCommand];
-            // DataGrid's built-in selection commands remain available; this page must not start application work.
+            // A DataGrid kijelölési parancsai elérhetők maradnak; az oldal nem indíthat alkalmazásműveletet.
             Assert.DoesNotContain(Descendants(details).OfType<Button>(), b => b.Command is not null && applicationCommands.Contains(b.Command));
             Assert.All(Descendants(details).OfType<TextBox>(), text => Assert.True(text.IsReadOnly));
             Assert.Empty(Descendants(details).OfType<PlanComparisonView>());

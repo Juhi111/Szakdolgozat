@@ -30,7 +30,7 @@ internal static class RoutineSelectPreparation
                 string? output = res.Name.Length > 0 ? res.Name : OutputName(res.Val);
                 if (output is not null && names.Contains(output)) conflict = true;
                 if (output is null && names.Count > 0 && res.Val.ColumnRef is not { } column)
-                    conflict = true; // An unresolved derived output may shadow a parameter.
+                    conflict = true; // A fel nem oldott származtatott kimeneti név elfedhet egy paramétert.
             }
         });
         return conflict ? "Egy paraméterhivatkozás oszlopnévvel vagy táblanévvel is összekeverhető. Használj egyértelmű paraméterhivatkozást és eltérő táblanevet vagy aliast." : "";

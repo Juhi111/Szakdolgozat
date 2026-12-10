@@ -3,7 +3,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Fixed numeric calendar formats only; keeps both eras represented by an era-less format.</summary>
+/// <summary>Csak rögzített, számos dátumformátumokat kezel; az időszámítás nélküli formátumnál mindkét korszakot megtartja.</summary>
 public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
 {
     public const string Id = "TO_CHAR_DATE_RANGE_REWRITE";
@@ -11,8 +11,8 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
     protected override string Title => "Dátumformázás helyett időszakhatárok";
     protected override string Explanation => "A dátum szöveggé alakítása helyett közvetlenül a keresett évre, hónapra vagy napra szűrünk. Így az időpontokra készített index is segíthet.";
     protected override string Preconditions => "Igazolt beépített timestamp oszlop, YYYY / YYYY-MM / YYYY-MM-DD formátum és pontos szöveges egyenlőség szükséges. Az év 0001 és 4712 közötti. Az időszámítás előtti megfelelő időszakot is megtartjuk. Egyéni formátum, időzóna, külön szöveg-összehasonlítási szabály és negált feltétel nem támogatott.";
-    // to_char(infinity) is NULL, while a finite range is false. These are equivalent
-    // as positive filters, but not inside NOT. Do not descend into negated subtrees.
+    // A to_char(infinity) NULL, a véges tartomány feltétele viszont hamis. Ezek pozitív
+    // szűrésként egyenértékűek, NOT alatt azonban nem; a tagadott részfákat nem járjuk be.
     protected override bool IncludeNegatedPredicates => false;
 
     protected override Node? Rewrite(Node predicate)
@@ -35,7 +35,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
         int year = int.Parse(value.AsSpan(0, 4), CultureInfo.InvariantCulture);
         int month = precision > 1 ? int.Parse(value.AsSpan(5, 2), CultureInfo.InvariantCulture) : 1;
         int day = precision > 2 ? int.Parse(value.AsSpan(8, 2), CultureInfo.InvariantCulture) : 1;
-        // Avoid the partial earliest PostgreSQL year. No year zero exists in SQL date input.
+        // A PostgreSQL első, csak részben ábrázolható évét kihagyjuk. Az SQL dátumbevitelében nincs nulladik év.
         if (year is < 1 or > 4712 || month is < 1 or > 12 || day < 1)
             return null;
 
@@ -68,7 +68,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
 
     private static int DaysInBcMonth(int year, int month)
     {
-        // SQL 1 BC is astronomical year 0; its leap day differs from AD year 1.
+        // Az SQL szerinti Kr. e. 1. a csillagászati nulladik év; szökőnapja eltér a Kr. u. 1. évétől.
         int astronomicalYear = 1 - year;
         bool leap = astronomicalYear % 4 == 0 && (astronomicalYear % 100 != 0 || astronomicalYear % 400 == 0);
         return month == 2 ? (leap ? 29 : 28) : month is 4 or 6 or 9 or 11 ? 30 : 31;

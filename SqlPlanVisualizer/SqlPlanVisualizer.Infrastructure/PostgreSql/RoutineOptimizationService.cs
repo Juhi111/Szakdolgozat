@@ -54,7 +54,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         if (cases.Count is < 1 or > 20) throw new ArgumentException("Adj meg 1–20 tesztesetet.", nameof(cases));
         if (measurementPairs is not (3 or 5)) throw new ArgumentException("3 vagy 5 mérési pár választható.", nameof(measurementPairs));
         var inputs = cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray();
-        // Validate every entered value before opening a database connection. Values never enter the stored definition.
+        // Minden beírt értéket ellenőrzünk a kapcsolat megnyitása előtt. A tesztértékek nem kerülnek a tárolt definícióba.
         var values = inputs.Select(test => RoutineSelectPreparation.ReadValues(plan.Parameters, test.Arguments)).ToArray();
         var request = new RoutineTestRequest(plan.Source.Routine, plan.Source.Definition, plan.ReplacementDefinition, inputs, measurementPairs);
         progress?.Report("A rutin aktuális definíciójának ellenőrzése…");
@@ -77,7 +77,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
                 {
                     original = RoutineSelectPreparation.Bind(change.Suggestion.OriginalSql, change.InputBindings, values[caseIndex]);
                     suggested = RoutineSelectPreparation.Bind(change.Suggestion.SuggestedSql, change.InputBindings, values[caseIndex]);
-                    // Syntax and catalog safety are checked again by the strict executor, in the measurement transaction.
+                    // A szigorú végrehajtó a mérés tranzakciójában ismét ellenőrzi a szintaxist és a katalógus alapján engedélyezett műveleteket.
                     RoutineSelectSafetyGuard.ValidateSyntax(original);
                     RoutineSelectSafetyGuard.ValidateSyntax(suggested);
                     progress?.Report($"{name}: az átírás feltételeinek ellenőrzése…");
@@ -129,7 +129,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
                 change.Suggestion.SuggestedSql, change.UnqualifiedInputNames, token);
             await CheckRewriteConditionsAsync(change, source, sourcePassword, token);
         }
-        // A successful SELECT report authorizes one explicit save attempt. Never blindly retry an uncertain COMMIT.
+        // A sikeres SELECT-ellenőrzés egy külön mentési kísérletet enged. Bizonytalan kimenetelű COMMIT-ot nem ismétlünk meg automatikusan.
         _verified.Remove(report);
         await _updates.ApplyAsync(source, sourcePassword, plan.Update, token);
     }
@@ -141,7 +141,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         if (!expected.HasChanges || expected.ReplacementDefinition != plan.ReplacementDefinition ||
             !expected.Changes.Select(ChangeIdentity).SequenceEqual(plan.Changes.Select(ChangeIdentity)))
             throw new InvalidOperationException("A módosítás terve megváltozott. Készíts új rutinelemzést.");
-        // Always use regenerated bindings, eligibility and metadata rather than trusting a UI/deserialized plan.
+        // A kötéseket, alkalmassági feltételeket és metaadatokat újra előállítjuk; a felületi vagy visszaolvasott tervet nem fogadjuk el ellenőrzés nélkül.
         return expected;
     }
     private static string ChangeIdentity(RoutineSqlChange change) => $"{change.Number}\0{change.Suggestion.RuleId}\0{change.Suggestion.OriginalSql}\0{change.Suggestion.SuggestedSql}";

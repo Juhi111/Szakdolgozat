@@ -36,7 +36,7 @@ public class PlanVisualizationWindowTests
                 Assert.Single(root.Children);
                 explorer.RaiseEvent(new RoutedEventArgs(FrameworkElement.UnloadedEvent));
                 explorer.RaiseEvent(new RoutedEventArgs(FrameworkElement.LoadedEvent));
-                Assert.Single(canvas.Children.OfType<Border>()); // Tab reload must retain collapsed branches.
+                Assert.Single(canvas.Children.OfType<Border>()); // A fül újratöltésekor az összecsukott ágak állapota megmarad.
                 explorer.Result = null;
                 Assert.Empty(canvas.Children);
                 Assert.Empty(((StackPanel)explorer.FindName("Details")).Children);

@@ -38,9 +38,9 @@ public class EducationalRulesLiveTests
             var index = Assert.Single(table.Indexes.Where(i => i.Name == "names_btree"));
             Assert.Equal("text_ops", index.Elements[0].OperatorClassName);
             Assert.Null(index.Elements[0].OperatorClassExtension);
-            Assert.Null(index.Elements[1].OperatorClassName); // INCLUDE is not an indexed search key.
+            Assert.Null(index.Elements[1].OperatorClassName); // Az INCLUDE oszlop nem indexelt keresőkulcs.
 
-            // Install into this disposable test schema only when absent; leave any pre-existing extension untouched.
+            // Csak hiányzó bővítményt telepítünk az ideiglenes tesztsémába; a meglévőt nem módosítjuk.
             await using var ext = new NpgsqlCommand("SELECT n.nspname FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace WHERE e.extname='pg_trgm'", connection);
             string? extensionSchema = await ext.ExecuteScalarAsync() as string;
             if (extensionSchema is null)

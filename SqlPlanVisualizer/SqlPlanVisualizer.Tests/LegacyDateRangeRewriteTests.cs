@@ -172,7 +172,7 @@ public sealed class LegacyDateRangeRewriteTests
         }
     }
 
-    // Fixtures reproduce the output of the previous generator; these are not general CASE simplification rules.
+    // A tesztadatok a korábbi generátor kimenetét követik; nem általános CASE-egyszerűsítést vizsgálunk.
     private static string LegacyComparison(string column, string parameter, string op)
     {
         string lower = Clamp(parameter), upper = "(" + lower + " + 1)";

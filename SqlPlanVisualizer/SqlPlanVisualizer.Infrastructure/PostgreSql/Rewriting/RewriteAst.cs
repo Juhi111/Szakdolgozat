@@ -57,12 +57,12 @@ internal static class RewriteAst
     public static bool Supported(SelectStmt? select) => select is not null && select.Op == SetOperation.SetopNone &&
         select.IntoClause is null && select.LockingClause.Count == 0 &&
         select.FromClause.Count == 1 && select.FromClause[0].RangeVar is not null;
-    // Each predicate retains its own SELECT scope. A correlated reference is not
-    // silently resolved against another scope's table.
+    // Minden feltétel a saját SELECT-szintjén marad. A korrelált hivatkozást nem oldjuk fel
+    // hallgatólagosan egy másik lekérdezési szint táblájára.
     public static List<SelectStmt> QueryScopes(ParseResult parsed)
     {
         var scopes = new List<SelectStmt>();
-        // Never propose changes inside data-modifying CTEs or locking statements.
+        // Adatmódosító CTE-kben és zároló utasításokban nem adunk átírási javaslatot.
         if (Contains(parsed, n => n is CommonTableExpr c && c.Ctequery?.SelectStmt is null ||
             n is SelectStmt q && (q.IntoClause is not null || q.LockingClause.Count > 0)))
             return scopes;
@@ -111,7 +111,7 @@ internal static class RewriteAst
                 return;
             if (!includeNegated && node.BoolExpr is { Boolop: BoolExprType.NotExpr })
                 return;
-            result.Add((node, replace)); // Keep the OR as a candidate for OR -> IN as well.
+            result.Add((node, replace)); // Az OR feltétel is jelölt marad az OR -> IN átíráshoz.
             if (node.BoolExpr is { } boolean)
                 for (int i = 0; i < boolean.Args.Count; i++)
                 {
