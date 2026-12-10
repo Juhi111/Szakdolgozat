@@ -131,8 +131,8 @@
                     <Border x:Name="RoutineReplacementPreviewPanel" Visibility="{Binding IsPreviewVisible, Converter={StaticResource RoutineVisible}}" BorderBrush="#718B9B" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,8,0,10">
                         <StackPanel>
                             <TextBlock Text="Javasolt teljes definíció" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
-                            <TextBox x:Name="RoutineReplacementDefinition" Text="{Binding SuggestedDefinition, Mode=OneWay}" Style="{StaticResource RoutineCode}" MinHeight="160" MaxHeight="420"/>
-                            <Expander Header="Eredeti teljes definíció"><TextBox Text="{Binding OriginalDefinition, Mode=OneWay}" Style="{StaticResource RoutineCode}"/></Expander>
+                            <TextBox x:Name="RoutineReplacementDefinition" Text="{Binding SuggestedDefinition, Mode=OneWay, Converter={StaticResource RoutineSql}, ConverterParameter=RoutineDefinition}" Style="{StaticResource RoutineCode}" MinHeight="160" MaxHeight="420"/>
+                            <Expander Header="Eredeti teljes definíció"><TextBox Text="{Binding OriginalDefinition, Mode=OneWay, Converter={StaticResource RoutineSql}, ConverterParameter=RoutineDefinition}" Style="{StaticResource RoutineCode}"/></Expander>
                             <TextBlock Text="A mentés a kijelölt adatbázisban módosítja a rutint. Csak a kiemelt SELECT-eket ellenőriztük, a teljes rutin működését nem." TextWrapping="Wrap" Margin="0,9,0,8"/>
                             <Button x:Name="RoutineApplyButton" Content="{Binding ApplyButtonText}" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
                         </StackPanel>

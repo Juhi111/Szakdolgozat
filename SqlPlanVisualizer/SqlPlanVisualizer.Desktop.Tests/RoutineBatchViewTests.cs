@@ -5,15 +5,50 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views;
 using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using Xunit;
 
 namespace SqlPlanVisualizer.Desktop.Tests;
 
 public sealed class RoutineBatchViewTests
 {
+    [Fact]
+    public Task SqlRoutineDefinitionPreviewFormatsHeaderAndQueryWithoutChangingThePlan() => OnStaAsync(async () =>
+    {
+        const string definition = "CREATE OR REPLACE FUNCTION public.daily_orders(p_day date) RETURNS TABLE(order_id integer, customer_id integer, ordered_at timestamp, amount numeric, status text) LANGUAGE sql STABLE AS $$SELECT o.id, o.customer_id, o.ordered_at, o.amount, o.status FROM public.orders o WHERE o.ordered_at >= p_day AND o.ordered_at < p_day + 1 AND o.status IN ('paid','paid') AND o.amount >= 100 ORDER BY o.ordered_at, o.id$$";
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_day", "date")];
+        await f.Vm.LoadSelectedAsync(new(new(1, "public", "daily_orders", "f", "p_day date"), definition), ["'2025-01-01'"]);
+        var item = Assert.Single(f.Vm.Items);
+        string replacement = item.Plan.ReplacementDefinition;
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Layout(window);
+            var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
+            view.DataContext = f.Vm;
+            await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+            Layout(window);
+            var text = Named<TextBox>(view, "RoutineReplacementDefinition");
+            Assert.True(text.IsReadOnly);
+            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(replacement), text.Text);
+            Assert.Contains("\nWHERE", text.Text.Replace("\r\n", "\n", StringComparison.Ordinal));
+            Assert.Contains("\nRETURNS TABLE", text.Text.Replace("\r\n", "\n", StringComparison.Ordinal));
+            Assert.Equal(replacement, item.Plan.ReplacementDefinition);
+            Assert.Equal(definition, item.Plan.Source.Definition);
+            Assert.Empty(f.Service.Tests);
+            Assert.Equal(0, f.Service.ApplyCalls);
+            Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-formatted-definition");
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task SelectWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
     {
@@ -47,7 +82,7 @@ public sealed class RoutineBatchViewTests
             Layout(window);
             Assert.True(item.IsPreviewVisible);
             var definition = Named<TextBox>(view, "RoutineReplacementDefinition");
-            Assert.Equal(item.Plan.ReplacementDefinition, definition.Text);
+            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(item.Plan.ReplacementDefinition), definition.Text);
             Assert.Contains("DECLARE", definition.Text);
             Assert.Contains("p_id", definition.Text);
             var apply = Named<Button>(view, "RoutineApplyButton");
