@@ -15,9 +15,13 @@ public sealed record RoutineTestRequest(DatabaseRoutine Routine, string Original
 }
 
 public sealed record RoutineCaseTestReport(string Name, QueryResultCheck ResultCheck, QueryBenchmark? Benchmark,
-    string Message, bool HasObservableResult = false, int ComparedTableCount = 0)
+    string Message, bool HasObservableResult = true)
 {
     public bool Verified => Benchmark is not null && HasObservableResult && ResultCheck.Status == ResultCheckStatus.MatchingRows;
+    public int SqlNumber { get; init; }
+    public RewriteExecutionReport? Execution { get; init; }
+    public string OriginalSql { get; init; } = "";
+    public string SuggestedSql { get; init; } = "";
 }
 
 public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<RoutineCaseTestReport> Cases,
@@ -25,7 +29,6 @@ public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<
 {
     public bool Completed => Cases.Count > 0 && Cases.All(test => test.Benchmark is not null);
     public bool CanApply => Completed && Cases.All(test => test.Verified);
-    public string Method => "A teljes rutinokat azonos kiinduló tesztadatokon futtattuk. Egy bemelegítő pár után felváltva mértük az eredeti és a javasolt változatot. " +
-        "Az idő a teljes hívást és az eredmény átvételét is tartalmazza. Minden futás után visszaállítottuk a tranzakció adatait; a tesztmásolatokat a végén eltávolítottuk. " +
-        "Az ellenőrzés a megadott tesztesetekre vonatkozik.";
+    public string Method => "Csak a kiemelt SELECT-eket futtattuk, az eredeti és a javasolt változatot azonos tesztértékekkel. " +
+        "Az eredmények és az idők ezekre a lekérdezésekre vonatkoznak; a teljes rutint nem futtattuk.";
 }

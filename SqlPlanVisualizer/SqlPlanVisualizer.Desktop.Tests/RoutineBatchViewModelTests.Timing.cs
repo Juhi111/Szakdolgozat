@@ -22,7 +22,7 @@ public sealed class RoutineCaseResultViewModelTests
     }
 
     [Fact]
-    public void OverlappingDurationsDoNotClaimAFasterRoutineDespiteDifferentMedians()
+    public void OverlappingDurationsDoNotClaimAFasterSelectDespiteDifferentMedians()
     {
         var result = Present(new QueryBenchmark([
             new(1, true, 5, 4), new(2, false, 10, 6), new(3, true, 15, 12)]));
@@ -43,12 +43,12 @@ public sealed class RoutineCaseResultViewModelTests
     public void MissingBenchmarkKeepsTheTestReasonWithoutInventingTiming()
     {
         var result = Present(null);
-        Assert.Equal("A teljes rutin nem futott végig.", result.Message);
+        Assert.Equal("A SELECT mérése nem fejeződött be.", result.Message);
         Assert.Equal("", result.TimeChange);
         Assert.Null(result.Benchmark);
     }
 
     private static RoutineCaseResultViewModel Present(QueryBenchmark? benchmark) => new(new RoutineCaseTestReport(
         "Próba", new(ResultCheckStatus.MatchingRows, "Eredményellenőrzés."), benchmark,
-        benchmark is null ? "A teljes rutin nem futott végig." : "A teljes rutin eredménye megegyezik.", benchmark is not null));
+        benchmark is null ? "A SELECT mérése nem fejeződött be." : "A SELECT-ek eredménye megegyezik.", benchmark is not null));
 }

@@ -34,13 +34,13 @@ public sealed class RoutineOptimizationPlanner
                 throw new InvalidOperationException("A saját jogosultsági vagy munkamenet-beállítású rutint külön kell ellenőrizni.");
             IReadOnlyList<PlpgsqlSelectFragment> fragments;
             Func<IReadOnlyDictionary<int, string>, string> replace;
-            var blocks = new List<string>();
+            RoutineSelectContext context;
             if (language == "plpgsql")
             {
                 var document = PlpgsqlRoutineDocument.Parse(source.Definition);
                 fragments = document.Selects;
                 notices.AddRange(document.UnsupportedReasons);
-                blocks.AddRange(document.TestBlockReasons);
+                context = RoutineSelectContext.FromPlpgsql(document, parameters);
                 replace = document.BuildReplacement;
             }
             else
@@ -50,6 +50,7 @@ public sealed class RoutineOptimizationPlanner
                     throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
                 string body = bodyNode.Items[0].String.Sval;
                 var statements = new PostgreSqlQueryParser().Parse(body);
+                context = RoutineSelectContext.FromSql(statements);
                 var tokens = PlpgsqlNativeParser.Scan(body);
                 var queries = new List<PlpgsqlSelectFragment>();
                 var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
@@ -67,9 +68,13 @@ public sealed class RoutineOptimizationPlanner
                     start = rangeTokens[0].Start;
                     int end = rangeTokens[^1].End;
                     string sql = body[start..end];
-                    new ExplainQueryValidator().Validate(sql);
-                    queries.Add(new(queries.Count + 1, start, end - start, sql, sql, "SQL", null, variables,
-                        new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
+                    try
+                    {
+                        new ExplainQueryValidator().Validate(sql);
+                        queries.Add(new(queries.Count + 1, start, end - start, sql, sql, "SQL", null, variables,
+                            new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
+                    }
+                    catch (ArgumentException ex) { notices.Add(ex.Message); }
                 }
                 fragments = queries;
                 replace = changes =>
@@ -89,17 +94,34 @@ public sealed class RoutineOptimizationPlanner
             var changes = new List<RoutineSqlChange>();
             foreach (var fragment in fragments)
             {
-                var suggestion = _rewrite.SuggestCombined(fragment.RewriteSql);
+                string symbolic = fragment.WithParameterTypes(parameters, source.Routine.Name);
+                var suggestion = _rewrite.SuggestCombined(symbolic);
                 if (suggestion is null) continue;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);
                 edits.Add(fragment.Number, suggestion.SuggestedSql);
-                changes.Add(new(fragment.Number, ContextName(fragment.Context), fragment.Sql, sql, suggestion));
+                var bindings = fragment.InputBindings(parameters, source.Routine.Name);
+                var unqualified = fragment.UnqualifiedInputs(bindings);
+                string block = RoutineSelectPreparation.BindingBlockReason(symbolic, bindings, parameters);
+                if (block.Length == 0) block = RoutineSelectPreparation.ProjectionConflictReason(fragment.Sql, unqualified,
+                    fragment.HasQualifiedInput(bindings) ? source.Routine.Name : null);
+                if (block.Length == 0) block = context.BlockReason(symbolic, bindings, parameters);
+                if (block.Length == 0)
+                {
+                    try
+                    {
+                        RoutineSelectSafetyGuard.ValidateSyntax(symbolic);
+                        RoutineSelectSafetyGuard.ValidateSyntax(suggestion.SuggestedSql);
+                    }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { block = ex.Message; }
+                }
+                changes.Add(new(fragment.Number, ContextName(fragment.Context), fragment.Sql, sql, suggestion)
+                    { CanTest = block.Length == 0, TestBlockReason = block, InputBindings = bindings, UnqualifiedInputNames = unqualified });
             }
             string replacement = changes.Count == 0 ? source.Definition : replace(edits);
             if (changes.Count == 0) notices.Add("A jelenlegi szabályok nem találtak automatikusan átírható SELECT-et ebben a rutinban.");
-            string blockReason = string.Join(" ", blocks.Distinct());
+            string blockReason = string.Join(" ", changes.Where(change => !change.CanTest).Select(change => change.TestBlockReason).Distinct());
             return new(source, language, parameters, changes.AsReadOnly(), replacement, notices.Distinct().ToArray(),
-                changes.Count > 0 && blocks.Count == 0, blockReason);
+                changes.Any(change => change.CanTest), blockReason);
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
         {

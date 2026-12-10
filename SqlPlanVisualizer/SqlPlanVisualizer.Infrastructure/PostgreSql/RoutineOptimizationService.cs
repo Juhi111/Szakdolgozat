@@ -1,28 +1,29 @@
 using System.Runtime.CompilerServices;
-using Npgsql;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.Diagnostics;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
-/// <summary>Az egyedi és a tömeges nézet egyetlen teljes-rutin folyamata.</summary>
+/// <summary>Az egyedi és a tömeges nézet közös SELECT-előkészítési, mérési és mentési folyamata.</summary>
 public sealed class RoutineOptimizationService : IRoutineOptimizationService
 {
     private readonly RoutineOptimizationPlanner _planner;
     private readonly IRoutineCatalogService _catalog;
-    private readonly IRoutineTestService _tests;
+    private readonly IRewriteExecutionService? _execution;
     private readonly IRoutineUpdateService _updates;
     private readonly SqlRewriteComparisonService _metadata;
     private readonly ConditionalWeakTable<RoutineTestReport, VerifiedRun> _verified = new();
     private sealed record VerifiedRun(string Original, string Replacement, string SourceIdentity, string RequestFingerprint);
 
     public RoutineOptimizationService(RoutineOptimizationPlanner? planner = null, IRoutineCatalogService? catalog = null,
-        IRoutineTestService? tests = null, IRoutineUpdateService? updates = null, SqlRewriteComparisonService? metadata = null)
+        IRewriteExecutionService? execution = null, IRoutineUpdateService? updates = null, SqlRewriteComparisonService? metadata = null)
     {
         _planner = planner ?? new();
         _catalog = catalog ?? new PostgreSqlRoutineCatalogService();
-        _tests = tests ?? new PostgreSqlRoutineTestService();
+        _execution = execution;
         _updates = updates ?? new PostgreSqlRoutineUpdateService();
         _metadata = metadata ?? new(new PostgreSqlExplainService(), new SqlAnalysisService([]), new PlanAnalysisService([]),
             new PostgreSqlMetadataService(), new PostgreSqlIndexMetadataService());
@@ -31,28 +32,63 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     public RoutineOptimizationPlan Prepare(RoutineSource source) => _planner.Prepare(source);
 
     public async Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
-        DatabaseConnectionOptions sourceOptions, string sourcePassword, DatabaseConnectionOptions testOptions, string testPassword,
-        IProgress<string>? progress = null, CancellationToken token = default)
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        var source = sourceOptions.Copy(); var target = testOptions.Copy();
-        // A külön tesztadatbázisban ugyanazokat a sémaneveket oldjuk fel, mint a forráskapcsolaton.
-        target.Schema = source.Schema;
+        var source = sourceOptions.Copy();
         plan = ValidatePlan(plan);
         if (!plan.CanTest) throw new InvalidOperationException(plan.TestBlockReason);
         if (cases.Count is < 1 or > 20) throw new ArgumentException("Adj meg 1–20 tesztesetet.", nameof(cases));
         if (measurementPairs is not (3 or 5)) throw new ArgumentException("3 vagy 5 mérési pár választható.", nameof(measurementPairs));
         var inputs = cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray();
-        progress?.Report("A forrás és a külön tesztadatbázis ellenőrzése…");
-        await EnsureSeparateDatabasesAsync(source, sourcePassword, target, testPassword, token);
-        await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
-        await CheckRewriteConditionsAsync(plan, source, sourcePassword, token);
-        await CheckRewriteConditionsAsync(plan, target, testPassword, token);
+        // Validate every entered value before opening a database connection. Values never enter the stored definition.
+        var values = inputs.Select(test => RoutineSelectPreparation.ReadValues(plan.Parameters, test.Arguments)).ToArray();
         var request = new RoutineTestRequest(plan.Source.Routine, plan.Source.Definition, plan.ReplacementDefinition, inputs, measurementPairs);
-        var report = await _tests.TestAsync(target, testPassword, request, progress, token);
+        progress?.Report("A rutin aktuális definíciójának ellenőrzése…");
+        await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
+        var rows = new List<RoutineCaseTestReport>();
+        for (int caseIndex = 0; caseIndex < inputs.Length; caseIndex++)
+        {
+            foreach (var change in plan.Changes)
+            {
+                token.ThrowIfCancellationRequested();
+                string name = $"{inputs[caseIndex].Name} · SELECT {change.Number}";
+                string original = change.OriginalSql, suggested = change.SuggestedSql;
+                if (!change.CanTest)
+                {
+                    rows.Add(new(name, new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason)
+                    { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested });
+                    continue;
+                }
+                try
+                {
+                    original = RoutineSelectPreparation.Bind(change.Suggestion.OriginalSql, change.InputBindings, values[caseIndex]);
+                    suggested = RoutineSelectPreparation.Bind(change.Suggestion.SuggestedSql, change.InputBindings, values[caseIndex]);
+                    // Syntax and catalog safety are checked again by the strict executor, in the measurement transaction.
+                    RoutineSelectSafetyGuard.ValidateSyntax(original);
+                    RoutineSelectSafetyGuard.ValidateSyntax(suggested);
+                    progress?.Report($"{name}: az átírás feltételeinek ellenőrzése…");
+                    await CheckRewriteConditionsAsync(change, source, sourcePassword, token);
+                    var executor = _execution ?? new PostgreSqlRewriteExecutionService(strictRoutineReads: true, change.UnqualifiedInputNames);
+                    var execution = await executor.RunMeasuredAsync(source, sourcePassword, original, suggested, measurementPairs, progress, token);
+                    rows.Add(new(name, execution.ResultCheck, execution.Benchmark, execution.Benchmark.BriefAssessment(execution.ResultCheck))
+                    { SqlNumber = change.Number, Execution = execution, OriginalSql = original, SuggestedSql = suggested });
+                }
+                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+                catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+                {
+                    DiagnosticLog.Default.Write("RoutineSelect.Measure", ex);
+                    string message = ex is OperationCanceledException ? "A SELECT mérése túllépte az időkorlátot." : ex.Message;
+                    rows.Add(new(name, new(ResultCheckStatus.Inconclusive, message), null, message)
+                    { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested });
+                }
+            }
+        }
         token.ThrowIfCancellationRequested();
-        if (report.RequestFingerprint != request.Fingerprint)
-            throw new InvalidOperationException("A teszteredmény nem ehhez a rutinmódosításhoz tartozik.");
+        int measured = rows.Count(row => row.Benchmark is not null), verified = rows.Count(row => row.Verified);
+        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {verified} eredménye megegyezik. A teljes rutint nem futtattuk.";
+        var report = new RoutineTestReport(request.Fingerprint, rows.AsReadOnly(), DateTimeOffset.UtcNow,
+            $"{source.Host}:{source.Port}/{source.Database} · {source.Schema}", summary);
         if (report.CanApply)
         {
             await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
@@ -69,10 +105,16 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         plan = ValidatePlan(plan);
         if (!report.CanApply || !_verified.TryGetValue(report, out var verified) || verified.Original != plan.Source.Definition ||
             verified.Replacement != plan.ReplacementDefinition || verified.SourceIdentity != Identity(source) || verified.RequestFingerprint != report.RequestFingerprint)
-            throw new InvalidOperationException("A mentéshez előbb ezen a kapcsolaton előkészített rutin teljes tesztjének kell sikerülnie.");
+            throw new InvalidOperationException("A mentéshez előbb minden módosított SELECT ellenőrzésének és mérésének sikerülnie kell ezen a kapcsolaton.");
         await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
-        await CheckRewriteConditionsAsync(plan, source, sourcePassword, token);
-        // Egy jóváhagyott eredményből egy mentési kísérlet indulhat. Bizonytalan COMMIT után nincs vak ismétlés.
+        foreach (var change in plan.Changes)
+        {
+            if (!change.CanTest) throw new InvalidOperationException(change.TestBlockReason);
+            await RoutineSelectSafetyGuard.ValidateParameterNamesAsync(source, sourcePassword, change.Suggestion.OriginalSql,
+                change.Suggestion.SuggestedSql, change.UnqualifiedInputNames, token);
+            await CheckRewriteConditionsAsync(change, source, sourcePassword, token);
+        }
+        // A successful SELECT report authorizes one explicit save attempt. Never blindly retry an uncertain COMMIT.
         _verified.Remove(report);
         await _updates.ApplyAsync(source, sourcePassword, plan.Update, token);
     }
@@ -84,6 +126,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         if (!expected.HasChanges || expected.ReplacementDefinition != plan.ReplacementDefinition ||
             !expected.Changes.Select(ChangeIdentity).SequenceEqual(plan.Changes.Select(ChangeIdentity)))
             throw new InvalidOperationException("A módosítás terve megváltozott. Készíts új rutinelemzést.");
+        // Always use regenerated bindings, eligibility and metadata rather than trusting a UI/deserialized plan.
         return expected;
     }
     private static string ChangeIdentity(RoutineSqlChange change) => $"{change.Number}\0{change.Suggestion.RuleId}\0{change.Suggestion.OriginalSql}\0{change.Suggestion.SuggestedSql}";
@@ -94,39 +137,16 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         if (current != plan.Source.Definition)
             throw new InvalidOperationException("A rutin az elemzés óta megváltozott vagy megszűnt. Töltsd be újra.");
     }
-    private async Task CheckRewriteConditionsAsync(RoutineOptimizationPlan plan, DatabaseConnectionOptions options, string password, CancellationToken token)
+    private async Task CheckRewriteConditionsAsync(RoutineSqlChange change, DatabaseConnectionOptions options, string password, CancellationToken token)
     {
-        // Always regenerate metadata requirements from the source instead of trusting a displayed/deserialized plan.
-        var current = _planner.Prepare(plan.Source);
-        foreach (var change in current.Changes)
+        var steps = change.Suggestion.AppliedSteps.Count > 0 ? change.Suggestion.AppliedSteps : new[] { change.Suggestion };
+        foreach (var step in steps)
         {
             token.ThrowIfCancellationRequested();
-            var steps = change.Suggestion.AppliedSteps.Count > 0 ? change.Suggestion.AppliedSteps : new[] { change.Suggestion };
-            foreach (var step in steps)
-            {
-                var check = await _metadata.CheckSuggestionMetadataAsync(step, options, password, token);
-                if (check.BlocksExecution || step.MetadataRequirement is not null && check.Status != MetadataCheckStatus.Passed)
-                    throw new InvalidOperationException($"SQL {change.Number}: {check.Message}");
-            }
+            var check = await _metadata.CheckSuggestionMetadataAsync(step, options, password, token);
+            if (check.BlocksExecution || step.MetadataRequirement is not null && check.Status != MetadataCheckStatus.Passed)
+                throw new InvalidOperationException($"SELECT {change.Number}: {check.Message}");
         }
     }
     private static string Identity(DatabaseConnectionOptions options) => $"{options.Host.ToLowerInvariant()}:{options.Port}/{options.Database}/{options.Username}/{options.Schema}/{options.TlsMode}";
-
-    internal static async Task EnsureSeparateDatabasesAsync(DatabaseConnectionOptions source, string sourcePassword,
-        DatabaseConnectionOptions target, string targetPassword, CancellationToken token)
-    {
-        static bool SameEndpoint(DatabaseConnectionOptions a, DatabaseConnectionOptions b) =>
-            a.Host.Equals(b.Host, StringComparison.OrdinalIgnoreCase) && a.Port == b.Port && a.Database == b.Database;
-        if (SameEndpoint(source, target)) throw new InvalidOperationException("A teljes rutin tesztjéhez a forrástól különálló tesztadatbázist válassz.");
-        async Task<string> ServerIdentity(DatabaseConnectionOptions options, string password)
-        {
-            await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
-            await connection.OpenAsync(token);
-            await using var command = new NpgsqlCommand("SELECT coalesce(pg_catalog.inet_server_addr()::text, 'socket') || ':' || coalesce(pg_catalog.inet_server_port()::text, '') || '/' || pg_catalog.current_database()", connection);
-            return (string)(await command.ExecuteScalarAsync(token))!;
-        }
-        string sourceId = await ServerIdentity(source, sourcePassword);
-        string targetId = await ServerIdentity(target, targetPassword);
-        if (sourceId == targetId) throw new InvalidOperationException("A két kapcsolat ugyanahhoz az adatbázishoz vezet. Válassz külön tesztadatbázist.");
-    }
 }

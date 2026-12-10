@@ -274,7 +274,7 @@
                                         </Grid>
                                     </Grid>
                                     <WrapPanel Grid.Row="3" Margin="0,10,0,0" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}">
-                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="A közös rutinmunkafelületen elkészíti az új teljes definíciót és teszteli, ha a tesztadatbázis és az értékek meg vannak adva. A mentést külön indíthatod."/>
+                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="A közös rutinmunkafelületen elkészíti az átírást, majd a megadott értékekkel ellenőrzi és méri a kiemelt SELECT-eket. A rutin mentését külön indíthatod."/>
                                         <Button Content="Összes rutin vizsgálata…" Tag="batch" Click="Navigate_Click"/>
                                     </WrapPanel>
                                 </Grid>
@@ -448,7 +448,7 @@
                 <views:PracticeView x:Name="EmbeddedPractice" Foreground="#171D2D" ArticleRequested="Practice_ArticleRequested"/>
             </TabItem>
             <TabItem x:Name="RoutineBatchTab" Header="Rutinok vizsgálata" Style="{StaticResource SecondaryScreen}">
-                <views:RoutineBatchView Foreground="#171D2D" DataContext="{Binding RoutineBatch}" TestConnectionRequested="RoutineTestConnection_Click"/>
+                <views:RoutineBatchView Foreground="#171D2D" DataContext="{Binding RoutineBatch}"/>
             </TabItem>
             <TabItem x:Name="DiagnosticsTab" Header="Diagnosztika" Style="{StaticResource SecondaryScreen}">
                 <views:DiagnosticsView Foreground="#171D2D" DataContext="{Binding Diagnostics}"/>

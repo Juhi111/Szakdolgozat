@@ -33,6 +33,14 @@ SZTE Szakdolgozat
 - [Felületi tesztek: SQL–JSON mintapárok](examples/combined-analysis/README.md)
 
 
+## SQL- és PL/pgSQL-rutinok SELECT-jeinek optimalizálása
+
+Az egyenkénti és a tömeges rutinoptimalizálás ugyanazt a folyamatot használja. A program kiemeli a támogatott, statikus SELECT-eket, elkészíti az átírásukat, majd külön kérésre összeveti az eredeti és a javasolt lekérdezés eredményét és futásidejét. A mérés a kiválasztott adatbázison történik; külön tesztadatbázist nem hoz létre, és nem hívja meg a teljes függvényt vagy eljárást.
+
+A mérés nem futtat INSERT, UPDATE, DELETE, SELECT INTO táblalétrehozást vagy író WITH-részt, ideiglenes táblán sem. A helyi változótól, rekordmezőtől, módosított paramétertől vagy a rutin közben előállított adatoktól függő SELECT-eknél megjelenik a kihagyás oka. Saját függvények, nézetek, partíciók és egyéb, nem ellenőrizhető végrehajtási környezetek mérése szintén kimarad. A PL/pgSQL `SELECT ... INTO változó` alakból csak az olvasó lekérdezést emeljük ki; a változóba írást nem futtatjuk.
+
+A megadott tesztértékeket csak a mérés használja. A rutin előnézetében és mentett definíciójában megmaradnak a paraméterek. A **Mért tervek megnyitása** az adott SELECT eredeti és javasolt tervét mutatja. A definíció mentése külön művelet, és csak minden módosított SELECT sikeres ellenőrzése után engedélyezett. Ez a megadott értékekkel vizsgált SELECT-ek eredménye, nem a teljes rutin működésének vagy gyorsulásának igazolása.
+
 ## Mentett adatbázis-kapcsolatok
 
 Az **Adatbázis → Kapcsolat beállítása…** ablakban a kapcsolati beállítások becenévvel menthetők.

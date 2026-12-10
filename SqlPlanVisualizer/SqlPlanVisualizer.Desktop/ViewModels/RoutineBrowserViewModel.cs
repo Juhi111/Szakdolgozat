@@ -39,7 +39,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
                 foreach (var parameter in Parameters) parameter.PropertyChanged += (_, _) => AdvanceRevision();
                 AnalysisHint = !_plan.HasChanges ? "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban. " + string.Join(" ", _plan.Notices)
                     : !_plan.CanTest ? _plan.TestBlockReason
-                    : "A teljes rutin javasolt változatát készítjük el. A tesztértékeket itt vagy a közös rutinmunkafelületen is megadhatod; a tesztelés elkülönített adatbázison történik.";
+                    : "A rutinból kiemelt SELECT-ekhez készítünk javaslatot. A megadott tesztértékekkel ezeket mérjük a kijelölt adatbázison. A rutin mentése külön lépés.";
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { AnalysisHint = ex.Message; }
         }

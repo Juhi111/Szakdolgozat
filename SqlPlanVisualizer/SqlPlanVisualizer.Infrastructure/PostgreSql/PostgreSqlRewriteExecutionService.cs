@@ -13,6 +13,14 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 {
     public const int MeasurementPairs = 5;
+    private readonly bool _strictRoutineReads;
+    private readonly string[] _routineInputNames;
+
+    public PostgreSqlRewriteExecutionService(bool strictRoutineReads = false, IReadOnlyCollection<string>? routineInputNames = null)
+    {
+        _strictRoutineReads = strictRoutineReads;
+        _routineInputNames = routineInputNames?.ToArray() ?? [];
+    }
 
     public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, CancellationToken cancellationToken = default)
@@ -27,6 +35,11 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
         cancellationToken.ThrowIfCancellationRequested();
+        if (_strictRoutineReads)
+        {
+            RoutineSelectSafetyGuard.ValidateSyntax(originalSql);
+            RoutineSelectSafetyGuard.ValidateSyntax(suggestedSql);
+        }
         string original = Normalize(originalSql), suggested = Normalize(suggestedSql);
         var snapshot = options.Copy();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -45,6 +58,8 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             if (await setup.ExecuteScalarAsync(token) is not string)
                 throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
         }
+        if (_strictRoutineReads)
+            await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(original, suggested, snapshot.Schema, connection, transaction, token, _routineInputNames);
         var captured = DateTimeOffset.UtcNow;
         progress?.Report("Eredményazonosság ellenőrzése…");
         var check = await CheckResultsAsync(original, suggested, connection, transaction, token);

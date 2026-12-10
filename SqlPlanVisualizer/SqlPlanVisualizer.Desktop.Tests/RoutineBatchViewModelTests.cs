@@ -22,7 +22,7 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task ScanPreparesWholeRoutinesWithoutTestingOrChangingTheDatabase()
+    public async Task ScanPreparesSelectChangesWithoutTestingOrChangingTheDatabase()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.ScanAsync();
@@ -43,7 +43,7 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task SingleAndBatchUseTheSamePreparationAndEntireRoutineTestingContract()
+    public async Task SingleAndBatchUseTheSameSelectPreparationAndMeasurementContract()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
@@ -53,7 +53,6 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal(f.Catalog.Source.Definition, first.Plan.Source.Definition);
         Assert.Equal("42", Assert.Single(Assert.Single(first.Cases).Arguments));
         Assert.Equal("source", first.Source.Database);
-        Assert.Equal("isolated_test", first.Test.Database);
         Assert.True(single.Report!.CanApply);
 
         await f.Vm.ScanAsync();
@@ -68,7 +67,6 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal(first.Cases[0].Arguments, second.Cases[0].Arguments);
         Assert.Equal(first.Pairs, second.Pairs);
         Assert.Equal(first.Source.Database, second.Source.Database);
-        Assert.Equal(first.Test.Database, second.Test.Database);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -89,6 +87,66 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal(new uint[] { 1, 2 }, f.Service.Tests.Select(t => t.Plan.Source.Routine.Oid));
         Assert.All(f.Vm.Items, item => Assert.NotNull(item.Report));
         Assert.False(f.Vm.IsBusy);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task MeasuredSelectPlansOpenTheMatchingChangeAndCannotOpenAfterInputsChange()
+    {
+        var f = new RoutineWorkspaceFixture();
+        RoutineSqlChange? openedChange = null;
+        RoutineCaseTestReport? openedResult = null;
+        f.Vm.PlansRequested = (change, result) => { openedChange = change; openedResult = result; return Task.CompletedTask; };
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        var row = Assert.Single(item.TestResults);
+        Assert.True(row.HasPlans);
+        await RoutineWorkflowFake.ExecuteAsync(row.OpenPlansCommand);
+        Assert.Same(Assert.Single(item.Changes), openedChange);
+        Assert.Same(Assert.Single(item.Report!.Cases), openedResult);
+        openedResult = null;
+        item.Cases[0].Parameters[0].SqlValue = "7";
+        await RoutineWorkflowFake.ExecuteAsync(row.OpenPlansCommand);
+        Assert.Null(openedResult);
+    }
+
+    [Fact]
+    public async Task MalformedMeasuredPlanShowsItsReasonWithoutCrashingOrDiscardingResults()
+    {
+        var f = new RoutineWorkspaceFixture();
+        const string message = "A mért terv JSON-ja hibás.";
+        f.Vm.PlansRequested = (_, _) => throw new FormatException(message);
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        var report = item.Report;
+        await RoutineWorkflowFake.ExecuteAsync(Assert.Single(item.TestResults).OpenPlansCommand);
+        Assert.Equal(message, f.Vm.Status);
+        Assert.Equal(message, item.Status);
+        Assert.Same(report, item.Report);
+        Assert.Single(f.Service.Tests);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task SkippedSelectKeepsItsReasonAndSuccessfulMeasurementsWithoutAllowingRoutineApplication()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.IncludeBlockedSelect = true;
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        Assert.True(item.CanTest);
+        await f.Vm.TestItemAsync(item);
+        Assert.Equal(2, item.TestResults.Count);
+        Assert.True(item.TestResults[0].HasPlans);
+        Assert.False(item.TestResults[1].HasPlans);
+        Assert.Contains("helyi változó", item.TestResults[1].Message);
+        Assert.Null(item.TestResults[1].Benchmark);
+        Assert.False(item.Report!.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.False(item.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -117,27 +175,37 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task TestConnectionIsRequiredAndChangingItInvalidatesExistingEvidence()
+    public async Task SelectedDatabaseIsEnoughForMeasurementWithoutASeparateTestConnection()
     {
         var f = new RoutineWorkspaceFixture();
-        f.TestSession.Clear();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        Assert.False(item.CanTest);
-        await f.Vm.TestAllAsync();
-        Assert.Empty(f.Service.Tests);
-        f.TestSession.Set(new() { Database = "isolated_test", Username = "tester" }, "");
-        f.Vm.RefreshConnection();
         Assert.True(item.CanTest);
+        Assert.True(f.Vm.CanTestAll);
+        await f.Vm.TestItemAsync(item);
+        Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
+        Assert.Equal("source", item.Report!.TestTarget);
+        Assert.True(item.Report.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.True(item.CanApply);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task ChangingMeasurementPairsInvalidatesEvidenceBeforeAnotherMeasurement()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         Assert.True(item.CanApply);
-        f.TestSession.Set(new() { Database = "another_test", Username = "tester" }, "");
-        f.Vm.RefreshConnection();
+        f.Vm.QuickMeasurement = true;
         Assert.Null(item.Report);
         Assert.False(item.CanApply);
         Assert.False(item.IsPreviewVisible);
-        Assert.Single(f.Vm.Items);
+        await f.Vm.TestItemAsync(item);
+        Assert.Equal(3, f.Service.Tests.Last().Pairs);
     }
 
     [Fact]
@@ -171,7 +239,6 @@ public sealed class RoutineBatchViewModelTests
     [Theory]
     [InlineData("parameter")]
     [InlineData("case-name")]
-    [InlineData("test-connection")]
     [InlineData("source-connection")]
     [InlineData("cancel")]
     public async Task LateTestCannotRestoreInvalidatedOrCancelledEvidence(string change)
@@ -186,7 +253,6 @@ public sealed class RoutineBatchViewModelTests
         {
             case "parameter": item.Cases[0].Parameters[0].SqlValue = "7"; break;
             case "case-name": item.Cases[0].Name = "Changed case"; break;
-            case "test-connection": f.TestSession.Set(new() { Database = "changed_test", Username = "tester" }, ""); f.Vm.RefreshConnection(); break;
             case "source-connection": f.SourceSession.Set(new() { Database = "changed_source", Username = "tester" }, ""); f.Vm.RefreshConnection(); break;
             case "cancel": f.Vm.Cancel(); break;
         }
@@ -321,7 +387,7 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task CancelledApplicationRequiresAnotherFullRoutineTest()
+    public async Task CancelledApplicationRequiresAnotherSelectMeasurement()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
@@ -406,15 +472,13 @@ public sealed class RoutineBatchViewModelTests
 internal sealed class RoutineWorkspaceFixture
 {
     public DatabaseSession SourceSession { get; } = new();
-    public DatabaseSession TestSession { get; } = new();
     public RoutineWorkflowCatalog Catalog { get; } = new();
     public RoutineWorkflowFake Service { get; } = new();
     public RoutineBatchViewModel Vm { get; }
     public RoutineWorkspaceFixture()
     {
         SourceSession.Set(new() { Host = "localhost", Database = "source", Username = "tester" }, "source-only-password");
-        TestSession.Set(new() { Host = "localhost", Database = "isolated_test", Username = "tester" }, "test-only-password");
-        Vm = new(Catalog, SourceSession, Service, TestSession);
+        Vm = new(Catalog, SourceSession, Service);
     }
 }
 
@@ -433,7 +497,7 @@ internal sealed class RoutineWorkflowCatalog : IRoutineScanCatalogService
 
 internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
 {
-    public sealed record TestCall(RoutineOptimizationPlan Plan, IReadOnlyList<RoutineTestCase> Cases, int Pairs, DatabaseConnectionOptions Source, DatabaseConnectionOptions Test);
+    public sealed record TestCall(RoutineOptimizationPlan Plan, IReadOnlyList<RoutineTestCase> Cases, int Pairs, DatabaseConnectionOptions Source);
     public List<RoutineSource> Prepared { get; } = [];
     public List<TestCall> Tests { get; } = [];
     public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
@@ -444,29 +508,33 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public bool Observable { get; set; } = true;
     public bool ProduceChanges { get; set; } = true;
     public bool AllowTesting { get; set; } = true;
+    public bool IncludeBlockedSelect { get; set; }
     public CancellationToken LastToken { get; private set; }
 
     public static RoutineSource Source(uint oid = 1, string name = "demo") => new(new(oid, "public", name, "f", "p_id integer"),
-        $"CREATE FUNCTION public.{name}(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$ DECLARE v_id integer := p_id; BEGIN IF v_id IS NOT NULL THEN RETURN QUERY SELECT id FROM public.items WHERE id=v_id AND status IN ('paid','paid'); END IF; END $$;");
+        $"CREATE FUNCTION public.{name}(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$ DECLARE v_id integer := p_id; BEGIN IF v_id IS NOT NULL THEN RETURN QUERY SELECT id FROM public.items WHERE id=p_id AND status IN ('paid','paid'); END IF; END $$;");
 
     public RoutineOptimizationPlan Prepare(RoutineSource source)
     {
         Prepared.Add(source);
-        var suggestion = new SqlRewriteSuggestion { RuleId = "SINGLETON_IN_REWRITE", Title = "Egyszerűbb feltétel", OriginalSql = "SELECT id FROM public.items WHERE id=v_id AND status IN ('paid','paid')", SuggestedSql = "SELECT id FROM public.items WHERE id=v_id AND status = 'paid'", Explanation = "Az ismétlődő értékeket elhagyjuk.", Preconditions = "" };
+        var suggestion = new SqlRewriteSuggestion { RuleId = "SINGLETON_IN_REWRITE", Title = "Egyszerűbb feltétel", OriginalSql = "SELECT id FROM public.items WHERE id=p_id AND status IN ('paid','paid')", SuggestedSql = "SELECT id FROM public.items WHERE id=p_id AND status = 'paid'", Explanation = "Az ismétlődő értékeket elhagyjuk.", Preconditions = "" };
         IReadOnlyList<RoutineSqlChange> changes = ProduceChanges ? [new(1, "RETURN QUERY", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)] : [];
+        if (IncludeBlockedSelect && ProduceChanges)
+            changes = [.. changes, new RoutineSqlChange(2, "SELECT INTO", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)
+            { CanTest = false, TestBlockReason = "A SELECT helyi változó értékét használja." }];
         return new(source, "plpgsql", [new("p_id", "integer")], changes,
             ProduceChanges ? source.Definition.Replace("status IN ('paid','paid')", "status = 'paid'") : source.Definition,
-            [], AllowTesting && ProduceChanges, ProduceChanges ? "Ez a rutin nem tesztelhető." : "Nincs alkalmazható átírás.");
+            [], AllowTesting && ProduceChanges, ProduceChanges ? "Ez a SELECT önállóan nem mérhető." : "Nincs alkalmazható átírás.");
     }
 
     public async Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
-        DatabaseConnectionOptions sourceOptions, string sourcePassword, DatabaseConnectionOptions testOptions, string testPassword,
+        DatabaseConnectionOptions sourceOptions, string sourcePassword,
         IProgress<string>? progress = null, CancellationToken token = default)
     {
-        var call = new TestCall(plan, cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray(), measurementPairs, sourceOptions.Copy(), testOptions.Copy());
+        var call = new TestCall(plan, cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray(), measurementPairs, sourceOptions.Copy());
         Tests.Add(call);
         LastToken = token;
-        progress?.Report("A teljes rutin tesztelése folyamatban…");
+        progress?.Report("A SELECT-ek ellenőrzése és mérése folyamatban…");
         var pending = TestReply;
         var report = pending is null ? Result(call, CheckStatus, Observable) : await pending.Task;
         if (ReferenceEquals(TestReply, pending)) TestReply = null;
@@ -484,8 +552,23 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool observable = true)
     {
         var request = new RoutineTestRequest(call.Plan.Source.Routine, call.Plan.Source.Definition, call.Plan.ReplacementDefinition, call.Cases, call.Pairs);
-        return new(request.Fingerprint, call.Cases.Select(test => new RoutineCaseTestReport(test.Name, new(status, "Ellenőrzés kész.", 2, 2),
-            new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8))), "A teljes rutin lefutott.", observable)).ToArray(), DateTimeOffset.UtcNow, call.Test.Database, "A teljes rutin tesztelése elkészült.");
+        var results = call.Cases.SelectMany(test => call.Plan.Changes.Select(change =>
+        {
+            if (!change.CanTest)
+                return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}",
+                    new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason, false)
+                { SqlNumber = change.Number, OriginalSql = change.OriginalSql, SuggestedSql = change.SuggestedSql };
+            var check = new QueryResultCheck(status, "Ellenőrzés kész.", 2, 2);
+            var benchmark = new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8)));
+            return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}", check, benchmark, "A SELECT-ek ellenőrzése elkészült.", observable)
+            {
+                SqlNumber = change.Number, OriginalSql = change.OriginalSql, SuggestedSql = change.SuggestedSql,
+                Execution = new(check, benchmark,
+                    "[{\"Plan\":{\"Node Type\":\"Seq Scan\",\"Relation Name\":\"items\",\"Actual Rows\":2,\"Actual Loops\":1,\"Actual Total Time\":12},\"Execution Time\":12}]",
+                    "[{\"Plan\":{\"Node Type\":\"Index Scan\",\"Relation Name\":\"items\",\"Actual Rows\":2,\"Actual Loops\":1,\"Actual Total Time\":8},\"Execution Time\":8}]", DateTimeOffset.UtcNow)
+            };
+        })).ToArray();
+        return new(request.Fingerprint, results, DateTimeOffset.UtcNow, call.Source.Database, "A SELECT-ek ellenőrzése és mérése elkészült.");
     }
 
     public static Task ExecuteAsync(ICommand command)

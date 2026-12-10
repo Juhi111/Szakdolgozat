@@ -28,7 +28,7 @@ public sealed class RoutineOptimizationPipelineTests
     }
 
     [Fact]
-    public void MultiStatementSqlRoutineUsesOneWholeDefinitionPlan()
+    public void MultiStatementSqlRoutineUsesOneDefinitionPlanWithIndependentSelects()
     {
         var plan = Prepare("sql_steps", "f", """
             CREATE FUNCTION routine_lab.sql_steps(p_customer integer) RETURNS SETOF integer LANGUAGE sql AS $body$
@@ -83,6 +83,9 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.Contains("p_customer", plan.Changes[0].SuggestedSql);
         Assert.Contains("v_order.id", plan.Changes[1].SuggestedSql);
         Assert.All(plan.Changes, change => Assert.DoesNotContain("$100000", change.SuggestedSql));
+        Assert.True(plan.Changes[0].CanTest);
+        Assert.False(plan.Changes[1].CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(plan.Changes[1].TestBlockReason));
         Assert.DoesNotContain("$100000", plan.ReplacementDefinition);
         Assert.DoesNotContain("'paid', 'paid'", plan.ReplacementDefinition);
         RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
@@ -105,57 +108,181 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.Throws<InvalidOperationException>(() => RoutineOptimizationPlanner.ValidateUpdate(plan.Update with { ReplacementDefinition = tampered }));
     }
 
-    [Fact]
-    public async Task SameSourceAndTestDatabaseIsRejectedBeforeConnecting()
+    [Theory]
+    [InlineData("p_customer := p_customer + 1;")]
+    [InlineData("SELECT 2 INTO p_customer;")]
+    [InlineData("GET DIAGNOSTICS p_customer = ROW_COUNT;")]
+    [InlineData("FOR p_customer IN 1..3 LOOP NULL; END LOOP;")]
+    public void ReassignedInputCannotBeMeasuredUsingInitialArgument(string mutation)
     {
-        var service = new RoutineOptimizationService();
-        var plan = Prepare("read_ids", "f", """
-            CREATE FUNCTION routine_lab.read_ids(p_customer integer) RETURNS SETOF integer LANGUAGE sql STABLE AS $body$
-            SELECT o.id FROM routine_lab.orders o WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+        var plan = Prepare("changed_input", "f", $$"""
+            CREATE FUNCTION routine_lab.changed_input(p_customer integer) RETURNS SETOF integer LANGUAGE plpgsql AS $body$
+            BEGIN
+                {{mutation}}
+                RETURN QUERY SELECT o.id FROM routine_lab.orders o
+                WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+            END;
             $body$;
             """);
-        var source = new DatabaseConnectionOptions { Host = "unreachable.invalid", Database = "same_database", Username = "source_user" };
-        var target = source.Copy();
-        target.Username = "other_user";
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan,
-            [new("One case", ["1"])], 3, source, "unused", target, "unused"));
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.False(plan.CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
+        Assert.Contains(mutation, plan.ReplacementDefinition);
+    }
 
-        Assert.Contains("különálló tesztadatbázist", exception.Message);
+    [Theory]
+    [InlineData("SELECT conflicting_input.id FROM routine_lab.orders AS conflicting_input WHERE conflicting_input.p_customer = 1 AND conflicting_input.status IN ('paid', 'paid')")]
+    [InlineData("WITH q AS (SELECT o.id AS p_customer, o.status FROM routine_lab.orders o) SELECT p_customer FROM q WHERE p_customer > 0 AND q.status IN ('paid', 'paid')")]
+    public void ParameterNamesConflictingWithQueryAliasesAreNotMeasured(string sql)
+    {
+        var plan = Prepare("conflicting_input", "f", $"CREATE FUNCTION routine_lab.conflicting_input(p_customer integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$BEGIN RETURN QUERY {sql}; END;$$");
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
+    }
+
+    [Fact]
+    public void InoutParameterCannotBeAssumedToKeepItsInputValue()
+    {
+        var plan = Prepare("inout_input", "p", """
+            CREATE PROCEDURE routine_lab.inout_input(INOUT p_customer integer) LANGUAGE plpgsql AS $body$
+            BEGIN
+                PERFORM o.id FROM routine_lab.orders o
+                WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+            END;
+            $body$;
+            """);
+
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.False(plan.CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
+    }
+
+    [Fact]
+    public void QualifiedRoutineInputRemainsSymbolicAndMeasurable()
+    {
+        var plan = Prepare("qualified_input", "f", """
+            CREATE FUNCTION routine_lab.qualified_input(p_customer integer) RETURNS SETOF integer LANGUAGE plpgsql STABLE AS $body$
+            BEGIN
+                RETURN QUERY SELECT o.id FROM routine_lab.orders o
+                WHERE o.customer_id = qualified_input.p_customer AND o.status IN ('paid', 'paid');
+            END;
+            $body$;
+            """);
+
+        var change = Assert.Single(plan.Changes);
+        Assert.True(change.CanTest, change.TestBlockReason);
+        Assert.True(plan.CanTest);
+        Assert.Contains("qualified_input.p_customer", change.SuggestedSql);
+        Assert.Contains("qualified_input.p_customer", plan.ReplacementDefinition);
+    }
+
+    [Fact]
+    public void LocalShadowOfInputCannotBeMeasuredAsTheInputParameter()
+    {
+        var plan = Prepare("shadowed_input", "f", """
+            CREATE FUNCTION routine_lab.shadowed_input(p_customer integer) RETURNS SETOF integer LANGUAGE plpgsql AS $body$
+            BEGIN
+                DECLARE p_customer integer := 42;
+                BEGIN
+                    RETURN QUERY SELECT o.id FROM routine_lab.orders o
+                    WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+                END;
+            END;
+            $body$;
+            """);
+
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.False(plan.CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
+    }
+
+    [Fact]
+    public void WriteToAnotherTableDoesNotPreventIndependentSelectMeasurement()
+    {
+        var plan = Prepare("writes_elsewhere", "p", """
+            CREATE PROCEDURE routine_lab.writes_elsewhere(p_customer integer) LANGUAGE plpgsql AS $body$
+            BEGIN
+                UPDATE routine_lab.audit SET amount = 0;
+                PERFORM o.id FROM routine_lab.orders o
+                WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+            END;
+            $body$;
+            """);
+
+        var change = Assert.Single(plan.Changes);
+        Assert.True(change.CanTest, change.TestBlockReason);
+        Assert.True(plan.CanTest);
+        Assert.Contains("UPDATE routine_lab.audit SET amount = 0;", plan.ReplacementDefinition);
+    }
+
+    [Fact]
+    public void SelectDependingOnRoutineWriteIsNotMeasuredAgainstUnmodifiedTable()
+    {
+        var plan = Prepare("writes_same", "p", """
+            CREATE PROCEDURE routine_lab.writes_same(p_customer integer) LANGUAGE plpgsql AS $body$
+            BEGIN
+                UPDATE routine_lab.orders SET status = 'paid';
+                PERFORM o.id FROM routine_lab.orders o
+                WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+            END;
+            $body$;
+            """);
+
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.False(plan.CanTest);
+        Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
     }
 
     [PostgreSqlMetadataFact]
-    public async Task WholeFunctionTestAndApplyPreserveBodyHeaderAndConsumeSuccessfulReportOnce()
+    public async Task ExtractedSelectsRunOnSelectedDatabaseWithoutCallingRoutineAndSuccessfulReportIsConsumedOnce()
     {
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
         Assert.True(plan.CanTest, string.Join(" ", plan.Notices));
+        Assert.Equal(2, plan.Changes.Count);
 
-        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"]), new("All rows", ["1", "false"])],
-            3, f.SourceOptions, f.SourcePassword, f.TestOptions, f.TestPassword);
+        var report = await service.TestAsync(plan, [new("Customer 1", ["1", "true"]), new("Customer 2", ["2", "false"])],
+            3, f.Options, f.Password);
 
         Assert.True(report.CanApply, Describe(report));
-        Assert.Equal(f.OriginalDefinition, await f.SourceDefinition());
-        Assert.Equal(f.OriginalDefinition, await f.TestDefinition());
-        Assert.Equal(f.SourceBaseline, await f.SourceRows());
-        Assert.Equal(f.TestBaseline, await f.TestRows());
+        Assert.Equal(4, report.Cases.Count);
+        Assert.Equal(new[] { 1, 2 }, report.Cases.Select(result => result.SqlNumber).Distinct().Order());
+        Assert.All(report.Cases, result =>
+        {
+            Assert.NotNull(result.Execution);
+            Assert.False(string.IsNullOrWhiteSpace(result.Execution!.OriginalPlanJson));
+            Assert.False(string.IsNullOrWhiteSpace(result.Execution.SuggestedPlanJson));
+            Assert.DoesNotContain("$100000", result.OriginalSql);
+            Assert.DoesNotContain("p_customer", result.SuggestedSql);
+            Assert.DoesNotContain("RAISE", result.OriginalSql);
+        });
+        Assert.Equal(f.OriginalDefinition, await f.Definition());
+        Assert.Equal(f.Baseline, await f.Rows());
+        // Invoking this routine would raise; a successful report proves only its SELECTs ran.
+        Assert.Contains("RAISE EXCEPTION 'The routine must never be invoked'", f.OriginalDefinition);
 
-        await service.ApplyAsync(plan, report, f.SourceOptions, f.SourcePassword);
+        await service.ApplyAsync(plan, report, f.Options, f.Password);
 
-        string applied = await f.SourceDefinition();
+        string applied = await f.Definition();
         Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(applied, plan.ReplacementDefinition));
         Assert.Contains("-- Keep this comment and both branches.", applied);
         Assert.Contains("IF p_paid THEN", applied);
-        Assert.Contains("RAISE EXCEPTION 'Invalid customer'", applied);
+        Assert.Contains("RAISE EXCEPTION 'The routine must never be invoked'", applied);
         Assert.Contains("RETURNS TABLE(order_id integer, amount numeric)", applied);
         Assert.Contains("STABLE", applied);
+        Assert.Contains("p_customer", applied);
         Assert.DoesNotContain("'paid', 'paid'", applied);
-        Assert.Equal(f.OriginalDefinition, await f.TestDefinition());
-        Assert.Equal(f.SourceBaseline, await f.SourceRows());
-        Assert.Equal(f.TestBaseline, await f.TestRows());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.SourceOptions, f.SourcePassword));
-        Assert.Equal(applied, await f.SourceDefinition());
+        Assert.DoesNotContain("'new', 'new'", applied);
+        Assert.Equal(f.Baseline, await f.Rows());
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
+        Assert.Equal(applied, await f.Definition());
     }
 
     [PostgreSqlMetadataFact]
@@ -165,139 +292,170 @@ public sealed class RoutineOptimizationPipelineTests
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
         string changed = f.OriginalDefinition.Replace("-- Keep this comment and both branches.", "-- Someone edited this routine.", StringComparison.Ordinal);
-        await f.ExecuteSource(changed);
-        string current = await f.SourceDefinition();
+        await f.Execute(changed);
+        string current = await f.Definition();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan, [new("Paid rows", ["1", "true"])],
-            3, f.SourceOptions, f.SourcePassword, f.TestOptions, f.TestPassword));
+            3, f.Options, f.Password));
 
         Assert.Contains("megváltozott", exception.Message);
-        Assert.Equal(current, await f.SourceDefinition());
-        Assert.Equal(f.OriginalDefinition, await f.TestDefinition());
+        Assert.Equal(current, await f.Definition());
     }
 
     [PostgreSqlMetadataFact]
-    public async Task ChangedSourceAfterSuccessfulTestBlocksApply()
+    public async Task ChangedSourceAfterSuccessfulSelectChecksBlocksApply()
     {
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
-        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 3,
-            f.SourceOptions, f.SourcePassword, f.TestOptions, f.TestPassword);
+        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 3, f.Options, f.Password);
         Assert.True(report.CanApply, Describe(report));
-        await f.ExecuteSource(f.OriginalDefinition.Replace("-- Keep this comment and both branches.", "-- Edited after test.", StringComparison.Ordinal));
-        string current = await f.SourceDefinition();
+        await f.Execute(f.OriginalDefinition.Replace("-- Keep this comment and both branches.", "-- Edited after test.", StringComparison.Ordinal));
+        string current = await f.Definition();
 
-        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.SourceOptions, f.SourcePassword));
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
 
         Assert.Contains("megváltozott", exception.Message);
-        Assert.Equal(current, await f.SourceDefinition());
+        Assert.Equal(current, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task CopiedReportOtherServiceAndDifferentConnectionCannotAuthorizeApply()
+    {
+        await using var f = await PipelineFixture.Create();
+        var service = new RoutineOptimizationService();
+        var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
+        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 3, f.Options, f.Password);
+        Assert.True(report.CanApply, Describe(report));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report with { }, f.Options, f.Password));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => new RoutineOptimizationService().ApplyAsync(plan, report, f.Options, f.Password));
+        var other = f.Options.Copy();
+        other.Schema = "another_schema";
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, other, f.Password));
+        Assert.Equal(f.OriginalDefinition, await f.Definition());
+        Assert.Equal(f.Baseline, await f.Rows());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LocalDependentSelectIsSkippedAndCannotAuthorizeWholeDefinitionApply()
+    {
+        await using var f = await PipelineFixture.Create();
+        await f.Execute($$"""
+            CREATE OR REPLACE FUNCTION {{f.Schema}}.report(p_customer integer, p_paid boolean)
+            RETURNS TABLE(order_id integer, amount numeric) LANGUAGE plpgsql STABLE AS $body$
+            DECLARE v_customer integer := p_customer;
+            BEGIN
+                RETURN QUERY SELECT o.id, o.amount FROM {{f.Schema}}.orders o
+                WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid');
+                RETURN QUERY SELECT o.id, o.amount FROM {{f.Schema}}.orders o
+                WHERE o.customer_id = v_customer AND o.status IN ('new', 'new');
+            END;
+            $body$;
+            """);
+        var service = new RoutineOptimizationService();
+        string current = await f.Definition();
+        var plan = service.Prepare(new(f.Routine, current));
+        Assert.Equal(2, plan.Changes.Count);
+        Assert.True(plan.CanTest);
+        Assert.True(plan.Changes[0].CanTest);
+        Assert.False(plan.Changes[1].CanTest);
+
+        var report = await service.TestAsync(plan, [new("One customer", ["1", "true"])], 3, f.Options, f.Password);
+
+        Assert.False(report.CanApply);
+        Assert.Equal(2, report.Cases.Count);
+        Assert.NotNull(report.Cases.Single(result => result.SqlNumber == 1).Execution);
+        Assert.Null(report.Cases.Single(result => result.SqlNumber == 2).Execution);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
+        Assert.Equal(current, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ArgumentSqlIsNeverExecutedAsASecondStatement()
+    {
+        await using var f = await PipelineFixture.Create();
+        var service = new RoutineOptimizationService();
+        var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.TestAsync(plan,
+            [new("Invalid input", [$"1; DELETE FROM {f.Schema}.orders", "true"])], 3, f.Options, f.Password));
+        Assert.Equal(f.Baseline, await f.Rows());
+        Assert.Equal(f.OriginalDefinition, await f.Definition());
     }
 
     private static RoutineOptimizationPlan Prepare(string name, string kind, string definition) =>
         new RoutineOptimizationPlanner().Prepare(new(new(42, "routine_lab", name, kind, ""), definition));
     private static string Describe(RoutineTestReport report) => report.Message + " " + string.Join(" | ", report.Cases.Select(result => result.Name + ": " + result.Message));
 
-    private sealed class PipelineFixture(NpgsqlConnection source, NpgsqlConnection target, DatabaseConnectionOptions sourceOptions,
-        DatabaseConnectionOptions testOptions, string sourcePassword, string testPassword, string schema, string? ownedTestDatabase) : IAsyncDisposable
+    private sealed class PipelineFixture(NpgsqlConnection connection, DatabaseConnectionOptions options, string password, string schema) : IAsyncDisposable
     {
-        public DatabaseConnectionOptions SourceOptions => sourceOptions;
-        public DatabaseConnectionOptions TestOptions => testOptions;
-        public string SourcePassword => sourcePassword;
-        public string TestPassword => testPassword;
+        public DatabaseConnectionOptions Options => options;
+        public string Password => password;
+        public string Schema => schema;
         public DatabaseRoutine Routine { get; private set; } = null!;
         public string OriginalDefinition { get; private set; } = "";
-        public string SourceBaseline { get; private set; } = "";
-        public string TestBaseline { get; private set; } = "";
-        public Task ExecuteSource(string sql) => Execute(source, sql);
-        public Task<string> SourceDefinition() => Definition(source);
-        public Task<string> TestDefinition() => Definition(target);
-        public Task<string> SourceRows() => Rows(source);
-        public Task<string> TestRows() => Rows(target);
-
-        private static async Task Execute(NpgsqlConnection connection, string sql)
+        public string Baseline { get; private set; } = "";
+        public async Task Execute(string sql)
         {
             await using var command = new NpgsqlCommand(sql, connection);
             await command.ExecuteNonQueryAsync();
         }
-        private async Task<string> Definition(NpgsqlConnection connection)
+        public async Task<string> Definition()
         {
             await using var command = new NpgsqlCommand("SELECT pg_catalog.pg_get_functiondef(p.oid) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = @schema AND p.proname = 'report'", connection);
             command.Parameters.AddWithValue("schema", schema);
             return (string)(await command.ExecuteScalarAsync())!;
         }
-        private async Task<string> Rows(NpgsqlConnection connection)
+        public async Task<string> Rows()
         {
             await using var command = new NpgsqlCommand($"SELECT jsonb_agg(to_jsonb(o) ORDER BY o.id)::text FROM {schema}.orders o", connection);
             return (string)(await command.ExecuteScalarAsync())!;
         }
         public static async Task<PipelineFixture> Create()
         {
-            var sourceBuilder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!) { Pooling = false };
-            string? configuredTarget = Environment.GetEnvironmentVariable("SQLPLAN_ROUTINE_TEST_CONNECTION");
-            string? ownedTestDatabase = string.IsNullOrWhiteSpace(configuredTarget) ? "routine_pipeline_" + Guid.NewGuid().ToString("N") : null;
-            var targetBuilder = new NpgsqlConnectionStringBuilder(string.IsNullOrWhiteSpace(configuredTarget) ? sourceBuilder.ConnectionString : configuredTarget) { Pooling = false };
-            if (ownedTestDatabase is not null) targetBuilder.Database = ownedTestDatabase;
+            var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!) { Pooling = false };
             string schema = "routine_pipe_" + Guid.NewGuid().ToString("N");
-            var source = new NpgsqlConnection(sourceBuilder.ConnectionString);
-            var target = new NpgsqlConnection(targetBuilder.ConnectionString);
-            await source.OpenAsync();
-            var fixture = new PipelineFixture(source, target, Options(sourceBuilder, schema), Options(targetBuilder, schema),
-                sourceBuilder.Password ?? "", targetBuilder.Password ?? "", schema, ownedTestDatabase);
+            var connection = new NpgsqlConnection(builder.ConnectionString);
+            await connection.OpenAsync();
+            var options = new DatabaseConnectionOptions
+            {
+                Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!,
+                Schema = schema, TlsMode = DatabaseTlsMode.Disable
+            };
+            var fixture = new PipelineFixture(connection, options, builder.Password ?? "", schema);
             try
             {
-                if (ownedTestDatabase is not null) await Execute(source, $"CREATE DATABASE {ownedTestDatabase}");
-                await target.OpenAsync();
-                string setup = $$"""
+                await fixture.Execute($$"""
                     CREATE SCHEMA {{schema}};
                     CREATE TABLE {{schema}}.orders(id integer PRIMARY KEY, customer_id integer, amount numeric, status text);
-                    INSERT INTO {{schema}}.orders VALUES (1, 1, 10, 'paid'), (2, 1, 7, 'new'), (3, 2, 8, 'paid');
+                    INSERT INTO {{schema}}.orders VALUES (1, 1, 10, 'paid'), (2, 1, 7, 'new'), (3, 2, 8, 'paid'), (4, 2, 9, 'new');
                     CREATE FUNCTION {{schema}}.report(p_customer integer, p_paid boolean)
                     RETURNS TABLE(order_id integer, amount numeric) LANGUAGE plpgsql STABLE AS $body$
                     BEGIN
                         -- Keep this comment and both branches.
-                        IF p_customer < 0 THEN RAISE EXCEPTION 'Invalid customer'; END IF;
+                        RAISE EXCEPTION 'The routine must never be invoked';
                         IF p_paid THEN
                             RETURN QUERY SELECT o.id, o.amount FROM {{schema}}.orders o
                             WHERE o.customer_id = p_customer AND o.status IN ('paid', 'paid') ORDER BY o.id;
                         ELSE
                             RETURN QUERY SELECT o.id, o.amount FROM {{schema}}.orders o
-                            WHERE o.customer_id = p_customer ORDER BY o.id;
+                            WHERE o.customer_id = p_customer AND o.status IN ('new', 'new') ORDER BY o.id;
                         END IF;
                     END;
                     $body$;
-                    """;
-                await Execute(source, setup);
-                await Execute(target, setup);
-                fixture.Routine = Assert.Single((await new PostgreSqlRoutineCatalogService().SearchAsync(fixture.SourceOptions, fixture.SourcePassword, "report", schema))
+                    """);
+                fixture.Routine = Assert.Single((await new PostgreSqlRoutineCatalogService().SearchAsync(fixture.Options, fixture.Password, "report", schema))
                     .Where(routine => routine.Name == "report"));
-                fixture.OriginalDefinition = await fixture.SourceDefinition();
-                fixture.SourceBaseline = await fixture.SourceRows();
-                fixture.TestBaseline = await fixture.TestRows();
+                fixture.OriginalDefinition = await fixture.Definition();
+                fixture.Baseline = await fixture.Rows();
                 return fixture;
             }
             catch { await fixture.DisposeAsync(); throw; }
         }
-        private static DatabaseConnectionOptions Options(NpgsqlConnectionStringBuilder builder, string schema) => new()
-        {
-            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable
-        };
         public async ValueTask DisposeAsync()
         {
-            try
-            {
-                if (target.State == System.Data.ConnectionState.Open) await Execute(target, $"DROP SCHEMA IF EXISTS {schema} CASCADE");
-            }
-            finally
-            {
-                await target.DisposeAsync();
-                try
-                {
-                    await Execute(source, $"DROP SCHEMA IF EXISTS {schema} CASCADE");
-                    if (ownedTestDatabase is not null) await Execute(source, $"DROP DATABASE IF EXISTS {ownedTestDatabase} WITH (FORCE)");
-                }
-                finally { await source.DisposeAsync(); }
-            }
+            try { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+            finally { await connection.DisposeAsync(); }
         }
     }
 }

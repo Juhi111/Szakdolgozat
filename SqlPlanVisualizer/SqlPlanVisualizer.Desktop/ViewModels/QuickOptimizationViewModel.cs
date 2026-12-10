@@ -108,6 +108,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         var routineService = routineOptimization ?? new RoutineOptimizationService();
         RoutineBrowser = new RoutineBrowserViewModel(routineCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession, routineService);
         RoutineBatch = new RoutineBatchViewModel(routineScanCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession, routineService);
+        RoutineBatch.PlansRequested = OpenRoutinePlansAsync;
         RoutineBatch.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RoutineBatch.IsBusy) or nameof(RoutineBatch.IsApplying)) RefreshAvailability();

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using PgSqlParser;
+using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -52,6 +53,44 @@ public sealed class PlpgsqlSelectFragment
     public string Context { get; }
     public string? IntoClause { get; }
 
+    internal IReadOnlyDictionary<int, int> InputBindings(IReadOnlyList<RoutineInputParameter> parameters, string routineName)
+    {
+        var result = new Dictionary<int, int>();
+        foreach (var binding in _bindings)
+        {
+            var parts = binding.Value.ColumnRef.Fields.Select(f => f.String.Sval).ToArray();
+            string? name = parts.Length == 1 ? parts[0] : parts.Length == 2 && parts[0] == routineName ? parts[1] : null;
+            int index = parameters.ToList().FindIndex(p => p.Name == name && p.Mode == "IN");
+            if (index >= 0) result.Add(binding.Key, index);
+        }
+        var parsed = new PostgreSqlQueryParser().Parse(RewriteSql);
+        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        {
+            if (entry.Node is ParamRef { Number: > 0 and < ReservedParameterStart } p && p.Number <= parameters.Count && parameters[p.Number - 1].Mode == "IN")
+                result[p.Number] = p.Number - 1;
+        });
+        return result;
+    }
+
+    internal string WithParameterTypes(IReadOnlyList<RoutineInputParameter> parameters, string routineName)
+    {
+        var bindings = InputBindings(parameters, routineName);
+        var parsed = new PostgreSqlQueryParser().Parse(RewriteSql);
+        var nodes = new List<Node>();
+        new PostgreSqlAstWalker().Walk(parsed, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
+        foreach (var node in nodes)
+            if (node.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out int index) &&
+                RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type))
+                node.TypeCast = new() { Arg = node.Clone(), TypeName = type };
+        return RoutineSqlPreparation.Deparse(parsed);
+    }
+
+    internal IReadOnlyList<string> UnqualifiedInputs(IReadOnlyDictionary<int, int> bindings) => _bindings
+        .Where(binding => bindings.ContainsKey(binding.Key) && binding.Value.ColumnRef.Fields.Count == 1)
+        .Select(binding => binding.Value.ColumnRef.Fields[0].String.Sval).Distinct().ToArray();
+    internal bool HasQualifiedInput(IReadOnlyDictionary<int, int> bindings) => _bindings
+        .Any(binding => bindings.ContainsKey(binding.Key) && binding.Value.ColumnRef.Fields.Count > 1);
+
     public string RestoreBindings(string rewrittenSql)
     {
         var parsed = new PostgreSqlQueryParser().Parse(rewrittenSql);
@@ -101,11 +140,11 @@ public sealed class PlpgsqlRoutineDocument
     private readonly string _delimiter;
     private PlpgsqlRoutineDocument(string definition, string body, int bodyStart, string delimiter, string tree,
         IReadOnlyList<PlpgsqlVariable> variables, IReadOnlyList<string> statements, IReadOnlyList<PlpgsqlExpression> expressions,
-        IReadOnlyList<PlpgsqlSelectFragment> selects, IReadOnlyList<string> unsupported, IReadOnlyList<string> testBlocks)
+        IReadOnlyList<PlpgsqlSelectFragment> selects, IReadOnlyList<string> unsupported, IReadOnlyList<string> contextWarnings)
     {
         Definition = definition; Body = body; _bodyStart = bodyStart; _delimiter = delimiter; NativeTreeJson = tree;
         Variables = variables; Statements = statements; Expressions = expressions; Selects = selects;
-        UnsupportedReasons = unsupported; TestBlockReasons = testBlocks;
+        UnsupportedReasons = unsupported; ContextWarnings = contextWarnings;
     }
     public string Definition { get; }
     public string Body { get; }
@@ -115,7 +154,7 @@ public sealed class PlpgsqlRoutineDocument
     public IReadOnlyList<PlpgsqlExpression> Expressions { get; }
     public IReadOnlyList<PlpgsqlSelectFragment> Selects { get; }
     public IReadOnlyList<string> UnsupportedReasons { get; }
-    public IReadOnlyList<string> TestBlockReasons { get; }
+    public IReadOnlyList<string> ContextWarnings { get; }
 
     public static PlpgsqlRoutineDocument Parse(string definition)
     {
@@ -153,7 +192,7 @@ public sealed class PlpgsqlRoutineDocument
         var expressionCandidates = new List<Candidate>();
         var qualifiers = new HashSet<string>(StringComparer.Ordinal) { function.Funcname.Last().String.Sval };
         var unsupported = new List<string>();
-        var testBlocks = new List<string>();
+        var contextWarnings = new List<string>();
         bool hasDynamicSql = false;
         Visit(tree, "routine");
         if (hasDynamicSql) expressionCandidates.Clear();
@@ -163,7 +202,7 @@ public sealed class PlpgsqlRoutineDocument
             unsupported.Add("A rutin egyéni változónév-feloldást használ; a SELECT-ek automatikus átírása kihagyva.");
             candidates.Clear();
             expressionCandidates.Clear();
-            testBlocks.Add("Az egyéni változónév-feloldású rutin teljes tesztje nem támogatott.");
+            contextWarnings.Add("Az egyéni változónév-feloldás miatt a SELECT-ek önálló előkészítése nem támogatott.");
         }
         var occupied = new List<(int Start, int End)>();
         var fragments = new List<PlpgsqlSelectFragment>();
@@ -238,7 +277,7 @@ public sealed class PlpgsqlRoutineDocument
             }
         }
         fragments = fragments.OrderBy(f => f.Start).Select((f, i) => new PlpgsqlSelectFragment(i + 1, f.Start, f.Length, f.OriginalText, f.Sql, f.Context, f.IntoClause, variables, qualifiers)).ToList();
-        return new(definition, body, bodyStart, delimiter, native.RootElement.GetRawText(), variables, statements, expressions, fragments, unsupported, testBlocks.Distinct().ToArray());
+        return new(definition, body, bodyStart, delimiter, native.RootElement.GetRawText(), variables, statements, expressions, fragments, unsupported, contextWarnings.Distinct().ToArray());
 
         void Visit(JsonElement element, string context, int contextLine = 0, bool dynamicExpression = false)
         {
@@ -275,9 +314,9 @@ public sealed class PlpgsqlRoutineDocument
                     {
                         hasDynamicSql = true;
                         unsupported.Add($"{line}. sor: a dinamikusan összeállított SQL kimarad az átírásból.");
-                        testBlocks.Add("A dinamikus SQL-t futtató rutin teljes tesztje nem támogatott.");
+                        contextWarnings.Add("A dinamikus SQL futás közben hozhat létre a SELECT-ekhez szükséges adatállapotot.");
                     }
-                    if (next is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback") testBlocks.Add("A saját tranzakciókezelést tartalmazó rutin teljes tesztje nem támogatott.");
+                    if (next is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback") contextWarnings.Add("A saját tranzakciókezelés hatása az önálló SELECT-mérésből hiányzik.");
                 }
                 if (property.Name == "PLpgSQL_expr" && property.Value.TryGetProperty("query", out var text))
                 {

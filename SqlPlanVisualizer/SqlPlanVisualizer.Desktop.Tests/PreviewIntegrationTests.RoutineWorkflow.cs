@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed partial class PreviewIntegrationTests
 {
     [Fact]
-    public async Task SelectedRoutineUsesTheSharedWholeRoutineWorkspaceAndKeepsItsSourceTab()
+    public async Task SelectedRoutineUsesTheSharedSelectWorkspaceAndKeepsItsSourceTab()
     {
         using var f = await RoutineFixture.CreateAsync();
         var sourceChanges = new List<int>();
@@ -32,6 +32,25 @@ public sealed partial class PreviewIntegrationTests
         Assert.Equal(0, f.Workflow.SqlCalls);
         Assert.Empty(f.Vm.SuggestionCards);
         Assert.False(f.Vm.Plans.HasComparison);
+    }
+
+    [Fact]
+    public async Task OpeningAMeasuredSelectShowsItsPlansWithoutStartingAnotherMeasurement()
+    {
+        using var f = await RoutineFixture.CreateAsync();
+        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        var item = Assert.Single(f.Vm.RoutineBatch.Items);
+        var row = Assert.Single(item.TestResults);
+        Assert.True(row.HasPlans);
+        string? destination = null;
+        f.Vm.NavigationRequested += value => destination = value;
+        await ExecuteAsync(row.OpenPlansCommand);
+        Assert.Equal("plans", destination);
+        Assert.True(f.Vm.Plans.HasComparison);
+        Assert.Single(f.Service.Tests);
+        Assert.Equal(0, f.Measurement.Calls);
+        Assert.Equal(0, f.Explain.ActualCalls + f.Explain.EstimatedCalls);
+        Assert.Equal(0, f.Service.ApplyCalls);
     }
 
     [Fact]
@@ -71,7 +90,7 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task SingleAndBatchEntryPointsShareTheSameServiceAndFullRoutineResult()
+    public async Task SingleAndBatchEntryPointsShareTheSameServiceAndSelectResults()
     {
         using var f = await RoutineFixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
@@ -109,16 +128,17 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task SelectedRoutineWithoutTestConnectionOpensPreparedWorkspaceWithoutExecuting()
+    public async Task SelectedRoutineMeasuresOnTheSelectedConnectionWithoutAnotherDatabase()
     {
-        using var f = await RoutineFixture.CreateAsync(configureTestConnection: false);
+        using var f = await RoutineFixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
         Assert.Equal(7, f.Vm.SelectedTabIndex);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.True(item.Plan.HasChanges);
-        Assert.False(item.CanTest);
-        Assert.Null(item.Report);
-        Assert.Empty(f.Service.Tests);
+        Assert.True(item.CanTest);
+        Assert.NotNull(item.Report);
+        Assert.Equal("source", item.Report.TestTarget);
+        Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Workflow.SqlCalls);
     }
@@ -168,7 +188,7 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task ClearingWorkspaceCancelsAndDiscardsAnInFlightWholeRoutineTest()
+    public async Task ClearingWorkspaceCancelsAndDiscardsAnInFlightSelectMeasurement()
     {
         using var f = await RoutineFixture.CreateAsync();
         var pending = new TaskCompletionSource<SqlPlanVisualizer.Core.Models.Database.RoutineTestReport>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -197,7 +217,7 @@ public sealed partial class PreviewIntegrationTests
         public RoutineWorkflowCatalog Catalog { get; } = new();
         public QuickOptimizationViewModel Vm { get; private set; } = null!;
 
-        public static async Task<RoutineFixture> CreateAsync(bool configureTestConnection = true, bool produceChanges = true)
+        public static async Task<RoutineFixture> CreateAsync(bool produceChanges = true)
         {
             var f = new RoutineFixture();
             f.Service.ProduceChanges = produceChanges;
@@ -208,11 +228,6 @@ public sealed partial class PreviewIntegrationTests
                 new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), f.Measurement,
                 routineCatalog: f.Catalog, routineScanCatalog: f.Catalog, explainService: f.Explain,
                 history: new QuickHistoryViewModel(settings), routineOptimization: f.Service);
-            if (configureTestConnection)
-            {
-                f.Vm.RoutineBatch.TestSession.Set(new() { Database = "isolated_test", Username = "tester" }, "test-only-password");
-                f.Vm.RoutineBatch.RefreshConnection();
-            }
             await f.Vm.RoutineBrowser.SearchAsync();
             f.Vm.RoutineBrowser.SelectedRoutine = f.Catalog.Source.Routine;
             f.Vm.RoutineBrowser.Parameters[0].SqlValue = "42";

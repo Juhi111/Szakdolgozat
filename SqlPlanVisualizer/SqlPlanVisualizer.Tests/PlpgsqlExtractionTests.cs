@@ -30,7 +30,7 @@ public sealed class PlpgsqlExtractionTests
             """);
         var document = PlpgsqlRoutineDocument.Parse(definition);
         Assert.Empty(document.UnsupportedReasons);
-        Assert.Empty(document.TestBlockReasons);
+        Assert.Empty(document.ContextWarnings);
         Assert.Equal(["ReturnQuery", "SelectInto", "ForQuery"], document.Selects.Select(s => s.Context));
         Assert.Contains(document.Variables, v => v.Name == "v_limit");
         Assert.Contains(document.Expressions, e => e.Context == "PLpgSQL_stmt_if" && e.ParseMode == 2);
@@ -125,7 +125,7 @@ public sealed class PlpgsqlExtractionTests
         var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'; RETURN QUERY SELECT id FROM orders WHERE id IN (2,2); END;"));
         Assert.Single(document.Selects);
         Assert.Contains(document.UnsupportedReasons, r => r.Contains("dinamikus"));
-        Assert.Contains(document.TestBlockReasons, r => r.Contains("dinamikus"));
+        Assert.Contains(document.ContextWarnings, r => r.Contains("dinamikus"));
         string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(document.Selects[0].RewriteSql)!.SuggestedSql });
         Assert.Contains("EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'", changed);
     }
@@ -242,7 +242,7 @@ public sealed class PlpgsqlExtractionTests
     {
         var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN RETURN QUERY EXECUTE (SELECT 'SELECT id FROM orders' FROM orders WHERE id IN (1,1) LIMIT 1); END;"));
         Assert.Empty(document.Selects);
-        Assert.Contains(document.TestBlockReasons, reason => reason.Contains("dinamikus"));
+        Assert.Contains(document.ContextWarnings, reason => reason.Contains("dinamikus"));
     }
 
     [Fact]

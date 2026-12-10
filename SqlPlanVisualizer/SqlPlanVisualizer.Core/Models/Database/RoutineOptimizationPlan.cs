@@ -9,6 +9,11 @@ public sealed record RoutineSqlChange(int Number, string Context, string Origina
 {
     public string Title => $"SQL {Number} · {Suggestion.Title}";
     public string Explanation => Suggestion.BriefExplanation;
+    public bool CanTest { get; init; } = true;
+    public string TestBlockReason { get; init; } = "";
+    /// <summary>A szimbolikus SELECT védett helyőrzőinek kapcsolata a rutin bemeneti paramétereivel.</summary>
+    public IReadOnlyDictionary<int, int> InputBindings { get; init; } = new Dictionary<int, int>();
+    public IReadOnlyList<string> UnqualifiedInputNames { get; init; } = [];
 }
 
 /// <summary>Az egyedi és a tömeges rutinmunkamenet ugyanazt a teljes definíciós tervet használja.</summary>

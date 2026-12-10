@@ -167,14 +167,6 @@ public partial class OptimizationPreviewWindow : Window
         return Task.FromResult(MessageBox.Show(this, text, "Előzmények törlése", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
     }
 
-    private void RoutineTestConnection_Click(object? sender, EventArgs e)
-    {
-        if (DataContext is not QuickOptimizationViewModel vm || vm.RoutineBatch.IsBusy) return;
-        var connection = new DatabaseConnectionViewModel(new PostgreSqlConnectionService(), vm.RoutineBatch.TestSession, _connectionProfiles);
-        new DatabaseConnectionWindow(connection) { Owner = this, Title = "Rutinok elkülönített tesztadatbázisa" }.ShowDialog();
-        vm.RoutineBatch.RefreshConnection();
-    }
-
     private void ConfigureConnection_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is QuickOptimizationViewModel { RoutineBatch.IsApplying: true }) return;

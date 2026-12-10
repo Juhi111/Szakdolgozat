@@ -15,7 +15,7 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class RoutineBatchViewTests
 {
     [Fact]
-    public Task WholeRoutineWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
+    public Task SelectWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
     {
         var (vm, service) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
         var item = Assert.Single(vm.Items);
@@ -34,11 +34,12 @@ public sealed class RoutineBatchViewTests
             Assert.Equal(Visibility.Collapsed, Assert.IsType<Border>(window.FindName("WorkspaceStatusBanner")).Visibility);
             Assert.Equal(Visibility.Collapsed, Named<Expander>(view, "RoutineSkippedExpander").Visibility);
             Assert.Equal(vm.Status, Named<TextBlock>(view, "RoutineWorkspaceStatus").Text);
-            Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("teljes rutin", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(Descendants(view).OfType<Button>(), button => Equals(button.Content, "Mért tervek megnyitása"));
+            Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("SELECT", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(Descendants(view).OfType<Button>(), button => Equals(button.Content, "Tesztadatbázis kiválasztása"));
+            Assert.Contains(Descendants(view).OfType<Button>(), button => Equals(button.Content, "Mért tervek megnyitása") && button.IsEnabled);
             Assert.Single(service.Tests);
             resultPanel.BringIntoView(); Layout(window);
-            SaveSnapshot((FrameworkElement)window.Content, "routine-whole-test-results");
+            SaveSnapshot((FrameworkElement)window.Content, "routine-select-test-results");
 
             var preview = Named<Button>(view, "RoutinePreviewButton");
             Assert.True(preview.IsEnabled);
@@ -53,7 +54,7 @@ public sealed class RoutineBatchViewTests
             Assert.True(apply.IsEnabled);
             Assert.Equal(0, service.ApplyCalls);
             Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
-            SaveSnapshot((FrameworkElement)window.Content, "routine-whole-preview");
+            SaveSnapshot((FrameworkElement)window.Content, "routine-select-preview");
             await RoutineWorkflowFake.ExecuteAsync(apply.Command);
             Layout(window);
             Assert.True(item.IsApplied);
