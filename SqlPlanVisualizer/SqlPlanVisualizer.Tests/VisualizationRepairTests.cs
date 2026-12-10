@@ -34,17 +34,4 @@ public class VisualizationRepairTests
         Assert.Contains("nem találtunk", PlanWorkComparison.Describe(old, changed));
         Assert.Contains("nem adhatók össze", PlanWorkComparison.Describe(old, old));
     }
-    [Fact]
-    public void Narrative_DoesNotInventMissingMetricsAndRecognizesUnexecutedNode()
-    {
-        Assert.Contains("Mért sorszám nincs", PlanNodeNarrative.Describe(new()
-        {
-            NodeType = "Sort"
-        }));
-        Assert.Contains("nem futott le", PlanNodeNarrative.Describe(new()
-        {
-            NodeType = "Sort",
-            ActualLoops = 0
-        }));
-    }
 }

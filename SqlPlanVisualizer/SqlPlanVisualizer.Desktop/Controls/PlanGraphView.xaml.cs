@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -40,11 +41,15 @@ public partial class PlanGraphView : UserControl
             Dispatcher.BeginInvoke(new Action(() => { GraphScroll.ScrollToHorizontalOffset(Math.Max(0, item.X * GraphScale.ScaleX - GraphScroll.ViewportWidth / 3)); GraphScroll.ScrollToVerticalOffset(Math.Max(0, item.Y * GraphScale.ScaleY - 40)); }));
     }
     private sealed record ViewState(PlanNode Selected, PlanNode[] Collapsed, double Zoom, double Horizontal, double Vertical);
-    private readonly Dictionary<ExecutionPlan, ViewState> _viewStates = new(ReferenceEqualityComparer.Instance);
+    // A nézet állapota csak addig él, amíg a tervet a munkamenet vagy az előzmény ténylegesen használja.
+    private readonly ConditionalWeakTable<ExecutionPlan, ViewState> _viewStates = new();
     private void SaveViewState()
     {
         if (_result is not null && _graph is not null)
-            _viewStates[_result.Pair.Plan] = new(_selected, _collapsed.ToArray(), GraphScale.ScaleX, GraphScroll.HorizontalOffset, GraphScroll.VerticalOffset);
+        {
+            _viewStates.Remove(_result.Pair.Plan);
+            _viewStates.Add(_result.Pair.Plan, new(_selected, _collapsed.ToArray(), GraphScale.ScaleX, GraphScroll.HorizontalOffset, GraphScroll.VerticalOffset));
+        }
     }
     private CombinedAnalysisResult _result = null!;
     private readonly HashSet<PlanNode> _collapsed = new();
@@ -121,6 +126,8 @@ public partial class PlanGraphView : UserControl
         {
             _result = null!;
             _graph = null!;
+            _selected = null!;
+            SetCurrentValue(SelectedNodeProperty, null);
             GraphCanvas.Width = GraphCanvas.Height = 0;
             PlanCaption.Text = "Nincs megjeleníthető terv.";
             return;

@@ -35,7 +35,7 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
         var left = a.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());
         var right = b.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());
         return left.Keys.Union(right.Keys).OrderByDescending(k => !left.ContainsKey(k) || !right.ContainsKey(k))
-            .ThenByDescending(k => a.Concat(b).Where(n => PlanStructureComparison.Key(n) == k).Max(n => Time(n) ?? 0))
+            .ThenByDescending(k => (left.GetValueOrDefault(k) ?? []).Concat(right.GetValueOrDefault(k) ?? []).Max(n => Time(n) ?? 0))
             .Select(key =>
             {
                 var oldNodes = left.GetValueOrDefault(key) ?? [];

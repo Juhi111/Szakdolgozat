@@ -1,3 +1,5 @@
+using SqlPlanVisualizer.Core.Visualization;
+
 namespace SqlPlanVisualizer.Core.Models;
 
 /// <summary>Az eredeti elemzés és egy külön lekért, önállóan elemzett javaslat.</summary>
@@ -5,24 +7,37 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
 {
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> PlanChanges => SqlPlanVisualizer.Core.Visualization.PlanChangeCard.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> HighlightedPlanChanges
+    public IReadOnlyList<PlanChangeCard> HighlightedPlanChanges => SelectHighlightedChanges(PlanChanges);
+    private IReadOnlyList<PlanChangeCard> SelectHighlightedChanges(IReadOnlyList<PlanChangeCard> cards)
+    {
+        double max = cards.Select(card => card.WorkWeight).DefaultIfEmpty(0).Max();
+        var findingKeys = ComparisonOriginalFindings.Concat(PlanFindings).Select(finding => PlanStructureComparison.Key(finding.Node)).ToHashSet(StringComparer.Ordinal);
+        return cards.Where(card => card.IsStructuralChange || max > 0 && card.WorkWeight >= max * 0.05 || findingKeys.Contains(card.Key))
+            .OrderByDescending(card => card.IsStructuralChange).ThenByDescending(card => card.WorkWeight).Take(5).ToArray();
+    }
+    public IReadOnlyList<PlanChangeCard> AdditionalPlanChanges
     {
         get
         {
             var cards = PlanChanges;
-            double max = cards.Select(c => c.WorkWeight).DefaultIfEmpty(0).Max();
-            return cards.Where(c => c.IsStructuralChange || max > 0 && c.WorkWeight >= max * 0.05 || ComparisonOriginalFindings.Concat(PlanFindings).Any(f => SqlPlanVisualizer.Core.Visualization.PlanStructureComparison.Key(f.Node) == c.Key))
-                .OrderByDescending(c => c.IsStructuralChange).ThenByDescending(c => c.WorkWeight).Take(5).ToArray();
+            var highlighted = SelectHighlightedChanges(cards).Select(card => card.Key).ToHashSet(StringComparer.Ordinal);
+            return cards.Where(card => !highlighted.Contains(card.Key)).ToArray();
         }
     }
-    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> AdditionalPlanChanges => PlanChanges.Where(c => !HighlightedPlanChanges.Any(h => h.Key == c.Key)).ToArray();
     public string AdditionalChangesHeader => $"További műveletek ({AdditionalPlanChanges.Count}) — minden adat megtekintése";
     public string DisplayTimingAssessment => Execution is null ? TimingSummary : Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental);
     public string StepImpactSummary => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Summary(StepMeasurements);
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.RewriteImpact> RankedSteps => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Create(StepMeasurements);
     public string WorkChanges => SqlPlanVisualizer.Core.Visualization.PlanWorkComparison.Describe(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
     public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeStory> ChangeStories => SqlPlanVisualizer.Core.Visualization.PlanChangeStory.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public string ChangeStoriesSummary => ChangeStories.Count == 0 ? "A két terv ugyanazokat a műveleteket használja." : $"{ChangeStories.Count} változás: így dolgozik másként a javasolt lekérdezés.";
+    public string ChangeStoriesSummary
+    {
+        get
+        {
+            int count = ChangeStories.Count;
+            return count == 0 ? "A két terv ugyanazokat a műveleteket használja." : $"{count} változás: így dolgozik másként a javasolt lekérdezés.";
+        }
+    }
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
     public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();

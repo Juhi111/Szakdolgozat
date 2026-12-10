@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using System.IO;
+using System.Runtime.CompilerServices;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.ViewModels;
@@ -14,6 +15,52 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 
 public sealed class PlanControlPresentationTests
 {
+    [Fact]
+    public Task ClearingAPlanClearsSelectionAndReturningToALivePlanRestoresItsView() => OnSta(() =>
+    {
+        var result = Result();
+        var graph = new PlanGraphView { Result = result };
+        Layout(graph);
+        NodeButton(graph, "Seq Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var selected = graph.SelectedNode;
+        var zoom = (ScaleTransform)graph.FindName("GraphScale");
+        zoom.ScaleX = zoom.ScaleY = 0.7;
+        graph.Result = null;
+        Layout(graph);
+        Assert.Null(graph.SelectedNode);
+        Assert.Empty(((StackPanel)graph.FindName("Details")).Children);
+        Assert.Empty(((Canvas)graph.FindName("GraphCanvas")).Children);
+        graph.Result = result;
+        Layout(graph);
+        Assert.Same(selected, graph.SelectedNode);
+        Assert.Equal(0.7, zoom.ScaleX);
+        Assert.Equal(0.7, zoom.ScaleY);
+    });
+
+    [Fact]
+    public Task ClearedPlanCanBeCollectedWhileTheGraphControlRemainsAlive() => OnSta(() =>
+    {
+        var graph = new PlanGraphView();
+        var oldPlan = ShowAndClearPlan(graph);
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        Assert.False(oldPlan.IsAlive);
+        GC.KeepAlive(graph);
+    });
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference ShowAndClearPlan(PlanGraphView graph)
+    {
+        var result = Result();
+        var weak = new WeakReference(result.Pair.Plan);
+        graph.Result = result;
+        Layout(graph);
+        graph.Result = null;
+        Layout(graph);
+        return weak;
+    }
+
     [Fact]
     public Task NodeDetailsRemainReadableInsideAWhiteForegroundTab() => OnSta(() =>
     {

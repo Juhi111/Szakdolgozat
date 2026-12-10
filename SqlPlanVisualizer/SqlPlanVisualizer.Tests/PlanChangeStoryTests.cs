@@ -44,6 +44,34 @@ public class PlanChangeStoryTests
         }));
     }
 
+    [Theory]
+    [InlineData("sales", "archive", "o", "o")]
+    [InlineData("public", "public", "parent", "child")]
+    public void SameTableNamesFromDifferentSchemasOrAliasesDoNotHideExchangedScanStrategies(string schemaA, string schemaB, string aliasA, string aliasB)
+    {
+        PlanNode Scan(string type, string schema, string alias)
+        {
+            var node = new PlanNode { NodeType = type, RelationName = "orders" };
+            node.AdditionalProperties["Schema"] = System.Text.Json.JsonSerializer.SerializeToElement(schema);
+            node.AdditionalProperties["Alias"] = System.Text.Json.JsonSerializer.SerializeToElement(alias);
+            return node;
+        }
+        var firstBefore = Scan("Seq Scan", schemaA, aliasA);
+        var firstAfter = Scan("Index Scan", schemaA, aliasA);
+        var secondBefore = Scan("Index Scan", schemaB, aliasB);
+        var secondAfter = Scan("Seq Scan", schemaB, aliasB);
+        var stories = PlanChangeStory.Create(new() { NodeType = "Append", Children = [firstBefore, secondBefore] },
+            new() { NodeType = "Append", Children = [firstAfter, secondAfter] });
+        Assert.Equal(2, stories.Count);
+        var first = Assert.Single(stories, story => story.OriginalNodes.Contains(firstBefore));
+        Assert.Same(firstAfter, Assert.Single(first.SuggestedNodes));
+        Assert.Contains(schemaA + ".orders", first.Title);
+        Assert.Contains(aliasA, first.Title);
+        var second = Assert.Single(stories, story => story.OriginalNodes.Contains(secondBefore));
+        Assert.Same(secondAfter, Assert.Single(second.SuggestedNodes));
+        Assert.NotEqual(first.Title, second.Title);
+    }
+
     [Fact]
     public void ScanGuideExplainsBothTheLargeTableCostAndTheIndexBenefit()
     {

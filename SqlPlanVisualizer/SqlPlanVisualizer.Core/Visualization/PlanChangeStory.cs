@@ -5,6 +5,11 @@ namespace SqlPlanVisualizer.Core.Visualization;
 public sealed record PlanChangeStory(string Title, string Before, string After, string Explanation,
     IReadOnlyList<PlanNode> OriginalNodes, IReadOnlyList<PlanNode> SuggestedNodes)
 {
+    private sealed record OperationGroup(string Kind, string Name, string Schema = "", string Alias = "")
+    {
+        public string TableLabel => (Schema.Length > 0 ? Schema + "." : "") + Name +
+            (Alias.Length > 0 && Alias != Name ? " (" + Alias + ")" : "");
+    }
     public string Benefit
     {
         get
@@ -29,9 +34,11 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
                 foreach (var d in Walk(c))
                     yield return d;
         }
-        static string Group(PlanNode n) => n.NodeType.Contains("Scan") && n.RelationName is { Length: > 0 } name
-            ? "Tábla: " + name : n.NodeType is "Nested Loop" or "Hash Join" or "Merge Join" ? "Táblák összekapcsolása"
-            : n.NodeType.Contains("Sort") ? "Rendezés" : n.NodeType;
+        static string Property(PlanNode node, string key) => node.AdditionalProperties.TryGetValue(key, out var value) ? value.ToString() : "";
+        static OperationGroup Group(PlanNode n) => n.NodeType.Contains("Scan") && n.RelationName is { Length: > 0 } name
+            ? new("table", name, Property(n, "Schema"), Property(n, "Alias"))
+            : n.NodeType is "Nested Loop" or "Hash Join" or "Merge Join" ? new("join", "Táblák összekapcsolása")
+            : n.NodeType.Contains("Sort") ? new("sort", "Rendezés") : new("operation", n.NodeType);
         static string Describe(IEnumerable<PlanNode> nodes) => string.Join(" + ", nodes.GroupBy(n => n.NodeType).OrderBy(g => g.Key).Select(g => g.Key + (g.Count() > 1 ? $" ({g.Count()} db)" : "")));
         var a = Walk(original).GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
         var b = Walk(suggested).GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
@@ -42,10 +49,10 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
             string before = Describe(left), after = Describe(right);
             if (before == after)
                 return null;
-            string title = key.StartsWith("Tábla: ") ? $"Másként olvassuk a(z) {key[7..]} táblát"
-                : key == "Táblák összekapcsolása" ? "Megváltozott a táblák összekapcsolásának módja"
-                : key == "Rendezés" ? "Megváltozott a rendezési munka szerkezete"
-                : left.Length == 0 ? $"Új művelet: {key}" : right.Length == 0 ? $"Már nem szerepel: {key}" : $"Megváltozott: {key}";
+            string title = key.Kind == "table" ? $"Másként olvassuk a(z) {key.TableLabel} táblát"
+                : key.Kind == "join" ? "Megváltozott a táblák összekapcsolásának módja"
+                : key.Kind == "sort" ? "Megváltozott a rendezési munka szerkezete"
+                : left.Length == 0 ? $"Új művelet: {key.Name}" : right.Length == 0 ? $"Már nem szerepel: {key.Name}" : $"Megváltozott: {key.Name}";
             string help = string.Join("\n\n", left.Concat(right).Select(n => n.NodeType).Distinct().Select(type => type + ": " + PlanOperatorGuide.Describe(type)));
             return new PlanChangeStory(title, before.Length == 0 ? "Nem szerepel" : before, after.Length == 0 ? "Nem szerepel" : after,
                 help, left, right);
