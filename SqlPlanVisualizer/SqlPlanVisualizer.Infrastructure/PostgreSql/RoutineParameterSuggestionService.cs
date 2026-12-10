@@ -15,6 +15,8 @@ internal sealed class RoutineParameterSuggestionService
     private const int SampleRows = 12;
     private const int MaxCandidates = 24;
     private const int MaxSuggestions = 3;
+    private const int SampleTimeoutSeconds = 2;
+    private const int ProbeTimeoutSeconds = 5;
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
     private sealed record Choice(IReadOnlyDictionary<int, string> Values, string Description);
     private sealed record Candidate(string?[] Arguments, string Description);
@@ -41,7 +43,7 @@ internal sealed class RoutineParameterSuggestionService
             await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
             await connection.OpenAsync(workToken);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, workToken);
-            await Execute("SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '2s'; SET LOCAL lock_timeout = '1s'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL standard_conforming_strings = on", connection, transaction, workToken);
+            await Execute($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{SampleTimeoutSeconds}s'; SET LOCAL lock_timeout = '1s'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL standard_conforming_strings = on", connection, transaction, workToken);
             await using (var setup = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true) FROM pg_catalog.pg_namespace WHERE nspname=$1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')", connection, transaction))
             {
                 setup.Parameters.AddWithValue(options.Schema);
@@ -71,19 +73,22 @@ internal sealed class RoutineParameterSuggestionService
                         if (values.Count == source.Parameters.Count) choices.Add(new(values, source.Description));
                     }
                 }
-                catch (PostgresException ex) when (ex.SqlState is "57014" or "55P03" or "22003" or "22007" or "22008" or "22P02" or "42883" or "42804")
+                catch (PostgresException ex) when (ex.SqlState is "57014" or "55P03" or "22003" or "22007" or "22008" or "22P02" or "22012" or "42883" or "42804")
                 {
                     await transaction.RollbackAsync("sample", workToken);
-                    notes.Add("Egy adatmintát nem sikerült beolvasni az idő- vagy típuskorlát miatt.");
+                    notes.Add(DescribeFailure(ex.SqlState, "Adatmintavétel", SampleTimeoutSeconds));
                 }
             }
             var candidates = Combine(seeds, choices).ToArray();
             if (candidates.Length == 0)
             {
                 string missing = string.Join(", ", plan.Parameters.Where((_, i) => seeds[i] is null && !choices.Any(choice => choice.Values.ContainsKey(i))).Select(p => p.Name));
-                return new([], missing.Length > 0 ? $"Ezekhez a paraméterekhez adj meg értéket kézzel: {missing}. A többit az adatokból próbáljuk kitölteni." :
-                    "A korlátozott adatmintában nem találtunk használható értékeket. Adj meg más kiinduló tesztértékeket.");
+                string message = missing.Length > 0 ? $"Ezekhez a paraméterekhez adj meg értéket kézzel: {missing}. A többit az adatokból próbáljuk kitölteni." :
+                    "A korlátozott adatmintában nem találtunk használható értékeket. Adj meg más kiinduló tesztértékeket.";
+                return new([], AddNotes(message, notes));
             }
+            // Az összesítést és rendezést az első sor előtt is el kell végezni. A teljes SELECT több időt kap, a teljes keresés továbbra is legfeljebb 30 másodperc.
+            await Execute($"SET LOCAL statement_timeout = '{ProbeTimeoutSeconds}s'", connection, transaction, workToken);
             int checkedCount = 0;
             foreach (var candidate in candidates)
             {
@@ -108,7 +113,7 @@ internal sealed class RoutineParameterSuggestionService
                     catch (PostgresException ex) when (ex.SqlState is "57014" or "55P03" or "22003" or "22007" or "22008" or "22P02" or "22012" or "42883" or "42804")
                     {
                         await transaction.RollbackAsync("probe", workToken);
-                        notes.Add("Egy próba nem adott ellenőrizhető találatot az idő- vagy típuskorlát miatt.");
+                        notes.Add(DescribeFailure(ex.SqlState, $"SELECT {change.Number}", ProbeTimeoutSeconds));
                     }
                 }
                 if (nonEmpty.Count == 0) continue;
@@ -130,15 +135,29 @@ internal sealed class RoutineParameterSuggestionService
             }
             await transaction.RollbackAsync(workToken);
             string summary = found.Count > 0 ? $"{found.Count} tesztesetet találtunk, amely ad vissza sort. A javaslatot még ellenőrizni és mérni kell." :
-                "A korlátozott keresés nem talált találatot adó tesztértékeket. Ez nem jelenti azt, hogy nincs megfelelő adat; próbálj más kiinduló értékeket.";
-            if (notes.Count > 0) summary += " " + notes[0];
-            return new(NumberCases(found), summary);
+                notes.Count > 0 ? "Nem készült igazolt teszteset: a keresés közben nem minden próbát tudtunk befejezni." :
+                "A kipróbált értékekkel nem kaptunk vissza sort. Ez nem jelenti azt, hogy nincs megfelelő adat; próbálj más kiinduló értékeket.";
+            return new(NumberCases(found), AddNotes(summary, notes));
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            return new(NumberCases(found), found.Count > 0 ? "A keresési idő lejárt. Az addig ellenőrzött teszteseteket megőriztük." : "A keresési idő lejárt. Adj meg néhány paramétert kézzel, majd próbáld újra.");
+            return new(NumberCases(found), AddNotes(found.Count > 0 ? "A keresés 30 másodperces ideje lejárt. Az addig ellenőrzött teszteseteket megőriztük." :
+                "A keresés 30 másodperces ideje lejárt; ez nem jelenti azt, hogy nincs találat. Adj meg néhány paramétert kézzel, majd próbáld újra.", notes));
         }
     }
+
+    private static string AddNotes(string message, IReadOnlyList<string> notes)
+        => string.Join(" ", new[] { message }.Concat(notes.Distinct().Take(3)));
+
+    private static string DescribeFailure(string state, string operation, int timeoutSeconds) => operation + ": " + (state switch
+    {
+        "57014" => $"az ellenőrzés {timeoutSeconds} másodperc alatt nem fejeződött be. Ez nem üres eredményt jelent; kézzel megadott értékekkel külön mérést indíthatsz.",
+        "55P03" => "egy táblát másik művelet foglal. Próbáld újra később.",
+        "22012" => "a lekérdezés nullával osztásba futott. Ellenőrizd a számítást és a kiinduló értékeket.",
+        "22003" => "egy szám nem fér el a várt típusban. Adj meg más kiinduló értéket.",
+        "22007" or "22008" or "22P02" => "egy értéket nem sikerült a várt dátummá vagy más adattípussá alakítani. Ellenőrizd a kiinduló értékek formáját.",
+        _ => "az egyik művelethez nem megfelelő típusú érték került. Ellenőrizd a paramétereket és a lekérdezés típusait."
+    });
 
     private static string?[] ReadSeeds(RoutineOptimizationPlan plan, IReadOnlyList<string> current)
     {

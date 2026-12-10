@@ -171,6 +171,57 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task GroupedReportWithCorrelatedAggregatesUsesTheYearAndDeclaredThresholds()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE TABLE {f.Schema}.reviews(customer_id integer, rating numeric); INSERT INTO {f.Schema}.reviews VALUES (10,4),(10,5),(20,3)");
+        var plan = await f.Report("p_year integer, p_min_revenue numeric DEFAULT 0, p_min_rating numeric DEFAULT 0, p_limit integer DEFAULT 200", $"""
+            WITH sales AS MATERIALIZED (
+                SELECT o.customer_id, o.id, o.amount FROM {f.Schema}.orders o
+                WHERE extract(year FROM o.ordered_at)=p_year AND o.status NOT IN ('cancelled','returned')
+            )
+            SELECT DISTINCT c.id, coalesce(sum(s.amount),0)::numeric AS revenue,
+                (SELECT avg(r.rating)::numeric FROM {f.Schema}.reviews r WHERE r.customer_id=c.id) AS average_rating,
+                (SELECT count(*) FROM {f.Schema}.reviews rc WHERE rc.customer_id=c.id) AS review_count
+            FROM {f.Schema}.customers c LEFT JOIN sales s ON s.customer_id=c.id
+            WHERE coalesce((SELECT avg(rf.rating)::numeric FROM {f.Schema}.reviews rf WHERE rf.customer_id=c.id),0)>=p_min_rating
+            GROUP BY c.id HAVING coalesce(sum(s.amount),0)>=p_min_revenue
+            ORDER BY 2 DESC, 1 LIMIT p_limit
+            """);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Contains(candidate.Arguments[0], new[] { "2023", "2024" });
+            Assert.Equal(new[] { "0", "0", "200" }, candidate.Arguments.Skip(1));
+            Assert.Contains(1, candidate.NonEmptySqlNumbers);
+        });
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task FailedSampleReportsTheConversionCauseAndTheParameterThatNeedsAManualValue()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"UPDATE {f.Schema}.orders SET amount=1000000000000000000000000000000");
+        var plan = await f.Report("p_amount integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.amount=p_amount AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.Empty(suggestions.Cases);
+        Assert.Contains("p_amount", suggestions.Message);
+        Assert.Contains("Adatmintavétel", suggestions.Message);
+        Assert.Contains("nem fér el", suggestions.Message);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task QuotedTextFromDataStaysOneLiteralAndCannotBecomeSql()
     {
         await using var f = await Fixture.Create();
@@ -273,6 +324,9 @@ public sealed class RoutineParameterSuggestionTests
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
 
         Assert.Empty(suggestions.Cases);
+        Assert.Contains("SELECT 1", suggestions.Message);
+        Assert.Contains("nullával osztás", suggestions.Message);
+        Assert.DoesNotContain("idő- vagy típuskorlát", suggestions.Message);
         Assert.Equal(4L, await f.RowCount());
     }
 
