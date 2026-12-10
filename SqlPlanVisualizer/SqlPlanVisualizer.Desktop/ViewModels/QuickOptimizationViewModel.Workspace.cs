@@ -76,12 +76,10 @@ public partial class QuickOptimizationViewModel
             return;
         }
         var source = new SqlPlanVisualizer.Core.Interfaces.RoutineSource(routine, RoutineBrowser.Definition);
-        var values = RoutineBrowser.Parameters.Select(parameter => parameter.SqlValue).ToArray();
         ResetForNewSql();
-        await RoutineBatch.LoadSelectedAsync(source, values);
+        await RoutineBatch.LoadSelectedAsync(source, []);
         RoutineBatch.QuickMeasurement = QuickMeasurement;
         SelectedTabIndex = 7;
-        if (RoutineBatch.SelectedItem is { CanTest: true } item) await RoutineBatch.TestItemAsync(item);
         StatusMessage = RoutineBatch.Status;
     }
 

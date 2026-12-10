@@ -239,7 +239,7 @@
                                         <StackPanel Margin="0,0,10,0"><TextBlock Text="Név / névrészlet"/><TextBox x:Name="RoutineNameFilter" AcceptsReturn="False" Text="{Binding NameFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Séma (üresen: minden saját)"/><TextBox AcceptsReturn="False" Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
-                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Üres névvel csak az átírható rutinok jelennek meg. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
+                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Üres névvel csak az átírható és önállóan mérhető rutinok jelennek meg. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
                                             <Button Content="Megszakítás" Command="{Binding CancelCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
                                     </Grid>
@@ -257,22 +257,14 @@
                                         </DataGrid>
                                         <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#9EAFBD"/>
                                         <Grid Grid.Column="2">
-                                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                             <TextBlock Text="{Binding SelectedRoutine.Signature}" FontWeight="SemiBold" Margin="0,0,0,6"/>
                                             <TextBox x:Name="RoutineDefinition" Grid.Row="1" Text="{Binding Definition, Mode=OneWay, Converter={StaticResource FormatSql}}" IsReadOnly="True" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"/>
                                             <TextBlock Grid.Row="2" Text="{Binding AnalysisHint}" ToolTip="{Binding AnalysisHint}" FontSize="12" Foreground="#435466" Margin="0,7" MaxHeight="50"/>
-                                            <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" MaxHeight="110">
-                                                <ItemsControl ItemsSource="{Binding Parameters}"><ItemsControl.ItemTemplate><DataTemplate>
-                                                    <Grid Margin="0,3"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center"/>
-                                                        <TextBox Grid.Column="1" Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="False" Padding="6" ToolTip="SQL-konstans, például 42, '2025-01-01' vagy NULL"/>
-                                                    </Grid>
-                                                </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                                            </ScrollViewer>
                                         </Grid>
                                     </Grid>
                                     <WrapPanel Grid.Row="3" Margin="0,10,0,0" IsEnabled="{Binding DataContext.CanStartAnalysis, RelativeSource={RelativeSource AncestorType=Window}}">
-                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="A közös rutinmunkafelületen elkészíti az átírást, majd a megadott értékekkel ellenőrzi és méri a kiemelt SELECT-eket. A rutin mentését külön indíthatod."/>
+                                        <Button x:Name="UseSelectedRoutineButton" Content="Kiválasztott rutin optimalizálása" Style="{StaticResource Primary}" Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}" IsEnabled="{Binding CanPrepareAnalysis}" ToolTip="Megnyitja az átírási javaslatot a Rutinok fülön. A tesztértékeket, a SELECT-ek mérését és a rutin mentését ott kezelheted."/>
                                         <Button Content="Összes rutin vizsgálata…" Tag="batch" Click="Navigate_Click"/>
                                     </WrapPanel>
                                 </Grid>

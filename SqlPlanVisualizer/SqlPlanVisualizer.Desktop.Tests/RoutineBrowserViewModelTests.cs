@@ -71,6 +71,7 @@ public sealed class RoutineBrowserViewModelTests
         Assert.Equal(source.Definition, vm.Definition);
         Assert.Equal(1, catalog.DefinitionCalls);
         Assert.Contains("nem találtak átírható SQL-t", vm.AnalysisHint);
+        Assert.False(vm.CanPrepareAnalysis);
     }
 
     [Fact]
@@ -85,19 +86,38 @@ public sealed class RoutineBrowserViewModelTests
     }
 
     [Fact]
-    public async Task FailedDefinitionsDoNotHideOtherCandidatesAndBlockedMeasurementsKeepTheirReason()
+    public async Task BlankSearchSkipsBlockedRoutinesAndFailedDefinitionsWithoutHidingOtherCandidates()
     {
-        var catalog = new ScanningCatalog { Sources = [Source(1, true), Source(2, true), Source(3, false)] };
-        var optimization = new Optimization(source => source.Routine.Oid == 1
-            ? throw new FormatException("Sérült definíció")
-            : new RoutineOptimizationPlanner().Prepare(source) with { CanTest = false, TestBlockReason = "A SELECT helyi változót használ." });
+        var catalog = new ScanningCatalog { Sources = [Source(1, true), Source(2, true), Source(3, false), Source(4, true)] };
+        var optimization = new Optimization(source => source.Routine.Oid switch
+        {
+            1 => throw new FormatException("Sérült definíció"),
+            2 => new RoutineOptimizationPlanner().Prepare(source) with { CanTest = false, TestBlockReason = "A SELECT helyi változót használ." },
+            _ => new RoutineOptimizationPlanner().Prepare(source)
+        });
         var vm = new RoutineBrowserViewModel(catalog, Session(), optimization);
         await vm.SearchAsync();
-        Assert.Equal((uint)2, Assert.Single(vm.Routines).Oid);
+        Assert.Equal((uint)4, Assert.Single(vm.Routines).Oid);
         Assert.Contains("1 definíciót nem sikerült feldolgozni", vm.Status);
+        Assert.Contains("1 rutin SELECT-je nem mérhető önállóan", vm.Status);
         vm.SelectedRoutine = vm.Routines[0];
-        Assert.Equal("A SELECT helyi változót használ.", vm.AnalysisHint);
         Assert.True(vm.CanPrepareAnalysis);
+    }
+
+    [Fact]
+    public async Task NamedSearchCanShowBlockedDefinitionButDoesNotOfferItForOptimization()
+    {
+        var source = Source(2, true);
+        var catalog = new ScanningCatalog { Sources = [source] };
+        var optimization = new Optimization(value => new RoutineOptimizationPlanner().Prepare(value) with
+        { CanTest = false, TestBlockReason = "A SELECT helyi változót használ." });
+        var vm = new RoutineBrowserViewModel(catalog, Session(), optimization) { NameFilter = "routine_2" };
+        await vm.SearchAsync();
+        Assert.Equal(source.Routine, Assert.Single(vm.Routines));
+        vm.SelectedRoutine = source.Routine;
+        Assert.Equal(source.Definition, vm.Definition);
+        Assert.Equal("A SELECT helyi változót használ.", vm.AnalysisHint);
+        Assert.False(vm.CanPrepareAnalysis);
     }
 
     [Theory]

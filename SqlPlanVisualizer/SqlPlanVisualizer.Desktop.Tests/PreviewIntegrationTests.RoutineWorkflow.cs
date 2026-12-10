@@ -16,7 +16,7 @@ public sealed partial class PreviewIntegrationTests
         using var f = await RoutineFixture.CreateAsync();
         var sourceChanges = new List<int>();
         f.Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(f.Vm.InputSourceTabIndex)) sourceChanges.Add(f.Vm.InputSourceTabIndex); };
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         Assert.Empty(sourceChanges);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
         Assert.Equal(7, f.Vm.SelectedTabIndex);
@@ -38,7 +38,7 @@ public sealed partial class PreviewIntegrationTests
     public async Task OpeningAMeasuredSelectShowsItsPlansWithoutStartingAnotherMeasurement()
     {
         using var f = await RoutineFixture.CreateAsync();
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         var row = Assert.Single(item.TestResults);
         Assert.True(row.HasPlans);
@@ -57,7 +57,7 @@ public sealed partial class PreviewIntegrationTests
     public async Task ReturningToRoutinesKeepsThePreparedCasesResultsAndPreviewWithoutRepeatingWork()
     {
         using var f = await RoutineFixture.CreateAsync();
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         var report = item.Report;
         var testCase = Assert.Single(item.Cases);
@@ -95,7 +95,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.True(f.Vm.Plans.HasComparison);
         int sqlCalls = f.Workflow.SqlCalls, measurements = f.Measurement.Calls;
         f.Vm.InputSourceTabIndex = 2;
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
         Assert.Equal(7, f.Vm.SelectedTabIndex);
         Assert.Empty(f.Vm.SuggestionCards);
@@ -113,8 +113,8 @@ public sealed partial class PreviewIntegrationTests
         using var f = await RoutineFixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeCommand);
         Assert.Equal(7, f.Vm.SelectedTabIndex);
-        Assert.True(Assert.Single(f.Vm.RoutineBatch.Items).Report!.CanApply);
-        Assert.Single(f.Service.Tests);
+        Assert.Null(Assert.Single(f.Vm.RoutineBatch.Items).Report);
+        Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Workflow.SqlCalls);
         Assert.Equal(0, f.Service.ApplyCalls);
@@ -124,7 +124,7 @@ public sealed partial class PreviewIntegrationTests
     public async Task SingleAndBatchEntryPointsShareTheSameServiceAndSelectResults()
     {
         using var f = await RoutineFixture.CreateAsync();
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         var first = Assert.Single(f.Service.Tests);
         await f.Vm.RoutineBatch.ScanAsync();
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
@@ -162,7 +162,7 @@ public sealed partial class PreviewIntegrationTests
     public async Task SelectedRoutineMeasuresOnTheSelectedConnectionWithoutAnotherDatabase()
     {
         using var f = await RoutineFixture.CreateAsync();
-        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        await f.OpenAndMeasureAsync();
         Assert.Equal(7, f.Vm.SelectedTabIndex);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.True(item.Plan.HasChanges);
@@ -175,22 +175,16 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
-    public async Task RoutineWithoutApplicableRewriteOpensTheSharedWorkspaceAndExplainsWhyItCannotRun()
+    public async Task RoutineWithoutApplicableRewriteKeepsItsDefinitionAndExplainsWhyItCannotRun()
     {
         using var f = await RoutineFixture.CreateAsync(produceChanges: false);
-        Assert.True(f.Vm.RoutineBrowser.CanPrepareAnalysis);
+        Assert.False(f.Vm.RoutineBrowser.CanPrepareAnalysis);
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
-        var item = Assert.Single(f.Vm.RoutineBatch.Items);
-        Assert.False(item.Plan.HasChanges);
-        Assert.Equal(item.OriginalDefinition, item.SuggestedDefinition);
-        Assert.Contains("Nincs alkalmazható", item.TestReadiness);
-        Assert.Contains("nem találtak átírható SQL-t", f.Vm.RoutineBatch.Status);
-        Assert.False(item.CanTest);
-        Assert.False(item.CanApply);
-        Assert.False(f.Vm.RoutineBatch.CanTestAll);
-        Assert.Null(item.Report);
+        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(f.Catalog.Source.Definition, f.Vm.RoutineBrowser.Definition);
+        Assert.Contains("nem találtak átírható SQL-t", f.Vm.StatusMessage);
+        Assert.Empty(f.Vm.RoutineBatch.Items);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         Assert.Equal(0, f.Measurement.Calls);
@@ -204,7 +198,6 @@ public sealed partial class PreviewIntegrationTests
     public async Task MissingParameterCanBeFilledInTheSharedWorkspaceWithoutLosingTheRoutine()
     {
         using var f = await RoutineFixture.CreateAsync();
-        f.Vm.RoutineBrowser.Parameters[0].SqlValue = "";
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
         Assert.Equal(7, f.Vm.SelectedTabIndex);
@@ -219,12 +212,26 @@ public sealed partial class PreviewIntegrationTests
     }
 
     [Fact]
+    public async Task OpeningARoutineWithoutParametersStillWaitsForAnExplicitMeasurement()
+    {
+        using var f = await RoutineFixture.CreateAsync();
+        f.Service.InputParameters = [];
+        await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        var item = Assert.Single(f.Vm.RoutineBatch.Items);
+        Assert.Empty(Assert.Single(item.Cases).Parameters);
+        Assert.True(item.CanTest);
+        Assert.Null(item.Report);
+        Assert.Empty(f.Service.Tests);
+        Assert.Equal(7, f.Vm.SelectedTabIndex);
+    }
+
+    [Fact]
     public async Task ClearingWorkspaceCancelsAndDiscardsAnInFlightSelectMeasurement()
     {
         using var f = await RoutineFixture.CreateAsync();
         var pending = new TaskCompletionSource<SqlPlanVisualizer.Core.Models.Database.RoutineTestReport>(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.TestReply = pending;
-        var running = ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
+        var running = f.OpenAndMeasureAsync();
         var call = Assert.Single(f.Service.Tests);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         f.Vm.ClearWorkspace();
@@ -262,9 +269,18 @@ public sealed partial class PreviewIntegrationTests
             f.Vm.RoutineBrowser.NameFilter = f.Catalog.Source.Routine.Name;
             await f.Vm.RoutineBrowser.SearchAsync();
             f.Vm.RoutineBrowser.SelectedRoutine = f.Catalog.Source.Routine;
-            f.Vm.RoutineBrowser.Parameters[0].SqlValue = "42";
             f.Vm.InputSourceTabIndex = 2;
             return f;
+        }
+        public async Task OpenAndMeasureAsync()
+        {
+            await ExecuteAsync(Vm.OptimizeSelectedRoutineCommand);
+            var item = Assert.Single(Vm.RoutineBatch.Items);
+            Assert.Empty(Service.Tests);
+            Assert.Null(item.Report);
+            Assert.Empty(Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue);
+            item.Cases[0].Parameters[0].SqlValue = "42";
+            await Vm.RoutineBatch.TestItemAsync(item);
         }
         public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
     }

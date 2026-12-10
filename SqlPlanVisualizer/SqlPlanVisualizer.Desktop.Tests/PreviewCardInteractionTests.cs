@@ -140,6 +140,9 @@ public sealed class PreviewCardInteractionTests
             Assert.False(primarySql.IsEnabled);
             Assert.False(sqlOnly.IsEnabled);
             Assert.False(fetchPlan.IsEnabled);
+            var routineTab = (TabItem)window.FindName("RoutineSearchTab");
+            Assert.Equal(2, Descendants((DependencyObject)routineTab.Content).OfType<TextBox>().Count(box => !box.IsReadOnly));
+            SaveSnapshot(window, "routine-browser-without-duplicate-parameters");
             var routine = (Button)window.FindName("UseSelectedRoutineButton");
             Assert.True(routine.IsEnabled);
             Assert.Same(vm.OptimizeSelectedRoutineCommand, routine.Command);
