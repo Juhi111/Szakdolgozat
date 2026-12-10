@@ -1,7 +1,8 @@
 namespace SqlPlanVisualizer.Desktop.Services;
-// Native file dialogs are outside the portable ViewModel tests. WPF coverage remains in Desktop.Tests.
+// A natív fájlablakok nem részei a hordozható ViewModel-teszteknek; WPF-tesztjeik a Desktop.Tests projektben maradnak.
 public class FileDialogService
 {
     public string? SelectSqlFile() => null;
     public string? SelectJsonFile() => null;
+    public string? SelectSqlSavePath(string defaultFileName) => null;
 }

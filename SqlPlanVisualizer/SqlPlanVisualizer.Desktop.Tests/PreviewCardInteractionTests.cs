@@ -22,6 +22,30 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class PreviewCardInteractionTests
 {
     [Fact]
+    public Task EachSuggestedSqlCardHasItsOwnDownloadAction() => OnStaAsync(async () =>
+    {
+        using var fixture = await Fixture.CreateAsync();
+        await CreateOptionalCardAsync(fixture.Vm);
+        var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
+        try
+        {
+            fixture.Vm.SelectedTabIndex = 3;
+            Layout(window);
+            var suggestions = (ItemsControl)window.FindName("SuggestedSqlList");
+            Assert.Equal(2, fixture.Vm.SuggestionCards.Count);
+            foreach (var suggestion in fixture.Vm.SuggestionCards)
+            {
+                var button = Named<Button>(FindCard(suggestions, suggestion), "DownloadSuggestedSqlButton");
+                Assert.Same(suggestion.SaveSqlCommand, button.Command);
+                Assert.True(button.IsEnabled);
+            }
+            Assert.Equal(0, fixture.Measurement.Calls);
+            SaveSnapshot(window, "suggested-sql-download");
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task OptionalMeasurementHighlightsItsNextStepAndResultLinkFindsTheMatchingSql() => OnStaAsync(async () =>
     {
         using var fixture = await Fixture.CreateAsync();

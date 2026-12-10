@@ -2,6 +2,16 @@ namespace SqlPlanVisualizer.Desktop.Services
 {
     public class FileDialogService : IInputFileDialogService
     {
+        public string? SelectSqlSavePath(string defaultFileName)
+        {
+            var dialog = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "Javasolt SQL mentése", Filter = "SQL-fájlok (*.sql)|*.sql", FileName = defaultFileName,
+                DefaultExt = ".sql", AddExtension = true, CheckPathExists = true, OverwritePrompt = true
+            };
+            return dialog.ShowDialog() == true ? dialog.FileName : null;
+        }
+
         /// <summary>
         /// Fájlválasztó ablakot nyit egy SQL-fájl kiválasztásához.
         /// </summary>

@@ -11,4 +11,7 @@
     <Compile Include="../SqlPlanVisualizer.Desktop/Services/DatabaseSession.cs" Link="Production/%(Filename)%(Extension)"/>
     <Compile Include="../SqlPlanVisualizer.Desktop.Tests/RoutineBatchViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/DatabaseConnectionViewModelTests.cs;../SqlPlanVisualizer.Desktop.Tests/SqlKnowledgeViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/QueryPlansViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/DiagnosticsViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/OfflineAnalysisViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/QuickHistoryViewModelTests*.cs;../SqlPlanVisualizer.Desktop.Tests/PreviewIntegrationTests*.cs" Link="Tests/%(Filename)%(Extension)"/>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../SqlPlanVisualizer.Desktop.Tests/QuickOptimizationSuggestionExportTests.cs" Link="Tests/QuickOptimizationSuggestionExportTests.cs"/>
+  </ItemGroup>
 </Project>

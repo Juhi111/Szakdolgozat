@@ -161,7 +161,7 @@ public sealed class PreviewExperimentalIntegrationTests
         var cardType = typeof(QuickOptimizationSuggestionViewModel);
         Assert.DoesNotContain(cardType.GetConstructors().SelectMany(constructor => constructor.GetParameters()),
             parameter => parameter.ParameterType == typeof(RoutineUpdateRequest));
-        Assert.Equal(new[] { "CancelCommand", "MeasureCommand" }, cardType.GetProperties()
+        Assert.Equal(new[] { "CancelCommand", "MeasureCommand", "SaveSqlCommand" }, cardType.GetProperties()
             .Where(property => typeof(ICommand).IsAssignableFrom(property.PropertyType))
             .Select(property => property.Name).OrderBy(name => name));
         Assert.DoesNotContain(typeof(QuickOptimizationViewModel).GetConstructors().SelectMany(constructor => constructor.GetParameters()),

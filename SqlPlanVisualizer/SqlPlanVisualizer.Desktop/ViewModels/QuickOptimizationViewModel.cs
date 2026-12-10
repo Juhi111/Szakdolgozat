@@ -51,7 +51,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         {
             ResetExperimental();
             _rewriteSuggestions = value;
-            SuggestionCards = value.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement)).ToArray();
+            SuggestionCards = value.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath)).ToArray();
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasRewriteSuggestions));
             OnPropertyChanged(nameof(SuggestionCards));

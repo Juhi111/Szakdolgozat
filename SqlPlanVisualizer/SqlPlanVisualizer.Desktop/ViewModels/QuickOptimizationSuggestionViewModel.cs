@@ -5,18 +5,20 @@ using SqlPlanVisualizer.Desktop.Commands;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Egy javaslatkártya parancsai és az adott változathoz tartozó mérési eredmény.</summary>
-public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
+public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
 {
     private SqlRewriteComparison? _comparison;
     private string _measurementStatus = "Az ellenőrzés és mérés még nem indult el.";
     private bool _canMeasure;
     private bool _isMeasuring;
     private bool _canCancel;
-    public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel)
+    public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
+        Func<string, string?>? selectSqlSavePath = null)
     {
         Suggestion = suggestion;
         MeasureCommand = new AsyncRelayCommand(() => measure(this));
         CancelCommand = new AsyncRelayCommand(() => { cancel(); return Task.CompletedTask; });
+        InitializeSqlExport(selectSqlSavePath);
     }
 
     public SqlRewriteSuggestion Suggestion { get; }
