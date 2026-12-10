@@ -14,4 +14,7 @@
   <ItemGroup>
     <Compile Include="../SqlPlanVisualizer.Desktop.Tests/QuickOptimizationSuggestionExportTests.cs" Link="Tests/QuickOptimizationSuggestionExportTests.cs"/>
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../SqlPlanVisualizer.Desktop.Tests/RoutineBrowserViewModelTests.cs" Link="Tests/RoutineBrowserViewModelTests.cs"/>
+  </ItemGroup>
 </Project>

@@ -549,11 +549,36 @@ public sealed class QuickOptimizationTests
     }
 
     [Fact]
+    public Task RoutineSearchWithoutAConnectionShowsTheRequiredActionInTheStatusBar() => OnStaAsync(async () =>
+    {
+        var catalog = new FakeRoutineCatalog();
+        var vm = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), new DatabaseSession(),
+            CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), routineCatalog: catalog);
+        var window = new OptimizationPreviewWindow { DataContext = vm };
+        try
+        {
+            vm.InputSourceTabIndex = 2;
+            Layout(window);
+            var search = (Button)window.FindName("SearchRoutinesButton");
+            Assert.True(search.IsEnabled);
+            await ExecuteAsync(search.Command);
+            Layout(window);
+            var status = (TextBlock)window.FindName("RoutineSearchStatus");
+            var panel = (Border)window.FindName("RoutineSearchStatusPanel");
+            Assert.Contains("Nincs kiválasztott adatbázis-kapcsolat", status.Text);
+            Assert.Equal(Color.FromRgb(255, 243, 205), ((SolidColorBrush)panel.Background).Color);
+            Assert.Empty(catalog.Definitions);
+            SaveSnapshot(window, "routine-search-no-connection");
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task RoutineSearchDiscardsLateSearchAndConnectionResults() => OnStaAsync(async () =>
     {
         var service = new FakeRoutineCatalog { SearchReply = new(TaskCreationOptions.RunContinuationsAsynchronously) };
         var session = CreateSession();
-        var vm = new RoutineBrowserViewModel(service, session);
+        var vm = new RoutineBrowserViewModel(service, session) { NameFilter = "probe" };
         var running = vm.SearchAsync();
         vm.NameFilter = "new";
         Assert.True(service.LastToken.IsCancellationRequested);
@@ -575,7 +600,7 @@ public sealed class QuickOptimizationTests
     public Task RoutineSelectionDiscardsOlderDefinitionAndSupportsCancellationAndRetry() => OnStaAsync(async () =>
     {
         var service = new FakeRoutineCatalog();
-        var vm = new RoutineBrowserViewModel(service, CreateSession());
+        var vm = new RoutineBrowserViewModel(service, CreateSession()) { NameFilter = "probe" };
         await vm.SearchAsync();
         vm.SelectedRoutine = service.Results[0];
         var firstToken = service.LastToken;
@@ -601,7 +626,7 @@ public sealed class QuickOptimizationTests
     public Task RoutineSearchReportsEmptyLimitedAndFailedRequests() => OnStaAsync(async () =>
     {
         var service = new FakeRoutineCatalog { Results = [] };
-        var vm = new RoutineBrowserViewModel(service, CreateSession());
+        var vm = new RoutineBrowserViewModel(service, CreateSession()) { NameFilter = "probe" };
         await vm.SearchAsync();
         Assert.Contains("Nincs", vm.Status);
         service.Results = Enumerable.Range(1, 201).Select(i => new DatabaseRoutine((uint)i, "public", "f" + i, "f", "")).ToArray();
@@ -624,6 +649,7 @@ public sealed class QuickOptimizationTests
         var service = new FakeRoutineCatalog();
         var vm = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), CreateSession(),
             CreateWorkflow(), new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), routineCatalog: service);
+        vm.RoutineBrowser.NameFilter = "probe";
         var window = new OptimizationPreviewWindow { DataContext = vm };
         try
         {

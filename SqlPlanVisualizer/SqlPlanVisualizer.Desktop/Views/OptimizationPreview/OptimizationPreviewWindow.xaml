@@ -239,11 +239,17 @@
                                         <StackPanel Margin="0,0,10,0"><TextBlock Text="Név / névrészlet"/><TextBox x:Name="RoutineNameFilter" AcceptsReturn="False" Text="{Binding NameFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Séma (üresen: minden saját)"/><TextBox AcceptsReturn="False" Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
-                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}"/>
+                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Üres névvel csak az átírható rutinok jelennek meg. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
                                             <Button Content="Megszakítás" Command="{Binding CancelCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
                                     </Grid>
-                                    <TextBlock Grid.Row="1" Text="{Binding Status}" Foreground="#435466" Margin="0,7" FontSize="12"/>
+                                    <Border x:Name="RoutineSearchStatusPanel" Grid.Row="1" Margin="0,7" Padding="8,6" CornerRadius="6" BorderThickness="1">
+                                        <Border.Style><Style TargetType="Border">
+                                            <Setter Property="Background" Value="#E4EDF3"/><Setter Property="BorderBrush" Value="#A8BAC7"/>
+                                            <Style.Triggers><DataTrigger Binding="{Binding HasStatusWarning}" Value="True"><Setter Property="Background" Value="#FFF3CD"/><Setter Property="BorderBrush" Value="#C29B3F"/></DataTrigger></Style.Triggers>
+                                        </Style></Border.Style>
+                                        <TextBlock x:Name="RoutineSearchStatus" Text="{Binding Status}" Foreground="#243746" TextWrapping="Wrap" FontSize="12"/>
+                                    </Border>
                                     <Grid Grid.Row="2">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="250"/><ColumnDefinition Width="8"/><ColumnDefinition Width="1.2*" MinWidth="300"/></Grid.ColumnDefinitions>
                                         <DataGrid x:Name="RoutineResults" ItemsSource="{Binding Routines}" SelectedItem="{Binding SelectedRoutine, Mode=TwoWay}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" SelectionMode="Single" SelectionUnit="FullRow" Background="#EAF0F5" Foreground="#172639" BorderBrush="#9EAFBD" HeadersVisibility="Column" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">

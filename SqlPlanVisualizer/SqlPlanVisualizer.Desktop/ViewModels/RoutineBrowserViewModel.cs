@@ -14,7 +14,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     private readonly DatabaseSession _session;
     private CancellationTokenSource? _operation;
     private long _connectionVersion;
-    private string _name = "", _schema = "", _definition = "", _status = "Válassz kapcsolatot, majd keress név vagy névrészlet alapján. Üres névvel is kereshetsz.";
+    private string _name = "", _schema = "", _definition = "", _status = "Név nélkül az átírható rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
     private readonly IRoutineOptimizationService _optimization;
@@ -61,12 +61,14 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     public ICommand SearchCommand { get; }
     public ICommand CancelCommand { get; }
     public bool IsBusy => _operation is not null;
-    public bool CanSearch => !IsBusy && _session.HasConfiguration;
+    public bool CanSearch => !IsBusy;
     public string NameFilter { get => _name; set { if (_name == value) return; _name = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
     public string SchemaFilter { get => _schema; set { if (_schema == value) return; _schema = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
     public string Definition { get => _definition; private set { _definition = value; PrepareAnalysis(); AdvanceRevision(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
     public bool HasDefinition => !string.IsNullOrEmpty(Definition);
-    public string Status { get => _status; private set { _status = value; OnPropertyChanged(); } }
+    public string Status { get => _status; private set { _status = value; HasStatusWarning = false; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatusWarning)); } }
+    public bool HasStatusWarning { get; private set; }
+    private void Warn(string message) { Status = message; HasStatusWarning = true; OnPropertyChanged(nameof(HasStatusWarning)); }
     public IReadOnlyList<DatabaseRoutine> Routines { get => _routines; private set { _routines = value; OnPropertyChanged(); } }
     public DatabaseRoutine? SelectedRoutine
     {
@@ -127,8 +129,18 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     {
         RefreshConnection();
         if (!CanSearch) return;
+        if (!_session.HasConfiguration)
+        {
+            Warn("Nincs kiválasztott adatbázis-kapcsolat. Nyisd meg a Kapcsolat beállítása ablakot, majd válaszd a Kapcsolat használata gombot.");
+            return;
+        }
         ClearResults();
         string name = NameFilter.Trim(), schema = SchemaFilter.Trim();
+        if (name.Length == 0)
+        {
+            await SearchOptimizableAsync(schema);
+            return;
+        }
         await RunAsync("Függvények és eljárások keresése…", async (options, password, token) =>
         {
             var results = await _service.SearchAsync(options, password, name, schema, token);
@@ -141,6 +153,59 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             };
         });
     }
+
+    private Task SearchOptimizableAsync(string schema) => RunAsync("Átírható rutinok keresése: a definíciók beolvasása és vizsgálata…", async (options, password, token) =>
+    {
+        IReadOnlyList<RoutineSource> sources;
+        bool limitedSource = false;
+        if (_service is IRoutineScanCatalogService catalog)
+            sources = await catalog.ListAllAsync(options, password, schema, token);
+        else
+        {
+            var routines = await _service.SearchAsync(options, password, "", schema, token);
+            limitedSource = routines.Count > PostgreSqlRoutineCatalogService.ResultLimit;
+            var loaded = new List<RoutineSource>();
+            foreach (var routine in routines)
+            {
+                token.ThrowIfCancellationRequested();
+                var definition = await _service.GetDefinitionAsync(options, password, routine, token);
+                if (definition is not null) loaded.Add(new(routine, definition));
+            }
+            sources = loaded;
+        }
+        var result = await Task.Run(() =>
+        {
+            var matching = new List<DatabaseRoutine>();
+            int unchanged = 0, unsupported = 0;
+            foreach (var source in sources)
+            {
+                token.ThrowIfCancellationRequested();
+                try
+                {
+                    if (_optimization.Prepare(source).HasChanges) matching.Add(source.Routine);
+                    else unchanged++;
+                }
+                catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+                {
+                    unsupported++;
+                    DiagnosticLog.Default.Write("RoutineBrowser.Prepare", ex);
+                }
+            }
+            token.ThrowIfCancellationRequested();
+            return (Matching: matching, Unchanged: unchanged, Unsupported: unsupported);
+        }, token);
+        return () =>
+        {
+            Routines = result.Matching.Take(PostgreSqlRoutineCatalogService.ResultLimit).ToArray();
+            Status = result.Matching.Count == 0 ? $"Nincs átírható rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
+                : $"{sources.Count} rutinból {result.Matching.Count} átírható. Válassz egy elemet a definíció megnyitásához.";
+            if (result.Matching.Count > PostgreSqlRoutineCatalogService.ResultLimit)
+                Status += " Az első 200 találat látható. Szűkítsd a keresést sémával vagy névvel.";
+            if (result.Unchanged > 0) Status += $" {result.Unchanged} rutinban nincs alkalmazható átírás.";
+            if (result.Unsupported > 0) Status += $" {result.Unsupported} definíciót nem sikerült feldolgozni.";
+            if (limitedSource) Status += " A katalógusszolgáltatás korlátozott találati listáját vizsgáltuk.";
+        };
+    });
 
     private Task LoadDefinitionAsync(DatabaseRoutine routine) => RunAsync("A definíció betöltése…", async (options, password, token) =>
     {
@@ -172,12 +237,12 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
         }
         catch (OperationCanceledException)
         {
-            if (IsCurrent()) Status = "A lekérés megszakadt vagy túllépte az időkorlátot. Próbáld újra.";
+            if (IsCurrent()) Warn("A lekérés megszakadt vagy túllépte az időkorlátot. Szűkítsd a keresést sémával vagy névvel, majd próbáld újra.");
         }
         catch (Exception ex)
         {
             DiagnosticLog.Default.Write("RoutineBrowser", ex);
-            if (IsCurrent()) Status = "A lekérés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat. A részleteket a napló tartalmazza.";
+            if (IsCurrent()) Warn("Az adatbázis lekérése nem sikerült. Ellenőrizd, hogy elérhető-e a szerver, helyesek-e a kapcsolat adatai és van-e olvasási jogosultságod. A részleteket a napló tartalmazza.");
         }
         finally
         {

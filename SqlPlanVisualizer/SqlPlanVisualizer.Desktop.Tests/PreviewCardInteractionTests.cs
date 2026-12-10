@@ -124,6 +124,7 @@ public sealed class PreviewCardInteractionTests
         using var fixture = await Fixture.CreateAsync();
         var vm = fixture.Vm;
         vm.SqlText = "SELECT 1;";
+        vm.RoutineBrowser.NameFilter = "routine";
         await vm.RoutineBrowser.SearchAsync();
         vm.RoutineBrowser.SelectedRoutine = Assert.Single(vm.RoutineBrowser.Routines);
         Assert.True(vm.RoutineBrowser.CanPrepareAnalysis);

@@ -259,6 +259,7 @@ public sealed partial class PreviewIntegrationTests
                 new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), f.Measurement,
                 routineCatalog: f.Catalog, routineScanCatalog: f.Catalog, explainService: f.Explain,
                 history: new QuickHistoryViewModel(settings), routineOptimization: f.Service);
+            f.Vm.RoutineBrowser.NameFilter = f.Catalog.Source.Routine.Name;
             await f.Vm.RoutineBrowser.SearchAsync();
             f.Vm.RoutineBrowser.SelectedRoutine = f.Catalog.Source.Routine;
             f.Vm.RoutineBrowser.Parameters[0].SqlValue = "42";
