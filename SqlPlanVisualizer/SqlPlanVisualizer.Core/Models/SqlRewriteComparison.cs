@@ -26,7 +26,8 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
     public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();
-    public string PerformanceAssessment => Execution is null ? string.Empty : Suggestion.IsExperimental
+    public string PerformanceAssessment => Execution is null ? string.Empty : Execution.ResultCheck.BothEmpty
+        ? Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental) : Suggestion.IsExperimental
         ? "Kísérleti változat — a gyorsulás nem dönti el, hogy megfelel-e az eredeti feladatnak. " + Execution.Benchmark.Summary
         : Execution.Benchmark.Assess(Execution.ResultCheck);
     public RewriteExecutionReport? Execution
@@ -51,7 +52,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
         get
         {
             if (Execution is not null)
-                return Execution.Benchmark.Summary;
+                return Execution.ResultCheck.BothEmpty ? Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental) : Execution.Benchmark.Summary;
             if (Original.Pair.Plan.Origin?.Mode != PlanCaptureMode.Actual || SuggestedPlan.Origin?.Mode != PlanCaptureMode.Actual)
                 return "A futásidők összehasonlításához mindkét változathoz futtatás és mérés szükséges.";
             if (Original.ExecutionTime is not double before || SuggestedPlan.ExecutionTime is not double after ||
@@ -70,7 +71,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
         get
         {
             if (Execution is not null)
-                return Execution.Benchmark.Summary + " " + Execution.Benchmark.Method;
+                return (Execution.ResultCheck.BothEmpty ? Execution.Benchmark.Assess(Execution.ResultCheck) : Execution.Benchmark.Summary) + " " + Execution.Benchmark.Method;
             if (Original.Pair.Plan.Origin?.Mode != PlanCaptureMode.Actual || SuggestedPlan.Origin?.Mode != PlanCaptureMode.Actual)
                 return "Futásiidő-arányt csak két mért tervből számítunk. A becsült költség nem milliszekundum.";
             if (Original.ExecutionTime is not double before || SuggestedPlan.ExecutionTime is not double after ||

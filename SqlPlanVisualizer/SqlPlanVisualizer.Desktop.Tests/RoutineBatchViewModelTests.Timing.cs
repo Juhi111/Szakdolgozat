@@ -48,6 +48,17 @@ public sealed class RoutineCaseResultViewModelTests
         Assert.Null(result.Benchmark);
     }
 
+    [Fact]
+    public void EmptyRowsKeepMeasuredDurationsButDoNotShowASpeedup()
+    {
+        var benchmark = new QueryBenchmark([new(1, true, 10, 1), new(2, false, 10, 1), new(3, true, 10, 1)]);
+        var result = new RoutineCaseResultViewModel(new RoutineCaseTestReport("Üres", new(ResultCheckStatus.MatchingRows, "Üres.", 0, 0), benchmark, "Mindkét eredmény üres."));
+        Assert.Same(benchmark, result.Benchmark);
+        Assert.DoesNotContain("%", result.TimeChange);
+        Assert.DoesNotContain("rövidebb", result.TimeChange);
+        Assert.Contains("Üres", result.TimeChange);
+    }
+
     private static RoutineCaseResultViewModel Present(QueryBenchmark? benchmark) => new(new RoutineCaseTestReport(
         "Próba", new(ResultCheckStatus.MatchingRows, "Eredményellenőrzés."), benchmark,
         benchmark is null ? "A SELECT mérése nem fejeződött be." : "A SELECT-ek eredménye megegyezik.", benchmark is not null));

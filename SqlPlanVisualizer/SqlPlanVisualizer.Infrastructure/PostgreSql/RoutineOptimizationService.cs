@@ -86,7 +86,9 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         }
         token.ThrowIfCancellationRequested();
         int measured = rows.Count(row => row.Benchmark is not null), verified = rows.Count(row => row.Verified);
-        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {verified} eredménye megegyezik. A teljes rutint nem futtattuk.";
+        int empty = rows.Count(row => row.ResultCheck.BothEmpty);
+        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {verified} mérésnél nem üres, egyező eredményt kaptunk.";
+        if (empty > 0) summary += $" {empty} mérésnél mindkét eredmény üres. Próbálj ki találatot adó tesztértékeket is.";
         var report = new RoutineTestReport(request.Fingerprint, rows.AsReadOnly(), DateTimeOffset.UtcNow,
             $"{source.Host}:{source.Port}/{source.Database} · {source.Schema}", summary);
         if (report.CanApply)

@@ -38,8 +38,9 @@ public sealed class QueryBenchmark
     /// <summary>A tervnézet rövid összegzése; a mérési módszer és a teljes értékelés külön megmarad.</summary>
     public string BriefAssessment(QueryResultCheck check, bool experimental = false)
     {
-        string correctness = check.BothEmpty ? "Mindkét eredmény üres; próbáld ki találatot adó adatokkal is. "
-            : check.Status == ResultCheckStatus.Different ? "Az eredmények eltérnek; előbb tisztázd az okát. "
+        if (check.BothEmpty)
+            return (experimental ? "Kísérleti SQL. " : "") + "Mindkét eredmény üres. Próbálj találatot adó tesztértékeket; ebből még nem állapítunk meg gyorsulást.";
+        string correctness = check.Status == ResultCheckStatus.Different ? "Az eredmények eltérnek; előbb tisztázd az okát. "
             : check.Status != ResultCheckStatus.MatchingRows ? "Még nem igazolt, hogy ugyanazt az eredményt kapod. " : "";
         if (experimental)
             correctness = "Kísérleti SQL. " + (correctness.Length == 0 ? "Ellenőrizd, hogy a kívánt feladatot oldja-e meg. " : correctness);
@@ -62,8 +63,9 @@ public sealed class QueryBenchmark
     }
     public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
     {
-        string correctness = check.BothEmpty ? "Üres eredmények alapján az átírás érdemi helyessége nem ítélhető meg. "
-            : check.Status == ResultCheckStatus.Different ? "Az eredmények eltértek. Az eltérés okának tisztázásáig az átírás használata nem javasolt; változó eredményű lekérdezésnél az eltérés önmagában nem bizonyít hibát. "
+        if (check.BothEmpty)
+            return "Mindkét eredmény üres; az átírás érdemi helyessége és gyorsulása ebből nem ítélhető meg. Próbálj találatot adó tesztértékeket.";
+        string correctness = check.Status == ResultCheckStatus.Different ? "Az eredmények eltértek. Az eltérés okának tisztázásáig az átírás használata nem javasolt; változó eredményű lekérdezésnél az eltérés önmagában nem bizonyít hibát. "
             : check.Status != ResultCheckStatus.MatchingRows ? "Az eredményegyezés nincs igazolva; az átírás helyességéről nem dönthetünk. " : "";
         if (OriginalMedian <= 0 || SuggestedMedian <= 0)
             return correctness + "A nulla közeli időkből nem adunk teljesítményjavaslatot.";
@@ -78,7 +80,7 @@ public sealed class QueryBenchmark
             Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
         if (Math.Abs(percent) < 5 || overlap)
             return correctness + change + "A különbség kicsi vagy a mérési tartományok átfednek; nincs egyértelmű teljesítményelőny. Érdemes újramérni.";
-        if (check.Status != ResultCheckStatus.MatchingRows || check.BothEmpty)
+        if (check.Status != ResultCheckStatus.MatchingRows)
             return correctness + change;
         return change + (percent > 0 ? $"Teljesítmény alapján az {baselineName} megtartása javasolt."
             : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");

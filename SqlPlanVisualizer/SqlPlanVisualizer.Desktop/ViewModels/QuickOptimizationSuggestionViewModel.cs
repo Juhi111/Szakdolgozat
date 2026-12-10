@@ -60,6 +60,8 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
         {
             if (Comparison?.Execution is not { } report)
                 return string.Empty;
+            if (report.ResultCheck.BothEmpty)
+                return "Üres eredményekből nem értékeljük a gyorsulást. Próbálj találatot adó értékeket.";
             var benchmark = report.Benchmark;
             double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
             if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
@@ -74,6 +76,8 @@ public sealed class QuickOptimizationSuggestionViewModel : ViewModelBase
         {
             if (Comparison?.Execution is not { } report)
                 return "—";
+            if (report.ResultCheck.BothEmpty)
+                return "Üres eredmény";
             var benchmark = report.Benchmark;
             double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
             if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))

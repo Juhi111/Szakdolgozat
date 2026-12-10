@@ -372,6 +372,40 @@ public sealed class RoutineOptimizationPipelineTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task EmptyMeasurementsNeedNonEmptyCoverageBeforeTheyCanAuthorizeApply()
+    {
+        await using var f = await PipelineFixture.Create();
+        var service = new RoutineOptimizationService();
+        var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
+        var empty = await service.TestAsync(plan, [new("No customer", ["999", "true"])], 3, f.Options, f.Password);
+
+        Assert.True(empty.Completed);
+        Assert.True(empty.NeedsNonEmptyCase);
+        Assert.False(empty.CanApply);
+        Assert.All(empty.Cases, row =>
+        {
+            Assert.True(row.ResultCheck.BothEmpty);
+            Assert.True(row.ResultsMatch);
+            Assert.False(row.Verified);
+            Assert.DoesNotContain("%", row.Message);
+        });
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, empty, f.Options, f.Password));
+        Assert.Equal(f.OriginalDefinition, await f.Definition());
+        Assert.Equal(f.Baseline, await f.Rows());
+
+        var covered = await service.TestAsync(plan,
+            [new("No customer", ["999", "true"]), new("Existing customer", ["1", "true"])], 3, f.Options, f.Password);
+
+        Assert.True(covered.CanApply, Describe(covered));
+        Assert.False(covered.NeedsNonEmptyCase);
+        Assert.Equal(2, covered.Cases.Count(row => row.ResultCheck.BothEmpty));
+        Assert.Equal(2, covered.Cases.Count(row => row.Verified));
+        await service.ApplyAsync(plan, covered, f.Options, f.Password);
+        Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(await f.Definition(), plan.ReplacementDefinition));
+        Assert.Equal(f.Baseline, await f.Rows());
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task ArgumentSqlIsNeverExecutedAsASecondStatement()
     {
         await using var f = await PipelineFixture.Create();

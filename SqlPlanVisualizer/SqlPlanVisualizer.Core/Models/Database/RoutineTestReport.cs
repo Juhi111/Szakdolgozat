@@ -17,7 +17,9 @@ public sealed record RoutineTestRequest(DatabaseRoutine Routine, string Original
 public sealed record RoutineCaseTestReport(string Name, QueryResultCheck ResultCheck, QueryBenchmark? Benchmark,
     string Message, bool HasObservableResult = true)
 {
-    public bool Verified => Benchmark is not null && HasObservableResult && ResultCheck.Status == ResultCheckStatus.MatchingRows;
+    public bool ResultsMatch => Benchmark is not null && HasObservableResult && ResultCheck.Status == ResultCheckStatus.MatchingRows &&
+        ResultCheck.OriginalRows is >= 0 && ResultCheck.OriginalRows == ResultCheck.SuggestedRows;
+    public bool Verified => ResultsMatch && ResultCheck.OriginalRows is > 0;
     public int SqlNumber { get; init; }
     public RewriteExecutionReport? Execution { get; init; }
     public string OriginalSql { get; init; } = "";
@@ -28,7 +30,10 @@ public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<
     DateTimeOffset CapturedAt, string TestTarget, string Message)
 {
     public bool Completed => Cases.Count > 0 && Cases.All(test => test.Benchmark is not null);
-    public bool CanApply => Completed && Cases.All(test => test.Verified);
+    public bool NeedsNonEmptyCase => Completed && Cases.All(test => test.ResultsMatch) &&
+        Cases.GroupBy(test => test.SqlNumber).Any(group => !group.Any(test => test.Verified));
+    public bool CanApply => Completed && Cases.All(test => test.ResultsMatch) &&
+        Cases.GroupBy(test => test.SqlNumber).All(group => group.Any(test => test.Verified));
     public string Method => "Csak a kiemelt SELECT-eket futtattuk, az eredeti és a javasolt változatot azonos tesztértékekkel. " +
         "Az eredmények és az idők ezekre a lekérdezésekre vonatkoznak; a teljes rutint nem futtattuk.";
 }

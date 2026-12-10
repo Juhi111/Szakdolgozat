@@ -289,7 +289,11 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
     public string ApplyButtonText => IsApplying ? "Mentés folyamatban…" : IsApplied ? "Módosítás mentve" : "Alkalmazás a forrásadatbázison";
     public string Status { get => _status; internal set { _status = value; OnPropertyChanged(); } }
     public RoutineTestReport? Report { get => _report; internal set { _report = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasReport)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(ReportSummary)); OnPropertyChanged(nameof(TestResults)); } }
-    public string ReportSummary => Report is null ? "" : Report.CanApply ? "A módosított SELECT-ek eredménye minden megadott esetben egyezik. A rutinmódosítás menthető." : "Nem minden módosított SELECT ellenőrzése sikerült. A rutinmódosítás nem menthető.";
+    public string ReportSummary => Report is null ? "" : Report.CanApply
+        ? "A módosított SELECT-ek eredménye minden megadott esetben egyezik, és mindegyikhez van találatot adó teszt. A rutinmódosítás menthető."
+        : Report.Cases.Count > 0 && Report.Cases.All(result => result.ResultsMatch)
+            ? "Még nincs minden módosított SELECT-hez találatot adó teszteset. Adj meg találatot adó tesztértékeket, majd mérj újra. A rutinmódosítás még nem menthető."
+            : "Nem minden módosított SELECT ellenőrzése sikerült. A rutinmódosítás nem menthető.";
     public IReadOnlyList<RoutineCaseResultViewModel> TestResults => Report?.Cases.Select(test => new RoutineCaseResultViewModel(test, () => _openPlans?.Invoke(this, test) ?? Task.CompletedTask)).ToArray() ?? [];
     public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
     public void AddCase(bool notify = true)
@@ -330,6 +334,7 @@ public sealed class RoutineCaseResultViewModel(RoutineCaseTestReport result, Fun
     {
         get
         {
+            if (result.ResultCheck.BothEmpty) return "Üres eredményből nem értékeljük a gyorsulást.";
             if (Benchmark is not { } benchmark) return "";
             double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
             if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
