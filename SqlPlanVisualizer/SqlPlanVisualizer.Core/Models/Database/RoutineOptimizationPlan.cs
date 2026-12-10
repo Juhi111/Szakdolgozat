@@ -21,5 +21,9 @@ public sealed record RoutineOptimizationPlan(RoutineSource Source, string Langua
     IReadOnlyList<RoutineSqlChange> Changes, string ReplacementDefinition, IReadOnlyList<string> Notices, bool CanTest, string TestBlockReason)
 {
     public bool HasChanges => Changes.Count > 0;
-    public RoutineUpdateRequest Update => new(Source.Routine, Source.Definition, ReplacementDefinition);
+    public RoutineUpdateRequest Update => new(Source.Routine, Source.Definition, ReplacementDefinition)
+    {
+        RequiresRelationalMetadata = Changes.Any(change => change.Suggestion.RequiresRelationalMetadata ||
+            change.Suggestion.AppliedSteps.Any(step => step.RequiresRelationalMetadata))
+    };
 }

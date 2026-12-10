@@ -265,7 +265,7 @@ public sealed partial class PreviewIntegrationTests
         public Measurement Measurement { get; } = new();
         public Reader Reader { get; } = new();
         public QuickOptimizationViewModel Vm { get; private set; } = null!;
-        public static async Task<Fixture> CreateAsync(bool autosave = false)
+        public static async Task<Fixture> CreateAsync(bool autosave = false, ISqlRewritePreparationService? sqlPreparation = null)
         {
             var fixture = new Fixture();
             var settings = new UserSettingsService(Path.Combine(fixture._directory, "settings.json"));
@@ -273,7 +273,7 @@ public sealed partial class PreviewIntegrationTests
             fixture.Session.Set(new() { Database = "test", Username = "tester" }, "test-only-password");
             fixture.Vm = new(new FileDialogService(), fixture.Reader, fixture.Session, fixture.Workflow,
                 new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), fixture.Measurement,
-                explainService: fixture.Explain, history: new QuickHistoryViewModel(settings));
+                explainService: fixture.Explain, history: new QuickHistoryViewModel(settings), sqlPreparation: sqlPreparation);
             fixture.Vm.SqlText = Sql;
             return fixture;
         }

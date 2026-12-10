@@ -43,7 +43,10 @@ public partial class OptimizationPreviewWindow : Window
             var comparison = new SqlRewriteComparisonService(explain, analysis.Sql, analysis.Plans,
                 new PostgreSqlMetadataService(), new PostgreSqlIndexMetadataService(), new PostgreSqlRewriteExecutionService());
             var measurement = new QuickOptimizationMeasurementService(analysis.Workflow, explain, comparison);
-            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, analysis.Workflow, rewriteService, measurement);
+            var preparation = new MetadataRewritePreparationService(new PostgreSqlIndexMetadataService());
+            var routines = new RoutineOptimizationService(preparation: preparation);
+            _viewModel = new QuickOptimizationViewModel(new FileDialogService(), new TextFileReader(), _databaseSession, analysis.Workflow, rewriteService, measurement,
+                routineOptimization: routines, sqlPreparation: preparation);
 
             DataContext = _viewModel;
             _viewModel.ConfigureHistory(ExportHistoryAsync, ConfirmHistoryDeleteAsync);

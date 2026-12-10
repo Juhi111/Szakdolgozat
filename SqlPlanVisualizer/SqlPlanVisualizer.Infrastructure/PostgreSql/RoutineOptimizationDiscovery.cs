@@ -8,13 +8,20 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public static class RoutineOptimizationDiscovery
 {
     public static Task<RoutineDiscoveryResult> PrepareAsync(IReadOnlyList<RoutineSource> sources,
-        IRoutineOptimizationService service, CancellationToken token = default)
+        IRoutineOptimizationService service, CancellationToken token = default) => PrepareCoreAsync(sources, service, null, "", token);
+
+    public static Task<RoutineDiscoveryResult> PrepareAsync(IReadOnlyList<RoutineSource> sources,
+        IRoutineOptimizationService service, DatabaseConnectionOptions options, string password, CancellationToken token = default)
+        => PrepareCoreAsync(sources, service, options.Copy(), password, token);
+
+    private static Task<RoutineDiscoveryResult> PrepareCoreAsync(IReadOnlyList<RoutineSource> sources,
+        IRoutineOptimizationService service, DatabaseConnectionOptions? options, string password, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(sources);
         ArgumentNullException.ThrowIfNull(service);
         token.ThrowIfCancellationRequested();
         var snapshot = sources.ToArray();
-        return Task.Run(() =>
+        return Task.Run(async () =>
         {
             var plans = new List<RoutineOptimizationPlan>();
             var skipped = new List<RoutineOptimizationSkip>();
@@ -24,7 +31,7 @@ public static class RoutineOptimizationDiscovery
                 token.ThrowIfCancellationRequested();
                 try
                 {
-                    var plan = service.Prepare(source);
+                    var plan = options is null ? service.Prepare(source) : await service.PrepareAsync(source, options, password, token);
                     if (!plan.HasChanges)
                     {
                         unchanged++;

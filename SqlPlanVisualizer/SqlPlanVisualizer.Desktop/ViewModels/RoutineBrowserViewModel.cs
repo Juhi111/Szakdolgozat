@@ -24,21 +24,13 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     public string AnalysisHint { get; private set; } = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
     public bool CanPrepareAnalysis => _plan is { HasChanges: true, CanTest: true };
 
-    private void PrepareAnalysis()
+    private void SetPreparedPlan(RoutineOptimizationPlan? plan)
     {
-        _plan = null;
-        AnalysisHint = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
-        if (!string.IsNullOrEmpty(Definition))
-        {
-            try
-            {
-                _plan = _optimization.Prepare(new RoutineSource(SelectedRoutine!, Definition));
-                AnalysisHint = !_plan.HasChanges ? "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban. " + string.Join(" ", _plan.Notices)
-                    : !_plan.CanTest ? _plan.TestBlockReason
-                    : "A javaslatot a Rutinok fülön nyithatod meg. A tesztértékeket ott adhatod meg.";
-            }
-            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { AnalysisHint = ex.Message; }
-        }
+        _plan = plan;
+        AnalysisHint = plan is null ? "Válassz függvényt vagy eljárást az optimalizáláshoz."
+            : !plan.HasChanges ? "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban. " + string.Join(" ", plan.Notices)
+            : !plan.CanTest ? plan.TestBlockReason
+            : "A javaslatot a Rutinok fülön nyithatod meg. A tesztértékeket ott adhatod meg.";
         OnPropertyChanged(nameof(AnalysisHint));
         OnPropertyChanged(nameof(CanPrepareAnalysis));
     }
@@ -59,7 +51,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     public bool CanSearch => !IsBusy;
     public string NameFilter { get => _name; set { if (_name == value) return; _name = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
     public string SchemaFilter { get => _schema; set { if (_schema == value) return; _schema = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
-    public string Definition { get => _definition; private set { _definition = value; PrepareAnalysis(); AdvanceRevision(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
+    public string Definition { get => _definition; private set { _definition = value; SetPreparedPlan(null); AdvanceRevision(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
     public bool HasDefinition => !string.IsNullOrEmpty(Definition);
     public string Status { get => _status; private set { _status = value; HasStatusWarning = false; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatusWarning)); } }
     public bool HasStatusWarning { get; private set; }
@@ -168,7 +160,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             }
             sources = loaded;
         }
-        var result = await RoutineOptimizationDiscovery.PrepareAsync(sources, _optimization, token);
+        var result = await RoutineOptimizationDiscovery.PrepareAsync(sources, _optimization, options, password, token);
         return () =>
         {
             Routines = result.Plans.Take(PostgreSqlRoutineCatalogService.ResultLimit).Select(plan => plan.Source.Routine).ToArray();
@@ -186,10 +178,19 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     private Task LoadDefinitionAsync(DatabaseRoutine routine) => RunAsync("A definíció betöltése…", async (options, password, token) =>
     {
         string? sql = await _service.GetDefinitionAsync(options, password, routine, token);
+        RoutineOptimizationPlan? plan = null;
+        string? preparationError = null;
+        if (sql is not null)
+        {
+            try { plan = await _optimization.PrepareAsync(new(routine, sql), options, password, token); }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { preparationError = ex.Message; }
+        }
         // A tárolt SQL/PLpgSQL törzset és annak saját formázását megőrizzük.
         return () =>
         {
             Definition = sql ?? "";
+            SetPreparedPlan(plan);
+            if (preparationError is not null) { AnalysisHint = preparationError; OnPropertyChanged(nameof(AnalysisHint)); }
             Status = sql is null ? "Az elem megszűnt vagy megváltozott. Indíts új keresést."
                 : $"Betöltve: {routine.Signature}. A definíció megjelenítése nem futtatja a rutint.";
         };

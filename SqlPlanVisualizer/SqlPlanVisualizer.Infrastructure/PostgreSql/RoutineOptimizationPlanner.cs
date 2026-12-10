@@ -13,7 +13,9 @@ public sealed class RoutineOptimizationPlanner
     private readonly SqlRewriteService _rewrite;
     public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
 
-    public RoutineOptimizationPlan Prepare(RoutineSource source)
+    public RoutineOptimizationPlan Prepare(RoutineSource source) => Prepare(source, null);
+
+    internal RoutineOptimizationPlan Prepare(RoutineSource source, Action<string>? inspectSql)
     {
         ArgumentNullException.ThrowIfNull(source);
         var notices = new List<string>();
@@ -97,6 +99,7 @@ public sealed class RoutineOptimizationPlanner
             foreach (var fragment in fragments)
             {
                 string symbolic = fragment.WithParameterTypes(parameters, source.Routine.Name);
+                inspectSql?.Invoke(symbolic);
                 var suggestion = _rewrite.SuggestCombined(symbolic);
                 if (suggestion is null) continue;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);

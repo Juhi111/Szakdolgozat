@@ -15,28 +15,38 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     private readonly IRewriteExecutionService? _execution;
     private readonly IRoutineUpdateService _updates;
     private readonly SqlRewriteComparisonService _metadata;
+    private readonly MetadataRewritePreparationService? _preparation;
     private readonly ConditionalWeakTable<RoutineTestReport, VerifiedRun> _verified = new();
     private sealed record VerifiedRun(string Original, string Replacement, string SourceIdentity, string RequestFingerprint);
 
     public RoutineOptimizationService(RoutineOptimizationPlanner? planner = null, IRoutineCatalogService? catalog = null,
-        IRewriteExecutionService? execution = null, IRoutineUpdateService? updates = null, SqlRewriteComparisonService? metadata = null)
+        IRewriteExecutionService? execution = null, IRoutineUpdateService? updates = null, SqlRewriteComparisonService? metadata = null,
+        MetadataRewritePreparationService? preparation = null)
     {
         _planner = planner ?? new();
         _catalog = catalog ?? new PostgreSqlRoutineCatalogService();
         _execution = execution;
         _updates = updates ?? new PostgreSqlRoutineUpdateService();
+        _preparation = preparation;
         _metadata = metadata ?? new(new PostgreSqlExplainService(), new SqlAnalysisService([]), new PlanAnalysisService([]),
             new PostgreSqlMetadataService(), new PostgreSqlIndexMetadataService());
     }
 
     public RoutineOptimizationPlan Prepare(RoutineSource source) => _planner.Prepare(source);
+    public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password,
+        CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return _preparation is null ? Task.FromResult(Prepare(source))
+            : _preparation.PrepareRoutineAsync(source, _planner, options, password, token);
+    }
 
     public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
         var source = sourceOptions.Copy();
-        plan = ValidatePlan(plan);
+        plan = await ValidatePlanAsync(plan, source, sourcePassword, token);
         var arguments = currentArguments.ToArray();
         await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
         var suggestions = await new RoutineParameterSuggestionService().SuggestAsync(plan, arguments, source, sourcePassword, progress, token);
@@ -49,7 +59,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     {
         token.ThrowIfCancellationRequested();
         var source = sourceOptions.Copy();
-        plan = ValidatePlan(plan);
+        plan = await ValidatePlanAsync(plan, source, sourcePassword, token);
         if (!plan.CanTest) throw new InvalidOperationException(plan.TestBlockReason);
         if (cases.Count is < 1 or > 20) throw new ArgumentException("Adj meg 1–20 tesztesetet.", nameof(cases));
         if (measurementPairs is not (3 or 5)) throw new ArgumentException("3 vagy 5 mérési pár választható.", nameof(measurementPairs));
@@ -117,7 +127,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     {
         token.ThrowIfCancellationRequested();
         var source = sourceOptions.Copy();
-        plan = ValidatePlan(plan);
+        plan = await ValidatePlanAsync(plan, source, sourcePassword, token);
         if (!report.CanApply || !_verified.TryGetValue(report, out var verified) || verified.Original != plan.Source.Definition ||
             verified.Replacement != plan.ReplacementDefinition || verified.SourceIdentity != Identity(source) || verified.RequestFingerprint != report.RequestFingerprint)
             throw new InvalidOperationException("A mentéshez előbb minden módosított SELECT ellenőrzésének és mérésének sikerülnie kell ezen a kapcsolaton.");
@@ -134,10 +144,11 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         await _updates.ApplyAsync(source, sourcePassword, plan.Update, token);
     }
 
-    private RoutineOptimizationPlan ValidatePlan(RoutineOptimizationPlan plan)
+    private async Task<RoutineOptimizationPlan> ValidatePlanAsync(RoutineOptimizationPlan plan, DatabaseConnectionOptions options,
+        string password, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        var expected = _planner.Prepare(plan.Source);
+        var expected = await PrepareAsync(plan.Source, options, password, token);
         if (!expected.HasChanges || expected.ReplacementDefinition != plan.ReplacementDefinition ||
             !expected.Changes.Select(ChangeIdentity).SequenceEqual(plan.Changes.Select(ChangeIdentity)))
             throw new InvalidOperationException("A módosítás terve megváltozott. Készíts új rutinelemzést.");

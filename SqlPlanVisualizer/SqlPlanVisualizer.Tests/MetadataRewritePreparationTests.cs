@@ -1,0 +1,142 @@
+using Npgsql;
+using SqlPlanVisualizer.Core.Enums;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using Xunit;
+
+namespace SqlPlanVisualizer.Tests;
+
+public sealed class MetadataRewritePreparationTests
+{
+    [Fact]
+    public async Task SqlPreparationLoadsTheOriginalUnqualifiedReferenceAndEnablesRelationalRewrite()
+    {
+        const string sql = "SELECT DISTINCT c.id FROM customers c";
+        var metadata = new Metadata();
+        var preparation = new MetadataRewritePreparationService(metadata);
+        var statement = Assert.Single(new PostgreSqlQueryService().ParseSummary(sql).Statements);
+        var result = await preparation.SuggestAsync(sql, statement, Options(), "");
+        var suggestion = Assert.Single(result.Suggestions.Where(s => !s.IsAlternative));
+        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", suggestion.RuleId);
+        Assert.Contains("lab.customers", suggestion.SuggestedSql);
+        Assert.Contains(new DatabaseTableReference(null, "customers"), metadata.Requests);
+        Assert.Empty(result.Notices);
+    }
+
+    [Fact]
+    public async Task QualifiedRoutineAndDiscoveryUseTheSameMetadataPreparation()
+    {
+        var metadata = new Metadata();
+        var service = new RoutineOptimizationService(preparation: new(metadata));
+        var source = Source("SELECT DISTINCT c.id FROM lab.customers c");
+        Assert.False(service.Prepare(source).HasChanges);
+        var single = await service.PrepareAsync(source, Options(), "");
+        var batch = await RoutineOptimizationDiscovery.PrepareAsync([source], service, Options(), "");
+        Assert.True(single.HasChanges);
+        Assert.True(single.Update.RequiresRelationalMetadata);
+        Assert.Equal(single.ReplacementDefinition, Assert.Single(batch.Plans).ReplacementDefinition);
+        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", Assert.Single(single.Changes).Suggestion.RuleId);
+    }
+
+    [Fact]
+    public async Task UnqualifiedRoutineRetainsCallerSearchPathAndExistingSyntaxRewrites()
+    {
+        var metadata = new Metadata();
+        var service = new RoutineOptimizationService(preparation: new(metadata));
+        var source = Source("SELECT DISTINCT c.id FROM customers c WHERE c.id IN (1)");
+        var plan = await service.PrepareAsync(source, Options(), "");
+        Assert.True(plan.HasChanges);
+        Assert.Contains("SELECT DISTINCT", plan.ReplacementDefinition);
+        Assert.DoesNotContain("lab.customers", plan.ReplacementDefinition);
+        Assert.False(plan.Update.RequiresRelationalMetadata);
+        Assert.Contains(plan.Notices, message => message.Contains("keresési útvonal"));
+        Assert.Empty(metadata.Requests);
+    }
+
+    [Fact]
+    public async Task ChangedKeysRejectTheOldPlanBeforeAnyRoutineReadOrMeasurement()
+    {
+        var metadata = new Metadata();
+        var service = new RoutineOptimizationService(catalog: new NoCatalog(), preparation: new(metadata));
+        var plan = await service.PrepareAsync(Source("SELECT DISTINCT c.id FROM lab.customers c"), Options(), "");
+        Assert.True(plan.HasChanges);
+        metadata.Table = RelationalRewriteTests.Table("customers", valid: false);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan, [new("első", [])], 3, Options(), ""));
+    }
+
+    [Fact]
+    public async Task CopiedTamperedPlanIsRegeneratedAndRejected()
+    {
+        var service = new RoutineOptimizationService(catalog: new NoCatalog(), preparation: new(new Metadata()));
+        var plan = await service.PrepareAsync(Source("SELECT DISTINCT c.id FROM lab.customers c"), Options(), "");
+        var tampered = plan with { ReplacementDefinition = plan.ReplacementDefinition.Replace("SELECT c.id", "SELECT c.id + 1") };
+        Assert.NotEqual(plan.ReplacementDefinition, tampered.ReplacementDefinition);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(tampered, [new("első", [])], 3, Options(), ""));
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveQualifiedRoutineMetadataRewriteIsMeasuredAndRevalidatedBeforeSaving()
+    {
+        var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!);
+        string schema = "metadata_pipeline_" + Guid.NewGuid().ToString("N");
+        var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
+        string password = builder.Password ?? "";
+        await using var connection = new NpgsqlConnection(builder.ConnectionString);
+        await connection.OpenAsync();
+        async Task Execute(string sql) { await using var command = new NpgsqlCommand(sql, connection); await command.ExecuteNonQueryAsync(); }
+        try
+        {
+            await Execute($"""
+                CREATE SCHEMA {schema};
+                CREATE TABLE {schema}.customers(id bigint PRIMARY KEY);
+                INSERT INTO {schema}.customers VALUES (1), (2);
+                CREATE FUNCTION {schema}.report() RETURNS SETOF bigint LANGUAGE sql STABLE AS $$
+                    SELECT DISTINCT c.id FROM {schema}.customers c
+                $$;
+                """);
+            var catalog = new PostgreSqlRoutineCatalogService();
+            var routine = Assert.Single(await catalog.SearchAsync(options, password, "report", schema));
+            string definition = (await catalog.GetDefinitionAsync(options, password, routine))!;
+            var service = new RoutineOptimizationService(preparation: new(new PostgreSqlIndexMetadataService()));
+            var plan = await service.PrepareAsync(new(routine, definition), options, password);
+            Assert.True(plan.Update.RequiresRelationalMetadata);
+            var forged = plan.Update with { ReplacementDefinition = plan.ReplacementDefinition.Replace("SELECT c.id", "SELECT c.id + 1") };
+            await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgreSqlRoutineUpdateService().ApplyAsync(options, password, forged));
+            Assert.Equal(definition, await catalog.GetDefinitionAsync(options, password, routine));
+            var report = await service.TestAsync(plan with { }, [new("alapadat", [])], 3, options, password);
+            Assert.True(report.CanApply, report.Message);
+            Assert.Equal(ResultCheckStatus.MatchingRows, Assert.Single(report.Cases).ResultCheck.Status);
+            await service.ApplyAsync(plan, report, options, password);
+            string updated = (await catalog.GetDefinitionAsync(options, password, routine))!;
+            Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(updated, plan.ReplacementDefinition));
+            Assert.DoesNotContain("DISTINCT", updated, StringComparison.OrdinalIgnoreCase);
+        }
+        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+    }
+
+    private static DatabaseConnectionOptions Options() => new() { Database = "test", Username = "reader", Schema = "lab" };
+    private static RoutineSource Source(string sql) => new(new(1, "lab", "report", "f", ""),
+        $"CREATE FUNCTION lab.report() RETURNS SETOF bigint LANGUAGE sql STABLE AS $$ {sql} $$");
+
+    private sealed class Metadata : IDatabaseIndexMetadataService
+    {
+        public DatabaseTableMetadata Table { get; set; } = RelationalRewriteTests.Table("customers");
+        public List<DatabaseTableReference> Requests { get; } = [];
+        public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password, DatabaseTableReference table,
+            CancellationToken cancellationToken = default)
+        {
+            Requests.Add(table);
+            return Task.FromResult<DatabaseTableMetadata?>(table.Table == Table.Table ? Table : null);
+        }
+    }
+
+    private sealed class NoCatalog : IRoutineCatalogService
+    {
+        public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
+            => throw new Xunit.Sdk.XunitException("Nem indulhat katalóguslekérés.");
+        public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
+            => throw new Xunit.Sdk.XunitException("Nem indulhat definíciólekérés a hibás tervvel.");
+    }
+}

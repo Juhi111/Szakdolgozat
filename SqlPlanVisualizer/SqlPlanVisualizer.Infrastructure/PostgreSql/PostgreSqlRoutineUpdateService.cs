@@ -11,8 +11,15 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
     public async Task ApplyAsync(DatabaseConnectionOptions options, string password, RoutineUpdateRequest request, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        RoutineOptimizationPlanner.ValidateUpdate(request);
         var snapshot = options.Copy();
+        if (request.RequiresRelationalMetadata)
+        {
+            var expected = await new MetadataRewritePreparationService(new PostgreSqlIndexMetadataService())
+                .PrepareRoutineAsync(new(request.Routine, request.OriginalDefinition), new(), snapshot, password, token);
+            if (!expected.HasChanges || expected.ReplacementDefinition != request.ReplacementDefinition)
+                throw new InvalidOperationException("A rutin módosítása a friss táblaadatokkal már nem igazolható. Készíts új elemzést és mérést.");
+        }
+        else RoutineOptimizationPlanner.ValidateUpdate(request);
         await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(snapshot, password));
         await connection.OpenAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, token);

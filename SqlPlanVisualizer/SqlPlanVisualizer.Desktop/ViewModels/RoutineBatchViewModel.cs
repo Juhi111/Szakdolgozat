@@ -113,26 +113,33 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         }
     }
 
-    public Task LoadSelectedAsync(RoutineSource source, IReadOnlyList<string> values)
+    public async Task LoadSelectedAsync(RoutineSource source, IReadOnlyList<string> values)
     {
         RefreshConnection();
-        if (IsBusy) return Task.CompletedTask;
+        if (IsBusy || !_sourceSession.HasConfiguration) return;
         Reset();
+        long revision = _revision, sourceVersion = _sourceSession.Version;
+        var (options, password) = _sourceSession.GetConnectionDetails();
+        using var cancellation = new CancellationTokenSource(); _operation = cancellation;
+        Status = "A rutin SQL-módosításainak előkészítése…"; RefreshAvailability();
+        bool IsCurrent() => revision == _revision && sourceVersion == _sourceSession.Version;
         try
         {
-            var plan = _service.Prepare(source);
+            var plan = await _service.PrepareAsync(source, options, password, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
             var item = CreateItem(plan);
             Items = [item]; SelectedItem = item;
             for (int i = 0; i < Math.Min(values.Count, item.Cases[0].Parameters.Count); i++) item.Cases[0].Parameters[i].SqlValue = values[i];
             Status = plan.HasChanges ? "A javaslat elkészült. A kiemelt SELECT-eket a kijelölt adatbázison ellenőrizheted és mérheted."
                 : "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban.";
+            OnPropertyChanged(nameof(Items));
         }
+        catch (OperationCanceledException) { if (IsCurrent()) Status = "A rutin előkészítése megszakadt."; }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
         {
-            Skipped = [new(source.Routine.Signature, ex.Message)]; Status = ex.Message;
+            if (IsCurrent()) { Skipped = [new(source.Routine.Signature, ex.Message)]; Status = ex.Message; OnPropertyChanged(nameof(Skipped)); }
         }
-        OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped)); RefreshAvailability();
-        return Task.CompletedTask;
+        finally { if (_operation == cancellation) _operation = null; RefreshConnection(); }
     }
 
     public async Task ScanAsync()
@@ -147,7 +154,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         try
         {
             var sources = await _catalog.ListAllAsync(options, password, SchemaFilter.Trim(), cancellation.Token);
-            var prepared = await RoutineOptimizationDiscovery.PrepareAsync(sources, _service, cancellation.Token);
+            var prepared = await RoutineOptimizationDiscovery.PrepareAsync(sources, _service, options, password, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
             Items = prepared.Plans.Select(CreateItem).ToArray(); Skipped = prepared.Skipped; SelectedItem = Items.FirstOrDefault();
             OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));

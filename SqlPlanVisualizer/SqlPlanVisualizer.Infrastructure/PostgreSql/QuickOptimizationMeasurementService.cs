@@ -52,6 +52,11 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
         token.ThrowIfCancellationRequested();
         if (result.Execution is null)
             throw new InvalidOperationException("Nem érkezett teljes eredményellenőrzés és ismételt mérés.");
-        return result;
+        progress?.Report("A mért eredeti terv adatbázisadatainak pontosítása…");
+        var measuredOriginal = workflow.Combine(new StatementPlanPair(statement, result.ComparisonOriginalPlan),
+            result.Original.SqlFindings, result.ComparisonOriginalFindings);
+        await workflow.EnrichAsync(measuredOriginal, snapshot, password, token);
+        token.ThrowIfCancellationRequested();
+        return result with { Original = measuredOriginal, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null };
     }
 }

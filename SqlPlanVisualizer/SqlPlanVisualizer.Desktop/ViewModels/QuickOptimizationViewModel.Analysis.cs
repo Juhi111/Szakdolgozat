@@ -46,6 +46,7 @@ public partial class QuickOptimizationViewModel
     public void CancelPlan() => _planCancellation?.Cancel();
     private void SuspendLivePublication()
     {
+        _analysisCancellation?.Cancel();
         _sqlVersion++;
         CancelPlan();
         CancelMeasurement();

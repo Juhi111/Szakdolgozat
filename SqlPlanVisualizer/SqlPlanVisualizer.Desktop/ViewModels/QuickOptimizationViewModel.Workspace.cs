@@ -26,6 +26,7 @@ public partial class QuickOptimizationViewModel
 
     private void ResetForNewSql()
     {
+        _analysisCancellation?.Cancel();
         _sqlVersion++;
         _lastAnalyzedVersion = -1;
         CancelMeasurement(); CancelPlan();
@@ -41,6 +42,7 @@ public partial class QuickOptimizationViewModel
 
     public void CancelAll()
     {
+        _analysisCancellation?.Cancel();
         _quickWorkflowCancellation?.Cancel();
         _sqlVersion++;
         CancelMeasurement(); CancelPlan();
@@ -77,9 +79,12 @@ public partial class QuickOptimizationViewModel
         }
         var source = new SqlPlanVisualizer.Core.Interfaces.RoutineSource(routine, RoutineBrowser.Definition);
         ResetForNewSql();
+        int workspace = _workspaceRevision, version = _sqlVersion, navigation = _navigationRevision;
+        long connection = _databaseSession.Version;
         await RoutineBatch.LoadSelectedAsync(source, []);
+        if (workspace != _workspaceRevision || version != _sqlVersion || connection != _databaseSession.Version || RoutineBatch.Items.Count == 0) return;
         RoutineBatch.QuickMeasurement = QuickMeasurement;
-        SelectedTabIndex = 7;
+        if (navigation == _navigationRevision) SelectedTabIndex = 7;
         StatusMessage = RoutineBatch.Status;
     }
 

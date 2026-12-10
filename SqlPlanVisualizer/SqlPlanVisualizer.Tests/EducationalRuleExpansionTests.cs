@@ -116,7 +116,8 @@ public class EducationalRuleExpansionTests
     };
     private static List<IndexObservation> Trigram(string sql, DatabaseIndexMetadata? index = null, PlanNode? plan = null)
     {
-        var table = new DatabaseTableMetadata { Schema = "public", Table = "people", Extensions = ["pg_trgm"], Indexes = index is null ? [] : [index] };
+        var table = new DatabaseTableMetadata { Schema = "public", Table = "people", Extensions = ["pg_trgm"], Indexes = index is null ? [] : [index] }
+            .WithResolvedReferences([new(null, "people")]);
         return IndexMetadataAnalysisService.Evaluate(table, sql, plan ?? new()).Where(o => o.RuleId == "TRIGRAM_SEARCH_CANDIDATE").ToList();
     }
 
@@ -131,6 +132,14 @@ public class EducationalRuleExpansionTests
     [InlineData("SELECT * FROM people WHERE name LIKE '%anna%' ESCAPE '!'", 0)]
     [InlineData("SELECT * FROM people p WHERE other.name LIKE '%anna%'", 0)]
     public void Trigram_OnlyMatchesSupportedExpression(string sql, int count) => Assert.Equal(count, Trigram(sql).Count);
+
+    [Fact]
+    public void Trigram_UnqualifiedTableWithoutResolutionDoesNotBorrowMetadata()
+    {
+        var table = new DatabaseTableMetadata { Schema = "public", Table = "people", Extensions = ["pg_trgm"], Indexes = [Index()] };
+        var observations = IndexMetadataAnalysisService.Evaluate(table, "SELECT * FROM people WHERE name LIKE '%anna%'", new());
+        Assert.DoesNotContain(observations, o => o.RuleId == "TRIGRAM_SEARCH_CANDIDATE");
+    }
 
     [Theory]
     [InlineData("gin")]
