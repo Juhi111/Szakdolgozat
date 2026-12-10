@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Npgsql;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -10,11 +11,6 @@ namespace SqlPlanVisualizer.Tests;
 public sealed class ParameterizedDateRewriteTests
 {
     [Theory]
-    [InlineData("ts::date = $1::date", "DATE_CAST_RANGE_REWRITE")]
-    [InlineData("CAST(ts AS date) >= $1::date", "DATE_CAST_RANGE_REWRITE")]
-    [InlineData("date(ts) BETWEEN $1::date AND $2::date", "DATE_CAST_RANGE_REWRITE")]
-    [InlineData("pg_catalog.date(ts) BETWEEN DATE '2024-01-01' AND $1::date", "DATE_CAST_RANGE_REWRITE")]
-    [InlineData("$1::date < date(ts)", "DATE_CAST_RANGE_REWRITE")]
     [InlineData("extract(year FROM ts) = $1::integer", "YEAR_RANGE_REWRITE")]
     [InlineData("$1::smallint <= pg_catalog.date_part('year', ts)", "YEAR_RANGE_REWRITE")]
     [InlineData("date_trunc('month', ts) = $1::timestamp", "DATE_TRUNC_RANGE_REWRITE")]
@@ -28,6 +24,29 @@ public sealed class ParameterizedDateRewriteTests
         Assert.Contains("$1", suggestion.SuggestedSql);
         Assert.Contains("ELSE", suggestion.SuggestedSql);
         Assert.Empty(Rule(rule).Suggest(suggestion.SuggestedSql)); // Do not repeatedly rewrite the fallback.
+    }
+
+    [Theory]
+    [InlineData("ts::date = $1::date")]
+    [InlineData("CAST(ts AS date) >= $1::date")]
+    [InlineData("date(ts) BETWEEN $1::date AND $2::date")]
+    [InlineData("pg_catalog.date(ts) BETWEEN DATE '2024-01-01' AND $1::date")]
+    [InlineData("$1::date < date(ts)")]
+    [InlineData("date(ts) <> $1::date")]
+    [InlineData("date(ts) <= $1::date")]
+    [InlineData("date(ts) > $1::date")]
+    public void KnownDateParametersProduceDirectRanges(string predicate)
+    {
+        var rule = new DateCastRangeRewriteRule();
+        var suggestion = Assert.Single(rule.Suggest("SELECT id FROM lab.events WHERE " + predicate));
+        Assert.Equal("DATE_CAST_RANGE_REWRITE", suggestion.RuleId);
+        Assert.Equal(new DatabaseColumnReference("lab", "events", "ts"), suggestion.MetadataRequirement!.Column);
+        Assert.Contains("$1", suggestion.SuggestedSql);
+        Assert.DoesNotContain("CASE", suggestion.SuggestedSql);
+        Assert.DoesNotContain("GREATEST", suggestion.SuggestedSql);
+        Assert.DoesNotContain("LEAST", suggestion.SuggestedSql);
+        Assert.DoesNotContain("::timestamp", suggestion.SuggestedSql);
+        Assert.Empty(rule.Suggest(suggestion.SuggestedSql));
     }
 
     [Theory]
@@ -122,12 +141,39 @@ public sealed class ParameterizedDateRewriteTests
         var change = Assert.Single(plan.Changes);
         Assert.Contains("$1", change.SuggestedSql);
         Assert.Contains("$2", plan.ReplacementDefinition);
-        Assert.Contains("CASE", change.SuggestedSql);
+        Assert.DoesNotContain("CASE", change.SuggestedSql);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
+
+    [Fact]
+    public void DailySqlRoutineUsesTheParameterAsDirectDayBounds()
+    {
+        const string definition = """
+            CREATE OR REPLACE FUNCTION szakdoga_lab.spv_demo_daily_orders(p_day date)
+            RETURNS TABLE(order_id integer, customer_id integer, ordered_at timestamp without time zone, amount numeric, status text)
+            LANGUAGE sql STABLE AS $function$
+            SELECT o.id, o.customer_id, o.ordered_at, o.amount, o.status
+            FROM szakdoga_lab.spv_demo_orders o
+            WHERE o.ordered_at::date = p_day AND o.status = 'paid' AND o.amount >= 100
+            ORDER BY o.ordered_at, o.id
+            $function$;
+            """;
+        var plan = new RoutineOptimizationPlanner().Prepare(new(new(3, "szakdoga_lab", "spv_demo_daily_orders", "f", "p_day date"), definition));
+        var change = Assert.Single(plan.Changes);
+        Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", change.SuggestedSql);
+        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", change.SuggestedSql);
+        Assert.Contains("o.status = 'paid'", change.SuggestedSql);
+        Assert.Contains("o.amount >= 100", change.SuggestedSql);
+        Assert.Contains("ORDER BY o.ordered_at, o.id", change.SuggestedSql);
+        Assert.DoesNotContain("CASE", plan.ReplacementDefinition);
+        Assert.DoesNotContain("GREATEST", plan.ReplacementDefinition);
+        Assert.DoesNotContain("LEAST", plan.ReplacementDefinition);
+        Assert.DoesNotContain("$100000", plan.ReplacementDefinition);
         RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
     }
 
     [PostgreSqlMetadataFact]
-    public async Task LiveDateParametersKeepNullInfinityLeapDayDstAndExtremeValues()
+    public async Task LiveFiniteDateParametersKeepNullLeapDayBcAndSupportedDst()
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
@@ -149,14 +195,49 @@ public sealed class ParameterizedDateRewriteTests
                 foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
                 {
                     string predicate = $"date(ts) {op} $1::date";
-                    string[] values = ["NULL", "'infinity'", "'-infinity'", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-31'", "'2024-10-27'", "'9999-12-31'", "'5874897-12-31'"];
+                    string[] values = ["NULL", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-31'", "'2024-10-27'", "'9999-12-31'"];
                     await ComparePrepared(connection, new DateCastRangeRewriteRule(), predicate, "date", values);
                 }
                 await ComparePrepared(connection, new DateCastRangeRewriteRule(), "date(ts) BETWEEN $1::date AND $2::date", "date,date",
                     ["'2024-02-28','2024-02-29'", "'2024-03-31','2024-03-31'", "'2024-10-27','2024-10-27'", "'2024-03-01','2024-02-28'",
-                     "NULL,'2024-02-29'", "'2024-02-29',NULL", "'-infinity','infinity'", "'0001-01-01 BC','5874897-12-31'"]);
+                     "NULL,'2024-02-29'", "'2024-02-29',NULL", "'0001-01-01 BC','9999-12-31'"]);
             }
             await Execute(connection, "DROP TABLE parameter_date_events");
+        }
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task DirectDateBoundsCanUseTheIndexInAGenericPreparedPlan()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await Execute(connection, """
+            CREATE TEMP TABLE parameter_date_index_events(id integer, ts timestamp);
+            CREATE INDEX parameter_date_index_events_ts_idx ON parameter_date_index_events(ts);
+            INSERT INTO parameter_date_index_events VALUES (1, '2024-02-29 12:00:00'), (2, '2024-03-01 00:00:00');
+            SET LOCAL plan_cache_mode = force_generic_plan;
+            SET LOCAL enable_seqscan = off;
+            SET LOCAL enable_bitmapscan = off;
+            """);
+        var suggestion = Assert.Single(new DateCastRangeRewriteRule().Suggest(
+            "SELECT id FROM parameter_date_index_events WHERE ts::date = $1::date"));
+        await Execute(connection, "PREPARE parameter_date_index_check(date) AS " + suggestion.SuggestedSql);
+        try
+        {
+            await using var command = new NpgsqlCommand("EXPLAIN (FORMAT JSON) EXECUTE parameter_date_index_check('2024-02-29')", connection);
+            using var document = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
+            JsonElement plan = document.RootElement[0].GetProperty("Plan");
+            // This proves that both bounds can be index conditions, not that every data set will prefer an index.
+            Assert.Equal("Index Scan", plan.GetProperty("Node Type").GetString());
+            string condition = plan.GetProperty("Index Cond").GetString()!;
+            Assert.Contains("ts >= $1", condition);
+            Assert.Contains("ts < ($1 + 1)", condition);
+            Assert.DoesNotContain("ts)::date", condition);
+        }
+        finally
+        {
+            await Execute(connection, "DEALLOCATE parameter_date_index_check");
         }
     }
 

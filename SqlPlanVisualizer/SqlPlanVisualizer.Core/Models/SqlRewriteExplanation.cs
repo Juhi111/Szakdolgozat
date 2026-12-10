@@ -34,7 +34,7 @@ public static class SqlRewriteExplanations
         ["DATE_CAST_RANGE_REWRITE"] = new(
             "A dátummá alakítás helyett a keresett nap elejét és végét adjuk meg.",
             "A korábbi feltétel minden vizsgált időpontból levágja az időrészt. A tartományos feltételnél az oszlop értéke változatlan marad, ezért az időpontokra készített index rögtön a megfelelő naphoz vezetheti a keresést. A következő nap kezdete már nem tartozik bele.",
-            "Időzónás adatoknál ugyanazt a helyi napot kell érteni az eredeti és az új feltétel alatt."),
+            "Paraméterként véges dátumot használj, amelyhez még hozzáadható egy nap; az infinity különértékeket ez a változat nem kezeli. Időzónás adatoknál a helyi nap határait is ellenőrizd."),
         ["YEAR_RANGE_REWRITE"] = new(
             "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk.",
             "A dátumok időrendben szerepelnek az indexben. Két időhatár megadásával az adatbázis egy összefüggő részt kereshet meg, ahelyett hogy minden vizsgált dátumból külön kiolvasná az évet.",

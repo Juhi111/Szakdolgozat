@@ -70,7 +70,10 @@ public sealed class RoutineRewritePlanTests
         const string definition = "CREATE FUNCTION lab.demo(p_day date) RETURNS SETOF integer LANGUAGE sql AS $$ SELECT o.id FROM lab.orders o WHERE o.ordered_at::date = p_day AND o.status IN ('paid') $$";
         var plan = RoutineRewritePlan.Create(Routine, definition, ["'2024-06-15'"])!;
         Assert.Equal("SINGLETON_IN_REWRITE", plan.Suggestion.RuleId);
-        Assert.Contains("o.ordered_at::date = p_day", plan.Update.ReplacementDefinition);
+        Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", plan.Update.ReplacementDefinition);
+        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", plan.Update.ReplacementDefinition);
+        Assert.Equal(plan.Update.ReplacementDefinition,
+            RoutineRewritePlan.Create(Routine, definition, ["'2025-02-28'"])!.Update.ReplacementDefinition);
         Assert.DoesNotContain("2024-06-15", plan.Update.ReplacementDefinition);
         Assert.Contains("'2024-06-15'::date", plan.Suggestion.SuggestedSql);
     }

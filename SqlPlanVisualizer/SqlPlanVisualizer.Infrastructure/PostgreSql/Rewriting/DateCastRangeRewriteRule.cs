@@ -8,7 +8,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     protected override string RuleId => "DATE_CAST_RANGE_REWRITE";
     protected override string Title => "Dátumra alakítás helyett napi időintervallum";
     protected override string Explanation => "A dátumra alakított oszlop összehasonlítását közvetlen időhatárokkal fejeztük ki. Az oszlopon így nincs cast, ami segítheti egy megfelelő index használatát.";
-    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlopra alkalmazható. A DATE határokat a PostgreSQL az oszloptípusnak megfelelően hasonlítja össze; timestamptz esetén az aktuális munkamenet időzónája számít. Az eredeti és a javasolt SQL-t azonos időzónával hasonlítsd össze. Explicit DATE literált vagy ismert date paramétert támogatunk, BETWEEN esetén is. Paraméternél a szokásos dátumtartományon kívül megmarad az eredeti feltétel; történeti időzóna-ugrásoknál a napkezdetet külön ellenőrizd.";
+    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlophoz, DATE literállal vagy ismert date paraméterrel használható, BETWEEN esetén is. Véges dátumot adj meg, amelyhez a következő nap is létezik; az infinity értékek nem támogatottak. Időzónás oszlopnál azonos időzónával hasonlítsd össze a változatokat; a napkezdetet érintő óraátállítás külön ellenőrzést igényel.";
     internal static string Reverse(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
 
     protected override Node? Rewrite(Node predicate)
@@ -20,7 +20,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         {
             string column = RewriteAst.ColumnSql(betweenColumn);
             string range = $"{column} >= {first.Lower} AND {column} < {last.Upper}";
-            return Finish(predicate, range, first.Guard, last.Guard);
+            return RewriteAst.Expression(range);
         }
         string op = RewriteAst.Op(expression);
         if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
@@ -33,7 +33,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         }
         if (DateColumn(left) is not { } target || !TryBound(right, out var bound))
             return null;
-        return Finish(predicate, ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper), bound.Guard);
+        return RewriteAst.Expression(ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper));
     }
 
     private static Node? DateColumn(Node? node)
@@ -47,15 +47,15 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         return null;
     }
 
-    private sealed record DateBound(string Lower, string Upper, string? Guard = null);
+    private sealed record DateBound(string Lower, string Upper);
     private static bool TryBound(Node? node, out DateBound bound)
     {
         bound = null!;
         if (ParameterizedDatePredicate.TryParameter(node, ["date"], out string parameter))
         {
-            // Clamp before arithmetic too, so constant folding cannot overflow on an unselected CASE arm.
-            string safeDate = $"greatest(DATE '0001-01-01', least({parameter}, DATE '9998-12-31'))";
-            bound = new(safeDate, $"({safeDate} + 1)", $"{parameter} BETWEEN DATE '0001-01-01' AND DATE '9998-12-31'");
+            // The declared contract is finite dates with a representable following day.
+            // Keeping DATE bounds also avoids an unnecessary conversion to TIMESTAMP.
+            bound = new(parameter, $"({parameter} + 1)");
             return true;
         }
         if (node?.TypeCast is not { } date || !RewriteAst.Type(date.TypeName, "date") || !RewriteAst.Text(date.Arg, out string text) ||
@@ -64,12 +64,5 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         string end = start.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         bound = new($"DATE '{text}'", $"DATE '{end}'");
         return true;
-    }
-
-    private static Node Finish(Node original, string range, params string?[] guards)
-    {
-        var conditions = guards.Where(condition => condition is not null).Distinct().ToArray();
-        return conditions.Length == 0 ? RewriteAst.Expression(range) :
-            ParameterizedDatePredicate.Guard(original, string.Join(" AND ", conditions.Select(condition => "(" + condition + ")")), range);
     }
 }
