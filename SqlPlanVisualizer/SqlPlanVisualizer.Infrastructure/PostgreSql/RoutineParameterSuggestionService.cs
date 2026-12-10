@@ -181,7 +181,7 @@ internal sealed class RoutineParameterSuggestionService
             var map = new Dictionary<int, Node>();
             foreach (var (node, _) in RewriteAst.PredicateSlots(scope))
             {
-                if (node.AExpr is not { } expression) continue;
+                if (DateCastRangeRewriteRule.OriginalDatePredicate(node).AExpr is not { } expression) continue;
                 if (expression.Kind == A_Expr_Kind.AexprBetween && expression.Rexpr?.List is { Items.Count: 2 } bounds &&
                     SampleExpression(expression.Lexpr, relations))
                 {

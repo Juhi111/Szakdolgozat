@@ -1,5 +1,6 @@
 using System.Globalization;
 using PgSqlParser;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -11,16 +12,50 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlophoz, DATE literállal vagy ismert date paraméterrel használható, BETWEEN esetén is. Véges dátumot adj meg, amelyhez a következő nap is létezik; az infinity értékek nem támogatottak. Időzónás oszlopnál azonos időzónával hasonlítsd össze a változatokat; a napkezdetet érintő óraátállítás külön ellenőrzést igényel.";
     internal static string Reverse(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
 
-    protected override Node? Rewrite(Node predicate)
+    protected override Node PredicateForRewrite(Node predicate) => OriginalDatePredicate(predicate);
+    protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
+
+    // Only unwrap the exact CASE emitted by the former version of this rule.
+    // The returned predicate is also used to resolve its one source column and find test values.
+    internal static Node OriginalDatePredicate(Node predicate)
+    {
+        if (predicate.CaseExpr is not { Arg: null, Args.Count: 1, Defresult: not null } guarded)
+            return predicate;
+        var expected = BuildRange(guarded.Defresult, legacy: true);
+        return expected?.CaseExpr is not null && ComparableSql(predicate) == ComparableSql(expected)
+            ? guarded.Defresult : predicate;
+    }
+
+    private static string ComparableSql(Node predicate)
+    {
+        var copy = predicate.Clone();
+        var dateType = RewriteAst.Expression("NULL::pg_catalog.date").TypeCast.TypeName;
+        var nodes = new List<Node>();
+        new PostgreSqlAstWalker().Walk(copy, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
+        foreach (var node in nodes)
+            if (node.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date"))
+            {
+                // Loading a saved routine adds its declared parameter cast again. These
+                // identical built-in DATE casts and their qualification have the same meaning.
+                while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, "date"))
+                    cast.Arg = inner.Arg;
+                cast.TypeName = dateType.Clone();
+            }
+        var select = RewriteAst.Parse("SELECT 1 WHERE TRUE");
+        select.Stmts[0].Stmt.SelectStmt.WhereClause = copy;
+        return RoutineSqlPreparation.Deparse(select);
+    }
+
+    private static Node? BuildRange(Node predicate, bool legacy)
     {
         var expression = predicate.AExpr;
         if (expression?.Kind == A_Expr_Kind.AexprBetween && DateColumn(expression.Lexpr) is { } betweenColumn &&
             expression.Rexpr?.List?.Items is { Count: 2 } bounds &&
-            TryBound(bounds[0], out var first) && TryBound(bounds[1], out var last))
+            TryBound(bounds[0], legacy, out var first) && TryBound(bounds[1], legacy, out var last))
         {
             string column = RewriteAst.ColumnSql(betweenColumn);
             string range = $"{column} >= {first.Lower} AND {column} < {last.Upper}";
-            return RewriteAst.Expression(range);
+            return Finish(predicate, range, first.Guard, last.Guard);
         }
         string op = RewriteAst.Op(expression);
         if (op is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
@@ -31,9 +66,9 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
             (left, right) = (right, left);
             op = Reverse(op);
         }
-        if (DateColumn(left) is not { } target || !TryBound(right, out var bound))
+        if (DateColumn(left) is not { } target || !TryBound(right, legacy, out var bound))
             return null;
-        return RewriteAst.Expression(ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper));
+        return Finish(predicate, ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper), bound.Guard);
     }
 
     private static Node? DateColumn(Node? node)
@@ -47,12 +82,18 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         return null;
     }
 
-    private sealed record DateBound(string Lower, string Upper);
-    private static bool TryBound(Node? node, out DateBound bound)
+    private sealed record DateBound(string Lower, string Upper, string? Guard = null);
+    private static bool TryBound(Node? node, bool legacy, out DateBound bound)
     {
         bound = null!;
         if (ParameterizedDatePredicate.TryParameter(node, ["date"], out string parameter))
         {
+            if (legacy)
+            {
+                string safeDate = $"greatest(DATE '0001-01-01', least({parameter}, DATE '9998-12-31'))";
+                bound = new(safeDate, $"({safeDate} + 1)", $"{parameter} BETWEEN DATE '0001-01-01' AND DATE '9998-12-31'");
+                return true;
+            }
             // The declared contract is finite dates with a representable following day.
             // Keeping DATE bounds also avoids an unnecessary conversion to TIMESTAMP.
             bound = new(parameter, $"({parameter} + 1)");
@@ -64,5 +105,12 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         string end = start.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         bound = new($"DATE '{text}'", $"DATE '{end}'");
         return true;
+    }
+
+    private static Node Finish(Node original, string range, params string?[] guards)
+    {
+        var conditions = guards.Where(condition => condition is not null).Distinct().ToArray();
+        return conditions.Length == 0 ? RewriteAst.Expression(range) :
+            ParameterizedDatePredicate.Guard(original, string.Join(" AND ", conditions.Select(condition => "(" + condition + ")")), range);
     }
 }

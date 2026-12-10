@@ -51,6 +51,47 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task SavedGuardedDateRoutineGetsRealTestValuesAndMeasuresOnlyTheMigratedSelect()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_day date", $"""
+            SELECT o.id FROM {f.Schema}.orders o
+            WHERE CASE WHEN p_day::pg_catalog.date BETWEEN DATE '0001-01-01' AND DATE '9998-12-31'
+                THEN o.ordered_at >= GREATEST(DATE '0001-01-01', LEAST(p_day::pg_catalog.date, DATE '9998-12-31'))
+                 AND o.ordered_at < (GREATEST(DATE '0001-01-01', LEAST(p_day::pg_catalog.date, DATE '9998-12-31')) + 1)
+                ELSE o.ordered_at::date = p_day::date END
+              AND o.status = 'paid'
+            """);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        Assert.Equal("DATE_CAST_RANGE_REWRITE", Assert.Single(plan.Changes).Suggestion.RuleId);
+        Assert.Contains("CASE", plan.Source.Definition);
+        Assert.DoesNotContain("CASE", plan.ReplacementDefinition);
+        var current = new[] { "'1900-01-01'" };
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, current, f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.Equal("'1900-01-01'", current[0]);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Contains(candidate.Arguments.Single(), new[] { "'2024-02-29'", "'2023-08-03'" });
+            Assert.Equal(new[] { 1 }, candidate.NonEmptySqlNumbers);
+        });
+        var report = await f.Service.TestAsync(plan,
+            suggestions.Cases.Select(candidate => new RoutineTestCase(candidate.Name, candidate.Arguments)).ToArray(), 3, f.Options, f.Password);
+        Assert.True(report.CanApply, report.Message);
+        Assert.All(report.Cases, row =>
+        {
+            Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
+            Assert.True(row.ResultCheck.OriginalRows > 0);
+            Assert.NotNull(row.Execution);
+        });
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(4L, await f.RowCount());
+        Assert.Contains("The routine must never be invoked", plan.Source.Definition);
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task YearParameterComesFromAnExistingTimestamp()
     {
         await using var f = await Fixture.Create();
