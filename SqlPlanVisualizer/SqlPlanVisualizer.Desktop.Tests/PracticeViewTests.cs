@@ -64,7 +64,7 @@ public class PracticeViewTests
     {
         OnSta(window =>
         {
-            Descendants((DependencyObject)window.Content).OfType<Button>().Single(b => b.Content as string == "Új tudáspróba — önállóan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Descendants((DependencyObject)window.Window.Content).OfType<Button>().Single(b => b.Content as string == "Új tudáspróba — önállóan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window);
             Assert.Equal(PracticeMode.Test, window.Session.Mode);
             Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("HintButton")).Visibility);
@@ -108,11 +108,12 @@ public class PracticeViewTests
             Assert.Equal(0, picker.SelectedIndex);
         });
     }
-    private sealed class PracticeHost : OptimizationPreviewWindow
+    private sealed class PracticeHost
     {
-        public PracticeView PracticeContent => (PracticeView)FindName("EmbeddedPractice");
+        public OptimizationPreviewWindow Window { get; } = new();
+        public PracticeView PracticeContent => (PracticeView)Window.FindName("EmbeddedPractice");
         public PracticeSession Session => PracticeContent.Session;
-        public PracticeHost() => ((QuickOptimizationViewModel)DataContext).SelectedTabIndex = 6;
+        public PracticeHost() => ((QuickOptimizationViewModel)Window.DataContext).SelectedTabIndex = 6;
     }
 
     private static void Click(PracticeHost window, string name)
@@ -142,7 +143,7 @@ public class PracticeViewTests
                     foreach (var q in window.Session.Exercises.Where(q => window.Session.First(q.Id) is null))
                         window.Session.Submit(q.Id, q.Answer);
                     window.Session.Finish();
-                    window.Close();
+                    window.Window.Close();
                 }
             }
         });
@@ -154,11 +155,11 @@ public class PracticeViewTests
     }
     private static void Layout(PracticeHost w, double width = 1360, double height = 900)
     {
-        var root = (FrameworkElement)w.Content;
+        var root = (FrameworkElement)w.Window.Content;
         root.Measure(new Size(width, height));
         root.Arrange(new Rect(0, 0, width, height));
         root.UpdateLayout();
-        w.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        w.Window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         root.UpdateLayout();
     }
     private static void Snapshot(PracticeHost w, string name)
@@ -166,7 +167,7 @@ public class PracticeViewTests
         var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
         if (workspace is null)
             return;
-        var root = (FrameworkElement)w.Content;
+        var root = (FrameworkElement)w.Window.Content;
         var bitmap = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(root);
         var encoder = new PngBitmapEncoder();
