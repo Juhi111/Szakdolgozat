@@ -61,6 +61,14 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
         token.ThrowIfCancellationRequested();
         await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options.Copy(), password));
         await connection.OpenAsync(token);
+        return await ReadDefinitionAsync(connection, null, routine, token);
+    }
+
+    /// <summary>A katalógus és a tranzakciós mentés ugyanazzal a teljes rutinazonossággal olvassa a definíciót.</summary>
+    internal static async Task<string?> ReadDefinitionAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
+        DatabaseRoutine routine, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         const string sql = """
             SELECT pg_catalog.pg_get_functiondef(p.oid)
             FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -68,7 +76,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
               AND n.nspname = @schema AND p.proname = @name
               AND pg_catalog.pg_get_function_identity_arguments(p.oid) = @arguments
             """;
-        await using var command = new NpgsqlCommand(sql, connection);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
         command.Parameters.AddWithValue("oid", NpgsqlDbType.Oid, routine.Oid);
         command.Parameters.AddWithValue("kind", routine.Kind);
         command.Parameters.AddWithValue("schema", routine.Schema);

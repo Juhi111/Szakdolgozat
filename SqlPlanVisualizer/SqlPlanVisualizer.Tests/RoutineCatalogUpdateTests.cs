@@ -1,5 +1,4 @@
 using Npgsql;
-using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -28,17 +27,16 @@ public sealed class RoutineCatalogUpdateTests
                 string original = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, routine))!;
                 string[] values = routine.Name == "spv_demo_daily_orders" ? ["'2024-06-15'"]
                     : routine.Name is "spv_demo_customer_orders" or "spv_demo_procedure" ? ["42"] : [];
-                var plan = RoutineRewritePlan.Create(routine, original, values)!;
-                Assert.NotNull(plan);
-                var sqlAnalysis = new SqlAnalysisService([]);
-                var plans = new PlanAnalysisService([]);
-                var explain = new PostgreSqlExplainService();
-                var workflow = new AnalysisWorkflowService(sqlAnalysis, plans, new CombinedAnalysisService([]), new PostgreSqlIndexMetadataService());
-                var comparison = new SqlRewriteComparisonService(explain, sqlAnalysis, plans, new PostgreSqlMetadataService(), executionService: new PostgreSqlRewriteExecutionService());
-                var measured = await new QuickOptimizationMeasurementService(workflow, explain, comparison)
-                    .MeasureAsync(plan.Suggestion, fixture.Options, fixture.Password, 3);
-                Assert.Equal(ResultCheckStatus.MatchingRows, measured.Execution!.ResultCheck.Status);
-                Assert.False(measured.Execution.ResultCheck.BothEmpty);
+                var workflow = new RoutineOptimizationService();
+                var plan = workflow.Prepare(new(routine, original));
+                Assert.True(plan.CanTest, plan.TestBlockReason);
+                var report = await workflow.TestAsync(plan, [new("Próba", values)], 3, fixture.Options, fixture.Password);
+                Assert.True(report.CanApply, report.Message + " " + string.Join(" ", report.Cases.Select(result => result.Message)));
+                Assert.All(report.Cases, result =>
+                {
+                    Assert.Equal(ResultCheckStatus.MatchingRows, result.ResultCheck.Status);
+                    Assert.False(result.ResultCheck.BothEmpty);
+                });
                 string kind = routine.Kind == "p" ? "PROCEDURE" : "FUNCTION";
                 var updater = new PostgreSqlRoutineUpdateService();
                 var denied = await Assert.ThrowsAsync<PostgresException>(() => updater.ApplyAsync(ownerOptions, "test-only-password", plan.Update));
@@ -57,7 +55,7 @@ public sealed class RoutineCatalogUpdateTests
                 await updater.ApplyAsync(ownerOptions, "test-only-password", plan.Update);
                 string updated = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, routine))!;
                 Assert.NotEqual(original, updated);
-                Assert.Equal(RoutineSqlPreparation.Parse(plan.Update.ReplacementDefinition).BodySql, RoutineSqlPreparation.Parse(updated).BodySql);
+                Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(updated, plan.ReplacementDefinition));
                 for (int i = 0; i < calls.Length; i++) Assert.Equal(before[i], await fixture.Rows(calls[i]));
                 if (routine.Kind == "p") await fixture.Execute($"CALL {fixture.Schema}.{routine.Name}(7)");
                 await Assert.ThrowsAsync<InvalidOperationException>(() => updater.ApplyAsync(ownerOptions, "test-only-password", plan.Update));
@@ -77,7 +75,8 @@ public sealed class RoutineCatalogUpdateTests
         var catalog = new PostgreSqlRoutineCatalogService();
         var routine = Assert.Single(await catalog.SearchAsync(fixture.Options, fixture.Password, "spv_demo_customer_orders", fixture.Schema));
         string original = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, routine))!;
-        var plan = RoutineRewritePlan.Create(routine, original, ["42"])!;
+        var plan = new RoutineOptimizationPlanner().Prepare(new(routine, original));
+        Assert.True(plan.HasChanges);
         var updater = new PostgreSqlRoutineUpdateService();
         string trigger = "reject_routine_" + Guid.NewGuid().ToString("N");
         try

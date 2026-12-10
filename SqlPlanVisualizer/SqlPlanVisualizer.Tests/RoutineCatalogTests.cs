@@ -1,4 +1,5 @@
 using Npgsql;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -50,12 +51,18 @@ public sealed class RoutineCatalogTests
                 string? definition = await service.GetDefinitionAsync(options, builder.Password ?? "", routine);
                 Assert.NotNull(definition);
                 if (routine.Name is not ("customer_orders" or "yearly_summary")) continue;
-                var preparation = RoutineSqlPreparation.Parse(definition!);
-                var values = preparation.Parameters.Select(p => p.Name switch
+                var plan = new RoutineOptimizationPlanner().Prepare(new(routine, definition!));
+                var values = plan.Parameters.Select(p => p.Name switch
                 {
                     "p_customer_id" => "42", "p_from_date" => "'2025-01-01'", "p_year" => "2024", _ => throw new InvalidOperationException()
                 }).ToArray();
-                string prepared = preparation.BuildSql(values).TrimEnd().TrimEnd(';');
+                // Az át nem írandó mintarutinokat is az aktív SELECT-kötővel ellenőrizzük.
+                var function = Parser.Parse(definition!).Value!.Stmts[0].Stmt.CreateFunctionStmt;
+                string body = function.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
+                var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, "SQL", null,
+                    plan.Parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray(), new HashSet<string> { routine.Name });
+                string prepared = RoutineSelectPreparation.Bind(fragment.WithParameterTypes(plan.Parameters, routine.Name),
+                    fragment.InputBindings(plan.Parameters, routine.Name), RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", values)})";
                 Assert.Equal(false, await Scalar($"SELECT EXISTS (({call}) EXCEPT ALL ({prepared}))"));
                 Assert.Equal(false, await Scalar($"SELECT EXISTS (({prepared}) EXCEPT ALL ({call}))"));

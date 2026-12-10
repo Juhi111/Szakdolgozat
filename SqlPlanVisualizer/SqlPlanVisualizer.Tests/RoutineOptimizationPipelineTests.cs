@@ -28,6 +28,23 @@ public sealed class RoutineOptimizationPipelineTests
     }
 
     [Fact]
+    public void UnsupportedUnusedInputIsNotAdvertisedAsMeasurable()
+    {
+        var plan = Prepare("unused_payload", "f", """
+            CREATE FUNCTION routine_lab.unused_payload(p_payload jsonb) RETURNS SETOF integer LANGUAGE sql AS $$
+            SELECT o.id FROM routine_lab.orders o WHERE o.status IN ('paid', 'paid');
+            $$;
+            """);
+
+        Assert.True(plan.HasChanges);
+        Assert.False(plan.CanTest);
+        var change = Assert.Single(plan.Changes);
+        Assert.False(change.CanTest);
+        Assert.Contains("p_payload", change.TestBlockReason);
+        Assert.Contains("nem támogatott", plan.TestBlockReason);
+    }
+
+    [Fact]
     public void MultiStatementSqlRoutineUsesOneDefinitionPlanWithIndependentSelects()
     {
         var plan = Prepare("sql_steps", "f", """

@@ -1,6 +1,7 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
 namespace SqlPlanVisualizer.Tests;
@@ -14,10 +15,12 @@ public sealed class RoutineRewritePlanTests
         $body$;
         """;
     private static DatabaseRoutine Routine => new(1, "lab", "demo", "f", "p_id integer");
+    private static RoutineOptimizationPlan Prepare(string definition = Definition, DatabaseRoutine? routine = null)
+        => new RoutineOptimizationPlanner().Prepare(new(routine ?? Routine, definition));
 
     [Theory]
     [InlineData("spv_demo_yearly_summary", 5)]
-    [InlineData("spv_demo_daily_orders", 2)]
+    [InlineData("spv_demo_daily_orders", 3)]
     [InlineData("spv_demo_monthly_orders", 3)]
     [InlineData("spv_demo_customer_orders", 2)]
     public void DemoUpdateStepsStayReplayableAfterBooleanExpressionRoundTrips(string name, int count)
@@ -27,81 +30,89 @@ public sealed class RoutineRewritePlanTests
         var raw = parsed.Stmts.Single(s => s.Stmt.CreateFunctionStmt?.Funcname.Last().String.Sval == name);
         var tree = new ParseResult { Version = parsed.Version };
         tree.Stmts.Add(raw.Clone());
-        string[] values = name == "spv_demo_daily_orders" ? ["'2024-06-15'"] : name == "spv_demo_customer_orders" ? ["42"] : [];
-        var plan = RoutineRewritePlan.Create(new(1, "szakdoga_lab", name, "f", ""), Parser.Deparse(tree).Value!, values)!;
-        Assert.Equal(count, plan.Suggestion.AppliedSteps.Count);
-        string current = plan.Suggestion.OriginalSql;
-        foreach (var step in plan.Suggestion.AppliedSteps)
+        var plan = Prepare(Parser.Deparse(tree).Value!, new(1, "szakdoga_lab", name, "f", ""));
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        var suggestion = Assert.Single(plan.Changes).Suggestion;
+        Assert.Equal(count, suggestion.AppliedSteps.Count);
+        string current = suggestion.OriginalSql;
+        foreach (var step in suggestion.AppliedSteps)
         {
             Assert.Equal(current, step.OriginalSql);
-            Assert.Contains(SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting.SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(current)),
+            Assert.Contains(SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(current)),
                 candidate => candidate.RuleId == step.RuleId && candidate.SuggestedSql == step.SuggestedSql);
             current = step.SuggestedSql;
         }
-        Assert.Equal(current, plan.Suggestion.SuggestedSql);
-        RoutineRewritePlan.Validate(plan.Update);
+        Assert.Equal(current, suggestion.SuggestedSql);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
     }
 
     [Fact]
     public void ReplacementPreservesParametersDefaultsAndAttributesWithoutRestoringConstantsByText()
     {
-        var plan = RoutineRewritePlan.Create(Routine, Definition, ["42"])!;
-        Assert.Contains("42::int", plan.Suggestion.OriginalSql);
-        Assert.Contains("IN (42, 7)", plan.Suggestion.SuggestedSql);
-        Assert.Contains("o.customer_id = p_id", plan.Update.ReplacementDefinition);
-        Assert.DoesNotContain("42::int", plan.Update.ReplacementDefinition);
-        Assert.Contains("IN (42, 7)", plan.Update.ReplacementDefinition);
-        Assert.StartsWith("CREATE OR REPLACE FUNCTION lab.demo", plan.Update.ReplacementDefinition);
-        var function = Parser.Parse(plan.Update.ReplacementDefinition).Value!.Stmts[0].Stmt.CreateFunctionStmt;
+        var plan = Prepare();
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        Assert.Contains("42::int", RoutineTestSql.Bind(plan, ["42"]));
+        Assert.Contains("IN (42, 7)", RoutineTestSql.Bind(plan, ["42"], suggested: true));
+        Assert.Contains("o.customer_id = p_id", plan.ReplacementDefinition);
+        Assert.DoesNotContain("42::int", plan.ReplacementDefinition);
+        Assert.Contains("IN (42, 7)", plan.ReplacementDefinition);
+        Assert.StartsWith("CREATE OR REPLACE FUNCTION lab.demo", plan.ReplacementDefinition);
+        var function = Parser.Parse(plan.ReplacementDefinition).Value!.Stmts[0].Stmt.CreateFunctionStmt;
         Assert.Equal(42, function.Parameters[0].FunctionParameter.Defexpr.AConst.Ival.Ival);
         Assert.Equal(Parser.Parse(Definition).Value!.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(o => o.DefElem.Defname == "cost").DefElem.Arg,
             function.Options.Single(o => o.DefElem.Defname == "cost").DefElem.Arg);
         Assert.Contains(function.Options, o => o.DefElem.Defname == "strict");
         Assert.Contains(function.Options, o => o.DefElem.Defname == "parallel");
-        RoutineRewritePlan.Validate(plan.Update);
-        var second = RoutineRewritePlan.Create(Routine, Definition, ["7"])!;
-        Assert.Equal(plan.Update.ReplacementDefinition, second.Update.ReplacementDefinition);
-        Assert.Contains("7::int", second.Suggestion.SuggestedSql);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+        string replacement = plan.ReplacementDefinition;
+        Assert.Contains("7::int", RoutineTestSql.Bind(plan, ["7"], suggested: true));
+        Assert.Equal(replacement, plan.ReplacementDefinition);
     }
 
     [Fact]
-    public void ValueSpecificDateOptimizationIsNotBakedIntoSavedRoutine()
+    public void ParameterizedDateRangeIsMeasuredWithoutBakingTestValuesIntoSavedRoutine()
     {
         const string definition = "CREATE FUNCTION lab.demo(p_day date) RETURNS SETOF integer LANGUAGE sql AS $$ SELECT o.id FROM lab.orders o WHERE o.ordered_at::date = p_day AND o.status IN ('paid') $$";
-        var plan = RoutineRewritePlan.Create(Routine, definition, ["'2024-06-15'"])!;
-        Assert.Equal("SINGLETON_IN_REWRITE", plan.Suggestion.RuleId);
-        Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", plan.Update.ReplacementDefinition);
-        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", plan.Update.ReplacementDefinition);
-        Assert.Equal(plan.Update.ReplacementDefinition,
-            RoutineRewritePlan.Create(Routine, definition, ["'2025-02-28'"])!.Update.ReplacementDefinition);
-        Assert.DoesNotContain("2024-06-15", plan.Update.ReplacementDefinition);
-        Assert.Contains("'2024-06-15'::date", plan.Suggestion.SuggestedSql);
+        var plan = Prepare(definition);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        Assert.Equal(new[] { "DATE_CAST_RANGE_REWRITE", "SINGLETON_IN_REWRITE" }, Assert.Single(plan.Changes).Suggestion.AppliedSteps.Select(s => s.RuleId).Order());
+        Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", plan.ReplacementDefinition);
+        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", plan.ReplacementDefinition);
+        Assert.DoesNotContain("2024-06-15", plan.ReplacementDefinition);
+        Assert.Contains("'2024-06-15'::date", RoutineTestSql.Bind(plan, ["'2024-06-15'"], suggested: true));
+        Assert.Contains("'2025-02-28'::date", RoutineTestSql.Bind(plan, ["'2025-02-28'"], suggested: true));
+        Assert.Equal(plan.ReplacementDefinition, Prepare(definition).ReplacementDefinition);
     }
 
     [Fact]
     public void SqlProcedureGetsProcedureReplacementAndParameterizedTestSelect()
     {
         const string definition = "CREATE PROCEDURE lab.demo(p_id integer) LANGUAGE sql AS $$ SELECT o.id FROM lab.orders o WHERE o.id = p_id AND o.status IN ('paid') $$";
-        var plan = RoutineRewritePlan.Create(Routine with { Kind = "p" }, definition, ["7"])!;
-        Assert.StartsWith("CREATE OR REPLACE PROCEDURE", plan.Update.ReplacementDefinition);
-        Assert.Contains("o.id = p_id", plan.Update.ReplacementDefinition);
-        Assert.Contains("o.id = 7::int", plan.Suggestion.SuggestedSql);
-        RoutineRewritePlan.Validate(plan.Update);
+        var plan = Prepare(definition, Routine with { Kind = "p" });
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        Assert.StartsWith("CREATE OR REPLACE PROCEDURE", plan.ReplacementDefinition);
+        Assert.Contains("o.id = p_id", plan.ReplacementDefinition);
+        Assert.Contains("o.id = 7::int", RoutineTestSql.Bind(plan, ["7"], suggested: true));
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
     }
 
     [Fact]
     public void TamperedDdlAndDifferentRoutineAreRejected()
     {
-        var plan = RoutineRewritePlan.Create(Routine, Definition, ["42"])!;
-        Assert.Throws<InvalidOperationException>(() => RoutineRewritePlan.Validate(plan.Update with { ReplacementDefinition = plan.Update.ReplacementDefinition + "; DROP TABLE lab.orders" }));
-        Assert.Throws<InvalidOperationException>(() => RoutineRewritePlan.Validate(plan.Update with { Routine = Routine with { Name = "other" } }));
-        Assert.Throws<InvalidOperationException>(() => RoutineRewritePlan.Validate(plan.Update with { ReplacementDefinition = plan.Update.ReplacementDefinition.Replace("p_id", "renamed") }));
+        var plan = Prepare();
+        Assert.Throws<InvalidOperationException>(() => RoutineOptimizationPlanner.ValidateUpdate(plan.Update with { ReplacementDefinition = plan.ReplacementDefinition + "; DROP TABLE lab.orders" }));
+        Assert.Throws<InvalidOperationException>(() => RoutineOptimizationPlanner.ValidateUpdate(plan.Update with { Routine = Routine with { Name = "other" } }));
+        Assert.Throws<InvalidOperationException>(() => RoutineOptimizationPlanner.ValidateUpdate(plan.Update with { ReplacementDefinition = plan.ReplacementDefinition.Replace("p_id", "renamed") }));
     }
 
     [Fact]
-    public void OnlyParameterIndependentRewritesCanProduceAnUpdate()
+    public void ParameterizedDatePredicateAloneCanProduceAnUpdate()
     {
         const string definition = "CREATE FUNCTION lab.demo(p_day date) RETURNS SETOF integer LANGUAGE sql AS $$ SELECT o.id FROM lab.orders o WHERE o.ordered_at::date = p_day $$";
-        Assert.Null(RoutineRewritePlan.Create(Routine, definition, ["'2024-06-15'"]));
+        var plan = Prepare(definition);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        Assert.Equal("DATE_CAST_RANGE_REWRITE", Assert.Single(plan.Changes).Suggestion.RuleId);
+        Assert.Contains("p_day", plan.ReplacementDefinition);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
     }
 }

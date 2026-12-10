@@ -92,6 +92,8 @@ public sealed class RoutineOptimizationPlanner
 
             var edits = new Dictionary<int, string>();
             var changes = new List<RoutineSqlChange>();
+            // A teszteset minden bemeneti paraméterét ellenőrizzük, a SELECT-ben nem használtakat is.
+            var unsupportedInput = parameters.FirstOrDefault(parameter => !RoutineSelectPreparation.TryReadType(parameter.SqlType, out _));
             foreach (var fragment in fragments)
             {
                 string symbolic = fragment.WithParameterTypes(parameters, source.Routine.Name);
@@ -101,7 +103,9 @@ public sealed class RoutineOptimizationPlanner
                 edits.Add(fragment.Number, suggestion.SuggestedSql);
                 var bindings = fragment.InputBindings(parameters, source.Routine.Name);
                 var unqualified = fragment.UnqualifiedInputs(bindings);
-                string block = RoutineSelectPreparation.BindingBlockReason(symbolic, bindings, parameters);
+                string block = unsupportedInput is not null
+                    ? $"A(z) {unsupportedInput.Name} paraméter típusa még nem támogatott az önálló SELECT-méréshez."
+                    : RoutineSelectPreparation.BindingBlockReason(symbolic, bindings, parameters);
                 if (block.Length == 0) block = RoutineSelectPreparation.ProjectionConflictReason(fragment.Sql, unqualified,
                     fragment.HasQualifiedInput(bindings) ? source.Routine.Name : null);
                 if (block.Length == 0) block = context.BlockReason(symbolic, bindings, parameters);

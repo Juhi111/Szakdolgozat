@@ -1,6 +1,5 @@
 using System.Data;
 using Npgsql;
-using NpgsqlTypes;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
 
@@ -26,7 +25,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
                 guard.Parameters.AddWithValue("oid", unchecked((int)request.Routine.Oid));
                 await guard.ExecuteNonQueryAsync(token);
             }
-            string? current = await ReadDefinition(token);
+            string? current = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);
             if (current != request.OriginalDefinition)
                 throw new InvalidOperationException("A rutin az elemzés óta megváltozott vagy megszűnt. Töltsd be újra, majd ismételd meg az elemzést és az ellenőrzést.");
             await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident(@schema) || ', pg_temp', true)", connection, transaction))
@@ -35,7 +34,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
                 await path.ExecuteNonQueryAsync(token);
             }
             await Execute(request.ReplacementDefinition, token);
-            string? updated = await ReadDefinition(token);
+            string? updated = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);
             if (updated is null || !RoutineOptimizationPlanner.DefinitionsMatch(updated, request.ReplacementDefinition))
                 throw new InvalidOperationException("A módosítás visszaellenőrzése nem sikerült; a tranzakció nem kerül véglegesítésre.");
             token.ThrowIfCancellationRequested();
@@ -60,23 +59,6 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
         {
             await using var command = new NpgsqlCommand(sql, connection, transaction);
             await command.ExecuteNonQueryAsync(cancellation);
-        }
-        async Task<string?> ReadDefinition(CancellationToken cancellation)
-        {
-            const string sql = """
-                SELECT pg_catalog.pg_get_functiondef(p.oid)
-                FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
-                WHERE p.oid = @oid AND p.prokind::text = @kind AND p.prokind IN ('f', 'p')
-                  AND n.nspname = @schema AND p.proname = @name
-                  AND pg_catalog.pg_get_function_identity_arguments(p.oid) = @arguments
-                """;
-            await using var command = new NpgsqlCommand(sql, connection, transaction);
-            command.Parameters.AddWithValue("oid", NpgsqlDbType.Oid, request.Routine.Oid);
-            command.Parameters.AddWithValue("kind", request.Routine.Kind);
-            command.Parameters.AddWithValue("schema", request.Routine.Schema);
-            command.Parameters.AddWithValue("name", request.Routine.Name);
-            command.Parameters.AddWithValue("arguments", request.Routine.Arguments);
-            return await command.ExecuteScalarAsync(cancellation) as string;
         }
     }
 }

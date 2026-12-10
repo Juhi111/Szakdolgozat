@@ -329,6 +329,32 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal(item.Report.Message, item.Status);
     }
 
+    [Fact]
+    public async Task ProgressDuringFinalMeasurementNotificationCannotOverwriteTheResult()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        var queued = new QueuedProgressContext();
+        bool delivered = false;
+        item.PropertyChanged += (_, args) =>
+        {
+            if (delivered || args.PropertyName != nameof(item.Status) || item.Report is null || item.Status != item.Report.Message) return;
+            delivered = true;
+            queued.Deliver();
+        };
+        var previous = SynchronizationContext.Current;
+        try
+        {
+            SynchronizationContext.SetSynchronizationContext(queued);
+            Assert.True(f.Vm.TestItemAsync(item).IsCompletedSuccessfully);
+        }
+        finally { SynchronizationContext.SetSynchronizationContext(previous); }
+        Assert.True(delivered);
+        Assert.Equal(item.Report!.Message, item.Status);
+        Assert.False(item.IsTesting);
+    }
+
     private sealed class QueuedProgressContext : SynchronizationContext
     {
         private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();

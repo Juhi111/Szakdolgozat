@@ -168,39 +168,17 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             }
             sources = loaded;
         }
-        var result = await Task.Run(() =>
-        {
-            var matching = new List<DatabaseRoutine>();
-            int unchanged = 0, blocked = 0, unsupported = 0;
-            foreach (var source in sources)
-            {
-                token.ThrowIfCancellationRequested();
-                try
-                {
-                    var plan = _optimization.Prepare(source);
-                    if (!plan.HasChanges) unchanged++;
-                    else if (!plan.CanTest) blocked++;
-                    else matching.Add(source.Routine);
-                }
-                catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
-                {
-                    unsupported++;
-                    DiagnosticLog.Default.Write("RoutineBrowser.Prepare", ex);
-                }
-            }
-            token.ThrowIfCancellationRequested();
-            return (Matching: matching, Unchanged: unchanged, Blocked: blocked, Unsupported: unsupported);
-        }, token);
+        var result = await RoutineOptimizationDiscovery.PrepareAsync(sources, _optimization, token);
         return () =>
         {
-            Routines = result.Matching.Take(PostgreSqlRoutineCatalogService.ResultLimit).ToArray();
-            Status = result.Matching.Count == 0 ? $"Nincs átírható és önállóan mérhető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
-                : $"{sources.Count} rutinból {result.Matching.Count} átírható és önállóan mérhető. Válassz egy elemet a definíció megnyitásához.";
-            if (result.Matching.Count > PostgreSqlRoutineCatalogService.ResultLimit)
+            Routines = result.Plans.Take(PostgreSqlRoutineCatalogService.ResultLimit).Select(plan => plan.Source.Routine).ToArray();
+            Status = result.Plans.Count == 0 ? $"Nincs átírható és önállóan mérhető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
+                : $"{sources.Count} rutinból {result.Plans.Count} átírható és önállóan mérhető. Válassz egy elemet a definíció megnyitásához.";
+            if (result.Plans.Count > PostgreSqlRoutineCatalogService.ResultLimit)
                 Status += " Az első 200 találat látható. Szűkítsd a keresést sémával vagy névvel.";
-            if (result.Unchanged > 0) Status += $" {result.Unchanged} rutinban nincs alkalmazható átírás.";
-            if (result.Blocked > 0) Status += $" {result.Blocked} rutin SELECT-je nem mérhető önállóan, ezért kihagytuk.";
-            if (result.Unsupported > 0) Status += $" {result.Unsupported} definíciót nem sikerült feldolgozni.";
+            if (result.UnchangedCount > 0) Status += $" {result.UnchangedCount} rutinban nincs alkalmazható átírás.";
+            if (result.BlockedCount > 0) Status += $" {result.BlockedCount} rutin SELECT-je nem mérhető önállóan, ezért kihagytuk.";
+            if (result.InvalidCount > 0) Status += $" {result.InvalidCount} definíciót nem sikerült feldolgozni.";
             if (limitedSource) Status += " A katalógusszolgáltatás korlátozott találati listáját vizsgáltuk.";
         };
     });

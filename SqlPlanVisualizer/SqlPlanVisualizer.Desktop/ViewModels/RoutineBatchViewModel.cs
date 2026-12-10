@@ -147,21 +147,9 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         try
         {
             var sources = await _catalog.ListAllAsync(options, password, SchemaFilter.Trim(), cancellation.Token);
-            var prepared = new List<RoutineOptimizationPlan>(); var skipped = new List<RoutineOptimizationSkip>();
-            foreach (var source in sources)
-            {
-                cancellation.Token.ThrowIfCancellationRequested();
-                try
-                {
-                    var plan = _service.Prepare(source);
-                    if (plan.HasChanges && plan.CanTest) prepared.Add(plan);
-                    else if (plan.HasChanges) skipped.Add(new(source.Routine.Signature, plan.TestBlockReason));
-                    else skipped.Add(new(source.Routine.Signature, string.Join(" ", plan.Notices.DefaultIfEmpty("Nincs alkalmazható átírás."))));
-                }
-                catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { skipped.Add(new(source.Routine.Signature, ex.Message)); }
-            }
+            var prepared = await RoutineOptimizationDiscovery.PrepareAsync(sources, _service, cancellation.Token);
             cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
-            Items = prepared.Select(CreateItem).ToArray(); Skipped = skipped; SelectedItem = Items.FirstOrDefault();
+            Items = prepared.Plans.Select(CreateItem).ToArray(); Skipped = prepared.Skipped; SelectedItem = Items.FirstOrDefault();
             OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
             Status = $"{sources.Count} rutinból {Items.Count} átírható és önálló SELECT-ekkel vizsgálható; {Skipped.Count} kihagyás. A tesztelés külön indítható.";
         }
@@ -198,20 +186,15 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 string prefix = selected is null ? $"{completed + 1}/{items.Length} · {item.Title}: " : "";
                 Status = prefix + (item.Status = "Találatot adó tesztértékek keresése az adatbázisban…");
                 bool ItemIsCurrent() => IsCurrent() && Items.Contains(item) && item.Revision == itemRevision;
-                var progressGate = new object();
-                bool acceptingProgress = true;
-                void StopProgress() { lock (progressGate) acceptingProgress = false; }
-                var progress = new Progress<string>(message =>
-                {
-                    lock (progressGate)
-                        if (acceptingProgress && ReferenceEquals(_operation, cancellation) && item.IsSuggestingTestCases && ItemIsCurrent() && !cancellation.IsCancellationRequested)
-                            Status = prefix + (item.Status = message);
-                });
                 try
                 {
-                    var suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, source.Options, source.Password, progress, cancellation.Token);
-                    // A sorban álló állapotjelzéseket még a végső üzenet előtt lezárjuk; másik szálról sem írhatják azt felül.
-                    StopProgress();
+                    RoutineTestValueSuggestions suggestions;
+                    using (var progress = new OperationProgress<string>(message =>
+                    {
+                        if (ReferenceEquals(_operation, cancellation) && item.IsSuggestingTestCases && ItemIsCurrent() && !cancellation.IsCancellationRequested)
+                            Status = prefix + (item.Status = message);
+                    }))
+                        suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, source.Options, source.Password, progress, cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested();
                     if (!ItemIsCurrent()) return;
                     int added;
@@ -231,13 +214,11 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
                 {
-                    StopProgress();
                     if (ItemIsCurrent()) item.Status = "A tesztértékek keresése megszakadt. A megadott értékek megmaradtak.";
                     throw;
                 }
                 catch (Exception ex)
                 {
-                    StopProgress();
                     DiagnosticLog.Default.Write("RoutineWorkspace.TestValues", ex);
                     if (!ItemIsCurrent()) return;
                     item.Status = ex is ArgumentException or FormatException or InvalidOperationException ? ex.Message
@@ -245,7 +226,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                     Status = prefix + item.Status;
                     failed++;
                 }
-                finally { StopProgress(); item.IsSuggestingTestCases = false; }
+                finally { item.IsSuggestingTestCases = false; }
                 completed++;
             }
             if (selected is null && IsCurrent())
@@ -287,15 +268,16 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 var cases = item.SnapshotCases(); int pairs = MeasurementPairs;
                 item.InvalidateReport("A SELECT-ek ellenőrzése és mérése folyamatban…"); item.IsTesting = true;
                 Status = "SELECT-ek ellenőrzése: " + item.Title;
-                var progress = new Progress<string>(message =>
-                {
-                    if (ReferenceEquals(_operation, cancellation) && item.IsTesting && IsCurrent()
-                        && item.Revision == itemRevision && !cancellation.IsCancellationRequested)
-                        item.Status = message;
-                });
                 try
                 {
-                    var report = await _service.TestAsync(item.Plan, cases, pairs, source.Options, source.Password, progress, cancellation.Token);
+                    RoutineTestReport report;
+                    using (var progress = new OperationProgress<string>(message =>
+                    {
+                        if (ReferenceEquals(_operation, cancellation) && item.IsTesting && IsCurrent()
+                            && item.Revision == itemRevision && !cancellation.IsCancellationRequested)
+                            item.Status = message;
+                    }))
+                        report = await _service.TestAsync(item.Plan, cases, pairs, source.Options, source.Password, progress, cancellation.Token);
                     cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent() || item.Revision != itemRevision) return;
                     var expected = new RoutineTestRequest(item.Plan.Source.Routine, item.Plan.Source.Definition, item.Plan.ReplacementDefinition, cases, pairs).Fingerprint;
                     if (report.RequestFingerprint != expected) throw new InvalidOperationException("A teszteredmény nem ehhez a rutinverzióhoz és tesztesethez tartozik.");
@@ -338,8 +320,6 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         }
     }
 }
-
-public sealed record RoutineOptimizationSkip(string Signature, string Reason);
 
 public sealed class RoutineOptimizationItemViewModel : ViewModelBase
 {

@@ -254,14 +254,15 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
         bool IsCurrent() => _measurementCancellation == cancellation && sqlVersion == _sqlVersion &&
             connectionVersion == _databaseSession.Version && SuggestionCards.Contains(card);
-        var progress = new Progress<string>(message =>
-        {
-            if (IsCurrent() && !token.IsCancellationRequested)
-                card.MeasurementStatus = message;
-        });
         try
         {
-            var result = await _measurementService.MeasureAsync(card.Suggestion, options, password, pairs, progress, token);
+            SqlRewriteComparison result;
+            using (var progress = new OperationProgress<string>(message =>
+            {
+                if (IsCurrent() && !token.IsCancellationRequested)
+                    card.MeasurementStatus = message;
+            }))
+                result = await _measurementService.MeasureAsync(card.Suggestion, options, password, pairs, progress, token);
             token.ThrowIfCancellationRequested();
             if (!IsCurrent())
                 return;

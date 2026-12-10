@@ -38,17 +38,19 @@ public sealed class RoutineCatalogRewriteDemoTests
         PrepareAndSuggest(name, deparsed.Value!);
     }
 
-    private static SqlRewriteSuggestion PrepareAndSuggest(string name, string definition)
+    private static RoutineOptimizationPlan PrepareAndSuggest(string name, string definition, DatabaseRoutine? routine = null)
     {
         var example = Examples.Single(e => e.Name == name);
-        string sql = RoutineSqlPreparation.Parse(definition).BuildSql(example.Values);
+        var function = Parser.Parse(definition).Value!.Stmts[0].Stmt.CreateFunctionStmt;
+        routine ??= new(1, function.Funcname[0].String.Sval, name, "f", "");
+        var plan = new RoutineOptimizationPlanner().Prepare(new(routine, definition));
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        var suggestion = Assert.Single(plan.Changes).Suggestion;
         var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
-        var suggestion = engine.SuggestCombined(sql);
-        Assert.NotNull(suggestion);
-        Assert.Equal(example.Rules.Order(), suggestion!.AppliedSteps.Select(s => s.RuleId).Order());
+        Assert.Equal(example.Rules.Order(), suggestion.AppliedSteps.Select(s => s.RuleId).Order());
         Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
         Assert.Null(engine.SuggestCombined(suggestion.SuggestedSql));
-        return suggestion;
+        return plan;
     }
 
     [PostgreSqlMetadataFact]
@@ -61,6 +63,7 @@ public sealed class RoutineCatalogRewriteDemoTests
             Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, TlsMode = DatabaseTlsMode.Disable
         };
         string schema = "routine_rewrite_test_" + Guid.NewGuid().ToString("N");
+        options.Schema = schema;
         string script = Script().Replace("szakdoga_lab", schema);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
@@ -85,13 +88,17 @@ public sealed class RoutineCatalogRewriteDemoTests
             {
                 string? definition = await service.GetDefinitionAsync(options, builder.Password ?? "", routine);
                 Assert.NotNull(definition);
-                var suggestion = PrepareAndSuggest(routine.Name, definition!);
+                var plan = PrepareAndSuggest(routine.Name, definition!, routine);
                 var example = Examples.Single(e => e.Name == routine.Name);
+                var report = await new RoutineOptimizationService().TestAsync(plan, [new("Próba", example.Values)], 3, options, builder.Password ?? "");
+                Assert.True(report.CanApply, report.Message + " " + string.Join(" ", report.Cases.Select(result => result.Message)));
+                var result = Assert.Single(report.Cases);
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", example.Values)})";
                 Assert.True((long)(await Scalar($"SELECT count(*) FROM ({call}) AS result"))! > 0);
-                await AssertSameRows(call, suggestion.OriginalSql);
-                await AssertSameRows(suggestion.OriginalSql, suggestion.SuggestedSql);
-                await Execute("EXPLAIN (ANALYZE, FORMAT JSON) " + suggestion.SuggestedSql);
+                await AssertSameRows(call, result.OriginalSql);
+                await AssertSameRows(result.OriginalSql, result.SuggestedSql);
+                Assert.NotNull(result.Execution);
+                Assert.Contains("Actual Rows", result.Execution.SuggestedPlanJson);
             }
         }
         finally
