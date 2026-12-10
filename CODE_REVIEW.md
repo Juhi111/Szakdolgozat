@@ -1,0 +1,44 @@
+# Kódáttekintés – 2026. december 10.
+
+Az áttekintés a Core, Infrastructure és Desktop rétegekre, valamint a hozzájuk tartozó tesztekre és belépési pontokra terjedt ki. A cél a párhuzamos folyamatok csökkentése, az elérhetetlen kód eltávolítása és a meglévő működés hibáinak javítása volt.
+
+## Elvégzett változtatások
+
+| Terület | Talált probléma | Változtatás |
+| --- | --- | --- |
+| Régi WPF-felület | A MainWindow és az abból nyíló összegző/javaslatablakok már nem voltak elérhetők a tényleges induló felületről. | A régi ablaklánc eltávolítva. Az aktív terv-, kvíz- és tudástárvezérlők megmaradtak, tesztjeik az aktuális felületet használják. |
+| Szolgáltatások összeállítása | A gyors felület a régi főablak függőségeit is létrehozta, és két tervelemző szolgáltatást példányosított. | Közös AnalysisServices példánycsoport közvetlen létrehozása. |
+| Rutinkeresés | A kereső és a tömeges lista megismételte az előkészítő ciklust; az utóbbi a felületi szálon dolgozott. | Közös, megszakítható háttérfeldolgozás és egységes találati/kimaradási szabály. |
+| Régi rutinoptimalizáló | A RoutineRewritePlan és a korábbi paraméterező útvonal csak régi tesztekből volt használva. | A kerülőút törölve; a tesztek a jelenlegi planner/binder és mérési szolgáltatásokra átvezetve. |
+| Rutinok mérhetősége | Egy nem használt, de nem támogatott típusú paraméter mellett a rutin mérhetőnek tűnhetett, majd a mérés rögtön elutasította. | A típuskorlátot már előkészítéskor jelezzük. |
+| Rutin definíciójának lekérése | A kereső és a mentő szolgáltatás ugyanazt az azonosítóellenőrző SQL-t tartalmazta. | Közös lekérdezés; a mentés saját tranzakciója megmaradt. |
+| Állapotüzenetek | Több hosszú művelet másként védte a végleges visszajelzést a késői progress üzenetektől. | Közös OperationProgress élettartamkezelés a gyors mérésben és a rutinok mérési/javaslási folyamatában. |
+| Fájlmentés | Hat mentési hely külön ismételte az ideiglenes fájl létrehozását, cseréjét és takarítását. | Közös AtomicFileWriter, a különböző felülírási és mappakezelési szabályok megőrzésével. |
+| SQL AST | Sikertelen átírási próbákhoz is teljes AST-másolat és scope-bejárás készült. | A teljes fa másolása csak találatkor történik; a próbafeltételek továbbra is elszigetelt másolatok. |
+| Null-ellenőrzések | Négy ThrowIfNull a nameof eredményét ellenőrizte az átadott objektum helyett. | A tényleges argumentum ellenőrzése, regressziós tesztekkel. |
+| Tervmagyarázat | Azonos nevű, eltérő sémájú vagy aliasú táblák olvasásai összekeveredhettek. | A magyarázatcsoportok teljes táblaazonosságot használnak. |
+| Tervkártyák | Egy tulajdonságon belül ismételten felépültek és bejáródtak ugyanazok a csoportok. | A már elkészült kártyák és csoportok újrafelhasználása. |
+| Tervgráf | Az állapottároló minden korábbi tervet erős referenciával tartott meg. | Gyenge kulcsú állapottárolás; ürítéskor kijelöléstörlés, élő tervhez visszatéréskor állapot-visszaállítás. |
+| Előzménycímke | A rutinból megnyitott mérés általános SQL-összehasonlításként jelent meg. | A rutin SELECT-mérésének megfelelő címke. |
+| Dokumentáció | A README régi felületeket és nem létező dokumentumhivatkozásokat is tartalmazott. | Az aktuális folyamatok, indítás, korlátok és tesztelés egy helyen. |
+
+## Szándékosan külön maradt
+
+- Az SQL-megfigyelések, átírási szabályok és végrehajtási feltételvizsgálatok eltérő feladatokat végeznek. A futás előtti metaadat-ellenőrzés és a generált SQL újraparszolása védelmi lépés.
+- A normál EXPLAIN, az ismételt mérés és a szigorú rutinos SELECT-mérés tranzakciós és ellenőrzési feltételei nem azonosak.
+- A rövid alapfogalmak/átírási magyarázatok és a részletes tudástár összekapcsolt nézetek; nem két versengő optimalizáló folyamat.
+- A fájlspecifikus adat-előállítás, felülírási engedély és mappalétrehozás a hívóknál maradt. Csak az írás közös mechanizmusa került egy helyre.
+
+## Később mérlegelhető
+
+1. A szabályonként megismételt SQL-parszolás további csökkentése. Ehhez az ISqlRewriteRule szerződését és az AST módosíthatóságát együtt kell áttervezni; a mostani változás csak a felesleges teljes másolatokat hagyja el.
+2. A sémaellenőrző és search_path-beállító SQL további közösítése. A tranzakciós különbségeket közben meg kell őrizni.
+3. A részben mérhető rutinok külön megjelölése. Jelenleg legalább egy önállóan mérhető SELECT elegendő a vizsgálathoz, de a teljes módosítás mentéséhez minden módosított SELECT sikeres ellenőrzése szükséges.
+
+## Ellenőrzés
+
+A változtatásokhoz regressziók készültek többek között a megszakításra és késői visszajelzésekre, a mentési hibákra, az AST-módosítások elszigetelésére, a különböző rutinlisták azonosságára, az aktuális rutinmérési/mentési útvonalra és a tervgráf memóriafelszabadítására.
+
+A törölt ablakokhoz kötött tesztek közül a még használt vezérlők vizsgálata átkerült az aktív felületre. A megszűnt, elérhetetlen felület működését ellenőrző tesztek is megszűntek; a tesztek darabszáma ezért önmagában nem összehasonlítható a korábbi állapottal.
+
+Az automatikus ellenőrzés Core/PostgreSQL-, platformfüggetlen ViewModel- és Windows WPF-futtatásból áll; a futási bizonyítékokat a branch GitHub Actions eredményei tartalmazzák.
