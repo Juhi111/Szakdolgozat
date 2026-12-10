@@ -168,21 +168,13 @@
     <DockPanel>
         <Menu x:Name="MainMenu" DockPanel.Dock="Top" Background="#E4EBF0" Padding="8,4">
             <MenuItem Header="_Fájl">
-                <MenuItem Header="Mentett előzmények" Tag="history" Click="Navigate_Click"/>
                 <MenuItem Header="Felület ürítése" Command="{Binding ClearWorkspaceCommand}" IsEnabled="{Binding CanClearWorkspace}"/>
                 <Separator/>
                 <MenuItem Header="Kilépés" Click="ExitMenu_Click"/>
             </MenuItem>
-            <MenuItem Header="_Elemzés">
-                <MenuItem Header="Optimalizálás és összehasonlítás" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanRunSqlActions}"/>
-                <MenuItem Header="Csak SQL-javaslatok készítése" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanRunSqlActions}"/>
-                <MenuItem Header="Végrehajtási terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}"/>
-                <MenuItem Header="Önálló tervlekérés: csak becslés (EXPLAIN)" IsCheckable="True" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanRunSqlActions}"/>
-                <Separator/>
-                <MenuItem Header="Művelet megszakítása" Command="{Binding CancelAllCommand}"/>
-                <Separator/>
-                <MenuItem Header="Diagnosztika megtekintése" Tag="diagnostics" Click="Navigate_Click"/>
+            <MenuItem Header="A_rchív">
                 <MenuItem Header="Offline elemzés" Tag="offline" Click="Navigate_Click"/>
+                <MenuItem Header="Mentett előzmények" Tag="history" Click="Navigate_Click"/>
             </MenuItem>
             <MenuItem Header="_Adatbázis">
                 <MenuItem Header="Kapcsolat beállítása…" Click="ConfigureConnection_Click" IsEnabled="{Binding CanChangeConnection}"/>
@@ -395,6 +387,7 @@
                     <StackPanel Margin="0,12,8,8">
                         <TextBlock Text="Miért írtuk át az SQL-t?" FontSize="24" FontWeight="SemiBold"/>
                         <TextBlock Text="Lépésenként megmutatjuk, mi változott, és hogyan segíthet a lekérdezésen." TextWrapping="Wrap" Foreground="#435466" Margin="0,8,0,12"/>
+                        <Button x:Name="ShowDiagnosticsButton" Content="Elemzési megállapítások" Style="{StaticResource CardAction}" Tag="diagnostics" Click="Navigate_Click" HorizontalAlignment="Left" Margin="0,0,0,12" ToolTip="Az aktuális elemzés SQL- és tervmegfigyelései, magyarázatokkal. Nem indít új elemzést vagy adatbázis-lekérést."/>
                         <ItemsControl x:Name="SuggestionDetailsList" ItemsSource="{Binding SuggestionCards}" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate><DataTemplate>
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16">
