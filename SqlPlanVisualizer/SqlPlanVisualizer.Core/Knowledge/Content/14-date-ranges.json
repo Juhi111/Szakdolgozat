@@ -92,6 +92,10 @@
       "Text": "Időzónás adatnál az időszak határa a választott időzónától is függ. A date_trunc mellett a megadott dátumnak az időszak elejére kell esnie. Nem minden dátumos függvény cserélhető le ugyanarra a tartományra."
     },
     {
+      "Title": "Ha a dátumot paraméterben kapjuk",
+      "Text": "A p_date_from és p_date_to dátumparamétereket, valamint a p_year egész évszámot is felismerjük. A rutinban megmaradnak a paraméternevek. A BETWEEN utolsó napját teljes egészében megtartjuk. A javaslat CASE része a szokatlan értékeknél az eredeti feltételt használja; date_trunc esetén azt is ellenőrzi, hogy a paraméter tényleg az időszak eleje-e. Különböző paraméterekkel más terv és más futási idő adódhat."
+    },
+    {
       "Title": "Szöveggé alakított dátumok",
       "Text": "A to_char YYYY, YYYY-MM és YYYY-MM-DD formátuma évre, hónapra vagy napra szűrhet. Pontos egyezésnél a program időhatárokat javasol, ha az oszlop igazoltan időzóna nélküli időpont. Más formátumot nem írunk át automatikusan. Mivel ezekből a formátumokból hiányzik az időszámítás jelölése, a megfelelő időszámítás előtti dátumok is külön tartományt kapnak."
     },

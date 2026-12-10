@@ -41,6 +41,8 @@ A mérés nem futtat INSERT, UPDATE, DELETE, SELECT INTO táblalétrehozást vag
 
 A megadott tesztértékeket csak a mérés használja. A rutin előnézetében és mentett definíciójában megmaradnak a paraméterek. A **Mért tervek megnyitása** az adott SELECT eredeti és javasolt tervét mutatja. A definíció mentése külön művelet, és csak minden módosított SELECT sikeres ellenőrzése után engedélyezett. Ez a megadott értékekkel vizsgált SELECT-ek eredménye, nem a teljes rutin működésének vagy gyorsulásának igazolása.
 
+A dátumos szabályok ismert típusú paraméterekkel is működnek: például `date(order_date) BETWEEN p_date_from AND p_date_to`, `EXTRACT(YEAR FROM order_date) = p_year`, illetve `date_trunc` és dátumparaméter összehasonlítása. A paraméternevek megmaradnak. Szokatlan értékeknél az eredeti feltétel érvényesül. Az átírás nem minden végrehajtási tervben gyorsabb, ezért a felület a mért eredményt mutatja.
+
 ## Mentett adatbázis-kapcsolatok
 
 Az **Adatbázis → Kapcsolat beállítása…** ablakban a kapcsolati beállítások becenévvel menthetők.

@@ -1,0 +1,239 @@
+using Npgsql;
+using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+using Xunit;
+
+namespace SqlPlanVisualizer.Tests;
+
+public sealed class ParameterizedDateRewriteTests
+{
+    [Theory]
+    [InlineData("ts::date = $1::date", "DATE_CAST_RANGE_REWRITE")]
+    [InlineData("CAST(ts AS date) >= $1::date", "DATE_CAST_RANGE_REWRITE")]
+    [InlineData("date(ts) BETWEEN $1::date AND $2::date", "DATE_CAST_RANGE_REWRITE")]
+    [InlineData("pg_catalog.date(ts) BETWEEN DATE '2024-01-01' AND $1::date", "DATE_CAST_RANGE_REWRITE")]
+    [InlineData("$1::date < date(ts)", "DATE_CAST_RANGE_REWRITE")]
+    [InlineData("extract(year FROM ts) = $1::integer", "YEAR_RANGE_REWRITE")]
+    [InlineData("$1::smallint <= pg_catalog.date_part('year', ts)", "YEAR_RANGE_REWRITE")]
+    [InlineData("date_trunc('month', ts) = $1::timestamp", "DATE_TRUNC_RANGE_REWRITE")]
+    [InlineData("$1::date = date_trunc('day', ts)", "DATE_TRUNC_RANGE_REWRITE")]
+    public void KnownParameterTypesProduceGuardedRanges(string predicate, string rule)
+    {
+        var suggestion = Assert.Single(Rule(rule).Suggest("SELECT id FROM lab.events WHERE " + predicate));
+        Assert.Equal(rule, suggestion.RuleId);
+        Assert.Equal(new DatabaseColumnReference("lab", "events", "ts"), suggestion.MetadataRequirement!.Column);
+        Assert.Contains("CASE", suggestion.SuggestedSql);
+        Assert.Contains("$1", suggestion.SuggestedSql);
+        Assert.Contains("ELSE", suggestion.SuggestedSql);
+        Assert.Empty(Rule(rule).Suggest(suggestion.SuggestedSql)); // Do not repeatedly rewrite the fallback.
+    }
+
+    [Theory]
+    [InlineData("ts::date = $1")]
+    [InlineData("ts::date = $1::timestamp")]
+    [InlineData("ts::date = next_date()")]
+    [InlineData("ts::date = p_date")]
+    [InlineData("ts::date = $1::custom.date")]
+    [InlineData("custom.date(ts) = $1::date")]
+    [InlineData("date(ts) BETWEEN $1::date AND p_to")]
+    [InlineData("date(ts) BETWEEN SYMMETRIC $1::date AND $2::date")]
+    [InlineData("extract(year FROM ts) = $1")]
+    [InlineData("extract(year FROM ts) = $1::numeric")]
+    [InlineData("extract(year FROM ts) = $1::bigint")]
+    [InlineData("extract(year FROM ts) = $1::custom.int4")]
+    [InlineData("extract(month FROM ts) = $1::integer")]
+    [InlineData("date_trunc('month',ts) = $1")]
+    [InlineData("date_trunc('month',ts) = $1::timestamptz")]
+    [InlineData("date_trunc('century',ts) = $1::timestamp")]
+    public void UnknownOrUnsupportedParameterTypesAreNotGuessed(string predicate)
+    {
+        string sql = "SELECT id FROM lab.events WHERE " + predicate;
+        Assert.Empty(new DateCastRangeRewriteRule().Suggest(sql));
+        Assert.Empty(new YearRangeRewriteRule().Suggest(sql));
+        Assert.Empty(new DateTruncRangeRewriteRule().Suggest(sql));
+    }
+
+    [Fact]
+    public void DateBetweenUsesTheDayAfterTheInclusiveEnd()
+    {
+        var suggestion = Assert.Single(new DateCastRangeRewriteRule().Suggest(
+            "SELECT id FROM lab.events WHERE date(ts) BETWEEN DATE '2024-02-28' AND DATE '2024-02-29'"));
+        Assert.Contains("2024-03-01", suggestion.SuggestedSql);
+        Assert.DoesNotContain("BETWEEN", suggestion.SuggestedSql);
+        Assert.DoesNotContain("date(ts)", suggestion.SuggestedSql);
+    }
+
+    [Fact]
+    public void CombinedRewriteKeepsParametersAndAllPredicateScopes()
+    {
+        const string sql = "SELECT id FROM lab.events WHERE date(ts) BETWEEN $1000000::date AND $1000001::date AND extract(year FROM other_ts)=$1000002::int4";
+        var result = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(sql)!;
+        Assert.Equal(2, result.AppliedSteps.Count);
+        Assert.Contains("$1000000", result.SuggestedSql);
+        Assert.Contains("$1000001", result.SuggestedSql);
+        Assert.Contains("$1000002", result.SuggestedSql);
+    }
+
+    [Fact]
+    public void PlpgsqlReportRewritesNestedDateParametersAndRetainsRoutineNames()
+    {
+        const string definition = """
+            CREATE FUNCTION lab.date_report(p_date_from date, p_date_to date, p_year integer)
+            RETURNS TABLE(customer_id bigint, total_orders bigint) LANGUAGE plpgsql STABLE AS $body$
+            BEGIN
+                -- This control flow must remain outside the SQL rewrite.
+                IF p_date_from > p_date_to THEN RAISE EXCEPTION 'Invalid dates'; END IF;
+                RETURN QUERY
+                SELECT c.customer_id,
+                    (SELECT count(*) FROM lab.orders o_count WHERE o_count.customer_id = c.customer_id
+                     AND date(o_count.order_date) BETWEEN p_date_from AND p_date_to)
+                FROM lab.customers c
+                WHERE c.customer_id IN
+                    (SELECT o_year.customer_id FROM lab.orders o_year WHERE extract(year FROM o_year.order_date) = p_year)
+                ORDER BY c.customer_id;
+            END;
+            $body$;
+            """;
+        var plan = new RoutineOptimizationPlanner().Prepare(new(new(1, "lab", "date_report", "f", ""), definition));
+        var change = Assert.Single(plan.Changes);
+        Assert.Equal(2, change.Suggestion.AppliedSteps.Count);
+        Assert.Contains(change.Suggestion.AppliedSteps, step => step.RuleId == "DATE_CAST_RANGE_REWRITE");
+        Assert.Contains(change.Suggestion.AppliedSteps, step => step.RuleId == "YEAR_RANGE_REWRITE");
+        foreach (string name in new[] { "p_date_from", "p_date_to", "p_year" })
+            Assert.Contains(name, change.SuggestedSql);
+        Assert.Contains("IF p_date_from > p_date_to THEN RAISE EXCEPTION 'Invalid dates'; END IF;", plan.ReplacementDefinition);
+        Assert.Contains("-- This control flow must remain outside the SQL rewrite.", plan.ReplacementDefinition);
+        Assert.DoesNotContain("$100000", plan.ReplacementDefinition);
+        Assert.DoesNotContain("2024", plan.ReplacementDefinition);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
+
+    [Fact]
+    public void SqlRoutineCanKeepPositionalTypedDateParameters()
+    {
+        const string definition = """
+            CREATE FUNCTION lab.date_report(date, date) RETURNS SETOF bigint LANGUAGE sql STABLE AS $body$
+                SELECT o.id FROM lab.orders o WHERE o.order_date::date BETWEEN $1 AND $2;
+            $body$;
+            """;
+        var plan = new RoutineOptimizationPlanner().Prepare(new(new(2, "lab", "date_report", "f", ""), definition));
+        var change = Assert.Single(plan.Changes);
+        Assert.Contains("$1", change.SuggestedSql);
+        Assert.Contains("$2", plan.ReplacementDefinition);
+        Assert.Contains("CASE", change.SuggestedSql);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveDateParametersKeepNullInfinityLeapDayDstAndExtremeValues()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        foreach (string type in new[] { "date", "timestamp", "timestamptz" })
+        {
+            await Execute(connection, $"""
+                CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts {type});
+                INSERT INTO parameter_date_events(ts) VALUES
+                    (NULL), ('infinity'), ('-infinity'), ('0001-01-01 BC'), ('0001-01-01'),
+                    ('2023-12-31 23:59:59.999999'), ('2024-01-01'),
+                    ('2024-02-28 23:59:59.999999'), ('2024-02-29'), ('2024-02-29 23:59:59.999999'), ('2024-03-01'),
+                    ('2024-03-31 00:00:00+01'), ('2024-03-31 23:59:59.999999+02'), ('2024-04-01 00:00:00+02'),
+                    ('2024-10-27 00:00:00+02'), ('2024-10-27 02:30:00+02'), ('2024-10-27 02:30:00+01'),
+                    ('2024-12-31 23:59:59.999999'), ('2025-01-01'), ('9999-12-31');
+                """);
+            foreach (string zone in type == "timestamptz" ? new[] { "UTC", "Europe/Budapest", "America/New_York" } : new[] { "UTC" })
+            {
+                await Execute(connection, $"SET TIME ZONE '{zone}'");
+                foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
+                {
+                    string predicate = $"date(ts) {op} $1::date";
+                    string[] values = ["NULL", "'infinity'", "'-infinity'", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-31'", "'2024-10-27'", "'9999-12-31'", "'5874897-12-31'"];
+                    await ComparePrepared(connection, new DateCastRangeRewriteRule(), predicate, "date", values);
+                }
+                await ComparePrepared(connection, new DateCastRangeRewriteRule(), "date(ts) BETWEEN $1::date AND $2::date", "date,date",
+                    ["'2024-02-28','2024-02-29'", "'2024-03-31','2024-03-31'", "'2024-10-27','2024-10-27'", "'2024-03-01','2024-02-28'",
+                     "NULL,'2024-02-29'", "'2024-02-29',NULL", "'-infinity','infinity'", "'0001-01-01 BC','5874897-12-31'"]);
+            }
+            await Execute(connection, "DROP TABLE parameter_date_events");
+        }
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveYearParametersKeepUnknownOutOfRangeAndIntegerLimits()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        await Execute(connection, """
+            CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamptz);
+            INSERT INTO parameter_date_events(ts) VALUES (NULL), ('infinity'), ('-infinity'), ('0001-12-31 BC'), ('0001-01-01'),
+                ('2023-12-31 23:59:59.999999+01'), ('2024-01-01 00:00:00+01'), ('2024-02-29'),
+                ('2024-12-31 23:59:59.999999+01'), ('2025-01-01 00:00:00+01'), ('9999-01-01'), ('10000-01-01');
+            """);
+        foreach (string zone in new[] { "UTC", "Europe/Budapest" })
+        {
+            await Execute(connection, $"SET TIME ZONE '{zone}'");
+            foreach (string function in new[] { "extract(year FROM ts)", "date_part('year',ts)" })
+                foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
+                    await ComparePrepared(connection, new YearRangeRewriteRule(), $"{function} {op} $1::int4", "integer",
+                        ["NULL", "-2147483648", "-1", "0", "1", "2024", "9998", "9999", "10000", "2147483647"]);
+        }
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LiveDateTruncParametersKeepAlignmentAndSafeFallbacks()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        await Execute(connection, """
+            CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamp);
+            INSERT INTO parameter_date_events(ts) VALUES (NULL), ('infinity'), ('-infinity'), ('0001-01-01 BC'), ('0001-01-01'),
+                ('2023-12-31 23:59:59.999999'), ('2024-01-01'), ('2024-02-29'), ('2024-02-29 12:34:56.123456'),
+                ('2024-03-01'), ('2024-03-31 23:59:59.999999'), ('2024-04-01'), ('9999-12-31');
+            """);
+        foreach (string part in new[] { "second", "minute", "hour", "day", "week", "month", "quarter", "year" })
+            foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
+            {
+                await ComparePrepared(connection, new DateTruncRangeRewriteRule(), $"date_trunc('{part}',ts) {op} $1::timestamp", "timestamp",
+                    ["NULL", "'infinity'", "'-infinity'", "'2024-01-01'", "'2024-02-29'", "'2024-02-29 12:34:56.123456'", "'9999-12-31'"]);
+                await ComparePrepared(connection, new DateTruncRangeRewriteRule(), $"date_trunc('{part}',ts) {op} $1::date", "date",
+                    ["NULL", "'infinity'", "'2024-01-01'", "'2024-02-29'", "'5874897-12-31'"]);
+            }
+    }
+
+    private static async Task ComparePrepared(NpgsqlConnection connection, SqlPlanVisualizer.Core.Interfaces.ISqlRewriteRule rule,
+        string predicate, string types, string[] arguments)
+    {
+        foreach (string condition in new[] { predicate, $"NOT ({predicate})" })
+        {
+            string original = "SELECT id FROM parameter_date_events WHERE " + condition;
+            string rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql;
+            await Execute(connection, $"PREPARE parameter_date_check({types}) AS SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) differences");
+            // Both PL/pgSQL's possible cached plan and its per-value plan must handle the same edge values.
+            foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
+            {
+                await Execute(connection, $"SET plan_cache_mode = {mode}");
+                foreach (string argument in arguments)
+                {
+                    await using var query = new NpgsqlCommand($"EXECUTE parameter_date_check({argument})", connection);
+                    Assert.Equal(0L, (long)(await query.ExecuteScalarAsync())!);
+                }
+            }
+            await Execute(connection, "DEALLOCATE parameter_date_check");
+        }
+    }
+
+    private static async Task Execute(NpgsqlConnection connection, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
+    }
+
+    private static SqlPlanVisualizer.Core.Interfaces.ISqlRewriteRule Rule(string name) => name switch
+    {
+        "YEAR_RANGE_REWRITE" => new YearRangeRewriteRule(),
+        "DATE_TRUNC_RANGE_REWRITE" => new DateTruncRangeRewriteRule(),
+        _ => new DateCastRangeRewriteRule()
+    };
+}

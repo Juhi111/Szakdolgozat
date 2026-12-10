@@ -8,7 +8,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
     protected override string RuleId => "DATE_TRUNC_RANGE_REWRITE";
     protected override string Title => "Dátumcsonkolás helyett közvetlen időintervallum";
     protected override string Explanation => "Az időszak kezdetére csonkolt időbélyeg összehasonlítását zárt alsó és nyílt felső határral fejeztük ki.";
-    protected override string Preconditions => "Csak beépített, időzóna nélküli timestamp oszlopra futtatható, ellenőrzött metaadatokkal. A jobb oldal DATE vagy TIMESTAMP literál, az adott időszak pontos kezdete. Timestamptz, egyéni függvény, dinamikus vagy nem időszakkezdő határ nem támogatott.";
+    protected override string Preconditions => "Csak beépített, időzóna nélküli timestamp oszlopra futtatható, ellenőrzött metaadatokkal. A jobb oldal DATE/TIMESTAMP literál vagy ismert date/timestamp paraméter. Paraméternél az időszak kezdetét ellenőrizzük; más értéknél megmarad az eredeti feltétel. Timestamptz és egyéni függvény nem támogatott.";
     protected override Node? Rewrite(Node predicate)
     {
         var op = RewriteAst.Op(predicate.AExpr);
@@ -23,13 +23,33 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         }
         if (left?.FuncCall is not { } f || RewriteAst.Name(f) != "date_trunc" || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 || f.AggStar || f.AggWithinGroup ||
-            !RewriteAst.Text(f.Args[0], out var part) || !RewriteAst.Column(f.Args[1]) || right?.TypeCast is not { } cast ||
-            !(RewriteAst.Type(cast.TypeName, "date") || RewriteAst.Type(cast.TypeName, "timestamp")) || !RewriteAst.Text(cast.Arg, out var text))
+            !RewriteAst.Text(f.Args[0], out var part) || !RewriteAst.Column(f.Args[1]))
+            return null;
+        part = part.ToLowerInvariant();
+        string? interval = part switch
+        {
+            "second" => "1 second", "minute" => "1 minute", "hour" => "1 hour", "day" => "1 day", "week" => "7 days",
+            "month" => "1 month", "quarter" => "3 months", "year" => "1 year", _ => null
+        };
+        if (interval is null)
+            return null;
+        if (ParameterizedDatePredicate.TryParameter(right, ["date", "timestamp"], out string parameter))
+        {
+            bool dateParameter = RewriteAst.Type(right!.TypeCast.TypeName, "date");
+            string type = dateParameter ? "DATE" : "TIMESTAMP";
+            string safeValue = $"greatest({type} '0001-01-01', least({parameter}, {type} '9998-12-31'))";
+            string lower = dateParameter ? $"({safeValue})::pg_catalog.timestamp" : safeValue;
+            string alignedBoundary = $"pg_catalog.date_trunc('{part}', {lower})" + (dateParameter ? "::pg_catalog.date" : "");
+            string condition = $"{parameter} BETWEEN {type} '0001-01-01' AND {type} '9998-12-31' AND {parameter} = {alignedBoundary}";
+            return ParameterizedDatePredicate.Guard(predicate, condition,
+                ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(f.Args[1]), op, lower, $"({lower} + INTERVAL '{interval}')"));
+        }
+        if (right?.TypeCast is not { } cast || !(RewriteAst.Type(cast.TypeName, "date") || RewriteAst.Type(cast.TypeName, "timestamp")) ||
+            !RewriteAst.Text(cast.Arg, out var text))
             return null;
         if (!DateTime.TryParseExact(text, ["yyyy-MM-dd", "yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd HH:mm:ss.FFFFFF"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var start) ||
             start.Year > 9998)
             return null;
-        part = part.ToLowerInvariant();
         bool aligned = part switch
         {
             "second" => start.Ticks % TimeSpan.TicksPerSecond == 0,
