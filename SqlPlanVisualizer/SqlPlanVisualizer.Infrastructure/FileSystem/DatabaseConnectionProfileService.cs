@@ -119,22 +119,8 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         {
             string directory = Path.GetDirectoryName(_path)!;
             Directory.CreateDirectory(directory);
-            string temporaryPath = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
-            try
-            {
-                var file = new ProfileFile { FormatVersion = 1, Profiles = profiles };
-                await File.WriteAllTextAsync(temporaryPath, JsonSerializer.Serialize(file, JsonOptions));
-                File.Move(temporaryPath, _path, overwrite: true);
-            }
-            finally
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            var file = new ProfileFile { FormatVersion = 1, Profiles = profiles };
+            await AtomicFileWriter.WriteTextAsync(_path, JsonSerializer.Serialize(file, JsonOptions), overwrite: true);
         }
 
         private static void Validate(DatabaseConnectionProfile profile)

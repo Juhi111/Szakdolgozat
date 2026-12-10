@@ -1,5 +1,5 @@
 using System.IO;
-using System.Text;
+using SqlPlanVisualizer.Infrastructure.FileSystem;
 using System.Text.Json;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
@@ -37,7 +37,6 @@ public sealed partial class QueryPlansViewModel
         }
         _isExporting = true;
         NotifyJsonExport();
-        string? temporary = null;
         bool IsCurrent() => export.Revision == _exportRevision;
         try
         {
@@ -47,11 +46,7 @@ public sealed partial class QueryPlansViewModel
                 document.RootElement.EnumerateArray().Any(item => item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("Plan", out var plan) || plan.ValueKind != JsonValueKind.Object))
                 throw new JsonException();
             string target = Path.GetFullPath(path);
-            temporary = Path.Combine(Path.GetDirectoryName(target)!, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".tmp");
-            await File.WriteAllTextAsync(temporary, export.Json, new UTF8Encoding(false), cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, target, true);
-            temporary = null;
+            await AtomicFileWriter.WriteTextAsync(target, export.Json, overwrite: true, cancellationToken);
             if (IsCurrent()) ExportStatus = $"Terv mentve: {Path.GetFileName(target)}";
             return true;
         }
@@ -61,8 +56,6 @@ public sealed partial class QueryPlansViewModel
         { if (IsCurrent()) ExportStatus = "Nem sikerült menteni a tervet. Válassz másik fájlt vagy mappát."; }
         finally
         {
-            if (temporary is not null)
-                try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             _isExporting = false;
             NotifyJsonExport();
         }

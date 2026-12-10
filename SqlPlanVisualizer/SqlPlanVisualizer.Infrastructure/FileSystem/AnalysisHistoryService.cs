@@ -34,39 +34,9 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             string fileName = $"{timestamp}_{entry.Id:N}.json";
             string destination = Path.Combine(directory, fileName);
 
-            string temporaryPath = Path.Combine(
-                directory,
-                $"{Guid.NewGuid():N}.tmp");
-
-            try
-            {
-                using (var stream = new FileStream(
-                    temporaryPath,
-                    FileMode.CreateNew,
-                    FileAccess.Write,
-                    FileShare.None,
-                    bufferSize: 4096,
-                    useAsync: true))
-                {
-                    await JsonSerializer.SerializeAsync(
-                        stream,
-                        entry,
-                        jsonOptions);
-                }
-
-                File.Move(temporaryPath, destination);
-
-                return destination;
-            }
-            finally
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            await AtomicFileWriter.WriteAsync(destination,
+                (stream, token) => JsonSerializer.SerializeAsync(stream, entry, jsonOptions, token), overwrite: false);
+            return destination;
         }
 
         /// <summary>

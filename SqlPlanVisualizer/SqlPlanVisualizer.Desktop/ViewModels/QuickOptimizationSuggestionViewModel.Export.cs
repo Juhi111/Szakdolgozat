@@ -1,5 +1,5 @@
 using System.IO;
-using System.Text;
+using SqlPlanVisualizer.Infrastructure.FileSystem;
 using System.Windows.Input;
 using SqlPlanVisualizer.Desktop.Commands;
 using SqlPlanVisualizer.Desktop.Services;
@@ -41,17 +41,12 @@ public sealed partial class QuickOptimizationSuggestionViewModel
         _isSavingSql = true;
         SqlSaveStatus = "Az SQL mentése…";
         OnPropertyChanged(nameof(CanSaveSql));
-        string? temporary = null;
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
             string target = Path.GetFullPath(path);
             string sql = SqlDisplayFormatter.Format(Suggestion.SuggestedSql);
-            temporary = Path.Combine(Path.GetDirectoryName(target)!, "." + Path.GetFileName(target) + "." + Guid.NewGuid().ToString("N") + ".tmp");
-            await File.WriteAllTextAsync(temporary, sql, new UTF8Encoding(false), cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, target, true);
-            temporary = null;
+            await AtomicFileWriter.WriteTextAsync(target, sql, overwrite: true, cancellationToken);
             SqlSaveStatus = $"SQL mentve: {Path.GetFileName(target)}";
             return true;
         }
@@ -60,8 +55,6 @@ public sealed partial class QuickOptimizationSuggestionViewModel
         { SqlSaveStatus = "Nem sikerült menteni az SQL-t. Válassz másik fájlt vagy mappát."; }
         finally
         {
-            if (temporary is not null)
-                try { File.Delete(temporary); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             _isSavingSql = false;
             OnPropertyChanged(nameof(CanSaveSql));
         }

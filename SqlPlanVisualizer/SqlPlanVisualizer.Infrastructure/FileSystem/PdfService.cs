@@ -32,29 +32,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
 
         private static void SaveDocument(IDocument document, string path)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(path);
-            string destination = Path.GetFullPath(path);
-            string temporaryPath = Path.Combine(Path.GetDirectoryName(destination)!, $".sqlplan-{Guid.NewGuid():N}.tmp");
-
-            try
-            {
-                using (var stream = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                {
-                    document.GeneratePdf(stream);
-                }
-
-                File.Move(temporaryPath, destination, overwrite: true);
-            }
-            finally
-            {
-                // Egy takarítási hiba ne fedje el az eredeti mentési hibát.
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            AtomicFileWriter.Write(path, stream => document.GeneratePdf(stream), overwrite: true);
         }
 
         /// <summary>A friss elemzés eredményét PDF-be menti.</summary>

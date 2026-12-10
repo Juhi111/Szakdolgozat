@@ -79,23 +79,8 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             string directory = Path.GetDirectoryName(settingsPath)!;
             Directory.CreateDirectory(directory);
 
-            string temporaryPath = Path.Combine(directory, $"{Guid.NewGuid():N}.tmp");
-
-            try
-            {
-                string json = JsonSerializer.Serialize(settings, jsonOptions);
-                await File.WriteAllTextAsync(temporaryPath, json);
-                File.Move(temporaryPath, settingsPath, overwrite: true);
-            }
-            finally
-            {
-                try
-                {
-                    File.Delete(temporaryPath);
-                }
-                catch (IOException) { }
-                catch (UnauthorizedAccessException) { }
-            }
+            string json = JsonSerializer.Serialize(settings, jsonOptions);
+            await AtomicFileWriter.WriteTextAsync(settingsPath, json, overwrite: true);
         }
 
         private static UserSettings CreateDefaultSettings()
