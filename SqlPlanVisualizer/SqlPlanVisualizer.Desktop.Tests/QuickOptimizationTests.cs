@@ -83,6 +83,7 @@ public sealed class QuickOptimizationTests
         vm.SqlText = SingletonSql;
         Task completion = ExecuteAsync(vm.OptimizeCommand);
         vm.SqlText = "SELECT 1;";
+        string currentStatus = vm.StatusMessage;
         workflow.Continue.SetResult();
 
         await completion;
@@ -90,7 +91,7 @@ public sealed class QuickOptimizationTests
         Assert.Empty(vm.RewriteSuggestions);
         Assert.False(vm.HasRewriteSuggestions);
         Assert.Equal(0, vm.SelectedTabIndex);
-        Assert.Contains("közben megváltozott", vm.StatusMessage);
+        Assert.Equal(currentStatus, vm.StatusMessage);
     }
 
     [Fact]
