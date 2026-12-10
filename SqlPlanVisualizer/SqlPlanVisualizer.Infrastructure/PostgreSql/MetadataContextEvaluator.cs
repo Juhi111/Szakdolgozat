@@ -77,11 +77,10 @@ public static class MetadataContextEvaluator
             select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
         }
         catch (FormatException) { yield break; }
-        if (!RewriteAst.Supported(select) || select!.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))
+        if (!RewriteAst.Supported(select) || select!.WithClause is not null || select.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))
             yield break;
         var relation = select.FromClause[0].RangeVar;
-        // A sémanév nélküli hivatkozás sémáját nem találgatjuk.
-        if (relation.Schemaname != table.Schema || relation.Relname != table.Table || relation.Alias?.Colnames.Count > 0)
+        if (!SqlFindingMetadataEvaluator.MatchesSource(relation, table))
             yield break;
         if (ids.Contains("LEADING_WILDCARD_SEARCH"))
             yield return new("Részszöveges keresés", table.Extensions.Contains("pg_trgm")

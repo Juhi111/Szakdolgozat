@@ -55,6 +55,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
                 {
                     var observations = Evaluate(table, origin.SqlText!, result.Pair.Plan.Root).ToList();
                     observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
+                    observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result));
                     // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
                     tables.Add(new(table, observations));
                 }
@@ -96,28 +97,32 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
         }
         catch (FormatException) { select = null; }
-        if (!RewriteAst.Supported(select) || RewriteAst.Contains(select!, n => n is SubLink))
+        if (!RewriteAst.Supported(select) || select!.WithClause is not null || RewriteAst.Contains(select, n => n is SubLink))
         {
             observations.Add(new("Illeszkedésvizsgálat", "Az automatikus illesztés jelenleg egyetlen közvetlen táblát használó, allekérdezés nélküli SELECT esetén támogatott. Az indexleltár ettől függetlenül megtekinthető."));
             return observations;
         }
         var relation = select!.FromClause[0].RangeVar;
-        if (relation.Relname != table.Table || !string.IsNullOrEmpty(relation.Schemaname) && relation.Schemaname != table.Schema)
+        if (!SqlFindingMetadataEvaluator.MatchesSource(relation, table))
             return observations;
         bool ColumnMatches(ColumnRef column) => column.Fields.All(f => f.String is not null) &&
             (column.Fields.Count == 1 || column.Fields.Count == 2 && column.Fields[0].String.Sval == (relation.Alias?.Aliasname ?? relation.Relname) ||
              column.Fields.Count == 3 && relation.Alias is null && column.Fields[0].String.Sval == table.Schema && column.Fields[1].String.Sval == table.Table);
-        var functions = new HashSet<(string Function, string Column)>();
+        var functions = new HashSet<(string Function, string Column, int Offset)>();
         if (select.WhereClause is not null)
             new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
         {
             if (entry.Node is FuncCall f && RewriteAst.Name(f) is "lower" or "upper" && f.Args.Count == 1 && f.Args[0].ColumnRef is { } column && ColumnMatches(column))
-                functions.Add((RewriteAst.Name(f), column.Fields.Last().String.Sval));
+                functions.Add((RewriteAst.Name(f), column.Fields.Last().String.Sval, f.Location));
         });
         foreach (var function in functions)
         {
             var matches = table.Indexes.Where(i => i.IsUsable && i.Elements.Where(e => !e.Included).OrderBy(e => e.Position).FirstOrDefault() is { Column: null } key && FunctionMatches(key.Definition, function.Function, function.Column)).ToList();
-            observations.Add(new($"Függvényes szűrés: {function.Function}({function.Column})", CandidateText(matches, named)));
+            observations.Add(new($"Függvényes szűrés: {function.Function}({function.Column})", CandidateText(matches, named))
+            {
+                RelatedSqlRuleId = "FUNCTION_ON_COLUMN",
+                SqlSourceOffset = function.Offset >= 0 ? function.Offset : null
+            });
         }
         observations.AddRange(TrigramIndexAnalysis.Evaluate(table, select, ColumnMatches, named));
         if (select.SortClause.Count > 0)

@@ -4,6 +4,8 @@ namespace SqlPlanVisualizer.Core.Models.Database;
 
 public sealed record IndexAssessmentItem(string Table, string Title, string Description)
 {
+    public string? RelatedSqlRuleId { get; init; }
+    public int? SqlSourceOffset { get; init; }
     public string? RuleId
     {
         get; init;
@@ -73,7 +75,11 @@ public sealed class IndexAssessmentSnapshot
     }
 
     public static IndexAssessmentSnapshot Capture(IndexMetadataReport report) => new(report.CapturedAt, report.Source,
-        report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description) { RuleId = o.RuleId, SuggestedSql = o.SuggestedSql, Assessment = o.Assessment })).ToArray(), report.Notices,
+        report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description)
+        {
+            RuleId = o.RuleId, SuggestedSql = o.SuggestedSql, Assessment = o.Assessment,
+            RelatedSqlRuleId = o.RelatedSqlRuleId, SqlSourceOffset = o.SqlSourceOffset
+        })).ToArray(), report.Notices,
         report.Tables.SelectMany(t => t.Metadata.Indexes.Select(i => t.Metadata.DisplayName + ": " + i.Definition + " | " + i.StateText)
             .Concat(t.Metadata.Keys.Select(k => t.Metadata.DisplayName + ": " + k.Details))
             .Concat(t.Metadata.Columns.Select(c => t.Metadata.DisplayName + ": " + c.Description))

@@ -63,7 +63,7 @@ public sealed class DiagnosticsViewModel : ViewModelBase
 
     private DiagnosticFindingItem SqlItem(SqlAnalysisFinding finding, string variant, CombinedAnalysisResult? result) =>
         Create("SQL", variant, finding.RuleId, finding.Title, finding.Brief, finding.Description, finding.Recommendation,
-            $"{finding.StatementIndex}. utasítás" + (finding.SourceOffset is { } offset ? $" · pozíció: {offset}" : ""), finding.Assessment, result, null);
+            $"{finding.StatementIndex}. utasítás" + (finding.SourceOffset is { } offset ? $" · pozíció: {offset}" : ""), result?.GetSqlFindingAssessment(finding) ?? finding.Assessment, result, null);
 
     private DiagnosticFindingItem Create(string category, string variant, string ruleId, string title, string brief, string description,
         string recommendation, string location, FindingAssessment? assessment, CombinedAnalysisResult? result, PlanNode? node)
@@ -94,6 +94,7 @@ public sealed class DiagnosticsViewModel : ViewModelBase
 public sealed class DiagnosticFindingItem
 {
     public string Category { get; }
+    public bool IsInformational => SqlPlanVisualizer.Core.Analysis.RuleCatalog.Find(RuleId)?.Category == SqlPlanVisualizer.Core.Analysis.RuleCategory.Information;
     public string Variant { get; }
     public string RuleId { get; }
     public string Title { get; }

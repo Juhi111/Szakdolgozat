@@ -17,15 +17,19 @@ internal static class RelationalRewritePreflight
             service ??= new PostgreSqlIndexMetadataService();
             if (service is PostgreSqlIndexMetadataService postgres)
                 service = await postgres.LoadSnapshotAsync(options, password, references, token);
-            var tables = new List<DatabaseTableMetadata>();
+            var loaded = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>();
             foreach (var reference in references)
             {
                 token.ThrowIfCancellationRequested();
                 var table = await service.GetTableAsync(options, password, reference, token);
                 if (table is null)
                     return Failed("A szükséges táblaadatok nem érhetők el. A javaslatot nem futtatjuk; kérj új elemzést.");
-                tables.Add(table);
+                loaded[reference] = table;
             }
+            var snapshot = new AnalysisMetadataSnapshotReader(options, loaded);
+            var tables = new List<DatabaseTableMetadata>();
+            foreach (var reference in references)
+                tables.Add((await snapshot.GetTableAsync(options, password, reference, token))!);
             token.ThrowIfCancellationRequested();
             bool valid = SqlRewriteRuleFactory.CreateDefault(tables).SelectMany(r => r.Suggest(suggestion.OriginalSql))
                 .Any(s => s.RequiresRelationalMetadata && s.RuleId == suggestion.RuleId && s.SuggestedSql == suggestion.SuggestedSql);

@@ -8,6 +8,24 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class DiagnosticsViewModelTests
 {
     [Fact]
+    public void LiveResultShowsLinkedMetadataWithoutChangingOtherOccurrences()
+    {
+        var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, new())),
+            [new() { StatementIndex = 1, RuleId = "FUNCTION_ON_COLUMN", SourceOffset = 10 },
+             new() { StatementIndex = 1, RuleId = "FUNCTION_ON_COLUMN", SourceOffset = 40 },
+             new() { StatementIndex = 1, RuleId = "DISTINCT_USAGE", SourceOffset = 7 }], []);
+        result.SetIndexAssessment(new(DateTimeOffset.UtcNow, "teszt", [new("lab.customers", "Meglévő jelölt", "idx_lower")
+        { RelatedSqlRuleId = "FUNCTION_ON_COLUMN", SqlSourceOffset = 10 }], []));
+        var vm = new DiagnosticsViewModel();
+        vm.Show(result);
+        Assert.Contains("idx_lower", vm.Items[0].EvidenceDescription);
+        Assert.DoesNotContain("idx_lower", vm.Items[1].EvidenceDescription);
+        Assert.True(vm.Items[2].IsInformational);
+        Assert.False(vm.Items[0].IsInformational);
+        Assert.All(result.SqlFindings, f => Assert.Null(f.Assessment));
+    }
+
+    [Fact]
     public void DisplaysBothVariantsAndEveryFindingCategory()
     {
         var original = Result();

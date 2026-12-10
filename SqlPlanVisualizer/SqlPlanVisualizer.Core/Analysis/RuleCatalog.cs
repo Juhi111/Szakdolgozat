@@ -15,6 +15,12 @@ public static class RuleCatalog
         get;
     } = Array.AsReadOnly(new RuleDescriptor[]
     {
+        new("DISTINCT_USAGE", RuleCategory.Information,
+            "Sima SELECT DISTINCT; az ismétlődő eredménysorok eltávolítása.", "A DISTINCT ON külön szabályhoz tartozik. A jelenlét önmagában nem hiba.",
+            "Elhagyás csak igazolt egyediség vagy külön választott alternatíva esetén; JOIN mellett egy táblakulcs önmagában nem elég.", "A kulcsadat és a mért terv pontosíthatja a vizsgálatot; nem ígérünk gyorsulást.", "https://www.postgresql.org/docs/18/sql-select.html"),
+        new("LIMIT_WITHOUT_ORDER", RuleCategory.Information,
+            "Felső szintű SELECT pozitív egész LIMIT-tel, ORDER BY nélkül.", "Belső SELECT, köztük EXISTS-ben lévő LIMIT, nem ad találatot. Ha bármelyik sor megfelel, nem szükséges módosítás.",
+            "Nincs automatikus rendezés: a kívánt sorrend üzleti döntés.", "Az eredmény kiszámíthatóságára hívja fel a figyelmet, nem teljesítményhibát állapít meg.", "https://www.postgresql.org/docs/18/queries-limit.html"),
         new("TIMESTAMP_BETWEEN_BOUNDARY", RuleCategory.QuerySemantics,
             "WHERE/ON közönséges BETWEEN, közvetlen oszlop vagy explicit időbélyeg-cast, ISO dátumos felső határ.", "Explicit date/bármely más bal oldali cast, kifejezés, NOT BETWEEN, dinamikus vagy időpontot tartalmazó felső határ kimarad. Az ismeretlen oszloptípus feltételes szöveget kap.",
             "Csak megfigyelés: a következő nap kizáró felső határa eredményt változtat.", "Nincs tervből igazolt típus vagy szándék.", "https://www.postgresql.org/docs/18/functions-comparison.html"),
@@ -34,7 +40,7 @@ public static class RuleCatalog
             "Beépített nevű date_trunc közvetlen oszlopon, WHERE/ON feltételben.", "Kimeneti kifejezés vagy egyéni sémájú függvény nem jelzés.",
             "DATE_TRUNC_RANGE_REWRITE; más szűrés csak megfigyelés.", "A felismerés önmagában nem igazol indexvesztést.", "https://www.postgresql.org/docs/18/functions-datetime.html"),
         new("DATE_TRUNC_RANGE_REWRITE", RuleCategory.PerformanceOpportunity,
-            "Másodperc/perc/óra/nap/hét/hónap/negyedév/év összehasonlítása pontos időszakkezdettel és típusos ISO literállal; =, <>, <, <=, >, >= operátor.", "Eltolt határ, tartományon kívüli év, extra argumentum vagy egyéni függvény: nincs átírás.",
+            "Másodperc/perc/óra/nap/hét/hónap/negyedév/év összehasonlítása típusos vagy típus nélküli ISO literállal, illetve ismert date/timestamp paraméterrel; =, <>, <, <=, >, >= operátor.", "A literál pontos időszakkezdő legyen. Paraméternél más érték esetén az eredeti feltétel marad. Kétértelmű dátumszöveg, időzónás literál, extra argumentum vagy egyéni függvény kimarad.",
             "Igazolt pg_catalog.timestamp oszlop; ismeretlen, domain, date és timestamptz típusnál futtatás tiltva.", "A gyorsulást csak külön mérés igazolhatja.", "https://www.postgresql.org/docs/18/functions-datetime.html"),
         new("TO_CHAR_DATE_RANGE_REWRITE", RuleCategory.PerformanceOpportunity,
             "to_char közvetlen oszlopon, YYYY / YYYY-MM / YYYY-MM-DD formátummal, pontos szöveges egyenlőségben.", "NOT alatti feltétel, explicit kolláció, más formátum/operátor, dinamikus határ vagy 0001–4712 tartományon kívüli év kimarad.",

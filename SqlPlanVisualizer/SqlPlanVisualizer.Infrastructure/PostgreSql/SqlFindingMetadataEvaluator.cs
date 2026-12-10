@@ -1,0 +1,90 @@
+using PgSqlParser;
+using SqlPlanVisualizer.Core.Models;
+using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
+
+/// <summary>Csak az egyértelműen feloldott oszlop adatait kapcsolja az adott SQL-előforduláshoz.</summary>
+internal static class SqlFindingMetadataEvaluator
+{
+    public static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result)
+    {
+        var observations = new List<IndexObservation>();
+        if (result.Pair.Plan.Origin?.SqlText is not { Length: > 0 } sql) return observations;
+        SelectStmt? select;
+        try
+        {
+            var parsed = RewriteAst.Parse(sql);
+            select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
+        }
+        catch (FormatException) { return observations; }
+        if (!DirectScope(select)) return observations;
+        var relation = select!.FromClause[0].RangeVar;
+
+        void Add(string rule, int offset, string title, string description)
+        {
+            if (offset >= 0 && result.SqlFindings.Any(f => f.RuleId == rule && f.SourceOffset == offset))
+                observations.Add(new(title, description) { RelatedSqlRuleId = rule, SqlSourceOffset = offset });
+        }
+
+        if (MatchesSource(relation, table) && select.DistinctClause.Count == 1 && select.DistinctClause[0].NodeCase == Node.NodeOneofCase.None &&
+            select.TargetList.Count > 0 && table.RelationKind == "r" && table.HasDescendants == false)
+        {
+            var selected = select.TargetList.Select(t => ColumnName(t.ResTarget?.Val, relation, table)).ToArray();
+            if (selected.All(c => c is not null))
+                foreach (var key in table.Keys.Where(k => k.Kind is "p" or "u" && k.Validated && !k.Deferrable &&
+                    k.Columns.Count > 0 && k.Columns.All(c => selected.Contains(c))))
+                    Add("DISTINCT_USAGE", select.TargetList[0].ResTarget.Location, "A kimenetben szereplő teljes kulcs",
+                        $"A kijelölt oszlopok tartalmazzák a(z) {key.Name} teljes {(key.Kind == "p" ? "elsődleges" : "egyedi")} kulcsot ({string.Join(", ", key.Columns)}). " +
+                        "Ez segíti az egyediség vizsgálatát. A DISTINCT elhagyhatóságát a külön átírási szabály ellenőrzi.");
+        }
+
+        if (select.WhereClause is null) return observations;
+        var resolver = new AstContextResolver();
+        new PostgreSqlAstWalker().Walk(select, 1, entry =>
+        {
+            if (entry.Node is not BoolExpr { Boolop: BoolExprType.NotExpr, Args.Count: 1 } boolean ||
+                !ReferenceEquals(resolver.FindSelectContext(entry.Context)?.Node, select) ||
+                boolean.Args[0].SubLink is not { SubLinkType: SubLinkType.AnySublink, OperName.Count: 0 } link ||
+                link.Subselect?.SelectStmt is not { } inner || !DirectScope(inner) || inner.TargetList.Count != 1)
+                return;
+            int offset = boolean.Location >= 0 ? boolean.Location : link.Location;
+            AddColumn(link.Testexpr, relation, "Külső érték", offset);
+            AddColumn(inner.TargetList[0].ResTarget?.Val, inner.FromClause[0].RangeVar, "Az allekérdezés értéke", offset);
+        });
+        return observations;
+
+        void AddColumn(Node? expression, RangeVar source, string side, int offset)
+        {
+            if (!MatchesSource(source, table) || ColumnName(expression, source, table) is not string name ||
+                table.Columns.FirstOrDefault(c => c.Name == name) is not { } column) return;
+            string nullable = column.IsNullable switch
+            {
+                false => "Az oszlopon a NULL tiltott.",
+                true => "Az oszlop megenged NULL-t; a lekérdezés szűrése ezt kizárhatja. Ez nem bizonyítja, hogy az eredményben ténylegesen van NULL.",
+                _ => "Az oszlop NULL-t megengedő vagy tiltó tulajdonságát nem sikerült megállapítani."
+            };
+            Add("NOT_IN_SUBQUERY", offset, "A NOT IN érintett oszlopának adatai", $"{side}: {table.DisplayName}.{name}. {nullable}");
+        }
+    }
+
+    internal static bool MatchesSource(RangeVar relation, DatabaseTableMetadata table) =>
+        string.IsNullOrEmpty(relation.Catalogname) && relation.Alias?.Colnames.Count is not > 0 && relation.Relname == table.Table &&
+        (string.IsNullOrEmpty(relation.Schemaname)
+            ? table.ResolvedReferences.Contains(new DatabaseTableReference(null, relation.Relname))
+            : relation.Schemaname == table.Schema);
+
+    private static bool DirectScope(SelectStmt? select) => RewriteAst.Supported(select) && select!.WithClause is null &&
+        select.FromClause[0].RangeVar.Alias?.Colnames.Count is not > 0;
+
+    private static string? ColumnName(Node? expression, RangeVar relation, DatabaseTableMetadata table)
+    {
+        if (expression?.ColumnRef is not { } column || column.Fields.Any(f => f.String is null)) return null;
+        bool matches = column.Fields.Count == 1 ||
+            column.Fields.Count == 2 && column.Fields[0].String.Sval == (relation.Alias?.Aliasname ?? relation.Relname) ||
+            column.Fields.Count == 3 && relation.Alias is null && column.Fields[0].String.Sval == table.Schema && column.Fields[1].String.Sval == relation.Relname;
+        return matches ? column.Fields.Last().String.Sval : null;
+    }
+}

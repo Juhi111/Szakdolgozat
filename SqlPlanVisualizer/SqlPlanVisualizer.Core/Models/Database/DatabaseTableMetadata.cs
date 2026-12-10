@@ -107,6 +107,17 @@ public sealed class DatabaseKeyMetadata
 
 public sealed class DatabaseTableMetadata
 {
+    // Csak az adott lekérés tényleges névfeloldása; a táblanév egyezése önmagában nem elegendő.
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<DatabaseTableReference> ResolvedReferences { get; private set; } = [];
+
+    public DatabaseTableMetadata WithResolvedReferences(IEnumerable<DatabaseTableReference> references)
+    {
+        var copy = (DatabaseTableMetadata)MemberwiseClone();
+        copy.ResolvedReferences = references.Where(r => r.Table == Table && (r.Schema is null || r.Schema == Schema)).Distinct().ToArray();
+        return copy;
+    }
+
     public int? TotalColumnCount
     {
         get; init;
@@ -135,6 +146,8 @@ public sealed class DatabaseTableMetadata
 
 public sealed record IndexObservation(string Title, string Description)
 {
+    public string? RelatedSqlRuleId { get; init; }
+    public int? SqlSourceOffset { get; init; }
     public string? RuleId
     {
         get; init;

@@ -20,7 +20,9 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
     {
         CapturedAt = capturedAt ?? DateTimeOffset.Now;
         _source = source.Copy();
-        _tables = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>(tables);
+        var resolved = tables.Where(t => t.Value is not null).GroupBy(t => (t.Value!.Schema, t.Value.Table))
+            .ToDictionary(g => g.Key, g => g.First().Value!.WithResolvedReferences(g.Select(t => t.Key)));
+        _tables = tables.ToDictionary(t => t.Key, t => t.Value is null ? null : resolved[(t.Value.Schema, t.Value.Table)]);
         Errors = errors?.ToArray() ?? [];
     }
     private void Validate(DatabaseConnectionOptions options)

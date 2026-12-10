@@ -30,6 +30,7 @@
                             <StackPanel>
                                 <WrapPanel><TextBlock Text="{Binding Variant}" FontWeight="SemiBold" Margin="0,0,12,0"/><TextBlock Text="{Binding Category}" Foreground="#006466" Margin="0,0,12,0"/><TextBlock Text="{Binding Location}" Foreground="#40576B"/></WrapPanel>
                                 <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" Margin="0,8,0,6"/>
+                                <TextBlock Text="Tájékoztató megfigyelés" Foreground="#40576B" Margin="0,0,0,6" Visibility="{Binding IsInformational, Converter={StaticResource DiagnosticVisible}}"/>
                                 <TextBlock Text="{Binding Brief}"/>
                                 <TextBlock Text="{Binding Recommendation}" Margin="0,8,0,0"/>
                                 <Expander Header="Részletes megfigyelés" Margin="0,8,0,0">

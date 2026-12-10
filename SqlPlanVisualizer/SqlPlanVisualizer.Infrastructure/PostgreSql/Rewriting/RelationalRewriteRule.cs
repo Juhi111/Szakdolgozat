@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>Kulcs- és NULL-feltételekre épülő átírások közös, szándékosan szűk bizonyítási kerete.</summary>
 public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : ISqlRewriteRule
 {
-    private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? Array.Empty<DatabaseTableMetadata>();
+    private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.Distinct().ToArray() ?? Array.Empty<DatabaseTableMetadata>();
     protected abstract string RuleId
     {
         get;
@@ -38,6 +38,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         catch (FormatException) { return Array.Empty<SqlRewriteSuggestion>(); }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
             return Array.Empty<SqlRewriteSuggestion>();
+        ResolveTableNames(parsed);
         var result = new List<SqlRewriteSuggestion>();
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int i = 0; i < scopes.Count; i++)
@@ -63,11 +64,27 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
                 Explanation = Explanation,
                 RequiresRelationalMetadata = true,
                 Preconditions = "A javaslat az azonosított táblák aktuális kulcs-, típus- és NULL-adataira épül. Futás előtt ezeket újra ellenőrizzük. " +
-                    "Csak sémával megadott, közvetlen táblákat és egyszerű oszlophivatkozásokat támogatunk; öröklődést, partíciókat és sorbiztonsági szabályokat nem. " +
+                    "Csak egyértelműen feloldott, közvetlen táblákat és egyszerű oszlophivatkozásokat támogatunk; öröklődést, partíciókat és sorbiztonsági szabályokat nem. " +
                     "Az eredmények sorrendje ORDER BY nélkül nem garantált; LIMIT/OFFSET esetén a kiválasztott sorok is eltérhetnek teljes rendezés nélkül. A gyorsulást külön méréssel ellenőrizd."
             });
         }
         return result;
+    }
+
+    private void ResolveTableNames(ParseResult parsed)
+    {
+        var ctes = RewriteAst.CteNames(parsed);
+        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        {
+            if (entry.Node is not RangeVar relation || !string.IsNullOrEmpty(relation.Schemaname) ||
+                !string.IsNullOrEmpty(relation.Catalogname) || ctes.Contains(relation.Relname))
+                return;
+            var reference = new DatabaseTableReference(null, relation.Relname);
+            var matches = _tables.Where(t => t.ResolvedReferences.Contains(reference)).ToArray();
+            if (matches.Length == 1)
+                // A rögzített séma a javaslat része: eltérő friss feloldásnál az előellenőrzés elutasítja.
+                relation.Schemaname = matches[0].Schema;
+        });
     }
 
     public static IReadOnlyList<DatabaseTableReference> TableReferences(string sql)

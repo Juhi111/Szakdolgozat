@@ -47,6 +47,26 @@ namespace SqlPlanVisualizer.Core.Models
             IndexAssessment = snapshot;
         }
 
+        /// <summary>A konkrét SQL-előforduláshoz kapcsolt metaadatokat a megosztott találat módosítása nélkül adja vissza.</summary>
+        public FindingAssessment? GetSqlFindingAssessment(SqlAnalysisFinding finding)
+        {
+            ArgumentNullException.ThrowIfNull(finding);
+            if (finding.SourceOffset is not int offset || offset < 0 || !SqlFindings.Contains(finding) || IndexAssessment is null)
+                return finding.Assessment;
+            var linked = IndexAssessment.Items.Where(i => i.RelatedSqlRuleId == finding.RuleId && i.SqlSourceOffset == offset).ToArray();
+            if (linked.Length == 0) return finding.Assessment;
+            var original = finding.Assessment;
+            return new FindingAssessment
+            {
+                Confidence = original?.Confidence ?? EvidenceConfidence.Observation,
+                SourceOffset = offset,
+                NodePath = original?.NodePath,
+                InclusiveTimePerLoopMs = original?.InclusiveTimePerLoopMs,
+                Evidence = (original?.Evidence ?? [new(EvidenceSource.SqlSyntax, finding.Description)])
+                    .Concat(linked.Select(i => new FindingEvidence(EvidenceSource.DatabaseMetadata, $"{i.Table}: {i.Title}. {i.Description}"))).Distinct().ToList()
+            };
+        }
+
         public SqlPlanVisualizer.Core.Models.Database.IndexMetadataReport? DatabaseMetadata
         {
             get; private set;
