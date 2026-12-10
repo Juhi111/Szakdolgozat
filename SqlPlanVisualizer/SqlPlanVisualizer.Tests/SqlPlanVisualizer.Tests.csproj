@@ -20,10 +20,7 @@
     <ProjectReference Include="..\\SqlPlanVisualizer.Infrastructure\\SqlPlanVisualizer.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="../../examples/evidence-rules/*.sql;../../examples/evidence-rules/*.json" Link="TestData/Evidence/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../examples/manual-regression/**/*.sql" Link="TestData/Manual/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../examples/routine-demo.sql" Link="TestData/routine-demo.sql" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../examples/szakdoga-lab-routines.sql" Link="TestData/szakdoga-lab-routines.sql" CopyToOutputDirectory="PreserveNewest" />
-    <None Update="TestData/complex-rewrites.sql" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../examples/manual-regression/complex/*.sql" Link="TestData/Manual/complex/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="TestData/**/*.sql;TestData/**/*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
