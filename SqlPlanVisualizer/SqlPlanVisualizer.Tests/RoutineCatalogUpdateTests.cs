@@ -30,7 +30,7 @@ public sealed class RoutineCatalogUpdateTests
                 var workflow = new RoutineOptimizationService();
                 var plan = workflow.Prepare(new(routine, original));
                 Assert.True(plan.CanTest, plan.TestBlockReason);
-                var report = await workflow.TestAsync(plan, [new("Próba", values)], 3, fixture.Options, fixture.Password);
+                var report = await workflow.TestAsync(plan, [new("Próba", values)], 5, fixture.Options, fixture.Password);
                 Assert.True(report.CanApply, report.Message + " " + string.Join(" ", report.Cases.Select(result => result.Message)));
                 Assert.All(report.Cases, result =>
                 {

@@ -41,7 +41,7 @@ public sealed class RoutineBrowserViewModelTests
         Assert.Equal("lab", catalog.LastSchema);
         Assert.Equal(1, catalog.ScanCalls);
         Assert.Equal(0, catalog.SearchCalls + catalog.DefinitionCalls);
-        Assert.Contains("208 rutinból 3 átírható", vm.Status);
+        Assert.Contains("208 rutinból 3 vizsgálatra előkészíthető", vm.Status);
         Assert.Contains("205 rutinban", vm.Status);
     }
 
@@ -52,7 +52,7 @@ public sealed class RoutineBrowserViewModelTests
         var vm = new RoutineBrowserViewModel(catalog, Session());
         await vm.SearchAsync();
         Assert.Equal(200, vm.Routines.Count);
-        Assert.Contains("201 átírható", vm.Status);
+        Assert.Contains("201 vizsgálatra előkészíthető", vm.Status);
         Assert.Contains("első 200", vm.Status);
     }
 
@@ -99,7 +99,7 @@ public sealed class RoutineBrowserViewModelTests
         await vm.SearchAsync();
         Assert.Equal((uint)4, Assert.Single(vm.Routines).Oid);
         Assert.Contains("1 definíciót nem sikerült feldolgozni", vm.Status);
-        Assert.Contains("1 rutin SELECT-je nem mérhető önállóan", vm.Status);
+        Assert.Contains("1 rutinnál a módosított SELECT-ek külön futtatása nem támogatott", vm.Status);
         vm.SelectedRoutine = vm.Routines[0];
         Assert.True(vm.CanPrepareAnalysis);
     }

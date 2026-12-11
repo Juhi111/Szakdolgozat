@@ -256,6 +256,25 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.False(string.IsNullOrWhiteSpace(change.TestBlockReason));
     }
 
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task RoutineMeasurementRejectsNonstandardPairCountBeforeOpeningConnection(int pairs)
+    {
+        var service = new RoutineOptimizationService();
+        var plan = Prepare("sample", "f", """
+            CREATE FUNCTION routine_lab.sample() RETURNS SETOF integer LANGUAGE sql AS $$
+            SELECT id FROM routine_lab.items WHERE id IN (1)
+            $$;
+            """);
+        Assert.True(plan.HasChanges);
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() => service.TestAsync(plan,
+            [new("Próba", [])], pairs, new() { Host = "unavailable.invalid", Database = "unused", Username = "unused", Schema = "routine_lab" }, ""));
+
+        Assert.Equal("measurementPairs", error.ParamName);
+    }
+
     [PostgreSqlMetadataFact]
     public async Task ExtractedSelectsRunOnSelectedDatabaseWithoutCallingRoutineAndSuccessfulReportIsConsumedOnce()
     {
@@ -266,7 +285,7 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.Equal(2, plan.Changes.Count);
 
         var report = await service.TestAsync(plan, [new("Customer 1", ["1", "true"]), new("Customer 2", ["2", "false"])],
-            3, f.Options, f.Password);
+            5, f.Options, f.Password);
 
         Assert.True(report.CanApply, Describe(report));
         Assert.Equal(4, report.Cases.Count);
@@ -313,7 +332,7 @@ public sealed class RoutineOptimizationPipelineTests
         string current = await f.Definition();
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan, [new("Paid rows", ["1", "true"])],
-            3, f.Options, f.Password));
+            5, f.Options, f.Password));
 
         Assert.Contains("megváltozott", exception.Message);
         Assert.Equal(current, await f.Definition());
@@ -325,7 +344,7 @@ public sealed class RoutineOptimizationPipelineTests
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
-        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 3, f.Options, f.Password);
+        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 5, f.Options, f.Password);
         Assert.True(report.CanApply, Describe(report));
         await f.Execute(f.OriginalDefinition.Replace("-- Keep this comment and both branches.", "-- Edited after test.", StringComparison.Ordinal));
         string current = await f.Definition();
@@ -342,7 +361,7 @@ public sealed class RoutineOptimizationPipelineTests
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
-        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 3, f.Options, f.Password);
+        var report = await service.TestAsync(plan, [new("Paid rows", ["1", "true"])], 5, f.Options, f.Password);
         Assert.True(report.CanApply, Describe(report));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report with { }, f.Options, f.Password));
@@ -378,7 +397,7 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.True(plan.Changes[0].CanTest);
         Assert.False(plan.Changes[1].CanTest);
 
-        var report = await service.TestAsync(plan, [new("One customer", ["1", "true"])], 3, f.Options, f.Password);
+        var report = await service.TestAsync(plan, [new("One customer", ["1", "true"])], 5, f.Options, f.Password);
 
         Assert.False(report.CanApply);
         Assert.Equal(2, report.Cases.Count);
@@ -394,7 +413,7 @@ public sealed class RoutineOptimizationPipelineTests
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
-        var empty = await service.TestAsync(plan, [new("No customer", ["999", "true"])], 3, f.Options, f.Password);
+        var empty = await service.TestAsync(plan, [new("No customer", ["999", "true"])], 5, f.Options, f.Password);
 
         Assert.True(empty.Completed);
         Assert.True(empty.NeedsNonEmptyCase);
@@ -411,7 +430,7 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.Equal(f.Baseline, await f.Rows());
 
         var covered = await service.TestAsync(plan,
-            [new("No customer", ["999", "true"]), new("Existing customer", ["1", "true"])], 3, f.Options, f.Password);
+            [new("No customer", ["999", "true"]), new("Existing customer", ["1", "true"])], 5, f.Options, f.Password);
 
         Assert.True(covered.CanApply, Describe(covered));
         Assert.False(covered.NeedsNonEmptyCase);
@@ -429,7 +448,7 @@ public sealed class RoutineOptimizationPipelineTests
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
         await Assert.ThrowsAsync<ArgumentException>(() => service.TestAsync(plan,
-            [new("Invalid input", [$"1; DELETE FROM {f.Schema}.orders", "true"])], 3, f.Options, f.Password));
+            [new("Invalid input", [$"1; DELETE FROM {f.Schema}.orders", "true"])], 5, f.Options, f.Password));
         Assert.Equal(f.Baseline, await f.Rows());
         Assert.Equal(f.OriginalDefinition, await f.Definition());
     }

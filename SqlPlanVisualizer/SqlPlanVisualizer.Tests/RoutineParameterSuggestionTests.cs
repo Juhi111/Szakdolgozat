@@ -76,7 +76,7 @@ public sealed class RoutineParameterSuggestionTests
             Assert.Contains(candidate.Arguments.Single(), new[] { "'2024-02-29'", "'2023-08-03'" });
         });
         var report = await f.Service.TestAsync(plan,
-            suggestions.Cases.Select(candidate => new RoutineTestCase(candidate.Name, candidate.Arguments)).ToArray(), 3, f.Options, f.Password);
+            suggestions.Cases.Select(candidate => new RoutineTestCase(candidate.Name, candidate.Arguments)).ToArray(), 5, f.Options, f.Password);
         Assert.True(report.CanApply, report.Message);
         Assert.All(report.Cases, row =>
         {
@@ -298,7 +298,7 @@ public sealed class RoutineParameterSuggestionTests
             Assert.Contains(candidate.Arguments[1], new[] { "'HU'", "'DE'" });
         });
         var candidate = suggestions.Cases[0];
-        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, f.Options, f.Password);
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
         Assert.True(Assert.Single(report.Cases).ResultCheck.BothEmpty);
         Assert.False(report.CanApply);
     }
@@ -314,7 +314,7 @@ public sealed class RoutineParameterSuggestionTests
         Assert.NotEmpty(suggestions.Cases);
         Assert.DoesNotContain("nullával osztás", suggestions.Message);
         var candidate = suggestions.Cases[0];
-        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, f.Options, f.Password);
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
         Assert.Equal(ResultCheckStatus.Inconclusive, Assert.Single(report.Cases).ResultCheck.Status);
         Assert.False(report.CanApply);
         Assert.Equal(4L, await f.RowCount());
@@ -475,7 +475,7 @@ public sealed class RoutineParameterSuggestionTests
         {
             foreach (var candidate in suggestions.Cases)
             {
-                var report = await Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, options, password);
+                var report = await Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, options, password);
                 Assert.NotEmpty(report.Cases);
                 Assert.All(report.Cases, row =>
                 {

@@ -19,7 +19,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     private CancellationTokenSource? _operation;
     private long _sourceVersion, _revision;
     private string _schema = "", _status = "Válassz rutint, vagy gyűjtsd össze a séma átírható rutinjait.";
-    private bool _quickMeasurement, _isApplying, _addingSuggestedCases;
+    private bool _isApplying, _addingSuggestedCases;
     private RoutineOptimizationItemViewModel? _selected;
 
     public RoutineBatchViewModel(IRoutineScanCatalogService catalog, DatabaseSession sourceSession, IRoutineOptimizationService service)
@@ -44,12 +44,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     public bool CanSuggestAllTestCases => CanScan && Items.Any(item => item.CanSuggestTestCases);
     public bool HasReports => Items.Any(item => item.Report is not null);
     public string SourceSummary => !_sourceSession.HasConfiguration ? "Nincs forráskapcsolat." : Describe(_sourceSession.GetConnectionDetails().Options);
-    public bool QuickMeasurement
-    {
-        get => _quickMeasurement;
-        set { if (_quickMeasurement == value || IsBusy) return; _quickMeasurement = value; InvalidateReports("A mérési körök száma megváltozott. Indíts új tesztet."); OnPropertyChanged(); }
-    }
-    public int MeasurementPairs => QuickMeasurement ? 3 : 5;
+    internal const int MeasurementPairs = 5;
     public string SchemaFilter
     {
         get => _schema;
@@ -80,18 +75,13 @@ public sealed class RoutineBatchViewModel : ViewModelBase
         RefreshAvailability();
     }
     public void Cancel() { if (_operation is null) return; _operation.Cancel(); Status = "A folyamat megszakítása…"; }
-    private void InvalidateReports(string message)
-    {
-        foreach (var item in Items) item.InvalidateReport(message);
-        RefreshAvailability();
-    }
     private static string Describe(DatabaseConnectionOptions options) => $"{options.Database} · {options.Host}:{options.Port} · {options.Username}";
     private void RefreshAvailability()
     {
         OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(IsApplying)); OnPropertyChanged(nameof(CanScan));
         OnPropertyChanged(nameof(CanTestAll)); OnPropertyChanged(nameof(HasReports));
         foreach (var item in Items)
-            item.RefreshAvailability(!IsBusy && _sourceSession.HasConfiguration, MeasurementPairs);
+            item.RefreshAvailability(!IsBusy && _sourceSession.HasConfiguration);
         OnPropertyChanged(nameof(CanSuggestAllTestCases));
     }
     private RoutineOptimizationItemViewModel CreateItem(RoutineOptimizationPlan plan)
@@ -158,7 +148,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
             cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
             Items = prepared.Plans.Select(CreateItem).ToArray(); Skipped = prepared.Skipped; SelectedItem = Items.FirstOrDefault();
             OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
-            Status = $"{sources.Count} rutinból {Items.Count} átírható és önálló SELECT-ekkel vizsgálható; {Skipped.Count} kihagyás. A tesztelés külön indítható.";
+            Status = $"{sources.Count} rutinból {Items.Count} vizsgálatra előkészíthető; {Skipped.Count} kihagyás. A tesztelés külön indítható.";
         }
         catch (OperationCanceledException) { if (IsCurrent()) Status = "A rutinok összegyűjtése megszakadt."; }
         catch (Exception ex) { DiagnosticLog.Default.Write("RoutineWorkspace.Scan", ex); if (IsCurrent()) Status = "A rutinok betöltése nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat."; }
@@ -333,7 +323,6 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
     private readonly Action _changed;
     private readonly Func<RoutineOptimizationItemViewModel, RoutineCaseTestReport, Task>? _openPlans;
     private bool _available, _isPreviewVisible, _isTesting, _isApplying, _isApplied, _finished, _isSuggestingTestCases;
-    private int _pairs = 5;
     private RoutineTestReport? _report;
     private string _status;
     public RoutineOptimizationItemViewModel(RoutineOptimizationPlan plan, Func<RoutineOptimizationItemViewModel, Task> test,
@@ -380,7 +369,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         : IsTesting ? "A SELECT-ek ellenőrzése és mérése folyamatban van."
         : "A külön futtatható SELECT-ek a megadott értékekkel mérhetők.";
     public bool CanApply => _available && !_finished && !IsApplied && IsPreviewVisible && Report?.CanApply == true &&
-        Report.RequestFingerprint == new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases(), _pairs).Fingerprint;
+        Report.RequestFingerprint == new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases(), RoutineBatchViewModel.MeasurementPairs).Fingerprint;
     public bool HasReport => Report is not null;
     public bool IsPreviewVisible { get => _isPreviewVisible; private set { _isPreviewVisible = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanApply)); } }
     public bool IsSuggestingTestCases { get => _isSuggestingTestCases; internal set { _isSuggestingTestCases = value; OnPropertyChanged(); OnPropertyChanged(nameof(TestReadiness)); } }
@@ -443,9 +432,9 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         OnPropertyChanged(nameof(CanTest)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(TestReadiness));
     }
     internal void MarkFinished() { _finished = true; OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(CanEdit)); }
-    internal void RefreshAvailability(bool available, int pairs)
+    internal void RefreshAvailability(bool available)
     {
-        _available = available; _pairs = pairs;
+        _available = available;
         OnPropertyChanged(nameof(CanEdit)); OnPropertyChanged(nameof(CanTest)); OnPropertyChanged(nameof(CanPreview)); OnPropertyChanged(nameof(CanApply)); OnPropertyChanged(nameof(TestReadiness)); NotifyCaseAvailability();
     }
 }

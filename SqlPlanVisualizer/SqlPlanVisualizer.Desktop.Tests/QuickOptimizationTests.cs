@@ -159,14 +159,11 @@ public sealed class QuickOptimizationTests
         finally { window.Close(); }
     });
 
-    [Theory]
-    [InlineData(false, 5)]
-    [InlineData(true, 3)]
-    public Task MeasurementUsesSelectedPairCountAndKeepsResultsPerCard(bool quick, int pairs) => OnStaAsync(async () =>
+    [Fact]
+    public Task MeasurementUsesFivePairsAndKeepsResultsPerCard() => OnStaAsync(async () =>
     {
         var measurement = new DeferredMeasurement();
         var vm = CreateViewModel(measurement: measurement);
-        vm.QuickMeasurement = quick;
         vm.SqlText = "SELECT DISTINCT customer_id FROM orders WHERE customer_id IN (42);";
         await ExecuteAsync(vm.OptimizeCommand);
         Assert.Equal(2, vm.SuggestionCards.Count);
@@ -180,9 +177,7 @@ public sealed class QuickOptimizationTests
         await ExecuteAsync(second.MeasureCommand);
         await ExecuteAsync(vm.OptimizeCommand);
         Assert.Equal(1, measurement.Calls);
-        Assert.Equal(pairs, measurement.Pairs);
-        vm.QuickMeasurement = !quick;
-        Assert.Equal(quick, vm.QuickMeasurement);
+        Assert.Equal(5, measurement.Pairs);
         measurement.Response.SetResult(Comparison(first.Suggestion));
         await running;
 

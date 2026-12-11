@@ -90,7 +90,7 @@ public sealed class RoutineCatalogRewriteDemoTests
                 Assert.NotNull(definition);
                 var plan = PrepareAndSuggest(routine.Name, definition!, routine);
                 var example = Examples.Single(e => e.Name == routine.Name);
-                var report = await new RoutineOptimizationService().TestAsync(plan, [new("Próba", example.Values)], 3, options, builder.Password ?? "");
+                var report = await new RoutineOptimizationService().TestAsync(plan, [new("Próba", example.Values)], 5, options, builder.Password ?? "");
                 Assert.True(report.CanApply, report.Message + " " + string.Join(" ", report.Cases.Select(result => result.Message)));
                 var result = Assert.Single(report.Cases);
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", example.Values)})";

@@ -239,7 +239,7 @@
                                         <StackPanel Margin="0,0,10,0"><TextBlock Text="Név / névrészlet"/><TextBox x:Name="RoutineNameFilter" AcceptsReturn="False" Text="{Binding NameFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Séma (üresen: minden saját)"/><TextBox AcceptsReturn="False" Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Padding="7" Margin="0,4,0,0"/></StackPanel>
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
-                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Üres névvel csak az átírható és önállóan mérhető rutinok jelennek meg. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
+                                            <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}" IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}" ToolTip="Üres névvel azokat a rutinokat listázza, amelyekben átírható, külön vizsgálatra előkészíthető SELECT-et találtunk. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
                                             <Button Content="Megszakítás" Command="{Binding CancelCommand}" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>
                                     </Grid>
@@ -275,12 +275,8 @@
                         <WrapPanel>
                             <Button x:Name="OptimizeAndCompareButton" Content="Optimalizálás és összehasonlítás" Style="{StaticResource Primary}" Command="{Binding OptimizeAndMeasureCommand}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Javaslatkészítés, eredményellenőrzés és ismételt mérés. Az eredeti és javasolt SELECT-ek lefutnak; a rutin definíciója nem módosul."/>
                             <Button Content="Csak SQL-javaslatok" Command="{Binding OptimizeCommand}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Átírási javaslatok készítése mérés nélkül"/>
-                            <Button Content="Terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}"/>
+                            <Button Content="Terv lekérése" Command="{Binding FetchPlanCommand}" IsEnabled="{Binding CanFetchPlan}" ToolTip="Lefuttatja a SELECT-et, és megnyitja a mért végrehajtási tervét."/>
                             <Button Content="Megszakítás" Command="{Binding CancelAllCommand}"/>
-                        </WrapPanel>
-                        <WrapPanel Margin="0,10,0,0">
-                            <CheckBox Content="Gyors mérés: 3 pár (alapból 5)" IsChecked="{Binding QuickMeasurement}" IsEnabled="{Binding CanStartAnalysis}" Margin="0,0,20,0"/>
-                            <CheckBox Content="Tervlekéréskor csak becslés" IsChecked="{Binding EstimatedOnly}" IsEnabled="{Binding CanRunSqlActions}" ToolTip="Csak a külön tervlekérésre vonatkozik. Az optimalizálás és összehasonlítás mindig valódi mérést végez."/>
                         </WrapPanel>
                     </StackPanel>
                 </Grid>
@@ -434,7 +430,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="KnowledgeTab" Header="Tudástár" Style="{StaticResource SecondaryScreen}">
+            <TabItem x:Name="KnowledgeTab" Header="Tudástár" Style="{StaticResource ScreenTab}">
                 <views:SqlKnowledgeView Foreground="#171D2D" DataContext="{Binding Knowledge}"/>
             </TabItem>
             <TabItem x:Name="PracticeTab" Header="Kvíz" Style="{StaticResource SecondaryScreen}">

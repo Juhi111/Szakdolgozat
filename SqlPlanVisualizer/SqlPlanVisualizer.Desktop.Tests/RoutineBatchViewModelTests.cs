@@ -192,20 +192,17 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task ChangingMeasurementPairsInvalidatesEvidenceBeforeAnotherMeasurement()
+    public async Task SingleAndBulkMeasurementAlwaysUseFivePairs()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
+        await f.Vm.TestAllAsync();
+        Assert.Equal(2, f.Service.Tests.Count);
+        Assert.All(f.Service.Tests, test => Assert.Equal(5, test.Pairs));
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         Assert.True(item.CanApply);
-        f.Vm.QuickMeasurement = true;
-        Assert.Null(item.Report);
-        Assert.False(item.CanApply);
-        Assert.False(item.IsPreviewVisible);
-        await f.Vm.TestItemAsync(item);
-        Assert.Equal(3, f.Service.Tests.Last().Pairs);
     }
 
     [Fact]

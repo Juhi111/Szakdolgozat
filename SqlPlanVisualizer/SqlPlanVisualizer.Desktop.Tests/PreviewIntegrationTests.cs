@@ -95,9 +95,9 @@ public sealed partial class PreviewIntegrationTests
         var result = fixture.Vm.Plans.Original!;
         Assert.NotNull(result);
         Assert.Equal(PlanSourceKind.Database, result.Pair.Plan.Origin!.Source);
-        Assert.Equal(PlanCaptureMode.Estimated, result.Pair.Plan.Origin.Mode);
-        Assert.Equal(1, fixture.Explain.EstimatedCalls);
-        Assert.Equal(0, fixture.Explain.ActualCalls);
+        Assert.Equal(PlanCaptureMode.Actual, result.Pair.Plan.Origin.Mode);
+        Assert.Equal(0, fixture.Explain.EstimatedCalls);
+        Assert.Equal(1, fixture.Explain.ActualCalls);
         Assert.Contains(fixture.Vm.Diagnostics.Items, item => item.Category == "SQL");
         Assert.Contains(fixture.Vm.Diagnostics.Items, item => item.Category == "Összekapcsolt");
         var item = Assert.Single(fixture.Vm.Diagnostics.Items.Where(item => item.Category == "Terv"));

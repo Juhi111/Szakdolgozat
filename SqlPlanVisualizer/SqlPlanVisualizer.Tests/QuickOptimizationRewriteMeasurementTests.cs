@@ -27,11 +27,10 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         return new(workflow, explain, new SqlRewriteComparisonService(explain, sql, plans, metadata, executionService: execution));
     }
 
-    [Theory]
-    [InlineData(3)]
-    [InlineData(5)]
-    public async Task BuildsRealSourceAndPassesPairCountToExistingComparison(int pairs)
+    [Fact]
+    public async Task BuildsRealSourceAndPassesFivePairsToExistingComparison()
     {
+        const int pairs = 5;
         var explain = new FakeExplain();
         var execution = new FakeExecution();
         var suggestion = Suggestion();
@@ -86,11 +85,13 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         Assert.Equal(0, execution.Calls);
     }
 
-    [Fact]
-    public async Task InvalidPairCountIsRejectedBeforeContactingDatabase()
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task InvalidPairCountIsRejectedBeforeContactingDatabase(int pairs)
     {
         var explain = new FakeExplain();
-        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Create(explain, new FakeExecution()).MeasureAsync(Suggestion(), Options(), "", 4));
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => Create(explain, new FakeExecution()).MeasureAsync(Suggestion(), Options(), "", pairs));
         Assert.Equal(0, explain.Calls);
     }
 
@@ -132,7 +133,7 @@ public sealed class QuickOptimizationRewriteMeasurementTests
             OriginalPlanJson = """[{"Plan":{"Node Type":"Index Scan","Relation Name":"customers","Schema":"lab","Index Name":"idx_lower","Actual Loops":1,"Actual Rows":2,"Actual Total Time":1},"Execution Time":1}]"""
         };
         var suggestion = TableSuggestion();
-        var result = await Create(new FakeExplain(), execution, indexMetadata: metadata).MeasureAsync(suggestion, Options(), "", 3);
+        var result = await Create(new FakeExplain(), execution, indexMetadata: metadata).MeasureAsync(suggestion, Options(), "", 5);
 
         Assert.Equal(1, metadata.Calls);
         Assert.Equal(new DatabaseTableReference("lab", "customers"), metadata.Reference);
@@ -155,9 +156,9 @@ public sealed class QuickOptimizationRewriteMeasurementTests
     {
         var metadata = new FakeIndexMetadata { Failure = new InvalidOperationException("Metaadat nem érhető el") };
         var result = await Create(new FakeExplain(), new FakeExecution(), indexMetadata: metadata)
-            .MeasureAsync(TableSuggestion(), Options(), "", 3);
+            .MeasureAsync(TableSuggestion(), Options(), "", 5);
         Assert.Equal(ResultCheckStatus.MatchingRows, result.Execution!.ResultCheck.Status);
-        Assert.Equal(3, result.Execution.Benchmark.Samples.Count);
+        Assert.Equal(5, result.Execution.Benchmark.Samples.Count);
         Assert.Contains(result.Original.IndexAssessment!.Notices, n => n.Contains("nem sikerült lekérni"));
     }
 
@@ -168,7 +169,7 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         var execution = new FakeExecution();
         using var cancellation = new CancellationTokenSource();
         var running = Create(new FakeExplain(), execution, indexMetadata: metadata)
-            .MeasureAsync(TableSuggestion(), Options(), "", 3, cancellationToken: cancellation.Token);
+            .MeasureAsync(TableSuggestion(), Options(), "", 5, cancellationToken: cancellation.Token);
         await metadata.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(1, execution.Calls);
         cancellation.Cancel();
@@ -186,10 +187,10 @@ public sealed class QuickOptimizationRewriteMeasurementTests
             Schema = "public", TlsMode = DatabaseTlsMode.Disable
         };
         var result = await Create(new PostgreSqlExplainService(), new PostgreSqlRewriteExecutionService(), new PostgreSqlMetadataService())
-            .MeasureAsync(Suggestion(), options, builder.Password ?? "", 3);
+            .MeasureAsync(Suggestion(), options, builder.Password ?? "", 5);
         Assert.Equal(ResultCheckStatus.MatchingRows, result.Execution!.ResultCheck.Status);
         Assert.Equal(2, result.Execution.ResultCheck.OriginalRows);
-        Assert.Equal(3, result.Execution.Benchmark.Samples.Count);
+        Assert.Equal(5, result.Execution.Benchmark.Samples.Count);
         Assert.Equal(PlanCaptureMode.Actual, result.Original.Pair.Plan.Origin!.Mode);
         Assert.Equal(PlanCaptureMode.Actual, result.ComparisonOriginalPlan.Origin!.Mode);
         Assert.NotNull(result.ComparisonOriginalPlan.ExecutionTime);

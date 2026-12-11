@@ -30,7 +30,7 @@ public sealed class RoutineDiscoveryViewModelTests
         Assert.Contains(batch.Skipped, skip => skip.Reason == "A SELECT helyi változót használ.");
         Assert.Contains(batch.Skipped, skip => skip.Reason == "Nincs alkalmazható átírás.");
         Assert.Contains(batch.Skipped, skip => skip.Reason == "Sérült definíció.");
-        Assert.Contains("1 rutin SELECT-je nem mérhető", browser.Status);
+        Assert.Contains("1 rutinnál a módosított SELECT-ek külön futtatása nem támogatott", browser.Status);
         Assert.Contains("1 rutinban nincs alkalmazható átírás", browser.Status);
         Assert.Contains("1 definíciót nem sikerült feldolgozni", browser.Status);
     }

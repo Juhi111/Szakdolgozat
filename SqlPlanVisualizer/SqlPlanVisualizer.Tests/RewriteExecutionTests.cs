@@ -47,14 +47,14 @@ public sealed class RewriteExecutionTests
         public void Report(string message) => Messages.Add(message);
     }
     [PostgreSqlMetadataFact]
-    public async Task QuickMeasurementKeepsVerificationWarmupAndThreeAlternatingPairs()
+    public async Task ExplicitPairCountKeepsVerificationWarmupAndAlternatingOrder()
     {
         var (options, password) = Connection();
         var progress = new CapturedProgress();
         var report = await new PostgreSqlRewriteExecutionService().RunMeasuredAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x", 3, progress);
         Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
         Assert.Equal(new[] { true, false, true }, report.Benchmark.Samples.Select(s => s.OriginalFirst));
-        Assert.Contains("Gyors próba", report.Benchmark.Method);
+        Assert.Equal(3, report.Benchmark.Samples.Count);
         Assert.Equal(9, progress.Messages.Count); // Ellenőrzés, két bemelegítő és hat mért végrehajtás.
         Assert.Contains("3/3", progress.Messages[^1]);
     }

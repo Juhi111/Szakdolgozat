@@ -21,13 +21,6 @@ public partial class QuickOptimizationViewModel
     private Action? _cancelOffline;
     public QueryPlansViewModel Plans { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
-    private bool _fetchActualPlan;
-    public bool FetchActualPlan
-    {
-        get => _fetchActualPlan;
-        set { if (_fetchActualPlan == value) return; _fetchActualPlan = value; OnPropertyChanged(); OnPropertyChanged(nameof(EstimatedOnly)); }
-    }
-    public bool EstimatedOnly { get => !FetchActualPlan; set => FetchActualPlan = !value; }
     public bool IsFetchingPlan => _planCancellation is not null;
     public bool CanFetchPlan => CanRunSqlActions && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
     public ICommand FetchPlanCommand { get; private set; } = null!;
@@ -103,22 +96,20 @@ public partial class QuickOptimizationViewModel
         string sql = SqlText;
         int version = _sqlVersion, navigation = _navigationRevision;
         long connection = _databaseSession.Version;
-        bool actual = fromWorkflow || FetchActualPlan;
         var (options, password) = _databaseSession.GetConnectionDetails();
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
         _planCancellation = cancellation;
         var token = cancellation.Token;
         bool IsCurrent() => version == _sqlVersion && connection == _databaseSession.Version && !token.IsCancellationRequested;
-        StatusMessage = actual ? "A SELECT futtatása és a mért terv lekérése…" : "A becsült terv lekérése…";
+        StatusMessage = "A SELECT futtatása és a mért terv lekérése…";
         RefreshAvailability();
         try
         {
             new ExplainQueryValidator().Validate(sql);
             var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
             if (!analysis.Summary.IsSuccess || analysis.Summary.Statements.Count != 1) throw new InvalidOperationException("Egyetlen érvényes SELECT lekérdezést adj meg.");
-            string json = actual ? await _explainService.GetActualPlanAsync(options, password, sql, token)
-                : await _explainService.GetEstimatedPlanAsync(options, password, sql, token);
-            var origin = new PlanOrigin { Source = PlanSourceKind.Database, Mode = actual ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated, CapturedAt = DateTimeOffset.UtcNow,
+            string json = await _explainService.GetActualPlanAsync(options, password, sql, token);
+            var origin = new PlanOrigin { Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual, CapturedAt = DateTimeOffset.UtcNow,
                 SqlText = sql, DocumentHash = PlanOriginMatcher.HashDocument(sql), StatementIndex = analysis.Summary.Statements[0].StatementIndex, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username };
             var plans = _workflow.ParsePlans(json, origin);
             if (plans.Count != 1) throw new InvalidOperationException("A lekérés nem pontosan egy tervet adott vissza.");
@@ -129,7 +120,7 @@ public partial class QuickOptimizationViewModel
             _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
             _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
-            StatusMessage = actual ? "A mért végrehajtási terv elkészült." : "A becsült végrehajtási terv elkészült. A SELECT nem futott le.";
+            StatusMessage = "A mért végrehajtási terv elkészült.";
             if (!fromWorkflow && navigation == _navigationRevision) NavigationRequested?.Invoke("plans");
             await RecordCurrentAsync();
         }

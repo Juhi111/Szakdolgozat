@@ -102,7 +102,7 @@ internal sealed class RoutineParameterSuggestionService
         {
             string missing = string.Join(", ", plan.Parameters.Where((_, i) => seeds[i] is null &&
                 !choices.Any(choice => choice.Values.ContainsKey(i))).Select(p => p.Name));
-            message = missing.Length > 0 ? $"Ezekhez a paraméterekhez adj meg értéket kézzel: {missing}. A többit az adatokból próbáljuk kitölteni."
+            message = missing.Length > 0 ? $"Nem állt össze teljes teszteset. Add meg kézzel: {missing}, majd kérj új javaslatot."
                 : "A kis adatmintából nem állt össze teljes teszteset. Adj meg néhány kiinduló értéket kézzel.";
         }
         return new(found.AsReadOnly(), AddNotes(message, notes));

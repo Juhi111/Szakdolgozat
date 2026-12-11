@@ -63,7 +63,7 @@ public sealed class MetadataRewritePreparationTests
         var plan = await service.PrepareAsync(Source("SELECT DISTINCT c.id FROM lab.customers c"), Options(), "");
         Assert.True(plan.HasChanges);
         metadata.Table = RelationalRewriteTests.Table("customers", valid: false);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan, [new("első", [])], 3, Options(), ""));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(plan, [new("első", [])], 5, Options(), ""));
     }
 
     [Fact]
@@ -73,7 +73,7 @@ public sealed class MetadataRewritePreparationTests
         var plan = await service.PrepareAsync(Source("SELECT DISTINCT c.id FROM lab.customers c"), Options(), "");
         var tampered = plan with { ReplacementDefinition = plan.ReplacementDefinition.Replace("SELECT c.id", "SELECT c.id + 1") };
         Assert.NotEqual(plan.ReplacementDefinition, tampered.ReplacementDefinition);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(tampered, [new("első", [])], 3, Options(), ""));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.TestAsync(tampered, [new("első", [])], 5, Options(), ""));
     }
 
     [PostgreSqlMetadataFact]
@@ -105,7 +105,7 @@ public sealed class MetadataRewritePreparationTests
             var forged = plan.Update with { ReplacementDefinition = plan.ReplacementDefinition.Replace("SELECT c.id", "SELECT c.id + 1") };
             await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgreSqlRoutineUpdateService().ApplyAsync(options, password, forged));
             Assert.Equal(definition, await catalog.GetDefinitionAsync(options, password, routine));
-            var report = await service.TestAsync(plan with { }, [new("alapadat", [])], 3, options, password);
+            var report = await service.TestAsync(plan with { }, [new("alapadat", [])], 5, options, password);
             Assert.True(report.CanApply, report.Message);
             Assert.Equal(ResultCheckStatus.MatchingRows, Assert.Single(report.Cases).ResultCheck.Status);
             await service.ApplyAsync(plan, report, options, password);

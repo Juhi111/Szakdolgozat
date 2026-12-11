@@ -21,9 +21,10 @@ A megoldás: `SqlPlanVisualizer/SqlPlanVisualizer.sln`. Az induló projekt a `Sq
 | Tervek | Eredeti és javasolt terv, műveletmagyarázatok és változások |
 | Javasolt SQL | Átírások, opcionális változatok, ellenőrzés és `.sql` letöltés |
 | Részletek | Átírási magyarázatok és elemzési megállapítások |
+| Tudástár | Közérthető magyarázatok az SQL-átírásokhoz és a tervműveletekhez |
 | Rutinok | Egy vagy több rutin közös előkészítése, tesztesetei, mérése és külön mentése |
 
-Az **Optimalizálás és összehasonlítás** elkészíti az SQL-javaslatokat, majd elvégzi az ellenőrzést és az ismételt mérést. A **Csak SQL-javaslatok** és a **Terv lekérése** külön is használható. Új SQL betöltése törli a korábbi munkamenet mérési eredményeit; egy opcionális változat elkészítése az aktuális munkamenetben marad.
+Az **Optimalizálás és összehasonlítás** elkészíti az SQL-javaslatokat, majd elvégzi az ellenőrzést és az ismételt mérést. A **Csak SQL-javaslatok** külön, futtatás nélkül használható. A **Terv lekérése** lefuttatja a SELECT-et, és a mért végrehajtási tervét nyitja meg. Új SQL betöltése törli a korábbi munkamenet mérési eredményeit; egy opcionális változat elkészítése az aktuális munkamenetben marad.
 
 A **Javasolt SQL** fül minden kártyáján az **SQL letöltése (.sql)** az adott változat formázott SQL-jét menti UTF-8 fájlba. A mért javasolt terv JSON-ként is menthető.
 
@@ -53,7 +54,7 @@ A helyi változótól, rekordmezőtől, módosított paramétertől vagy a rutin
 
 A rutinos mérés olvasási tranzakciót és külön szintaktikai, illetve adatbázis-metaadat-ellenőrzéseket használ. Az író utasítások, író WITH-részek és nem ellenőrizhető végrehajtási környezetek kimaradnak. Ezeket a védelmeket a sima EXPLAIN-folyamattól szándékosan külön kezeljük.
 
-Az eredményellenőrzés a sorokat és azok ismétlődéseit hasonlítja össze; a sorrendet nem ellenőrzi. Az ismételt mérés alapból 5, gyors módban 3 mérési párt használ, és a középső futásidőt mutatja. Két üres eredményből nem értékeljük a gyorsulást. A rutin mentéséhez minden módosított SELECT eredményének egyeznie kell, és mindegyikhez kell legalább egy nem üres teszteset. A részben mérhető rutin teljes módosítása nem menthető, amíg minden módosított SELECT ellenőrzése nem teljesül.
+Az eredményellenőrzés a sorokat és azok ismétlődéseit hasonlítja össze; a sorrendet nem ellenőrzi. Az ismételt mérés 5 mérési párt használ, és a középső futásidőt mutatja. Két üres eredményből nem értékeljük a gyorsulást. A rutin mentéséhez minden módosított SELECT eredményének egyeznie kell, és mindegyikhez kell legalább egy nem üres teszteset. A részben mérhető rutin teljes módosítása nem menthető, amíg minden módosított SELECT ellenőrzése nem teljesül.
 
 Mentéskor újra ellenőrizzük a rutin aktuális definícióját, azonosítóját és az átírás feltételeit. A módosítás külön tranzakcióban történik. A SELECT-tesztek a megadott értékekre vonatkoznak; nem igazolják a teljes rutin működését vagy minden bemenetre a gyorsulást.
 

@@ -17,7 +17,7 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
         ArgumentNullException.ThrowIfNull(suggestion);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
-        if (measurementPairs is not (3 or 5))
+        if (measurementPairs != 5)
             throw new ArgumentOutOfRangeException(nameof(measurementPairs));
         var snapshot = options.Copy();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

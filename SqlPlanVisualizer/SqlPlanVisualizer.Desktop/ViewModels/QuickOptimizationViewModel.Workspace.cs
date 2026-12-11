@@ -83,7 +83,6 @@ public partial class QuickOptimizationViewModel
         long connection = _databaseSession.Version;
         await RoutineBatch.LoadSelectedAsync(source, []);
         if (workspace != _workspaceRevision || version != _sqlVersion || connection != _databaseSession.Version || RoutineBatch.Items.Count == 0) return;
-        RoutineBatch.QuickMeasurement = QuickMeasurement;
         if (navigation == _navigationRevision) SelectedTabIndex = 7;
         StatusMessage = RoutineBatch.Status;
     }

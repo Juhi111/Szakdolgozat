@@ -12,7 +12,7 @@ Az áttekintés a Core, Infrastructure és Desktop rétegekre, valamint a hozzá
 | Régi rutinoptimalizáló | A RoutineRewritePlan és a korábbi paraméterező útvonal csak régi tesztekből volt használva. | A kerülőút törölve; a tesztek a jelenlegi planner/binder és mérési szolgáltatásokra átvezetve. |
 | Rutinok mérhetősége | Egy nem használt, de nem támogatott típusú paraméter mellett a rutin mérhetőnek tűnhetett, majd a mérés rögtön elutasította. | A típuskorlátot már előkészítéskor jelezzük. |
 | Rutin definíciójának lekérése | A kereső és a mentő szolgáltatás ugyanazt az azonosítóellenőrző SQL-t tartalmazta. | Közös lekérdezés; a mentés saját tranzakciója megmaradt. |
-| Állapotüzenetek | Több hosszú művelet másként védte a végleges visszajelzést a késői progress üzenetektől. | Közös OperationProgress élettartamkezelés a gyors mérésben és a rutinok mérési/javaslási folyamatában. |
+| Állapotüzenetek | Több hosszú művelet másként védte a végleges visszajelzést a késői progress üzenetektől. | Közös OperationProgress élettartamkezelés az SQL-mérésben és a rutinok mérési/javaslási folyamatában. |
 | Fájlmentés | Hat mentési hely külön ismételte az ideiglenes fájl létrehozását, cseréjét és takarítását. | Közös AtomicFileWriter, a különböző felülírási és mappakezelési szabályok megőrzésével. |
 | SQL AST | Sikertelen átírási próbákhoz is teljes AST-másolat és scope-bejárás készült. | A teljes fa másolása csak találatkor történik; a próbafeltételek továbbra is elszigetelt másolatok. |
 | Null-ellenőrzések | Négy ThrowIfNull a nameof eredményét ellenőrizte az átadott objektum helyett. | A tényleges argumentum ellenőrzése, regressziós tesztekkel. |

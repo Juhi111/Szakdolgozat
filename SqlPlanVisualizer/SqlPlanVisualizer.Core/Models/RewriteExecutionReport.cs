@@ -33,7 +33,7 @@ public sealed class QueryBenchmark
     }
     public double OriginalMedian => Median(Samples.Select(s => s.OriginalMilliseconds));
     public double SuggestedMedian => Median(Samples.Select(s => s.SuggestedMilliseconds));
-    public string Summary => (Samples.Count == 3 ? "Gyors próba — előzetes eredmény. " : "") + $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +
+    public string Summary => $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +
         (OriginalMedian > 0 && SuggestedMedian > 0 ? $"Eredeti / javasolt arány: {OriginalMedian / SuggestedMedian:N2}×." : "Nulla közeli mérésből nem számítunk arányt.");
     /// <summary>A tervnézet rövid összegzése; a mérési módszer és a teljes értékelés külön megmarad.</summary>
     public string BriefAssessment(QueryResultCheck check, bool experimental = false)
@@ -57,8 +57,6 @@ public sealed class QueryBenchmark
             : $"Most a javasolt SQL {Math.Abs(percent):N1}%-kal {(percent > 0 ? "hosszabb" : "rövidebb")} ideig futott: {times}.";
         if (Math.Max(OriginalMedian, SuggestedMedian) < 1)
             change += " Mindkét futás 1 ms alatti; a különbség időben nagyon kicsi.";
-        else if (Samples.Count == 3)
-            change += " Ez egy gyors próba eredménye.";
         return correctness + change;
     }
     public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
@@ -85,7 +83,7 @@ public sealed class QueryBenchmark
         return change + (percent > 0 ? $"Teljesítmény alapján az {baselineName} megtartása javasolt."
             : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");
     }
-    public string Method => (Samples.Count == 3 ? "Gyors próba: 3 mérési pár. Végleges következtetés előtt ismételd meg 5 párral. " : "") + "Egy bemelegítő pár után, váltogatott sorrendben futtatott EXPLAIN ANALYZE mérések, egy kapcsolaton és közös REPEATABLE READ adatpillanatban. A bemelegítés nincs a statisztikában. A terhelés és a gyorsítótár továbbra is befolyásolhatja az időket; ez nem tartós gyorsulási garancia.";
+    public string Method => "Egy bemelegítő pár után, váltogatott sorrendben futtatott EXPLAIN ANALYZE mérések, egy kapcsolaton és közös REPEATABLE READ adatpillanatban. A bemelegítés nincs a statisztikában. A terhelés és a gyorsítótár továbbra is befolyásolhatja az időket; ez nem tartós gyorsulási garancia.";
     private static double Median(IEnumerable<double> values)
     {
         var sorted = values.Order().ToArray();

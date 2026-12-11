@@ -14,7 +14,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     private readonly DatabaseSession _session;
     private CancellationTokenSource? _operation;
     private long _connectionVersion;
-    private string _name = "", _schema = "", _definition = "", _status = "Név nélkül az átírható és önállóan mérhető rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
+    private string _name = "", _schema = "", _definition = "", _status = "Név nélkül a vizsgálatra előkészíthető rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
     private readonly IRoutineOptimizationService _optimization;
@@ -164,12 +164,12 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
         return () =>
         {
             Routines = result.Plans.Take(PostgreSqlRoutineCatalogService.ResultLimit).Select(plan => plan.Source.Routine).ToArray();
-            Status = result.Plans.Count == 0 ? $"Nincs átírható és önállóan mérhető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
-                : $"{sources.Count} rutinból {result.Plans.Count} átírható és önállóan mérhető. Válassz egy elemet a definíció megnyitásához.";
+            Status = result.Plans.Count == 0 ? $"Nincs vizsgálatra előkészíthető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
+                : $"{sources.Count} rutinból {result.Plans.Count} vizsgálatra előkészíthető. Válassz egy elemet a definíció megnyitásához.";
             if (result.Plans.Count > PostgreSqlRoutineCatalogService.ResultLimit)
                 Status += " Az első 200 találat látható. Szűkítsd a keresést sémával vagy névvel.";
             if (result.UnchangedCount > 0) Status += $" {result.UnchangedCount} rutinban nincs alkalmazható átírás.";
-            if (result.BlockedCount > 0) Status += $" {result.BlockedCount} rutin SELECT-je nem mérhető önállóan, ezért kihagytuk.";
+            if (result.BlockedCount > 0) Status += $" {result.BlockedCount} rutinnál a módosított SELECT-ek külön futtatása nem támogatott, ezért kihagytuk.";
             if (result.InvalidCount > 0) Status += $" {result.InvalidCount} definíciót nem sikerült feldolgozni.";
             if (limitedSource) Status += " A katalógusszolgáltatás korlátozott találati listáját vizsgáltuk.";
         };

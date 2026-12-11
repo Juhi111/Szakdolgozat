@@ -58,11 +58,11 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
+        if (measurementPairs != 5) throw new ArgumentException("A rutin SELECT-jeit 5 mérési párral ellenőrizzük.", nameof(measurementPairs));
         var source = sourceOptions.Copy();
         plan = await ValidatePlanAsync(plan, source, sourcePassword, token);
         if (!plan.CanTest) throw new InvalidOperationException(plan.TestBlockReason);
         if (cases.Count is < 1 or > 20) throw new ArgumentException("Adj meg 1–20 tesztesetet.", nameof(cases));
-        if (measurementPairs is not (3 or 5)) throw new ArgumentException("3 vagy 5 mérési pár választható.", nameof(measurementPairs));
         var inputs = cases.Select(test => new RoutineTestCase(test.Name, test.Arguments.ToArray())).ToArray();
         // Minden beírt értéket ellenőrzünk a kapcsolat megnyitása előtt. A tesztértékek nem kerülnek a tárolt definícióba.
         var values = inputs.Select(test => RoutineSelectPreparation.ReadValues(plan.Parameters, test.Arguments)).ToArray();

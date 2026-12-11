@@ -31,7 +31,6 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private QuickOptimizationSuggestionViewModel? _measuringCard;
     private long _observedConnectionVersion;
     private bool _isAnalyzing;
-    private bool _quickMeasurement;
     private int _sqlVersion;
     private int _selectedTabIndex;
     private int _inputSourceTabIndex;
@@ -69,18 +68,6 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public bool IsMeasuring => _measurementCancellation is not null;
     public bool CanStartAnalysis => !IsRunningWorkflow && !IsMeasuring && !_isAnalyzing && _planCancellation is null && !RoutineBatch.IsBusy;
     public bool CanRunSqlActions => InputSourceTabIndex != 2 && CanStartAnalysis;
-    public bool QuickMeasurement
-    {
-        get => _quickMeasurement;
-        set
-        {
-            if (_quickMeasurement == value || IsMeasuring)
-                return;
-            _quickMeasurement = value;
-            OnPropertyChanged();
-        }
-    }
-
     public int SelectedTabIndex
     {
         get => _selectedTabIndex;
@@ -246,7 +233,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion, navigation = _navigationRevision;
         long connectionVersion = _databaseSession.Version;
-        int pairs = QuickMeasurement ? 3 : 5;
+        const int pairs = 5;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
         var token = cancellation.Token;
         _measurementCancellation = cancellation;

@@ -35,14 +35,14 @@ public sealed class PreviewLayoutTests
     });
 
     [Fact]
-    public Task SixTaskTabsIncludeTheRoutineWorkspaceAndNavigationDoesNotRunCommands() => OnSta(() =>
+    public Task TaskTabsIncludeKnowledgeAndRoutineWorkspaceWithoutRunningCommands() => OnSta(() =>
     {
         var window = new OptimizationPreviewWindow();
         try
         {
             Layout(window, 1240, 880);
             var tabs = (TabControl)window.FindName("ScreenTabs");
-            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek", "Rutinok" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
+            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek", "Tudástár", "Rutinok" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
             var menu = (Menu)window.FindName("MainMenu");
             var items = MenuItems(menu.Items).ToArray();
             Assert.DoesNotContain(items, i => Equals(i.Header, "_Nézet") || Equals(i.Header, "_Elemzés"));
@@ -55,6 +55,18 @@ public sealed class PreviewLayoutTests
             Assert.Contains(items, i => Equals(i.Header, "Alkalmazás beállításai…"));
             var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
             Assert.Same(vm.ClearWorkspaceCommand, items.Single(i => Equals(i.Header, "Felület ürítése")).Command);
+            tabs.SelectedItem = window.FindName("SuggestedSqlTab");
+            Layout(window, 1240, 880);
+            vm.OpenKnowledge("DATE_CAST_RANGE_REWRITE");
+            Layout(window, 1240, 880);
+            var knowledgeTab = Assert.IsType<TabItem>(window.FindName("KnowledgeTab"));
+            Assert.Equal(Visibility.Visible, knowledgeTab.Visibility);
+            Assert.True(knowledgeTab.ActualWidth > 0);
+            Assert.Same(knowledgeTab, tabs.SelectedItem);
+            Assert.NotNull(vm.Knowledge.SelectedArticle);
+            vm.BackCommand.Execute(null);
+            Layout(window, 1240, 880);
+            Assert.Same(window.FindName("SuggestedSqlTab"), tabs.SelectedItem);
             items.Single(i => Equals(i.Tag, "offline")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("OfflineTab"), tabs.SelectedItem);

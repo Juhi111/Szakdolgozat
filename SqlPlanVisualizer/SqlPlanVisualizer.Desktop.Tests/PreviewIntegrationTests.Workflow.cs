@@ -73,7 +73,6 @@ public sealed class PreviewWorkflowIntegrationTests
     {
         using var f = await Fixture.CreateAsync();
         f.Vm.SqlText = "SELECT 42;";
-        f.Vm.FetchActualPlan = false; // Az egykattintásos művelet ekkor is mért tervet kér.
         f.Explain.Block = Reply<string>();
         var navigations = new List<string>();
         f.Vm.NavigationRequested += navigations.Add;
