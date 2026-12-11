@@ -258,6 +258,109 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task LikeAndIlikePatternsUseTheRelatedTextColumn()
+    {
+        foreach (var (operation, pattern) in new[]
+        {
+            ("LIKE", "p_note_fragment"),
+            ("ILIKE", "p_note_fragment"),
+            ("LIKE", "'%' || p_note_fragment || '%'"),
+            ("ILIKE", "p_note_fragment || '%'"),
+            ("LIKE", "'%' || p_note_fragment"),
+            ("ILIKE", "'%'::text || p_note_fragment::text || '%'::text")
+        })
+        {
+            await using var f = await Fixture.Create();
+            var plan = await f.Report("p_note_fragment text", $"SELECT c.id FROM {f.Schema}.customers c WHERE c.name {operation} {pattern} AND c.id IN (10,10)");
+
+            var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+            Assert.Equal("'Anna'", Assert.Single(suggestions.Cases).Arguments.Single());
+            await f.AssertCandidatesReturnRows(plan, suggestions);
+            Assert.Equal(plan.Source.Definition, await f.Definition());
+        }
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task OptionalNullTextFilterStillGetsADataSample()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_note_fragment varchar DEFAULT NULL", $"""
+            SELECT c.id FROM {f.Schema}.customers c
+            WHERE (p_note_fragment IS NULL OR c.name ILIKE '%' || p_note_fragment || '%')
+              AND c.id IN (10,10)
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.Equal("'Anna'", Assert.Single(suggestions.Cases).Arguments.Single());
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task LikeSamplesEscapeWildcardsQuotesAndTrailingBackslashes()
+    {
+        await using var f = await Fixture.Create();
+        await f.InsertCustomer(40, @"O'Brien_100%\");
+        await f.InsertCustomer(41, @"O'BrienX100zz\");
+        var plan = await f.Report("p_note_fragment text", $"SELECT c.id FROM {f.Schema}.customers c WHERE c.name LIKE p_note_fragment AND c.id >= 40 AND c.country IN ('HU','HU')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.Equal(2, suggestions.Cases.Count);
+        var patterns = new List<string>();
+        foreach (var candidate in suggestions.Cases)
+        {
+            patterns.Add((string)(await f.Scalar("SELECT " + candidate.Arguments.Single()))!);
+            var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
+            var row = Assert.Single(report.Cases);
+            Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
+            Assert.Equal(1L, row.ResultCheck.OriginalRows);
+            Assert.Equal(1L, row.ResultCheck.SuggestedRows);
+        }
+        Assert.Contains(@"O'Brien\_100\%\\", patterns);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task TextPatternSamplingDoesNotExecuteTheOriginalTargetExpression()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_note_fragment text", $"SELECT 1/(c.id-c.id) FROM {f.Schema}.customers c WHERE c.name ILIKE '%' || p_note_fragment || '%' AND c.id IN (10,10)");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        var candidate = Assert.Single(suggestions.Cases);
+        Assert.Equal("'Anna'", candidate.Arguments.Single());
+        Assert.DoesNotContain("nullával osztás", suggestions.Message);
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
+        Assert.Equal(ResultCheckStatus.Inconclusive, Assert.Single(report.Cases).ResultCheck.Status);
+        Assert.False(report.CanApply);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ComplexTextPatternsStillRequireManualValues()
+    {
+        foreach (var (operation, pattern) in new[]
+        {
+            ("LIKE", "p_note_fragment || p_other"),
+            ("LIKE", "'fixed-' || p_note_fragment || '%'"),
+            ("NOT LIKE", "p_note_fragment")
+        })
+        {
+            await using var f = await Fixture.Create();
+            var plan = await f.Report("p_note_fragment text, p_other text DEFAULT ''", $"SELECT c.id FROM {f.Schema}.customers c WHERE c.name {operation} {pattern} AND c.id IN (10,10)");
+
+            var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", ""], f.Options, f.Password);
+
+            Assert.Empty(suggestions.Cases);
+            Assert.Contains("tábla–oszlop kapcsolat", suggestions.Message);
+        }
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task ExclusiveDateUpperBoundIncludesTheSampledTimestamp()
     {
         await using var f = await Fixture.Create();

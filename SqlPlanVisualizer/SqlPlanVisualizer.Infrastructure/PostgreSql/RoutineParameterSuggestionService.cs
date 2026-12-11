@@ -177,6 +177,18 @@ internal sealed class RoutineParameterSuggestionService
                         if (!Add(expression.Rexpr, expression.Lexpr, op))
                             Add(expression.Lexpr, expression.Rexpr, op switch { ">" => "<", "<" => ">", ">=" => "<=", "<=" => ">=", _ => op });
                     }
+                    else if (expression.Kind is A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
+                        expression.Name.Count == 1 && expression.Name[0].String?.Sval is "~~" or "~~*")
+                    {
+                        Node? pattern = expression.Rexpr, column = expression.Lexpr;
+                        if (pattern?.FuncCall is { Args.Count: 1 } pFunc && column?.FuncCall is { Args.Count: 1 } cFunc &&
+                            RewriteAst.Name(pFunc) is "lower" or "upper" && RewriteAst.Name(pFunc) == RewriteAst.Name(cFunc))
+                        { pattern = pFunc.Args[0]; column = cFunc.Args[0]; }
+                        if (TryPatternParameter(pattern, change.InputBindings, out int index) && column is not null &&
+                            SampleExpression(column, relations) && LocalColumns(column, local) &&
+                            RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type) && IsPatternTextType(type))
+                            map.TryAdd(index, EscapeLikeSample(column));
+                    }
                 }
                 if (map.Count == 0) continue;
                 var sample = new PostgreSqlQueryParser().Parse("SELECT 1 LIMIT " + SampleRows);
@@ -229,6 +241,51 @@ internal sealed class RoutineParameterSuggestionService
         while (node?.TypeCast is { } cast) node = cast.Arg;
         index = -1;
         return node?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out index);
+    }
+
+    private static bool TryPatternParameter(Node? node, IReadOnlyDictionary<int, int> bindings, out int index)
+    {
+        int found = -1, count = 0;
+        bool valid = Visit(node);
+        index = found;
+        return valid && count == 1;
+
+        bool Visit(Node? part)
+        {
+            while (part?.TypeCast is { } cast)
+            {
+                if (!IsPatternTextType(cast.TypeName)) return false;
+                part = cast.Arg;
+            }
+            if (part?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out int binding))
+            { found = binding; return ++count == 1; }
+            if (part?.AExpr is { } concat && RewriteAst.Op(concat) == "||")
+                return Visit(concat.Lexpr) && Visit(concat.Rexpr);
+            // Csak a helyettesítő elő-/utótagot ismerjük fel; fix szövegrészeket nem próbálunk visszafejteni.
+            return RewriteAst.Text(part, out string text) && text.All(c => c == '%');
+        }
+    }
+
+    private static bool IsPatternTextType(PgSqlParser.TypeName type)
+    {
+        var names = type.Names.Select(n => n.String?.Sval).ToArray();
+        return type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
+            (names.Length == 1 || names.Length == 2 && names[0] == "pg_catalog") && names[^1] is "text" or "varchar";
+    }
+
+    private static Node EscapeLikeSample(Node column)
+    {
+        Node value = new() { TypeCast = new() { Arg = column.Clone(), TypeName = TextType() } };
+        // A LIKE escape-elése és az SQL-literál idézése külön lépés. A mintában szereplő %, _ és \ szó szerint értendő.
+        foreach (string character in new[] { "\\", "%", "_" })
+        {
+            var call = RewriteAst.Expression("pg_catalog.replace(NULL, '', '')").FuncCall;
+            call.Args[0] = value;
+            call.Args[1].AConst.Sval.Sval = character;
+            call.Args[2].AConst.Sval.Sval = "\\" + character;
+            value = new Node { FuncCall = call };
+        }
+        return value;
     }
     private static bool SampleExpression(Node? node, IReadOnlyList<RangeVar> relations) => node is not null &&
         !RewriteAst.Contains(node, x => x is ParamRef or SubLink or SelectStmt || x is FuncCall call &&
