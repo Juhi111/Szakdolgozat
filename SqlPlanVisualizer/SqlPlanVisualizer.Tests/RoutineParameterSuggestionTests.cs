@@ -321,6 +321,39 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task DetailedOrderExportSamplesTheLowerCoalesceNotePatternWithAllParameters()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($$"""
+            CREATE TABLE {{f.Schema}}.export_orders(order_id integer, customer_id integer, order_date timestamp,
+                order_status text, sales_channel text, notes text);
+            INSERT INTO {{f.Schema}}.export_orders VALUES
+                (1,10,'2025-01-03 12:00','Paid','Web',$note$Expedited_100%\$note$),
+                (2,20,'2024-06-07 08:00','Cancelled','Store',NULL);
+            """);
+        var plan = await f.Report("p_date_from date, p_date_to date, p_status text DEFAULT NULL, p_channel text DEFAULT NULL, p_note_fragment text DEFAULT NULL, p_limit integer DEFAULT 1000", $"""
+            SELECT o.order_id
+            FROM {f.Schema}.export_orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id
+            WHERE date(o.order_date) BETWEEN p_date_from AND p_date_to
+              AND (p_status IS NULL OR lower(o.order_status)=lower(p_status))
+              AND (p_channel IS NULL OR lower(o.sales_channel)=lower(p_channel))
+              AND (p_note_fragment IS NULL OR lower(coalesce(o.notes, '')) LIKE '%' || lower(p_note_fragment) || '%')
+              AND o.order_id IN (1,1)
+            ORDER BY o.order_date DESC LIMIT p_limit
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", "", "", ""], f.Options, f.Password);
+
+        var candidate = Assert.Single(suggestions.Cases);
+        Assert.Equal(new[] { "'2025-01-03'", "'2025-01-03'", "'Paid'", "'Web'" }, candidate.Arguments.Take(4));
+        Assert.Equal(@"expedited\_100\%\\", (string)(await f.Scalar("SELECT " + candidate.Arguments[4]))!);
+        Assert.Equal("1000", candidate.Arguments[5]);
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+        Assert.Equal(2L, (long)(await f.Scalar($"SELECT count(*) FROM {f.Schema}.export_orders"))!);
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task LikeSamplesEscapeWildcardsQuotesAndTrailingBackslashes()
     {
         await using var f = await Fixture.Create();
@@ -347,12 +380,12 @@ public sealed class RoutineParameterSuggestionTests
     public async Task TextPatternSamplingDoesNotExecuteTheOriginalTargetExpression()
     {
         await using var f = await Fixture.Create();
-        var plan = await f.Report("p_note_fragment text", $"SELECT 1/(c.id-c.id) FROM {f.Schema}.customers c WHERE c.name ILIKE '%' || p_note_fragment || '%' AND c.id IN (10,10)");
+        var plan = await f.Report("p_note_fragment text", $"SELECT 1/(c.id-c.id) FROM {f.Schema}.customers c WHERE pg_catalog.upper(coalesce(c.name, '')) LIKE '%' || pg_catalog.upper(p_note_fragment) || '%' AND c.id IN (10,10)");
 
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
 
         var candidate = Assert.Single(suggestions.Cases);
-        Assert.Equal("'Anna'", candidate.Arguments.Single());
+        Assert.Equal("'ANNA'", candidate.Arguments.Single());
         Assert.DoesNotContain("nullával osztás", suggestions.Message);
         var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
         Assert.Equal(ResultCheckStatus.Inconclusive, Assert.Single(report.Cases).ResultCheck.Status);
@@ -367,6 +400,7 @@ public sealed class RoutineParameterSuggestionTests
         {
             ("LIKE", "p_note_fragment || p_other"),
             ("LIKE", "'fixed-' || p_note_fragment || '%'"),
+            ("LIKE", "'%' || lower(p_note_fragment) || '%'"),
             ("NOT LIKE", "p_note_fragment")
         })
         {

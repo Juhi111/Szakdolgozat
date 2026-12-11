@@ -182,10 +182,9 @@ internal sealed class RoutineParameterSuggestionService
                         expression.Name.Count == 1 && expression.Name[0].String?.Sval is "~~" or "~~*")
                     {
                         Node? pattern = expression.Rexpr, column = expression.Lexpr;
-                        if (pattern?.FuncCall is { Args.Count: 1 } pFunc && column?.FuncCall is { Args.Count: 1 } cFunc &&
-                            RewriteAst.Name(pFunc) is "lower" or "upper" && RewriteAst.Name(pFunc) == RewriteAst.Name(cFunc))
-                        { pattern = pFunc.Args[0]; column = cFunc.Args[0]; }
-                        if (TryPatternParameter(pattern, change.InputBindings, out int index) && column is not null &&
+                        string? caseFunction = column?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) is "lower" or "upper"
+                            ? RewriteAst.Name(call) : null;
+                        if (TryPatternParameter(pattern, change.InputBindings, caseFunction, out int index) && column is not null &&
                             SampleExpression(column, relations) && LocalColumns(column, local) &&
                             RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type) && IsPatternTextType(type))
                             map.TryAdd(index, EscapeLikeSample(column));
@@ -244,7 +243,7 @@ internal sealed class RoutineParameterSuggestionService
         return node?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out index);
     }
 
-    private static bool TryPatternParameter(Node? node, IReadOnlyDictionary<int, int> bindings, out int index)
+    private static bool TryPatternParameter(Node? node, IReadOnlyDictionary<int, int> bindings, string? caseFunction, out int index)
     {
         int found = -1, count = 0;
         bool valid = Visit(node);
@@ -260,6 +259,9 @@ internal sealed class RoutineParameterSuggestionService
             }
             if (part?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out int binding))
             { found = binding; return ++count == 1; }
+            // A paraméter kis-/nagybetűs alakját csak az oszlop ugyanilyen átalakításához rendeljük hozzá.
+            if (caseFunction is not null && part?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) == caseFunction)
+                return Visit(call.Args[0]);
             if (part?.AExpr is { } concat && RewriteAst.Op(concat) == "||")
                 return Visit(concat.Lexpr) && Visit(concat.Rexpr);
             // Csak a helyettesítő elő-/utótagot ismerjük fel; fix szövegrészeket nem próbálunk visszafejteni.
