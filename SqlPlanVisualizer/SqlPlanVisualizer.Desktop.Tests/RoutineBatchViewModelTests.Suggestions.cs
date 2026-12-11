@@ -11,9 +11,9 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
-            new("First", ["7"], "public.items.id"),
-            new("Second", ["8"], "public.items.id"),
-            new("Third", ["9"], "public.items.id")], "Javaslatok elkészültek.");
+            new("First", ["7"]),
+            new("Second", ["8"]),
+            new("Third", ["9"])], "");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanSuggestTestCases);
@@ -26,14 +26,14 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Equal(2, item.Cases.Count);
         Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
         Assert.Equal("7", item.Cases[1].Parameters[0].SqlValue);
-        Assert.Contains("public.items.id", item.Cases[1].SourceDescription);
-        Assert.Contains("javaslás nem futtatja", item.Cases[1].SourceDescription);
-        Assert.DoesNotContain("Találatot adott", item.Cases[1].SourceDescription);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         Assert.Null(item.Report);
         Assert.False(item.CanApply);
         Assert.False(f.Vm.IsBusy);
+        Assert.False(item.HasStatus);
+        Assert.False(f.Vm.HasStatus);
+        Assert.Equal("", item.TestReadiness);
     }
 
     [Fact]
@@ -65,7 +65,8 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Null(item.Report);
         Assert.False(item.CanApply);
         Assert.Empty(f.Service.Tests);
-        Assert.Contains("mérés", item.Status);
+        Assert.Equal("", item.Status);
+        Assert.False(f.Vm.HasStatus);
 
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
@@ -95,7 +96,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
-        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"], "public.items")], "Javaslat kész.");
+        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"])], "");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
@@ -135,34 +136,22 @@ public sealed class RoutineParameterSuggestionViewModelTests
     }
 
     [Fact]
-    public async Task EditingASuggestedValueRemovesTheOldSampleDescription()
-    {
-        var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
-        var item = Assert.Single(f.Vm.Items);
-        await f.Vm.SuggestTestCasesAsync(item);
-        var suggested = item.Cases[1];
-        Assert.False(string.IsNullOrWhiteSpace(suggested.SourceDescription));
-        suggested.Parameters[0].SqlValue = "99";
-        Assert.Equal("", suggested.SourceDescription);
-        Assert.False(suggested.HasSourceDescription);
-    }
-
-    [Fact]
     public async Task RepeatedSuggestedValuesDoNotCreateDuplicateCases()
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
-            new("Already entered", ["42"], "Existing"),
-            new("Incomplete", [], "Sample"),
-            new("New", ["7"], "Sample"),
-            new("Duplicate", ["7"], "Sample")], "Értékek keresése kész.");
+            new("Already entered", ["42"]),
+            new("Incomplete", []),
+            new("New", ["7"]),
+            new("Duplicate", ["7"])], "Értékek keresése kész.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Equal(new[] { "42", "7" }, item.Cases.Select(c => c.Parameters[0].SqlValue));
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Equal(2, item.Cases.Count);
+        Assert.Contains("már szerepelnek", item.Status);
+        Assert.True(f.Vm.HasStatus);
         Assert.Empty(f.Service.Tests);
     }
 
@@ -238,9 +227,9 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
-            new("First", ["101"], "Sample"),
-            new("Second", ["102"], "Sample"),
-            new("Third", ["103"], "Sample")], "Javaslatok elkészültek.");
+            new("First", ["101"]),
+            new("Second", ["102"]),
+            new("Third", ["103"])], "");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["1"]);
         var item = Assert.Single(f.Vm.Items);
         for (int i = 2; i <= 19; i++)
@@ -346,5 +335,29 @@ public sealed class RoutineParameterSuggestionViewModelTests
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         Assert.True(item.CanApply);
         Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
+    public async Task EmptyParameterlessRoutineDoesNotOfferImpossibleParameterSuggestions()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [];
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = f.Vm.TestItemAsync(item);
+        var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests));
+        f.Service.TestReply.SetResult(report with { Cases = report.Cases.Select(row => row with
+        {
+            ResultCheck = new(ResultCheckStatus.MatchingRows, "Üres.", 0, 0)
+        }).ToArray() });
+        await running;
+
+        Assert.True(item.Report!.NeedsNonEmptyCase);
+        Assert.False(item.CanSuggestNonEmptyCase);
+        Assert.False(item.CanSuggestTestCases);
+        Assert.Contains("nincs bemeneti paramétere", item.ReportSummary);
+        Assert.DoesNotContain("Kérj tesztérték-javaslatot", item.ReportSummary);
+        Assert.False(item.CanSaveVerified);
     }
 }

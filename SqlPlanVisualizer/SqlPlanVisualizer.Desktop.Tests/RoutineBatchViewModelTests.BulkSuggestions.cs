@@ -27,9 +27,9 @@ public sealed class RoutineBulkSuggestionViewModelTests
     {
         var f = await TwoRoutines();
         f.Service.SuggestedValues = new([
-            new("First", ["7"], "public.items.id"),
-            new("Second", ["8"], "public.items.id"),
-            new("Third", ["9"], "public.items.id")], "Javaslatok elkészültek.");
+            new("First", ["7"]),
+            new("Second", ["8"]),
+            new("Third", ["9"])], "");
         var reply = new TaskCompletionSource<RoutineTestValueSuggestions>(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.SuggestionReply = reply;
         Task running = f.Vm.SuggestAllTestCasesAsync();
@@ -47,7 +47,8 @@ public sealed class RoutineBulkSuggestionViewModelTests
             Assert.False(item.IsSuggestingTestCases);
             Assert.Null(item.Report);
         });
-        Assert.Contains("2 új teszteset", f.Vm.Status);
+        Assert.False(f.Vm.HasStatus);
+        Assert.All(f.Vm.Items, item => Assert.False(item.HasStatus));
         Assert.True(f.Vm.CanTestAll);
         Assert.False(f.Vm.IsBusy);
         Assert.Empty(f.Service.Tests);

@@ -17,8 +17,8 @@ internal sealed class RoutineParameterSuggestionService
     private const int MaxSuggestions = 1;
     private const int SampleTimeoutSeconds = 2;
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
-    private sealed record Choice(IReadOnlyDictionary<int, string> Values, string Description);
-    private sealed record Candidate(string?[] Arguments, string Description);
+    private sealed record Choice(IReadOnlyDictionary<int, string> Values);
+    private sealed record Candidate(string?[] Arguments);
 
     internal async Task<RoutineTestValueSuggestions> SuggestAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions options, string password, IProgress<string>? progress, CancellationToken token)
@@ -64,7 +64,7 @@ internal sealed class RoutineParameterSuggestionService
                         var values = new Dictionary<int, string>();
                         for (int i = 0; i < source.Parameters.Count; i++)
                             if (!reader.IsDBNull(i)) values[source.Parameters[i]] = Literal(reader.GetString(i), plan.Parameters[source.Parameters[i]].SqlType);
-                        if (values.Count == source.Parameters.Count) choices.Add(new(values, source.Description));
+                        if (values.Count == source.Parameters.Count) choices.Add(new(values));
                     }
                 }
                 catch (PostgresException ex) when (ex.SqlState is "57014" or "55P03" or "22003" or "22007" or "22008" or "22P02" or "22012" or "42883" or "42804")
@@ -92,12 +92,12 @@ internal sealed class RoutineParameterSuggestionService
             var arguments = candidate.Arguments.Select(value => value!).ToArray();
             try { RoutineSelectPreparation.ReadValues(plan.Parameters, arguments); }
             catch (ArgumentException) { continue; }
-            found.Add(new($"Javasolt {found.Count + 1}.", arguments, candidate.Description));
+            found.Add(new($"Javasolt {found.Count + 1}.", arguments));
             if (found.Count == MaxSuggestions) break;
         }
         string message;
         if (found.Count > 0)
-            message = $"{found.Count} tesztérték-javaslat készült. A teljes SELECT-et nem futtattuk; az eredményt az ellenőrzés és mérés vizsgálja.";
+            message = "";
         else
         {
             string missing = string.Join(", ", plan.Parameters.Where((_, i) => seeds[i] is null &&
@@ -109,7 +109,7 @@ internal sealed class RoutineParameterSuggestionService
     }
 
     private static string AddNotes(string message, IReadOnlyList<string> notes)
-        => string.Join(" ", new[] { message }.Concat(notes.Distinct().Take(3)));
+        => string.Join(" ", new[] { message }.Concat(notes.Distinct().Take(3)).Where(value => value.Length > 0));
 
     private static string DescribeFailure(string state, string operation, int timeoutSeconds) => operation + ": " + (state switch
     {
@@ -313,7 +313,7 @@ internal sealed class RoutineParameterSuggestionService
 
     private static IEnumerable<Candidate> Combine(string?[] seeds, IReadOnlyList<Choice> choices)
     {
-        var candidates = new List<Candidate> { new((string?[])seeds.Clone(), "Megadott értékek és a rutin alapértékei") };
+        var candidates = new List<Candidate> { new((string?[])seeds.Clone()) };
         var covered = new HashSet<int>();
         foreach (var group in choices.GroupBy(c => string.Join(",", c.Values.Keys.Order())).OrderByDescending(g => g.First().Values.Count))
         {
@@ -328,7 +328,7 @@ internal sealed class RoutineParameterSuggestionService
                     if (choice.Values.Any(v => covered.Contains(v.Key) && candidate.Arguments[v.Key] != v.Value)) continue;
                     var args = (string?[])candidate.Arguments.Clone();
                     foreach (var value in choice.Values) args[value.Key] = value.Value;
-                    next.Add(new(args, string.Join("; ", new[] { candidate.Description, choice.Description }.Where(s => s.Length > 0))));
+                    next.Add(new(args));
                     if (next.Count >= MaxCandidates) break;
                 }
                 if (next.Count >= MaxCandidates) break;

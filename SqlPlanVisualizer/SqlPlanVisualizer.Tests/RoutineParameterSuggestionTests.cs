@@ -25,9 +25,9 @@ public sealed class RoutineParameterSuggestionTests
         Assert.All(suggestions.Cases, candidate =>
         {
             Assert.Single(candidate.Arguments);
-            Assert.False(string.IsNullOrWhiteSpace(candidate.SourceDescription));
             Assert.DoesNotContain("999999", candidate.Arguments);
         });
+        Assert.Equal("", suggestions.Message);
         await f.AssertCandidatesReturnRows(plan, suggestions);
         Assert.Equal(plan.Source.Definition, await f.Definition());
         Assert.Equal(4L, await f.RowCount());
@@ -348,6 +348,7 @@ public sealed class RoutineParameterSuggestionTests
         Assert.Equal(new[] { "'2025-01-03'", "'2025-01-03'", "'Paid'", "'Web'" }, candidate.Arguments.Take(4));
         Assert.Equal(@"expedited\_100\%\\", (string)(await f.Scalar("SELECT " + candidate.Arguments[4]))!);
         Assert.Equal("1000", candidate.Arguments[5]);
+        Assert.Equal("", suggestions.Message);
         await f.AssertCandidatesReturnRows(plan, suggestions);
         Assert.Equal(plan.Source.Definition, await f.Definition());
         Assert.Equal(2L, (long)(await f.Scalar($"SELECT count(*) FROM {f.Schema}.export_orders"))!);
@@ -499,16 +500,17 @@ public sealed class RoutineParameterSuggestionTests
             """);
         Assert.True(plan.CanTest, plan.TestBlockReason);
 
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password);
+        var progress = new SampleProgress();
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password, progress);
 
         Assert.NotEmpty(suggestions.Cases);
         Assert.All(suggestions.Cases, candidate =>
         {
             Assert.Contains(candidate.Arguments[0], new[] { "2023", "2024" });
             Assert.Equal(new[] { "0", "0", "200" }, candidate.Arguments.Skip(1));
-            Assert.Contains(f.Schema + ".orders", candidate.SourceDescription);
-            Assert.DoesNotContain(f.Schema + ".items", candidate.SourceDescription);
         });
+        Assert.Contains(progress.Messages, message => message.Contains(f.Schema + ".orders"));
+        Assert.DoesNotContain(progress.Messages, message => message.Contains(f.Schema + ".items"));
         Assert.Equal(plan.Source.Definition, await f.Definition());
     }
 
@@ -603,6 +605,12 @@ public sealed class RoutineParameterSuggestionTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.SuggestTestCasesAsync(plan, ["999999"],
             new() { Host = "does-not-exist.invalid", Database = "unused", Username = "unused", Schema = "lab" }, "", token: cancellation.Token));
+    }
+
+    private sealed class SampleProgress : IProgress<string>
+    {
+        public List<string> Messages { get; } = [];
+        public void Report(string value) => Messages.Add(value);
     }
 
     private sealed class Fixture(NpgsqlConnection connection, DatabaseConnectionOptions options, string password, string schema) : IAsyncDisposable

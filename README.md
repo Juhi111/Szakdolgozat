@@ -40,7 +40,9 @@ A **Rutinok → Átírható rutinok keresése** új listát készít; a korábbi
 2. Adj meg teszteseteket, vagy kérj **Tesztértékek javaslása** műveletet. A **Tesztesetek javaslása mindhez** sorban végigmegy az alkalmas rutinokon.
 3. Indítsd a SELECT-ek ellenőrzését és mérését. Minden megadott tesztesettel minden módosított SELECT-et külön vizsgálunk.
 4. A **Mért tervek megnyitása** az adott teszteset eredeti és javasolt tervét mutatja.
-5. Nézd át a teljes javasolt definíciót és a **Mi változott?** összefoglalót. Az adatbázisban történő mentést külön gomb indítja.
+5. Nézd át a teljes javasolt definíciót és a **Mi változott?** összefoglalót. Az egyedi mentést az előnézetben indíthatod; a **Sikeresen tesztelt rutinok mentése** gomb az összes menthető rutint sorban elmenti.
+
+A közös mentés ugyanazokat az ellenőrzéseket használja, mint az egyedi. Csak az aktuális definícióhoz és tesztértékekhez tartozó sikeres, nem üres eredménnyel is igazolt mérések menthetők. A hiányos, nem tesztelt, sikertelen, csak üres eredményt adó és már mentett rutinokat kihagyja. Minden rutin külön tranzakcióban mentődik; egy sikertelen mentés nem vonja vissza a korábbi sikereseket. Megszakításkor a további rutinok mentése nem indul el, a visszaigazolt mentések megmaradnak. Bizonytalan véglegesítés után az érintett rutint újra kell tölteni.
 
 A tesztértékek csak a külön SELECT-futtatásokhoz tartoznak; a rutin definíciójában megmaradnak a paraméterek. A hiányos eseteket mérés előtt ki kell tölteni vagy törölni. Tömeges méréskor jelezzük a hiányos tesztesetek miatt kimaradt rutinok számát.
 

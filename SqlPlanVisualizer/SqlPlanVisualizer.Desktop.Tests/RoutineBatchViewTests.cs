@@ -81,6 +81,38 @@ public sealed class RoutineBatchViewTests
     });
 
     [Fact]
+    public Task BulkSaveButtonBecomesAvailableOnlyAfterSuccessfulMeasurement() => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        var view = new RoutineBatchView { DataContext = f.Vm };
+        var window = new Window { Content = view };
+        try
+        {
+            Layout(window);
+            var button = Named<Button>(view, "RoutineApplyAllButton");
+            Assert.Same(f.Vm.ApplyAllCommand, button.Command);
+            Assert.False(button.IsEnabled);
+            await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+            Layout(window);
+            Assert.False(button.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, Named<TextBlock>(view, "RoutineTestReadiness").Visibility);
+
+            var item = Assert.Single(f.Vm.Items);
+            await f.Vm.TestItemAsync(item);
+            Layout(window);
+            Assert.True(button.IsEnabled);
+            Assert.False(item.IsPreviewVisible);
+            Assert.Equal(0, f.Service.ApplyCalls);
+            await RoutineWorkflowFake.ExecuteAsync(button.Command);
+            Layout(window);
+            Assert.True(item.IsApplied);
+            Assert.False(button.IsEnabled);
+            Assert.Equal(1, f.Service.ApplyCalls);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task SelectWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
     {
         var (vm, service) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
@@ -127,8 +159,11 @@ public sealed class RoutineBatchViewTests
             Assert.False(apply.IsEnabled);
             Assert.Equal("Módosítás mentve", apply.Content);
             Assert.Equal(1, service.ApplyCalls);
-            var feedback = Named<TextBlock>(view, "RoutineItemStatus");
-            Assert.Contains("COMMIT", feedback.Text);
+            Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineItemStatusPanel").Visibility);
+            Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineWorkspaceStatusPanel").Visibility);
+            Assert.Equal(Visibility.Collapsed, Named<TextBlock>(view, "RoutineTestReadiness").Visibility);
+            var feedback = Named<Border>(view, "RoutineAppliedPanel");
+            Assert.Equal(Visibility.Visible, feedback.Visibility);
             feedback.BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-update-success");
         }
@@ -232,9 +267,40 @@ public sealed class RoutineBatchViewTests
             Assert.Null(item.Report);
             Assert.Single(f.Service.Tests);
             Assert.Equal(0, f.Service.ApplyCalls);
-            var source = Descendants(view).OfType<TextBlock>().Single(text => text.Text.Contains("public.items.id", StringComparison.Ordinal));
-            source.BringIntoView(); Layout(window);
+            suggest.BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-suggested-test-values");
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task EmptyResultsWithoutParametersDoNotOfferTestValueSuggestions() => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [];
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task measurement = f.Vm.TestItemAsync(item);
+        var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests));
+        f.Service.TestReply.SetResult(report with
+        {
+            Cases = report.Cases.Select(result => result with
+            {
+                ResultCheck = new(ResultCheckStatus.MatchingRows, "Mindkét eredmény üres.", 0, 0)
+            }).ToArray()
+        });
+        await measurement;
+        var view = new RoutineBatchView { DataContext = f.Vm };
+        var window = new Window { Content = view };
+        try
+        {
+            Layout(window);
+            Assert.True(item.Report!.NeedsNonEmptyCase);
+            Assert.Equal(Visibility.Visible, Named<Border>(view, "RoutineTestResultPanel").Visibility);
+            Assert.Equal(Visibility.Collapsed, Named<Button>(view, "RoutineSuggestEmptyResultButton").Visibility);
+            Assert.Contains("nincs bemeneti paramétere", item.ReportSummary);
+            Assert.DoesNotContain("Kérj tesztérték", item.ReportSummary);
         }
         finally { window.Close(); }
     });

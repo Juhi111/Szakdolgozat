@@ -45,6 +45,7 @@
                 <Button Content="Átírható rutinok keresése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}" ToolTip="Beolvassa a rutinok definícióit, és listázza az átírási javaslatokat. Üres séma esetén minden nem rendszersémában keres. Új listát készít: a korábbi tesztesetek és mérések törlődnek. A mérés és a mentés külön indítható."/>
                 <Button x:Name="RoutineSuggestAllTestCasesButton" Content="Tesztesetek javaslása mindhez" Command="{Binding SuggestAllTestCasesCommand}" IsEnabled="{Binding CanSuggestAllTestCases}" Style="{StaticResource RoutineAction}" ToolTip="Sorban gyűjt értékjelölteket a rutinokhoz kis adatmintákból. A teljes SELECT-eket csak az ellenőrzés és mérés futtatja. A meglévő teszteseteket megtartjuk."/>
                 <Button Content="Összes előkészített SELECT mérése" Command="{Binding TestAllCommand}" IsEnabled="{Binding CanTestAll}" Style="{StaticResource RoutineAction}"/>
+                <Button x:Name="RoutineApplyAllButton" Content="Sikeresen tesztelt rutinok mentése" Command="{Binding ApplyAllCommand}" IsEnabled="{Binding CanApplyAll}" Style="{StaticResource RoutineAction}"/>
                 <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}"/>
             </WrapPanel>
         </StackPanel>
@@ -88,7 +89,6 @@
                                         <TextBox Grid.Column="1" Text="{Binding SqlValue, UpdateSourceTrigger=PropertyChanged}" Padding="6" AcceptsReturn="False"/>
                                     </Grid>
                                 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
-                                <TextBlock Text="{Binding SourceDescription}" Visibility="{Binding HasSourceDescription, Converter={StaticResource RoutineVisible}}" TextWrapping="Wrap" Foreground="#20543B" FontWeight="SemiBold" Margin="0,8,0,0"/>
                             </StackPanel>
                         </Border>
                     </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
@@ -96,8 +96,13 @@
                         <Button Content="Új teszteset" Command="{Binding AddCaseCommand}" IsEnabled="{Binding CanAddCase}"/>
                         <Button x:Name="RoutineTestButton" Content="SELECT-ek ellenőrzése és mérése" Command="{Binding TestCommand}" IsEnabled="{Binding CanTest}" Style="{StaticResource RoutineAction}"/>
                     </WrapPanel>
-                    <TextBlock Text="{Binding TestReadiness}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4F390D" Margin="0,0,0,8"/>
-                    <Border Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,3,0,10">
+                    <TextBlock x:Name="RoutineTestReadiness" Text="{Binding TestReadiness}" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="#4F390D" Margin="0,0,0,8">
+                        <TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers>
+                            <DataTrigger Binding="{Binding TestReadiness}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                            <DataTrigger Binding="{Binding TestReadiness}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        </Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                    <Border x:Name="RoutineItemStatusPanel" Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,3,0,10" Visibility="{Binding HasStatus, Converter={StaticResource RoutineVisible}}">
                         <TextBlock x:Name="RoutineItemStatus" Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     </Border>
                     <Border x:Name="RoutineTestResultPanel" BorderThickness="1" CornerRadius="7" Padding="12" Margin="0,0,0,12" Visibility="{Binding HasReport, Converter={StaticResource RoutineVisible}}">
@@ -108,7 +113,7 @@
                         <StackPanel>
                             <TextBlock Text="A SELECT-ek mérési eredménye" FontSize="17" FontWeight="SemiBold"/>
                             <TextBlock Text="{Binding ReportSummary}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,6,0,8"/>
-                            <Button x:Name="RoutineSuggestEmptyResultButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Visibility="{Binding Report.NeedsNonEmptyCase, Converter={StaticResource RoutineVisible}}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
+                            <Button x:Name="RoutineSuggestEmptyResultButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Visibility="{Binding CanSuggestNonEmptyCase, Converter={StaticResource RoutineVisible}}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
                             <ItemsControl ItemsSource="{Binding TestResults}"><ItemsControl.ItemTemplate><DataTemplate>
                                 <StackPanel Margin="0,0,0,10">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold"/>
@@ -144,14 +149,14 @@
                             <Button x:Name="RoutineApplyButton" Content="{Binding ApplyButtonText}" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="#C9E9D3" BorderBrush="#46885F" BorderThickness="1" CornerRadius="7" Padding="12" Visibility="{Binding IsApplied, Converter={StaticResource RoutineVisible}}" Margin="0,8,0,8">
+                    <Border x:Name="RoutineAppliedPanel" Background="#C9E9D3" BorderBrush="#46885F" BorderThickness="1" CornerRadius="7" Padding="12" Visibility="{Binding IsApplied, Converter={StaticResource RoutineVisible}}" Margin="0,8,0,8">
                         <TextBlock Text="A rutin módosítását sikeresen elmentettük." FontWeight="SemiBold" Foreground="#164D2B"/>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
         <StackPanel Grid.Row="2" Margin="0,10,0,0">
-            <Border Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10">
+            <Border x:Name="RoutineWorkspaceStatusPanel" Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10" Visibility="{Binding HasStatus, Converter={StaticResource RoutineVisible}}">
                 <TextBlock x:Name="RoutineWorkspaceStatus" Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap"/>
             </Border>
             <Expander x:Name="RoutineSkippedExpander" Header="Kihagyott rutinok és indoklás">

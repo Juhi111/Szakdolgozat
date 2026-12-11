@@ -298,6 +298,9 @@ public sealed class RoutineBatchViewModelTests
         f.Service.ApplyReply.SetResult();
         await applying;
         Assert.True(item.IsApplied);
+        Assert.Equal("Mentve", item.Status);
+        Assert.False(f.Vm.HasStatus);
+        Assert.False(item.HasStatus);
         Assert.False(item.CanApply);
         Assert.False(item.IsApplying);
         await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
@@ -527,10 +530,13 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public List<SuggestionCall> Suggestions { get; } = [];
     public TaskCompletionSource<RoutineTestValueSuggestions>? SuggestionReply { get; set; }
     public Func<SuggestionCall, Task<RoutineTestValueSuggestions>>? SuggestionHandler { get; set; }
-    public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"], "Minta: public.items.id")], "Tesztérték-javaslatok elkészültek; a SELECT-et még nem futtattuk.");
+    public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"])], "");
     public HashSet<string> EmptyArguments { get; } = [];
     public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
     public TaskCompletionSource? ApplyReply { get; set; }
+    public sealed record ApplyCall(RoutineOptimizationPlan Plan, RoutineTestReport Report, DatabaseConnectionOptions Source, CancellationToken Token);
+    public List<ApplyCall> Applications { get; } = [];
+    public Func<ApplyCall, Task>? ApplyHandler { get; set; }
     public int ApplyCalls { get; private set; }
     public DatabaseConnectionOptions? AppliedTo { get; private set; }
     public ResultCheckStatus CheckStatus { get; set; } = ResultCheckStatus.MatchingRows;
@@ -588,8 +594,12 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public async Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions, string sourcePassword, CancellationToken token = default)
     {
         ApplyCalls++;
-        AppliedTo = sourceOptions.Copy();
+        var source = sourceOptions.Copy();
+        AppliedTo = source;
         LastToken = token;
+        var call = new ApplyCall(plan, report, source, token);
+        Applications.Add(call);
+        if (ApplyHandler is not null) { await ApplyHandler(call); return; }
         if (ApplyReply is not null) await ApplyReply.Task;
     }
 
