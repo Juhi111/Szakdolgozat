@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Npgsql;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
@@ -116,15 +117,87 @@ public sealed class RewriteExecutionTests
     {
         var (options, password) = Connection();
         // A két változat ellenőrzése együtt több mint 10 másodperc, a későbbi tervmérésekben nincs várakozás.
-        const string source = "FROM pg_sleep(CASE WHEN current_setting('statement_timeout')='1min' THEN 5.2 ELSE 0 END)";
+        const string source = "FROM pg_sleep(CASE WHEN current_setting('statement_timeout')='2min' THEN 5.2 ELSE 0 END)";
         var report = await new PostgreSqlRewriteExecutionService().RunAsync(options, password,
             "SELECT current_setting('statement_timeout') AS budget " + source,
-            "SELECT '1min'::text AS budget " + source);
+            "SELECT '2min'::text AS budget " + source);
 
         Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
         Assert.Equal(1L, report.ResultCheck.OriginalRows);
         Assert.Equal(1L, report.ResultCheck.SuggestedRows);
         Assert.Equal(5, report.Benchmark.Samples.Count);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task OriginalWarmupCanExceedTheOldTenSecondLimit()
+    {
+        var (options, password) = Connection();
+        var warmup = new Stopwatch();
+        var progress = new CapturedProgress(message =>
+        {
+            if (message == "Bemelegítés: eredeti SQL…") warmup.Start();
+            if (message == "Bemelegítés: javasolt SQL…") warmup.Stop();
+        });
+        // Csak az első EXPLAIN várakozik; a jelző tranzakción belüli beállítás, táblát nem módosít.
+        const string original = """
+            SELECT 1 AS x
+            FROM pg_sleep(CASE
+                WHEN current_query() NOT LIKE 'EXPLAIN %' THEN 0
+                WHEN current_setting('spv_test.warmed', true) = 'yes' THEN 0
+                ELSE CASE WHEN set_config('spv_test.warmed', 'yes', true) = 'yes' THEN 10.2 ELSE 0 END
+            END)
+            """;
+
+        var report = await new PostgreSqlRewriteExecutionService().RunMeasuredAsync(options, password, original, "SELECT 1 AS x", 3, progress);
+
+        Assert.True(warmup.Elapsed >= TimeSpan.FromSeconds(10), $"A bemelegítés túl rövid volt: {warmup.Elapsed}.");
+        Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
+        Assert.Equal(1L, report.ResultCheck.OriginalRows);
+        Assert.Equal(3, report.Benchmark.Samples.Count);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task WarmupTimeoutPreservesCompletedVerificationWithoutAuthorizingRoutineApply()
+    {
+        var (options, password) = Connection();
+        var service = new PostgreSqlRewriteExecutionService(new RewriteMeasurementLimits(resultCheckTimeoutMilliseconds: 5_000, planTimeoutMilliseconds: 50));
+        const string sql = "SELECT 1 AS x FROM pg_sleep(CASE WHEN current_query() LIKE 'EXPLAIN %' THEN 0.2 ELSE 0 END)";
+
+        var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => service.RunAsync(options, password, sql, sql));
+
+        Assert.True(error.TimedOut);
+        Assert.Equal("57014", error.SqlState);
+        Assert.Contains("Az eredeti SELECT bemelegítése", error.Message);
+        var check = Assert.IsType<QueryResultCheck>(error.ResultCheck);
+        Assert.Equal(ResultCheckStatus.MatchingRows, check.Status);
+        Assert.Equal(1L, check.OriginalRows);
+        Assert.Equal(1L, check.SuggestedRows);
+        var routineReport = new RoutineTestReport("request", [new("Próba", check, null, error.Message) { SqlNumber = 1 }],
+            DateTimeOffset.UtcNow, "test", "");
+        Assert.False(routineReport.Completed);
+        Assert.False(routineReport.CanApply);
+        // A megszakadt bemelegítés után is használható a következő mérés.
+        var next = await new PostgreSqlRewriteExecutionService().RunAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x");
+        Assert.Equal(ResultCheckStatus.MatchingRows, next.ResultCheck.Status);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task WarmupCancellationRemainsCallerCancellation()
+    {
+        var (options, password) = Connection();
+        using var cancellation = new CancellationTokenSource();
+        var progress = new CapturedProgress(message =>
+        {
+            if (message == "Bemelegítés: eredeti SQL…") cancellation.CancelAfter(TimeSpan.FromMilliseconds(100));
+        });
+        const string sql = "SELECT 1 AS x FROM pg_sleep(CASE WHEN current_query() LIKE 'EXPLAIN %' THEN 5 ELSE 0 END)";
+
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PostgreSqlRewriteExecutionService()
+            .RunMeasuredAsync(options, password, sql, sql, 5, progress, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Contains("Bemelegítés: eredeti SQL…", progress.Messages);
+        Assert.DoesNotContain("Bemelegítés: javasolt SQL…", progress.Messages);
     }
 
     [PostgreSqlMetadataFact]
@@ -135,7 +208,7 @@ public sealed class RewriteExecutionTests
         // Az EXPLAIN külön ellenőrzi a visszaállított korlátot; hibás visszaállításkor nullával osztás történne.
         const string sql = """
             SELECT 1 / CASE WHEN current_query() LIKE 'EXPLAIN %'
-                THEN (current_setting('statement_timeout')='10s')::int ELSE 1 END AS x
+                THEN (current_setting('statement_timeout')='1min')::int ELSE 1 END AS x
             FROM pg_sleep(0.18)
             """;
 
@@ -157,13 +230,14 @@ public sealed class RewriteExecutionTests
     {
         var (options, password) = Connection();
 
-        var error = await Assert.ThrowsAsync<DatabaseOperationException>(() => new PostgreSqlRewriteExecutionService()
+        var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => new PostgreSqlRewriteExecutionService()
             .RunAsync(options, password, "SELECT 1/0 AS x", "SELECT 1 AS x"));
 
         Assert.Equal("22012", error.SqlState);
         Assert.False(error.TimedOut);
         Assert.Contains("Az eredményegyezés ellenőrzése", error.Message);
         Assert.Equal("22012", Assert.IsType<PostgresException>(error.InnerException).SqlState);
+        Assert.Null(error.ResultCheck);
     }
 
     private static (DatabaseConnectionOptions Options, string Password) Connection()

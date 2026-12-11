@@ -17,9 +17,9 @@ public sealed record RoutineTestRequest(DatabaseRoutine Routine, string Original
 public sealed record RoutineCaseTestReport(string Name, QueryResultCheck ResultCheck, QueryBenchmark? Benchmark,
     string Message, bool HasObservableResult = true)
 {
-    public bool ResultsMatch => Benchmark is not null && HasObservableResult && ResultCheck.Status == ResultCheckStatus.MatchingRows &&
+    public bool ResultsMatch => HasObservableResult && ResultCheck.Status == ResultCheckStatus.MatchingRows &&
         ResultCheck.OriginalRows is >= 0 && ResultCheck.OriginalRows == ResultCheck.SuggestedRows;
-    public bool Verified => ResultsMatch && ResultCheck.OriginalRows is > 0;
+    public bool Verified => Benchmark is not null && ResultsMatch && ResultCheck.OriginalRows is > 0;
     public int SqlNumber { get; init; }
     public RewriteExecutionReport? Execution { get; init; }
     public string OriginalSql { get; init; } = "";

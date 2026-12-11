@@ -21,7 +21,7 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
             throw new ArgumentOutOfRangeException(nameof(measurementPairs));
         var snapshot = options.Copy();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(TimeSpan.FromMinutes(3));
+        deadline.CancelAfter(RewriteMeasurementLimits.Default.QuickWorkflowTimeout(measurementPairs));
         var token = deadline.Token;
         token.ThrowIfCancellationRequested();
         var analysis = await workflow.AnalyzeSqlAsync(suggestion.OriginalSql, token);

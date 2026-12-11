@@ -1,5 +1,7 @@
 using Npgsql;
 using SqlPlanVisualizer.Core.Enums;
+using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -527,6 +529,41 @@ public sealed class RoutineOptimizationPipelineTests
         await service.ApplyAsync(plan, covered, f.Options, f.Password);
         Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(await f.Definition(), plan.ReplacementDefinition));
         Assert.Equal(f.Baseline, await f.Rows());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task WarmupFailurePreservesCompletedComparisonButCannotAuthorizeApply()
+    {
+        await using var f = await PipelineFixture.Create();
+        var check = new QueryResultCheck(ResultCheckStatus.MatchingRows, "A sorok megegyeznek.", 2, 2);
+        const string message = "Az eredeti SELECT bemelegítése időkorlát miatt leállt.";
+        var failure = new RewriteExecutionException(new DatabaseOperationException(message, "57014", true, new TimeoutException()), check);
+        var service = new RoutineOptimizationService(execution: new FailedMeasurement(failure));
+        var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
+
+        var report = await service.TestAsync(plan, [new("Próba", ["1", "true"])], 5, f.Options, f.Password);
+
+        Assert.False(report.Completed);
+        Assert.False(report.CanApply);
+        Assert.All(report.Cases, row =>
+        {
+            Assert.Same(check, row.ResultCheck);
+            Assert.True(row.ResultsMatch);
+            Assert.False(row.Verified);
+            Assert.Equal(message, row.Message);
+            Assert.Null(row.Benchmark);
+            Assert.Null(row.Execution);
+        });
+        Assert.StartsWith($"0/{report.Cases.Count} SELECT-mérés elkészült; {report.Cases.Count}/{report.Cases.Count} ellenőrzésnél", report.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
+        Assert.Equal(f.OriginalDefinition, await f.Definition());
+        Assert.Equal(f.Baseline, await f.Rows());
+    }
+
+    private sealed class FailedMeasurement(RewriteExecutionException failure) : IRewriteExecutionService
+    {
+        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
+            string suggestedSql, CancellationToken cancellationToken = default) => Task.FromException<RewriteExecutionReport>(failure);
     }
 
     [PostgreSqlMetadataFact]

@@ -8,6 +8,39 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class RoutineCaseResultViewModelTests
 {
     [Theory]
+    [InlineData(0L)]
+    [InlineData(2L)]
+    public async Task CompletedComparisonWithInterruptedTimingShowsTheRightStageAndDisablesApply(long rows)
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task running = f.Vm.TestItemAsync(item);
+        var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests));
+        const string message = "Az eredeti SELECT bemelegítése időkorlát miatt leállt.";
+        report = report with { Cases = report.Cases.Select(result => result with
+        {
+            ResultCheck = new(ResultCheckStatus.MatchingRows, "Egyeznek.", rows, rows),
+            Benchmark = null, Execution = null, Message = message
+        }).ToArray() };
+        f.Service.TestReply.SetResult(report);
+        await running;
+
+        Assert.Contains("Az eredmények egyeznek", item.ReportSummary);
+        Assert.Contains("futásidőmérés nem fejeződött be", item.ReportSummary);
+        var result = Assert.Single(item.TestResults);
+        Assert.Equal(message, result.Message);
+        Assert.False(result.HasPlans);
+        Assert.Null(result.Benchmark);
+        Assert.DoesNotContain("%", result.TimeChange);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.False(item.CanApply);
+        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Theory]
     [InlineData(10, 6, 40, "rövidebb")]
     [InlineData(10, 16, 60, "hosszabb")]
     public void SeparatedDurationsShowTheSizeAndDirectionOfTheChange(double original, double suggested, double percent, string direction)

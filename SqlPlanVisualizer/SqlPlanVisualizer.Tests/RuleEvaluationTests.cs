@@ -51,7 +51,8 @@ public sealed class RuleEvaluationTests
             ["client_visible_processors"] = Environment.ProcessorCount.ToString(CultureInfo.InvariantCulture),
             ["data"] = "customers=5000; orders=50000; nullable_orders=50001; nincs véletlen adatgenerálás",
             ["measurement"] = "5 váltott sorrendű mérési pár, egy bemelegítő pár után; csak olvasható REPEATABLE READ",
-            ["application_overrides"] = "search_path=pg_catalog,<mérési séma>,pg_temp; statement_timeout=10s; lock_timeout=3s"
+            ["application_overrides"] = $"search_path=pg_catalog,<mérési séma>,pg_temp; statement_timeout: metadata={RewriteMeasurementLimits.MetadataTimeoutMilliseconds}ms, " +
+                $"verification={RewriteMeasurementLimits.Default.ResultCheckTimeoutMilliseconds}ms, measurement={RewriteMeasurementLimits.Default.PlanTimeoutMilliseconds}ms; lock_timeout=3s"
         };
         await using var connection = new NpgsqlConnection(source.ConnectionString);
         await connection.OpenAsync();
