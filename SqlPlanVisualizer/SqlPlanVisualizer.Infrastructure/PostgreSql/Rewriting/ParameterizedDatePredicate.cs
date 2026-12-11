@@ -1,5 +1,6 @@
 using System.Globalization;
 using PgSqlParser;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -29,6 +30,38 @@ internal static class ParameterizedDatePredicate
         var result = RewriteAst.Expression($"CASE WHEN {condition} THEN ({range}) ELSE FALSE END");
         result.CaseExpr.Defresult = original.Clone();
         return result;
+    }
+
+    // Csak a korábbi generátor pontos CASE-kimenetét bontjuk ki; a felhasználó egyedi feltételeit nem egyszerűsítjük.
+    public static Node OriginalGuardedPredicate(Node predicate, Func<Node, Node?> buildLegacy, params string[] types)
+    {
+        if (predicate.CaseExpr is not { Arg: null, Args.Count: 1, Defresult: not null } guarded)
+            return predicate;
+        var expected = buildLegacy(guarded.Defresult);
+        return expected?.CaseExpr is not null && ComparableSql(predicate, types) == ComparableSql(expected, types)
+            ? guarded.Defresult : predicate;
+    }
+
+    private static string ComparableSql(Node predicate, string[] types)
+    {
+        var copy = predicate.Clone();
+        var canonicalTypes = types.ToDictionary(type => type, type => RewriteAst.Expression($"NULL::pg_catalog.{type}").TypeCast.TypeName);
+        var nodes = new List<Node>();
+        new PostgreSqlAstWalker().Walk(copy, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
+        foreach (var node in nodes)
+            if (node.TypeCast is { } cast)
+                foreach (var type in canonicalTypes)
+                    if (RewriteAst.Type(cast.TypeName, type.Key))
+                    {
+                        // Újragyűjtéskor a rutin deklarált paramétertípusa ismét rákerülhet a már típusos kifejezésre.
+                        while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, type.Key))
+                            cast.Arg = inner.Arg;
+                        cast.TypeName = type.Value.Clone();
+                        break;
+                    }
+        var select = RewriteAst.Parse("SELECT 1 WHERE TRUE");
+        select.Stmts[0].Stmt.SelectStmt.WhereClause = copy;
+        return RoutineSqlPreparation.Deparse(select);
     }
 
     public static string Range(string column, string op, string lower, string upper) => op switch

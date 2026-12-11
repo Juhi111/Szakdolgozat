@@ -11,8 +11,6 @@ namespace SqlPlanVisualizer.Tests;
 public sealed class ParameterizedDateRewriteTests
 {
     [Theory]
-    [InlineData("extract(year FROM ts) = $1::integer", "YEAR_RANGE_REWRITE")]
-    [InlineData("$1::smallint <= pg_catalog.date_part('year', ts)", "YEAR_RANGE_REWRITE")]
     [InlineData("date_trunc('month', ts) = $1::timestamp", "DATE_TRUNC_RANGE_REWRITE")]
     [InlineData("$1::date = date_trunc('day', ts)", "DATE_TRUNC_RANGE_REWRITE")]
     public void KnownParameterTypesProduceGuardedRanges(string predicate, string rule)
@@ -24,6 +22,23 @@ public sealed class ParameterizedDateRewriteTests
         Assert.Contains("$1", suggestion.SuggestedSql);
         Assert.Contains("ELSE", suggestion.SuggestedSql);
         Assert.Empty(Rule(rule).Suggest(suggestion.SuggestedSql)); // A tartalék feltételt nem írjuk át újra és újra.
+    }
+
+    [Theory]
+    [InlineData("extract(year FROM ts) = $1::integer")]
+    [InlineData("$1::smallint <= pg_catalog.date_part('year', ts)")]
+    public void KnownYearParametersProduceDirectRanges(string predicate)
+    {
+        var rule = new YearRangeRewriteRule();
+        var suggestion = Assert.Single(rule.Suggest("SELECT id FROM lab.events WHERE " + predicate));
+        Assert.Equal(new DatabaseColumnReference("lab", "events", "ts"), suggestion.MetadataRequirement!.Column);
+        Assert.Contains("make_date", suggestion.SuggestedSql);
+        Assert.Contains("$1", suggestion.SuggestedSql);
+        Assert.DoesNotContain("CASE", suggestion.SuggestedSql);
+        Assert.DoesNotContain("GREATEST", suggestion.SuggestedSql);
+        Assert.DoesNotContain("LEAST", suggestion.SuggestedSql);
+        Assert.Contains("1–9998", suggestion.Preconditions);
+        Assert.Empty(rule.Suggest(suggestion.SuggestedSql));
     }
 
     [Theory]
@@ -242,7 +257,7 @@ public sealed class ParameterizedDateRewriteTests
     }
 
     [PostgreSqlMetadataFact]
-    public async Task LiveYearParametersKeepUnknownOutOfRangeAndIntegerLimits()
+    public async Task LiveYearParametersKeepSupportedYearsAndNullInBothPlanModes()
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
@@ -258,7 +273,41 @@ public sealed class ParameterizedDateRewriteTests
             foreach (string function in new[] { "extract(year FROM ts)", "date_part('year',ts)" })
                 foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
                     await ComparePrepared(connection, new YearRangeRewriteRule(), $"{function} {op} $1::int4", "integer",
-                        ["NULL", "-2147483648", "-1", "0", "1", "2024", "9998", "9999", "10000", "2147483647"]);
+                        ["NULL", "1", "2000", "2023", "2024", "2100", "9998"]);
+        }
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task DirectYearBoundsCanUseTheIndexInAGenericPreparedPlan()
+    {
+        await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
+        await connection.OpenAsync();
+        await using var transaction = await connection.BeginTransactionAsync();
+        await Execute(connection, """
+            CREATE TEMP TABLE parameter_year_index_events(id integer, ts timestamp);
+            CREATE INDEX ON parameter_year_index_events(ts);
+            INSERT INTO parameter_year_index_events VALUES (1, '2024-02-29'), (2, '2025-01-01');
+            SET LOCAL plan_cache_mode = force_generic_plan;
+            SET LOCAL enable_seqscan = off;
+            SET LOCAL enable_bitmapscan = off;
+            """);
+        var suggestion = Assert.Single(new YearRangeRewriteRule().Suggest(
+            "SELECT id FROM parameter_year_index_events WHERE extract(year FROM ts) = $1::integer"));
+        await Execute(connection, "PREPARE parameter_year_index_check(integer) AS " + suggestion.SuggestedSql);
+        try
+        {
+            await using var command = new NpgsqlCommand("EXPLAIN (FORMAT JSON) EXECUTE parameter_year_index_check(2024)", connection);
+            using var document = JsonDocument.Parse((string)(await command.ExecuteScalarAsync())!);
+            JsonElement plan = document.RootElement[0].GetProperty("Plan");
+            Assert.Equal("Index Scan", plan.GetProperty("Node Type").GetString());
+            string condition = plan.GetProperty("Index Cond").GetString()!;
+            Assert.Contains("ts >= make_date($1, 1, 1)", condition);
+            Assert.Contains("ts < make_date(($1 + 1), 1, 1)", condition);
+            Assert.DoesNotContain("CASE", condition);
+        }
+        finally
+        {
+            await Execute(connection, "DEALLOCATE parameter_year_index_check");
         }
     }
 

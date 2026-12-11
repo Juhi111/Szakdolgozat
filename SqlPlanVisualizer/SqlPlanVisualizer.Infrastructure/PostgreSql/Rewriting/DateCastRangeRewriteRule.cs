@@ -1,6 +1,5 @@
 using System.Globalization;
 using PgSqlParser;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -18,33 +17,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     // Csak a szabály korábbi változata által előállított pontos CASE-mintát bontjuk ki.
     // A visszaadott feltételből oldjuk fel az egyetlen forrásoszlopot és keressük a tesztértékeket is.
     internal static Node OriginalDatePredicate(Node predicate)
-    {
-        if (predicate.CaseExpr is not { Arg: null, Args.Count: 1, Defresult: not null } guarded)
-            return predicate;
-        var expected = BuildRange(guarded.Defresult, legacy: true);
-        return expected?.CaseExpr is not null && ComparableSql(predicate) == ComparableSql(expected)
-            ? guarded.Defresult : predicate;
-    }
-
-    private static string ComparableSql(Node predicate)
-    {
-        var copy = predicate.Clone();
-        var dateType = RewriteAst.Expression("NULL::pg_catalog.date").TypeCast.TypeName;
-        var nodes = new List<Node>();
-        new PostgreSqlAstWalker().Walk(copy, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
-        foreach (var node in nodes)
-            if (node.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date"))
-            {
-                // A mentett rutin betöltése ismét hozzáadja a paraméter deklarált típuskonverzióját. Az azonos
-                // beépített DATE-konverziók a sémamegjelöléstől függetlenül ugyanazt jelentik.
-                while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, "date"))
-                    cast.Arg = inner.Arg;
-                cast.TypeName = dateType.Clone();
-            }
-        var select = RewriteAst.Parse("SELECT 1 WHERE TRUE");
-        select.Stmts[0].Stmt.SelectStmt.WhereClause = copy;
-        return RoutineSqlPreparation.Deparse(select);
-    }
+        => ParameterizedDatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "date");
 
     private static Node? BuildRange(Node predicate, bool legacy)
     {

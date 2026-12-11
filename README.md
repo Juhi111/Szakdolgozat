@@ -75,7 +75,17 @@ order_date >= p_day::date
 AND order_date < p_day::date + 1
 ```
 
-A rövid alak véges dátumot feltételez, amelyhez még hozzáadható egy nap. A korábbi generátor ismert CASE-es dátumtartományait az újragyűjtés felismeri és egyszerűsítésre ajánlja; egyedi CASE-logikát nem bont fel. Az évkivonás és a `date_trunc` saját szélsőérték-kezelése megmarad.
+A rövid alak véges dátumot feltételez, amelyhez még hozzáadható egy nap. Az éves paraméteres feltétel is közvetlen tartományt kap:
+
+```sql
+-- extract(year FROM order_date) = p_year helyett
+order_date >= pg_catalog.make_date(p_year, 1, 1)
+AND order_date < pg_catalog.make_date(p_year + 1, 1, 1)
+```
+
+Az éves egyszerű forma támogatott paramétertartománya 1–9998, illetve NULL. A korábbi generátor ismert CASE-es napi és éves tartományait az újragyűjtés felismeri és egyszerűsítésre ajánlja; egyedi CASE-logikát nem bont fel. A `date_trunc` paraméteres védelme megmarad: például egy hónap közepére mutató paraméter nem cserélhető egyszerűen egy onnan induló hónapos tartományra.
+
+A rutinkártya javasolt SELECT-je a kiemelt lekérdezés; a teljes definíció előnézete tartalmazza a környező rutinlogikát is. Az átírás megtartja az ORDER BY és LIMIT részeket, a visszaillesztés pedig az IF/RAISE ellenőrzéseket és a RETURN QUERY utasítást.
 
 Típus nélküli ISO literál is megadható, például `order_date::date = '2024-01-01'` vagy `date_trunc('month', order_date) = '2024-01-01'`. A `date_trunc` időzóna nélküli ISO időbélyeget is elfogad, ha pontos időszakkezdő. A kétértelmű dátumformátumokat és időzónás szövegeket nem alakítjuk át; az oszloptípus ellenőrzése megmarad.
 

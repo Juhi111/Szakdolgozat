@@ -8,8 +8,14 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
     protected override string RuleId => "YEAR_RANGE_REWRITE";
     protected override string Title => "Évkinyerés helyett éves időintervallum";
     protected override string Explanation => "Az EXTRACT(YEAR ...) vagy date_part('year', ...) szűrését közvetlen évhatárokkal fejeztük ki.";
-    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlop szükséges. Timestamptz esetén a DATE határok és az évkinyerés is a munkamenet időzónáját használják: az összehasonlításnál azonos időzónát használj. Egész évszámot vagy ismert smallint/integer paramétert támogatunk. Paraméternél az 1–9998 közötti évekre használunk tartományt, más értéknél megmarad az eredeti feltétel; történeti időzóna-ugrásoknál a napkezdetet külön ellenőrizd.";
-    protected override Node? Rewrite(Node predicate)
+    protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlop szükséges. Timestamptz esetén a DATE határok és az évkinyerés is a munkamenet időzónáját használják: az összehasonlításnál azonos időzónát használj. Egész évszámot vagy ismert smallint/integer paramétert támogatunk. A paraméteres egyszerű forma 1–9998 közötti évszámra és NULL-ra használható; ezen kívüli értékekre nem ígér eredményegyezést. Történeti időzóna-ugrásoknál a napkezdetet külön ellenőrizd.";
+    protected override Node PredicateForRewrite(Node predicate) => OriginalYearPredicate(predicate);
+    protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
+
+    internal static Node OriginalYearPredicate(Node predicate)
+        => ParameterizedDatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "int2", "int4");
+
+    private static Node? BuildRange(Node predicate, bool legacy)
     {
         var e = predicate.AExpr;
         string op = RewriteAst.Op(e);
@@ -29,12 +35,12 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
         string column = RewriteAst.ColumnSql(f.Args[1]);
         if (ParameterizedDatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))
         {
-            // Magát a határkifejezést is korlátozzuk, így akkor is érvényes, ha a PostgreSQL a külső CASE előtt kiértékeli.
-            string safeYear = $"greatest(1, least({parameter}, 9998))";
-            string lower = $"pg_catalog.make_date({safeYear}, 1, 1)";
-            string upper = $"pg_catalog.make_date({safeYear} + 1, 1, 1)";
-            return ParameterizedDatePredicate.Guard(predicate, $"{parameter} BETWEEN 1 AND 9998",
-                ParameterizedDatePredicate.Range(column, op, lower, upper));
+            string yearValue = legacy ? $"greatest(1, least({parameter}, 9998))" : parameter;
+            string lower = $"pg_catalog.make_date({yearValue}, 1, 1)";
+            string upper = $"pg_catalog.make_date({yearValue} + 1, 1, 1)";
+            string range = ParameterizedDatePredicate.Range(column, op, lower, upper);
+            return legacy ? ParameterizedDatePredicate.Guard(predicate, $"{parameter} BETWEEN 1 AND 9998", range)
+                : RewriteAst.Expression(range);
         }
         if (!RewriteAst.Integer(right, out int year) || year < 1 || year > 9998)
             return null;

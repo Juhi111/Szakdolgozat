@@ -2,12 +2,100 @@ using Npgsql;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using Xunit;
 
 namespace SqlPlanVisualizer.Tests;
 
 public sealed class RoutineOptimizationPipelineTests
 {
+    [Fact]
+    public void ProductPerformanceRewriteKeepsOrderingLimitAndTheCompleteRoutine()
+    {
+        const string definition = """
+            CREATE OR REPLACE FUNCTION routine_lab.fn_product_performance(
+                p_year int, p_min_revenue numeric = 0, p_min_rating numeric = 0, p_limit int = 200)
+            RETURNS TABLE (product_id bigint, product_name text, brand text, order_count bigint,
+                sold_quantity bigint, revenue numeric, average_rating numeric, review_count bigint)
+            LANGUAGE plpgsql STABLE AS $$
+            BEGIN
+                IF p_year < 2000 OR p_year > 2100 THEN
+                    RAISE EXCEPTION 'A megadott év kívül esik az elfogadott tartományon: %', p_year;
+                END IF;
+
+                RETURN QUERY
+                WITH item_sales AS MATERIALIZED (
+                    SELECT oi.product_id, oi.order_id, oi.quantity,
+                        oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100) AS line_revenue
+                    FROM routine_lab.order_items oi
+                    JOIN routine_lab.orders o ON o.order_id = oi.order_id
+                    WHERE extract(year FROM o.order_date) = p_year
+                      AND o.order_status NOT IN ('cancelled', 'returned')
+                )
+                SELECT DISTINCT p.product_id, p.product_name::text, p.brand::text,
+                    count(DISTINCT s.order_id) AS order_count,
+                    coalesce(sum(s.quantity), 0)::bigint AS sold_quantity,
+                    coalesce(sum(s.line_revenue), 0)::numeric AS revenue,
+                    (SELECT avg(r_avg.rating)::numeric FROM routine_lab.reviews r_avg
+                        WHERE r_avg.product_id = p.product_id) AS average_rating,
+                    (SELECT count(*) FROM routine_lab.reviews r_count
+                        WHERE r_count.product_id = p.product_id) AS review_count
+                FROM routine_lab.products p
+                LEFT JOIN item_sales s ON s.product_id = p.product_id
+                WHERE p.active = true
+                  AND coalesce((SELECT avg(r_filter.rating)::numeric FROM routine_lab.reviews r_filter
+                      WHERE r_filter.product_id = p.product_id), 0) >= p_min_rating
+                GROUP BY p.product_id, p.product_name, p.brand
+                HAVING coalesce(sum(s.line_revenue), 0) >= p_min_revenue
+                ORDER BY 6 DESC, 2
+                LIMIT p_limit;
+            END;
+            $$;
+            """;
+        var plan = Prepare("fn_product_performance", "f", definition);
+
+        Assert.True(plan.HasChanges, string.Join(" ", plan.Notices));
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        var change = Assert.Single(plan.Changes);
+        Assert.DoesNotContain("CASE", change.SuggestedSql);
+        Assert.DoesNotContain("GREATEST", change.SuggestedSql);
+        Assert.Contains("o.order_date >= pg_catalog.make_date(p_year::int, 1, 1)", change.SuggestedSql);
+        Assert.Contains("o.order_date < pg_catalog.make_date(p_year::int + 1, 1, 1)", change.SuggestedSql);
+        AssertQueryTail(change.OriginalSql, typedLimit: false);
+        AssertQueryTail(change.SuggestedSql, typedLimit: true);
+        AssertQueryTail(SqlDisplayFormatter.Format(change.SuggestedSql), typedLimit: true);
+        foreach (string replacement in new[] { plan.ReplacementDefinition, SqlDisplayFormatter.FormatRoutineDefinition(plan.ReplacementDefinition) })
+        {
+            var routine = new PostgreSqlQueryParser().Parse(replacement).Stmts.Single().Stmt.CreateFunctionStmt;
+            Assert.NotNull(routine);
+            Assert.Equal("fn_product_performance", routine.Funcname[^1].String.Sval);
+            Assert.Contains("IF p_year < 2000 OR p_year > 2100 THEN", replacement);
+            Assert.Contains("RAISE EXCEPTION 'A megadott év kívül esik az elfogadott tartományon: %', p_year;", replacement);
+            Assert.Contains("RETURN QUERY", replacement);
+            Assert.Contains("END IF;", replacement);
+            Assert.Contains("END;", replacement);
+            AssertQueryTail(Assert.Single(PlpgsqlRoutineDocument.Parse(replacement).Selects).Sql, typedLimit: true);
+        }
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+
+        static void AssertQueryTail(string sql, bool typedLimit)
+        {
+            var select = new PostgreSqlQueryParser().Parse(sql).Stmts.Single().Stmt.SelectStmt;
+            Assert.Equal(2, select.SortClause.Count);
+            Assert.Equal(6, select.SortClause[0].SortBy.Node.AConst.Ival.Ival);
+            Assert.Equal(PgSqlParser.SortByDir.SortbyDesc, select.SortClause[0].SortBy.SortbyDir);
+            Assert.Equal(2, select.SortClause[1].SortBy.Node.AConst.Ival.Ival);
+            Assert.NotNull(select.LimitCount);
+            var limit = select.LimitCount;
+            if (typedLimit)
+            {
+                Assert.NotNull(limit.TypeCast);
+                limit = limit.TypeCast.Arg;
+            }
+            Assert.Equal("p_limit", Assert.Single(limit.ColumnRef.Fields).String.Sval);
+        }
+    }
+
     [Fact]
     public void SingleSqlRoutineKeepsParametersInReplacement()
     {

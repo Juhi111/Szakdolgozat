@@ -103,6 +103,29 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task SavedGuardedYearRoutineStillGetsDataSamplesAfterSimplification()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_year integer", $"""
+            SELECT o.id FROM {f.Schema}.orders o
+            WHERE CASE WHEN p_year::int BETWEEN 1 AND 9998
+                THEN o.ordered_at >= pg_catalog.make_date(greatest(1, least(p_year::int, 9998)), 1, 1)
+                 AND o.ordered_at < pg_catalog.make_date(greatest(1, least(p_year::int, 9998)) + 1, 1, 1)
+                ELSE extract(year FROM o.ordered_at) = p_year::int END
+              AND o.status = 'paid'
+            """);
+        Assert.Equal("YEAR_RANGE_REWRITE", Assert.Single(plan.Changes).Suggestion.RuleId);
+        Assert.DoesNotContain("CASE", plan.ReplacementDefinition);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.Contains(candidate.Arguments.Single(), new[] { "2023", "2024" }));
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task TruncatedMonthParameterUsesTheMatchingMonthBoundary()
     {
         await using var f = await Fixture.Create();
