@@ -21,13 +21,27 @@ public static class DatabaseServiceBoundary
         {
             token.ThrowIfCancellationRequested();
             DiagnosticLog.Default.Write("DatabaseOperation", ex);
-            string? state = (ex as PostgresException)?.SqlState;
-            bool timedOut = ex is TimeoutException || ex.InnerException is TimeoutException || state == "57014";
-            string message = timedOut ? "Az adatbázis-művelet időkorlát vagy szerveroldali megszakítás miatt leállt." :
-                state is not null ? $"PostgreSQL-hiba ({state}). Ellenőrizd az SQL-t, az objektumokat és a jogosultságokat." :
-                "Adatbázis-kapcsolati hiba. Ellenőrizd a szerver elérhetőségét és a kapcsolat beállításait.";
-            throw new DatabaseOperationException(message, state, timedOut, ex);
+            throw CreateError(ex);
         }
+    }
+
+    internal static DatabaseOperationException CreateError(Exception error, string operation = "Az adatbázis-művelet")
+    {
+        ArgumentNullException.ThrowIfNull(error);
+        string? state = null;
+        bool timedOut = false;
+        for (Exception? current = error; current is not null; current = current.InnerException)
+        {
+            string? currentState = current is DatabaseOperationException known ? known.SqlState : (current as System.Data.Common.DbException)?.SqlState;
+            state ??= currentState;
+            timedOut |= current is TimeoutException or DatabaseOperationException { TimedOut: true } || currentState == "57014";
+        }
+        operation = string.IsNullOrWhiteSpace(operation) ? "Az adatbázis-művelet" : operation.Trim();
+        string message = timedOut ? $"{operation} időkorlát vagy szerveroldali megszakítás miatt leállt." :
+            state == "55P03" ? $"{operation}: az adatbázis egy zárolás miatt nem tudta végrehajtani a műveletet. Próbáld újra később." :
+            state is { Length: 5 } && state.All(char.IsAsciiLetterOrDigit) ? $"{operation}: PostgreSQL-hiba ({state}). Ellenőrizd az SQL-t, az objektumokat és a jogosultságokat." :
+            $"{operation}: adatbázis-kapcsolati hiba. Ellenőrizd a szerver elérhetőségét és a kapcsolat beállításait.";
+        return new(message, state, timedOut, error);
     }
 
     private sealed class ExplainBoundary(IDatabaseExplainService service) : IDatabaseExplainService

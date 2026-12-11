@@ -56,6 +56,8 @@ A helyi változótól, rekordmezőtől, módosított paramétertől vagy a rutin
 
 A rutinos mérés olvasási tranzakciót és külön szintaktikai, illetve adatbázis-metaadat-ellenőrzéseket használ. Az író utasítások, író WITH-részek és nem ellenőrizhető végrehajtási környezetek kimaradnak. Ezeket a védelmeket a sima EXPLAIN-folyamattól szándékosan külön kezeljük.
 
+A közös SQL- és rutinmérőben az eredményegyezés ellenőrzése utasításonként 60 másodpercet kap, mert a két teljes eredményt az ismétlődésekkel együtt hasonlítja össze. A bemelegítő és mért SELECT-futtatások szerveroldali korlátja 10 másodperc; a kliens mindkét szakaszban további 5 másodpercet vár a szerver válaszára. Egy SELECT-pár teljes ellenőrzése és ismételt mérése legfeljebb 3 percig tart. A hibajelzés megnevezi az érintett lépést, és megkülönbözteti az időkorlátot, a zárolást és a kapcsolathibát. Sikertelen eredményellenőrzésből nem lesz mentést engedélyező rutinjelentés.
+
 Az eredményellenőrzés a sorokat és azok ismétlődéseit hasonlítja össze; a sorrendet nem ellenőrzi. Az ismételt mérés 5 mérési párt használ, és a középső futásidőt mutatja. Két üres eredményből nem értékeljük a gyorsulást. A rutin mentéséhez minden módosított SELECT eredményének egyeznie kell, és mindegyikhez kell legalább egy nem üres teszteset. A részben mérhető rutin teljes módosítása nem menthető, amíg minden módosított SELECT ellenőrzése nem teljesül.
 
 Mentéskor újra ellenőrizzük a rutin aktuális definícióját, azonosítóját és az átírás feltételeit. A módosítás külön tranzakcióban történik. A SELECT-tesztek a megadott értékekre vonatkoznak; nem igazolják a teljes rutin működését vagy minden bemenetre a gyorsulást.

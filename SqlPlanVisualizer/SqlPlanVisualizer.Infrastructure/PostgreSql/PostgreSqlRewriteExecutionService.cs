@@ -13,11 +13,20 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 {
     public const int MeasurementPairs = 5;
+    private const int PlanTimeoutSeconds = 10;
+    private const int ClientGraceSeconds = 5;
+    private readonly int _resultCheckTimeoutMilliseconds;
     private readonly bool _strictRoutineReads;
     private readonly string[] _routineInputNames;
 
     public PostgreSqlRewriteExecutionService(bool strictRoutineReads = false, IReadOnlyCollection<string>? routineInputNames = null)
+        : this(60_000, strictRoutineReads, routineInputNames) { }
+
+    internal PostgreSqlRewriteExecutionService(int resultCheckTimeoutMilliseconds, bool strictRoutineReads = false,
+        IReadOnlyCollection<string>? routineInputNames = null)
     {
+        if (resultCheckTimeoutMilliseconds is < 1 or > 60_000) throw new ArgumentOutOfRangeException(nameof(resultCheckTimeoutMilliseconds));
+        _resultCheckTimeoutMilliseconds = resultCheckTimeoutMilliseconds;
         _strictRoutineReads = strictRoutineReads;
         _routineInputNames = routineInputNames?.ToArray() ?? [];
     }
@@ -45,52 +54,76 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromMinutes(3));
         var token = deadline.Token;
-        await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
-        await using var connection = await source.OpenConnectionAsync(token);
-        await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
-        await ExecuteAsync("SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '10s'; SET LOCAL lock_timeout = '3s';", connection, transaction, token);
-        await using (var setup = new NpgsqlCommand("""
-            SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)
-            FROM pg_catalog.pg_namespace WHERE nspname = $1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')
-            """, connection, transaction))
+        string phase = "Kapcsolódás az adatbázishoz";
+        try
         {
-            setup.Parameters.AddWithValue(snapshot.Schema);
-            if (await setup.ExecuteScalarAsync(token) is not string)
-                throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
+            var connectionString = new NpgsqlConnectionStringBuilder(PostgreSqlConnectionStringFactory.Create(snapshot, password))
+            { CommandTimeout = PlanTimeoutSeconds + ClientGraceSeconds };
+            await using var source = NpgsqlDataSource.Create(connectionString.ConnectionString);
+            await using var connection = await source.OpenConnectionAsync(token);
+            await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+            phase = "A mérés előkészítése";
+            await ExecuteAsync($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{PlanTimeoutSeconds}s'; SET LOCAL lock_timeout = '3s';", connection, transaction, token);
+            await using (var setup = new NpgsqlCommand("""
+                SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)
+                FROM pg_catalog.pg_namespace WHERE nspname = $1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')
+                """, connection, transaction))
+            {
+                setup.Parameters.AddWithValue(snapshot.Schema);
+                if (await setup.ExecuteScalarAsync(token) is not string)
+                    throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
+            }
+            if (_strictRoutineReads)
+                await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(original, suggested, snapshot.Schema, connection, transaction, token, _routineInputNames);
+            var captured = DateTimeOffset.UtcNow;
+            phase = "Az eredményegyezés ellenőrzése";
+            progress?.Report("Eredményazonosság ellenőrzése…");
+            await ExecuteAsync($"SET LOCAL statement_timeout = '{_resultCheckTimeoutMilliseconds}ms'", connection, transaction, token);
+            var check = await CheckResultsAsync(original, suggested, connection, transaction, token);
+            // Csak használható tranzakción állítjuk vissza; hibás kapcsolatnál a takarítás nem fedheti el az eredeti hibát.
+            await ExecuteAsync($"SET LOCAL statement_timeout = '{PlanTimeoutSeconds}s'", connection, transaction, token);
+            // Bemelegítés: mindkét változat lefut, de idejük nem kerül a minták közé.
+            phase = "Az eredeti SELECT bemelegítése";
+            progress?.Report("Bemelegítés: eredeti SQL…");
+            await ReadPlanAsync(original, connection, transaction, token);
+            phase = "A javasolt SELECT bemelegítése";
+            progress?.Report("Bemelegítés: javasolt SQL…");
+            await ReadPlanAsync(suggested, connection, transaction, token);
+            var samples = new List<BenchmarkSample>();
+            var originalPlans = new List<(string Json, double Time)>();
+            var suggestedPlans = new List<(string Json, double Time)>();
+            for (int round = 1; round <= measurementPairs; round++)
+            {
+                token.ThrowIfCancellationRequested();
+                bool originalFirst = round % 2 == 1;
+                phase = $"Mérési pár: {round}/{measurementPairs}, {(originalFirst ? "eredeti" : "javasolt")} SELECT";
+                progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "eredeti" : "javasolt")} SQL fut…");
+                var first = await ReadPlanAsync(originalFirst ? original : suggested, connection, transaction, token);
+                phase = $"Mérési pár: {round}/{measurementPairs}, {(originalFirst ? "javasolt" : "eredeti")} SELECT";
+                progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "javasolt" : "eredeti")} SQL fut…");
+                var second = await ReadPlanAsync(originalFirst ? suggested : original, connection, transaction, token);
+                var before = originalFirst ? first : second;
+                var after = originalFirst ? second : first;
+                originalPlans.Add(before);
+                suggestedPlans.Add(after);
+                samples.Add(new(round, originalFirst, before.Time, after.Time));
+            }
+            var benchmark = new QueryBenchmark(samples);
+            // Valóban mért tervek: a saját mediánjukhoz legközelebb eső minták.
+            string beforeJson = originalPlans.MinBy(p => Math.Abs(p.Time - benchmark.OriginalMedian)).Json;
+            string afterJson = suggestedPlans.MinBy(p => Math.Abs(p.Time - benchmark.SuggestedMedian)).Json;
+            phase = "A mérés lezárása";
+            await transaction.RollbackAsync(token);
+            return new(check, benchmark, beforeJson, afterJson, captured);
         }
-        if (_strictRoutineReads)
-            await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(original, suggested, snapshot.Schema, connection, transaction, token, _routineInputNames);
-        var captured = DateTimeOffset.UtcNow;
-        progress?.Report("Eredményazonosság ellenőrzése…");
-        var check = await CheckResultsAsync(original, suggested, connection, transaction, token);
-        // Bemelegítés: mindkét változat lefut, de idejük nem kerül a minták közé.
-        progress?.Report("Bemelegítés: eredeti SQL…");
-        await ReadPlanAsync(original, connection, transaction, token);
-        progress?.Report("Bemelegítés: javasolt SQL…");
-        await ReadPlanAsync(suggested, connection, transaction, token);
-        var samples = new List<BenchmarkSample>();
-        var originalPlans = new List<(string Json, double Time)>();
-        var suggestedPlans = new List<(string Json, double Time)>();
-        for (int round = 1; round <= measurementPairs; round++)
+        catch (Exception ex) when (ex is NpgsqlException or TimeoutException or OperationCanceledException)
         {
-            token.ThrowIfCancellationRequested();
-            bool originalFirst = round % 2 == 1;
-            progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "eredeti" : "javasolt")} SQL fut…");
-            var first = await ReadPlanAsync(originalFirst ? original : suggested, connection, transaction, token);
-            progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "javasolt" : "eredeti")} SQL fut…");
-            var second = await ReadPlanAsync(originalFirst ? suggested : original, connection, transaction, token);
-            var before = originalFirst ? first : second;
-            var after = originalFirst ? second : first;
-            originalPlans.Add(before);
-            suggestedPlans.Add(after);
-            samples.Add(new(round, originalFirst, before.Time, after.Time));
+            cancellationToken.ThrowIfCancellationRequested();
+            DiagnosticLog.Default.Write("RewriteExecution.Measure", ex);
+            if (deadline.IsCancellationRequested)
+                throw new DatabaseOperationException($"{phase}: az ellenőrzés és mérés teljes, 3 perces időkorlátja lejárt.", null, true, ex);
+            throw DatabaseServiceBoundary.CreateError(ex, phase);
         }
-        var benchmark = new QueryBenchmark(samples);
-        // Valóban mért tervek: a saját mediánjukhoz legközelebb eső minták.
-        string beforeJson = originalPlans.MinBy(p => Math.Abs(p.Time - benchmark.OriginalMedian)).Json;
-        string afterJson = suggestedPlans.MinBy(p => Math.Abs(p.Time - benchmark.SuggestedMedian)).Json;
-        await transaction.RollbackAsync(token);
-        return new(check, benchmark, beforeJson, afterJson, captured);
     }
 
     private static string Normalize(string sql)
@@ -104,7 +137,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         return result.Value.Trim().TrimEnd(';');
     }
 
-    private static async Task<QueryResultCheck> CheckResultsAsync(string original, string suggested, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
+    private async Task<QueryResultCheck> CheckResultsAsync(string original, string suggested, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
         await transaction.SaveAsync("result_check", token);
         try
@@ -121,7 +154,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
                     EXISTS (SELECT * FROM {a} EXCEPT ALL SELECT * FROM {b}) OR
                     EXISTS (SELECT * FROM {b} EXCEPT ALL SELECT * FROM {a})
                 """;
-            await using var command = new NpgsqlCommand(sql, connection, transaction);
+            await using var command = new NpgsqlCommand(sql, connection, transaction) { CommandTimeout = ResultCheckCommandTimeoutSeconds };
             await using var reader = await command.ExecuteReaderAsync(token);
             await reader.ReadAsync(token);
             bool different = reader.GetBoolean(2);
@@ -139,9 +172,12 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         }
     }
 
-    private static async Task<List<(string Name, uint Type)>> ReadColumnsAsync(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
+    private int ResultCheckCommandTimeoutSeconds => (int)Math.Ceiling(_resultCheckTimeoutMilliseconds / 1000d) + ClientGraceSeconds;
+
+    private async Task<List<(string Name, uint Type)>> ReadColumnsAsync(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
-        await using var command = new NpgsqlCommand($"SELECT * FROM ({sql}) AS result_columns LIMIT 0", connection, transaction);
+        await using var command = new NpgsqlCommand($"SELECT * FROM ({sql}) AS result_columns LIMIT 0", connection, transaction)
+        { CommandTimeout = ResultCheckCommandTimeoutSeconds };
         await using var reader = await command.ExecuteReaderAsync(token);
         return Enumerable.Range(0, reader.FieldCount).Select(i => (reader.GetName(i), reader.GetPostgresType(i).OID)).ToList();
     }

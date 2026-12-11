@@ -41,10 +41,10 @@ public sealed class RewriteExecutionTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1", "SELECT 1 INTO t"));
     }
 
-    private sealed class CapturedProgress : IProgress<string>
+    private sealed class CapturedProgress(Action<string>? onReport = null) : IProgress<string>
     {
         public List<string> Messages { get; } = new();
-        public void Report(string message) => Messages.Add(message);
+        public void Report(string message) { Messages.Add(message); onReport?.Invoke(message); }
     }
     [PostgreSqlMetadataFact]
     public async Task ExplicitPairCountKeepsVerificationWarmupAndAlternatingOrder()
@@ -96,11 +96,74 @@ public sealed class RewriteExecutionTests
             "SELECT current_setting('transaction_read_only') = 'on' AND current_setting('transaction_isolation') = 'repeatable read' AS safe",
             "SELECT true AS safe");
         Assert.Equal(ResultCheckStatus.MatchingRows, result.ResultCheck.Status);
-        using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.RunAsync(options, password, "SELECT pg_sleep(5)", "SELECT pg_sleep(5)", cancellation.Token));
+        using var cancellation = new CancellationTokenSource();
+        var progress = new CapturedProgress(message =>
+        {
+            if (message == "Eredményazonosság ellenőrzése…") cancellation.CancelAfter(TimeSpan.FromMilliseconds(250));
+        });
+        const string slow = "SELECT 1 AS x FROM pg_sleep(5)";
+        var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.RunMeasuredAsync(options, password, slow, slow, 5, progress, cancellation.Token));
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Contains("Eredményazonosság ellenőrzése…", progress.Messages);
+        Assert.DoesNotContain("Bemelegítés: eredeti SQL…", progress.Messages);
         // A megszakított kapcsolat nem akadályozza a következő kérést.
         var next = await service.RunAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x");
         Assert.Equal(ResultCheckStatus.MatchingRows, next.ResultCheck.Status);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task VerificationHasEnoughTimeForBothQueriesBeyondTheOldTenSecondLimit()
+    {
+        var (options, password) = Connection();
+        // A két változat ellenőrzése együtt több mint 10 másodperc, a későbbi tervmérésekben nincs várakozás.
+        const string source = "FROM pg_sleep(CASE WHEN current_setting('statement_timeout')='1min' THEN 5.2 ELSE 0 END)";
+        var report = await new PostgreSqlRewriteExecutionService().RunAsync(options, password,
+            "SELECT current_setting('statement_timeout') AS budget " + source,
+            "SELECT '1min'::text AS budget " + source);
+
+        Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
+        Assert.Equal(1L, report.ResultCheck.OriginalRows);
+        Assert.Equal(1L, report.ResultCheck.SuggestedRows);
+        Assert.Equal(5, report.Benchmark.Samples.Count);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ServerVerificationTimeoutKeepsMeasurementUsableButCannotAuthorizeRoutineApply()
+    {
+        var (options, password) = Connection();
+        var service = new PostgreSqlRewriteExecutionService(resultCheckTimeoutMilliseconds: 250);
+        // Az EXPLAIN külön ellenőrzi a visszaállított korlátot; hibás visszaállításkor nullával osztás történne.
+        const string sql = """
+            SELECT 1 / CASE WHEN current_query() LIKE 'EXPLAIN %'
+                THEN (current_setting('statement_timeout')='10s')::int ELSE 1 END AS x
+            FROM pg_sleep(0.18)
+            """;
+
+        var report = await service.RunAsync(options, password, sql, sql);
+
+        Assert.Equal(ResultCheckStatus.Inconclusive, report.ResultCheck.Status);
+        Assert.Contains("időkorlát", report.ResultCheck.Message);
+        Assert.Equal(5, report.Benchmark.Samples.Count);
+        Assert.Single(new PostgreSqlPlanService().ParsePlans(report.OriginalPlanJson));
+        Assert.Single(new PostgreSqlPlanService().ParsePlans(report.SuggestedPlanJson));
+        var routineReport = new RoutineTestReport("request", [new("Próba", report.ResultCheck, report.Benchmark, "") { SqlNumber = 1 }],
+            DateTimeOffset.UtcNow, "test", "");
+        Assert.True(routineReport.Completed);
+        Assert.False(routineReport.CanApply);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task VerificationServerErrorIncludesPhaseAndPreservesTheUnderlyingCause()
+    {
+        var (options, password) = Connection();
+
+        var error = await Assert.ThrowsAsync<DatabaseOperationException>(() => new PostgreSqlRewriteExecutionService()
+            .RunAsync(options, password, "SELECT 1/0 AS x", "SELECT 1 AS x"));
+
+        Assert.Equal("22012", error.SqlState);
+        Assert.False(error.TimedOut);
+        Assert.Contains("Az eredményegyezés ellenőrzése", error.Message);
+        Assert.Equal("22012", Assert.IsType<PostgresException>(error.InnerException).SqlState);
     }
 
     private static (DatabaseConnectionOptions Options, string Password) Connection()
