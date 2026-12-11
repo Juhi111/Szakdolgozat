@@ -25,7 +25,6 @@ public sealed class RoutineParameterSuggestionTests
         Assert.All(suggestions.Cases, candidate =>
         {
             Assert.Single(candidate.Arguments);
-            Assert.Contains(1, candidate.NonEmptySqlNumbers);
             Assert.False(string.IsNullOrWhiteSpace(candidate.SourceDescription));
             Assert.DoesNotContain("999999", candidate.Arguments);
         });
@@ -75,7 +74,6 @@ public sealed class RoutineParameterSuggestionTests
         Assert.All(suggestions.Cases, candidate =>
         {
             Assert.Contains(candidate.Arguments.Single(), new[] { "'2024-02-29'", "'2023-08-03'" });
-            Assert.Equal(new[] { 1 }, candidate.NonEmptySqlNumbers);
         });
         var report = await f.Service.TestAsync(plan,
             suggestions.Cases.Select(candidate => new RoutineTestCase(candidate.Name, candidate.Arguments)).ToArray(), 3, f.Options, f.Password);
@@ -149,8 +147,12 @@ public sealed class RoutineParameterSuggestionTests
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password);
 
         Assert.NotEmpty(suggestions.Cases);
-        Assert.All(suggestions.Cases, candidate => Assert.Equal("100", candidate.Arguments[3]));
-        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Equal(candidate.Arguments[0], candidate.Arguments[1]);
+            Assert.Contains(candidate.Arguments[2], new[] { "'HU'", "'DE'" });
+            Assert.Equal("100", candidate.Arguments[3]);
+        });
     }
 
     [PostgreSqlMetadataFact]
@@ -197,7 +199,6 @@ public sealed class RoutineParameterSuggestionTests
         {
             Assert.Contains(candidate.Arguments[0], new[] { "2023", "2024" });
             Assert.Equal(new[] { "0", "0", "200" }, candidate.Arguments.Skip(1));
-            Assert.Contains(1, candidate.NonEmptySqlNumbers);
         });
         await f.AssertCandidatesReturnRows(plan, suggestions);
         Assert.Equal(plan.Source.Definition, await f.Definition());
@@ -228,7 +229,7 @@ public sealed class RoutineParameterSuggestionTests
         string name = $"O'Brien'; DELETE FROM {f.Schema}.orders; --";
         await f.InsertCustomer(40, name);
         await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
-        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND o.customer_id=40 AND o.status IN ('paid','paid')");
+        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND c.id=40 AND o.status IN ('paid','paid')");
 
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
 
@@ -246,7 +247,7 @@ public sealed class RoutineParameterSuggestionTests
         string name = @"C:\work\O'Brien\notes";
         await f.InsertCustomer(40, name);
         await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
-        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND o.customer_id=40 AND o.status IN ('paid','paid')");
+        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND c.id=40 AND o.status IN ('paid','paid')");
 
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
 
@@ -270,64 +271,136 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
-    public async Task SuggestionsPreferCoveringDifferentSelectsOverRedundantEarlyMatches()
+    public async Task MultipleParametersFromOneTableKeepTheSameSampledRow()
     {
         await using var f = await Fixture.Create();
-        await f.Execute($"CREATE TABLE {f.Schema}.archived(id integer, customer_id integer, status text); INSERT INTO {f.Schema}.archived VALUES (100,999,'paid'); INSERT INTO {f.Schema}.orders SELECT id,id,'2024-05-01',20,'paid' FROM generate_series(5,14) id");
-        var plan = await f.Report("p_customer integer", $"""
-            SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid');
-            RETURN QUERY SELECT a.id FROM {f.Schema}.archived a WHERE a.customer_id=p_customer AND a.status IN ('paid','paid')
-            """);
-        Assert.Equal(2, plan.Changes.Count);
+        var plan = await f.Report("p_customer integer, p_amount numeric", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.amount=p_amount AND o.status IN ('paid','paid')");
 
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
-
-        Assert.InRange(suggestions.Cases.Count, 1, 3);
-        Assert.Equal(new[] { 1, 2 }, suggestions.Cases.SelectMany(c => c.NonEmptySqlNumbers).Distinct().Order());
-        var report = await f.Service.TestAsync(plan, suggestions.Cases.Select(c => new RoutineTestCase(c.Name, c.Arguments)).ToArray(), 3, f.Options, f.Password);
-        Assert.True(report.CanApply, report.Message);
-        Assert.All(report.Cases, row => Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status));
-    }
-
-    [PostgreSqlMetadataFact]
-    public async Task CandidateMustSatisfyTheOriginalJoinAndAllRemainingFilters()
-    {
-        await using var f = await Fixture.Create();
-        var plan = await f.Report("p_customer integer, p_country text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE o.customer_id=p_customer AND c.country=p_country AND o.status IN ('paid','paid')");
-
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999", "'missing'"], f.Options, f.Password);
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", ""], f.Options, f.Password);
 
         Assert.NotEmpty(suggestions.Cases);
-        Assert.All(suggestions.Cases, candidate => Assert.Equal(2, candidate.Arguments.Count));
+        Assert.All(suggestions.Cases, candidate => Assert.Contains(string.Join(",", candidate.Arguments), new[] { "10,10", "20,20" }));
         await f.AssertCandidatesReturnRows(plan, suggestions);
     }
 
     [PostgreSqlMetadataFact]
-    public async Task NoCandidateIsAdvertisedWhenTheOriginalQueryCannotReturnRows()
+    public async Task SamplesDoNotExecuteTheOriginalJoinAndMeasurementCanFindNoRows()
     {
         await using var f = await Fixture.Create();
-        var plan = await f.Report("p_customer integer", $"SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.amount < 0 AND o.status IN ('paid','paid')");
+        var plan = await f.Report("p_customer integer, p_country text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON false WHERE o.customer_id=p_customer AND c.country=p_country AND o.status IN ('paid','paid')");
 
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", ""], f.Options, f.Password);
 
-        Assert.Empty(suggestions.Cases);
-        Assert.False(string.IsNullOrWhiteSpace(suggestions.Message));
-        Assert.Equal(4L, await f.RowCount());
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Contains(candidate.Arguments[0], new[] { "10", "20" });
+            Assert.Contains(candidate.Arguments[1], new[] { "'HU'", "'DE'" });
+        });
+        var candidate = suggestions.Cases[0];
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, f.Options, f.Password);
+        Assert.True(Assert.Single(report.Cases).ResultCheck.BothEmpty);
+        Assert.False(report.CanApply);
     }
 
     [PostgreSqlMetadataFact]
-    public async Task CandidateMustReturnAnActualRowWithoutHidingTargetErrors()
+    public async Task OriginalTargetExpressionIsOnlyEvaluatedDuringMeasurement()
     {
         await using var f = await Fixture.Create();
         var plan = await f.Report("p_customer integer", $"SELECT (1/(o.amount-o.amount))::integer FROM {f.Schema}.orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')");
 
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["999999"], f.Options, f.Password);
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.DoesNotContain("nullával osztás", suggestions.Message);
+        var candidate = suggestions.Cases[0];
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, f.Options, f.Password);
+        Assert.Equal(ResultCheckStatus.Inconclusive, Assert.Single(report.Cases).ResultCheck.Status);
+        Assert.False(report.CanApply);
+        Assert.Equal(4L, await f.RowCount());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task YearSampleIgnoresCteJoinsAndGroupedReportExecution()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE TABLE {f.Schema}.items(order_id integer, quantity integer); CREATE TABLE {f.Schema}.reviews(customer_id integer, rating numeric)");
+        var plan = await f.Report("p_year integer, p_min_revenue numeric DEFAULT 0, p_min_rating numeric DEFAULT 0, p_limit integer DEFAULT 200", $"""
+            WITH sales AS MATERIALIZED (
+                SELECT o.customer_id, o.id, o.amount, i.quantity
+                FROM {f.Schema}.orders o JOIN {f.Schema}.items i ON i.order_id=o.id
+                WHERE extract(year FROM o.ordered_at)=p_year AND o.status NOT IN ('cancelled','returned')
+            )
+            SELECT DISTINCT c.id, coalesce(sum(s.amount),0)::numeric AS revenue,
+                (SELECT avg(r.rating)::numeric FROM {f.Schema}.reviews r WHERE r.customer_id=c.id) AS average_rating,
+                (SELECT count(*) FROM {f.Schema}.reviews rc WHERE rc.customer_id=c.id) AS review_count,
+                1/(c.id-c.id) AS target_error
+            FROM {f.Schema}.customers c LEFT JOIN sales s ON s.customer_id=c.id
+            WHERE coalesce((SELECT avg(rf.rating)::numeric FROM {f.Schema}.reviews rf WHERE rf.customer_id=c.id),0)>=p_min_rating
+            GROUP BY c.id HAVING coalesce(sum(s.amount),0)>=p_min_revenue
+            ORDER BY 2 DESC, 1 LIMIT p_limit
+            """);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", "", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Contains(candidate.Arguments[0], new[] { "2023", "2024" });
+            Assert.Equal(new[] { "0", "0", "200" }, candidate.Arguments.Skip(1));
+            Assert.Contains(f.Schema + ".orders", candidate.SourceDescription);
+            Assert.DoesNotContain(f.Schema + ".items", candidate.SourceDescription);
+        });
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task AmbiguousColumnWithMultipleTablesNeedsAManualValue()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_id integer", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE id=p_id AND o.status IN ('paid','paid')");
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
 
         Assert.Empty(suggestions.Cases);
-        Assert.Contains("SELECT 1", suggestions.Message);
-        Assert.Contains("nullával osztás", suggestions.Message);
-        Assert.DoesNotContain("idő- vagy típuskorlát", suggestions.Message);
-        Assert.Equal(4L, await f.RowCount());
+        Assert.Contains("tábla–oszlop kapcsolat", suggestions.Message);
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task IdenticalColumnSamplesInDifferentScopesKeepBothParameterBindings()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_first integer, p_second integer", $"""
+            SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_first AND o.status IN ('paid','paid');
+            RETURN QUERY SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_second AND o.status IN ('paid','paid')
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate => Assert.All(candidate.Arguments, value => Assert.Contains(value, new[] { "10", "20" })));
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task ConflictingSampleDoesNotHideAnotherSourceForAMissingParameter()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE TABLE {f.Schema}.second(b numeric,c integer); INSERT INTO {f.Schema}.second VALUES (999,7); CREATE TABLE {f.Schema}.third(c integer); INSERT INTO {f.Schema}.third VALUES (8)");
+        var plan = await f.Report("p_a integer, p_b numeric, p_c integer", $"""
+            SELECT o.id FROM {f.Schema}.orders o WHERE o.customer_id=p_a AND o.amount=p_b AND o.status IN ('paid','paid');
+            RETURN QUERY SELECT s.c FROM {f.Schema}.second s WHERE s.b=p_b AND s.c=p_c AND s.c IN (7,7);
+            RETURN QUERY SELECT t.c FROM {f.Schema}.third t WHERE t.c=p_c AND t.c IN (8,8)
+            """);
+
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["", "", ""], f.Options, f.Password);
+
+        Assert.NotEmpty(suggestions.Cases);
+        Assert.All(suggestions.Cases, candidate =>
+        {
+            Assert.Contains(string.Join(",", candidate.Arguments.Take(2)), new[] { "10,10", "20,20" });
+            Assert.Equal("8", candidate.Arguments[2]);
+        });
     }
 
     [PostgreSqlMetadataFact]
@@ -404,7 +477,7 @@ public sealed class RoutineParameterSuggestionTests
             {
                 var report = await Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 3, options, password);
                 Assert.NotEmpty(report.Cases);
-                Assert.All(report.Cases.Where(row => candidate.NonEmptySqlNumbers.Contains(row.SqlNumber)), row =>
+                Assert.All(report.Cases, row =>
                 {
                     Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
                     Assert.True(row.ResultCheck.OriginalRows > 0, row.Message);

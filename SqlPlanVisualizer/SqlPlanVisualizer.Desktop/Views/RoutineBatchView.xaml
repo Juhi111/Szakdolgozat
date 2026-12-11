@@ -44,7 +44,7 @@
                 <TextBlock Text="Séma (üresen mind):" VerticalAlignment="Center" Margin="0,0,8,5"/>
                 <TextBox Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanScan}" Width="160" Padding="6" Margin="0,0,12,5" AcceptsReturn="False"/>
                 <Button Content="Átírható rutinok keresése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}" ToolTip="Beolvassa a rutinok definícióit, és listázza az átírási javaslatokat. Üres séma esetén minden nem rendszersémában keres. Új listát készít: a korábbi tesztesetek és mérések törlődnek. A mérés és a mentés külön indítható."/>
-                <Button x:Name="RoutineSuggestAllTestCasesButton" Content="Tesztesetek javaslása mindhez" Command="{Binding SuggestAllTestCasesCommand}" IsEnabled="{Binding CanSuggestAllTestCases}" Style="{StaticResource RoutineAction}" ToolTip="Sorban keres tesztértékeket a listában lévő rutinokhoz. A meglévő teszteseteket megtartjuk; a mérés külön indítható."/>
+                <Button x:Name="RoutineSuggestAllTestCasesButton" Content="Tesztesetek javaslása mindhez" Command="{Binding SuggestAllTestCasesCommand}" IsEnabled="{Binding CanSuggestAllTestCases}" Style="{StaticResource RoutineAction}" ToolTip="Sorban gyűjt értékjelölteket a rutinokhoz kis adatmintákból. A teljes SELECT-eket csak az ellenőrzés és mérés futtatja. A meglévő teszteseteket megtartjuk."/>
                 <Button Content="Összes előkészített SELECT mérése" Command="{Binding TestAllCommand}" IsEnabled="{Binding CanTestAll}" Style="{StaticResource RoutineAction}"/>
                 <Button Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}"/>
             </WrapPanel>
@@ -78,8 +78,8 @@
                     <TextBlock Text="A SELECT-eket ezekkel a paraméterértékekkel ellenőrizzük. SQL-konstanst írj, például 42, '2025-01-01' vagy NULL." TextWrapping="Wrap" Margin="0,0,0,4"/>
                     <TextBlock x:Name="RoutineAllCasesHelp" Text="A mérés minden megadott tesztesetre kiterjed. Előtte töltsd ki vagy töröld a hiányos eseteket." TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <Button x:Name="RoutineSuggestTestCasesButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"
-                            ToolTip="Az adatbázisból keres találatot adó értékeket, és új tesztesetként hozzáadja őket. A meglévő értékeket megtartjuk; a mérés külön indítható."/>
-                    <TextBlock Text="A keresés az első tesztesetből indul ki. A talált értékek külön tesztesetbe kerülnek." TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"/>
+                            ToolTip="Kis adatmintából javasol paraméterértékeket, és új tesztesetként hozzáadja őket. A teljes SELECT-et csak az ellenőrzés és mérés futtatja. A meglévő értékeket megtartjuk."/>
+                    <TextBlock Text="Az első tesztesetből és az adatokból javaslunk értékeket. Hogy adnak-e találatot, azt a mérés ellenőrzi." TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Cases}" IsEnabled="{Binding CanEdit}"><ItemsControl.ItemTemplate><DataTemplate>
                         <Border Background="#DCE8EF" BorderBrush="#8DA5B5" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,10">
                             <StackPanel>

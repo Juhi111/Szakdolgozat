@@ -43,7 +43,7 @@ A **Rutinok → Átírható rutinok keresése** új listát készít; a korábbi
 
 A tesztértékek csak a külön SELECT-futtatásokhoz tartoznak; a rutin definíciójában megmaradnak a paraméterek. A hiányos eseteket mérés előtt ki kell tölteni vagy törölni. Tömeges méréskor jelezzük a hiányos tesztesetek miatt kimaradt rutinok számát.
 
-A tesztérték-javaslás kis adatmintát keres az érintett táblákban, majd az eredeti SELECT-tel ellenőrzi a jelöltet. Legfeljebb három új esetet ad hozzá; a kézzel megadott értékeket megőrzi. Az adatmintavétel 2, egy SELECT-próba 5, a teljes keresés rutinonként 30 másodpercet kap. Az időtúllépést, zárolást és értékátalakítási hibát külön jelzi. A sikertelen keresés nem bizonyítja, hogy nincs megfelelő adat.
+A tesztérték-javaslás a felismerhető paraméter–oszlop kapcsolatok alapján kis adatmintát kér az érintett táblákból. Egy mintalekérdezés egy táblából, JOIN nélkül legfeljebb három sort olvas; megtartja az adott táblához tartozó egyszerű szűréseket. Felhasználja a megadott kiinduló értékeket és a rutin egyszerű alapértékeit is; a teljes eredeti SELECT-et nem futtatja. Legfeljebb három új esetet ad hozzá, a meglévő teszteseteket megőrzi. Ezek még nem ellenőrzött jelöltek: a tényleges találatot és az eredményegyezést csak a külön elindított mérés vizsgálja. Egy mintalekérdezés 2, a teljes keresés rutinonként 30 másodpercet kap. Az időtúllépést, zárolást és értékátalakítási hibát külön jelzi. A sikertelen keresés nem bizonyítja, hogy nincs megfelelő adat.
 
 ## Mit vizsgálunk és mit mentünk?
 

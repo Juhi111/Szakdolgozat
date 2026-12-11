@@ -191,7 +191,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                 var arguments = item.Cases.FirstOrDefault()?.Parameters.Select(parameter => parameter.SqlValue).ToArray() ?? [];
                 item.IsSuggestingTestCases = true;
                 string prefix = selected is null ? $"{completed + 1}/{items.Length} · {item.Title}: " : "";
-                Status = prefix + (item.Status = "Találatot adó tesztértékek keresése az adatbázisban…");
+                Status = prefix + (item.Status = "Tesztértékek gyűjtése az adatbázisból…");
                 bool ItemIsCurrent() => IsCurrent() && Items.Contains(item) && item.Revision == itemRevision;
                 try
                 {
@@ -212,11 +212,11 @@ public sealed class RoutineBatchViewModel : ViewModelBase
                     addedTotal += added;
                     if (added == 0) withoutNewCases++;
                     string outcome = added > 0
-                        ? $"{added} adatból javasolt tesztesetet hozzáadtunk. Ellenőrizd az értékeket, majd indítsd a SELECT-ek mérését."
+                        ? $"{added} javasolt tesztesetet hozzáadtunk. A SELECT-ek eredményét az ellenőrzés és mérés vizsgálja."
                         : suggestions.Cases.Count > 0 ? "A talált értékek már szerepelnek a tesztesetek között. Próbálj más értéket, vagy módosítsd a keresés alapjául szolgáló első esetet."
                         : suggestions.Message;
                     if (added > 0 && !item.InputsReady) outcome += " A korábbi hiányos eseteket töltsd ki vagy töröld a mérés előtt.";
-                    item.Status = string.IsNullOrWhiteSpace(outcome) ? "Nem találtunk találatot adó tesztértéket. Adj meg értékeket kézzel." : outcome;
+                    item.Status = string.IsNullOrWhiteSpace(outcome) ? "Nem készült tesztérték-javaslat. Adj meg értékeket kézzel." : outcome;
                     Status = prefix + item.Status;
                 }
                 catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -375,7 +375,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         : _finished ? "A mentés kimenetelét ellenőrizd az adatbázisban, majd töltsd be újra a rutint."
         : !Plan.HasChanges ? "Nincs alkalmazható SQL-módosítás."
         : !Plan.CanTest ? Plan.TestBlockReason
-        : IsSuggestingTestCases ? "Találatot adó tesztértékeket keresünk az adatbázisban."
+        : IsSuggestingTestCases ? "Kis adatmintából gyűjtünk tesztértékeket."
         : !InputsReady ? "Hiányzó tesztérték: " + string.Join(", ", Cases.SelectMany(test => test.Parameters.Where(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)).Select(parameter => test.Name + " · " + parameter.Label)))
         : IsTesting ? "A SELECT-ek ellenőrzése és mérése folyamatban van."
         : "A külön futtatható SELECT-ek a megadott értékekkel mérhetők.";
@@ -416,14 +416,13 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         {
             if (Cases.Count >= 20) break;
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
-                !suggestion.NonEmptySqlNumbers.Any(number => Changes.Any(change => change.Number == number && change.CanTest)) ||
                 Cases.Any(test => test.Parameters.Select(parameter => parameter.SqlValue).SequenceEqual(suggestion.Arguments))) continue;
             if (emptyPlaceholder is not null) { Cases.Remove(emptyPlaceholder); emptyPlaceholder = null; }
             AddCase(false);
             var test = Cases[^1];
-            test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? $"Adatból javasolt {added + 1}. eset" : suggestion.Name;
+            test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? $"Javasolt {added + 1}. eset" : suggestion.Name;
             for (int i = 0; i < suggestion.Arguments.Count; i++) test.Parameters[i].SqlValue = suggestion.Arguments[i];
-            test.SourceDescription = suggestion.SourceDescription + $" Találatot adott: SELECT {string.Join(", ", suggestion.NonEmptySqlNumbers)}. Az átírást még ellenőrizni és mérni kell.";
+            test.SourceDescription = suggestion.SourceDescription + " A javaslás nem futtatja a teljes SELECT-et; az eredményt a mérés ellenőrzi.";
             added++;
         }
         if (added > 0) InputsChanged();

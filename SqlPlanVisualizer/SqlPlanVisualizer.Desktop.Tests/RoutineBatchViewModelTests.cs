@@ -530,7 +530,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public List<SuggestionCall> Suggestions { get; } = [];
     public TaskCompletionSource<RoutineTestValueSuggestions>? SuggestionReply { get; set; }
     public Func<SuggestionCall, Task<RoutineTestValueSuggestions>>? SuggestionHandler { get; set; }
-    public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"], [1], "public.items.id · találatot adó érték")], "Találatot adó tesztértékeket találtunk.");
+    public RoutineTestValueSuggestions SuggestedValues { get; set; } = new([new("Adatból választott eset", ["7"], "Minta: public.items.id")], "Tesztérték-javaslatok elkészültek; a SELECT-et még nem futtattuk.");
     public HashSet<string> EmptyArguments { get; } = [];
     public TaskCompletionSource<RoutineTestReport>? TestReply { get; set; }
     public TaskCompletionSource? ApplyReply { get; set; }

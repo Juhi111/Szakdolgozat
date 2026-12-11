@@ -23,6 +23,8 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
         Assert.Equal("7", item.Cases[1].Parameters[0].SqlValue);
         Assert.Contains("public.items.id", item.Cases[1].SourceDescription);
+        Assert.Contains("javaslás nem futtatja", item.Cases[1].SourceDescription);
+        Assert.DoesNotContain("Találatot adott", item.Cases[1].SourceDescription);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         Assert.Null(item.Report);
@@ -45,6 +47,32 @@ public sealed class RoutineParameterSuggestionViewModelTests
     }
 
     [Fact]
+    public async Task UnverifiedSuggestionIsAcceptedButAnEmptyMeasurementStillBlocksApplying()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.EmptyArguments.Add("7");
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+
+        await f.Vm.SuggestTestCasesAsync(item);
+
+        Assert.Equal("7", Assert.Single(item.Cases).Parameters[0].SqlValue);
+        Assert.True(item.CanTest);
+        Assert.Null(item.Report);
+        Assert.False(item.CanApply);
+        Assert.Empty(f.Service.Tests);
+        Assert.Contains("mérés", item.Status);
+
+        await f.Vm.TestItemAsync(item);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+
+        Assert.True(Assert.Single(item.Report!.Cases).ResultCheck.BothEmpty);
+        Assert.False(item.Report.CanApply);
+        Assert.False(item.CanApply);
+        Assert.Equal(0, f.Service.ApplyCalls);
+    }
+
+    [Fact]
     public async Task NamedBlankCaseIsUserInputAndIsPreserved()
     {
         var f = new RoutineWorkspaceFixture();
@@ -63,7 +91,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
-        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"], [1], "public.items")], "Javaslat kész.");
+        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"], "public.items")], "Javaslat kész.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
@@ -103,7 +131,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     }
 
     [Fact]
-    public async Task EditingASuggestedValueRemovesTheOldFoundRowsClaim()
+    public async Task EditingASuggestedValueRemovesTheOldSampleDescription()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
@@ -121,9 +149,9 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
-            new("Already entered", ["42"], [1], "Existing"),
-            new("New", ["7"], [1], "Sample"),
-            new("Duplicate", ["7"], [1], "Sample")], "Értékek keresése kész.");
+            new("Already entered", ["42"], "Existing"),
+            new("New", ["7"], "Sample"),
+            new("Duplicate", ["7"], "Sample")], "Értékek keresése kész.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
@@ -137,7 +165,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task NoSuggestionKeepsExistingCasesAndReportAndShowsTheReason()
     {
         var f = new RoutineWorkspaceFixture();
-        f.Service.SuggestedValues = new([], "A megadott időkereten belül nem találtunk találatot adó értékeket.");
+        f.Service.SuggestedValues = new([], "A megadott időkereten belül nem találtunk használható adatmintát.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
@@ -205,9 +233,9 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
-            new("First", ["101"], [1], "Sample"),
-            new("Second", ["102"], [1], "Sample"),
-            new("Third", ["103"], [1], "Sample")], "Javaslatok elkészültek.");
+            new("First", ["101"], "Sample"),
+            new("Second", ["102"], "Sample"),
+            new("Third", ["103"], "Sample")], "Javaslatok elkészültek.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["1"]);
         var item = Assert.Single(f.Vm.Items);
         for (int i = 2; i <= 19; i++)
