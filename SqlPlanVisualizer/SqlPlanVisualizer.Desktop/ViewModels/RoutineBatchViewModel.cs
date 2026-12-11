@@ -401,7 +401,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         int added = 0;
         var emptyPlaceholder = Cases.Count == 1 && Cases[0].Name == "1. eset" && Cases[0].Parameters.Count > 0 &&
             Cases[0].Parameters.All(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)) ? Cases[0] : null;
-        foreach (var suggestion in suggestions.Take(3))
+        foreach (var suggestion in suggestions)
         {
             if (Cases.Count >= 20) break;
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
@@ -413,6 +413,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
             for (int i = 0; i < suggestion.Arguments.Count; i++) test.Parameters[i].SqlValue = suggestion.Arguments[i];
             test.SourceDescription = suggestion.SourceDescription + " A javaslás nem futtatja a teljes SELECT-et; az eredményt a mérés ellenőrzi.";
             added++;
+            break;
         }
         if (added > 0) InputsChanged();
         return added;

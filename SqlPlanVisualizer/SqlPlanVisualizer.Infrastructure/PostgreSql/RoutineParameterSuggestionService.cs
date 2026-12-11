@@ -14,7 +14,7 @@ internal sealed class RoutineParameterSuggestionService
 {
     private const int SampleRows = 3;
     private const int MaxCandidates = 24;
-    private const int MaxSuggestions = 3;
+    private const int MaxSuggestions = 1;
     private const int SampleTimeoutSeconds = 2;
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
     private sealed record Choice(IReadOnlyDictionary<int, string> Values, string Description);

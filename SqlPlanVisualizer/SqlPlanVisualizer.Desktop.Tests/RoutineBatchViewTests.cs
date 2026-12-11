@@ -69,7 +69,6 @@ public sealed class RoutineBatchViewTests
             await f.Vm.ScanAsync(); Layout(window);
             Assert.True(button.IsEnabled);
             Assert.Empty(f.Service.Suggestions);
-            Assert.Contains("minden megadott tesztesetre", Named<TextBlock>(view, "RoutineAllCasesHelp").Text);
             await RoutineWorkflowFake.ExecuteAsync(button.Command);
             Layout(window);
             Assert.Equal(new uint[] { 1, 2 }, f.Service.Suggestions.Select(call => call.Plan.Source.Routine.Oid));

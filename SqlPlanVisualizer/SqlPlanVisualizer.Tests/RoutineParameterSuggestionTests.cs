@@ -20,7 +20,7 @@ public sealed class RoutineParameterSuggestionTests
 
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, current, f.Options, f.Password);
 
-        Assert.InRange(suggestions.Cases.Count, 1, 3);
+        Assert.Single(suggestions.Cases);
         Assert.Equal("999999", current[0]);
         Assert.All(suggestions.Cases, candidate =>
         {
@@ -326,22 +326,19 @@ public sealed class RoutineParameterSuggestionTests
         await using var f = await Fixture.Create();
         await f.InsertCustomer(40, @"O'Brien_100%\");
         await f.InsertCustomer(41, @"O'BrienX100zz\");
-        var plan = await f.Report("p_note_fragment text", $"SELECT c.id FROM {f.Schema}.customers c WHERE c.name LIKE p_note_fragment AND c.id >= 40 AND c.country IN ('HU','HU')");
+        var plan = await f.Report("p_note_fragment text", $"SELECT c.id FROM {f.Schema}.customers c WHERE c.name LIKE p_note_fragment AND c.id = 40 AND c.country IN ('HU','HU')");
 
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
 
-        Assert.Equal(2, suggestions.Cases.Count);
-        var patterns = new List<string>();
-        foreach (var candidate in suggestions.Cases)
-        {
-            patterns.Add((string)(await f.Scalar("SELECT " + candidate.Arguments.Single()))!);
-            var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
-            var row = Assert.Single(report.Cases);
-            Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
-            Assert.Equal(1L, row.ResultCheck.OriginalRows);
-            Assert.Equal(1L, row.ResultCheck.SuggestedRows);
-        }
-        Assert.Contains(@"O'Brien\_100\%\\", patterns);
+        var candidate = Assert.Single(suggestions.Cases);
+        string literal = candidate.Arguments.Single();
+        Assert.Equal(@"O'Brien\_100\%\\", (string)(await f.Scalar("SELECT " + literal))!);
+        Assert.Equal(1L, (long)(await f.Scalar($"SELECT count(*) FROM {f.Schema}.customers WHERE id >= 40 AND name LIKE {literal}"))!);
+        var report = await f.Service.TestAsync(plan, [new(candidate.Name, candidate.Arguments)], 5, f.Options, f.Password);
+        var row = Assert.Single(report.Cases);
+        Assert.Equal(ResultCheckStatus.MatchingRows, row.ResultCheck.Status);
+        Assert.Equal(1L, row.ResultCheck.OriginalRows);
+        Assert.Equal(1L, row.ResultCheck.SuggestedRows);
         Assert.Equal(plan.Source.Definition, await f.Definition());
         Assert.Equal(4L, await f.RowCount());
     }

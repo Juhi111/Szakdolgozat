@@ -10,6 +10,10 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task SuggestedValuesAreAddedAsANewCaseWithoutOverwritingInputsOrStartingMeasurement()
     {
         var f = new RoutineWorkspaceFixture();
+        f.Service.SuggestedValues = new([
+            new("First", ["7"], "public.items.id"),
+            new("Second", ["8"], "public.items.id"),
+            new("Third", ["9"], "public.items.id")], "Javaslatok elkészültek.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanSuggestTestCases);
@@ -150,6 +154,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([
             new("Already entered", ["42"], "Existing"),
+            new("Incomplete", [], "Sample"),
             new("New", ["7"], "Sample"),
             new("Duplicate", ["7"], "Sample")], "Értékek keresése kész.");
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);

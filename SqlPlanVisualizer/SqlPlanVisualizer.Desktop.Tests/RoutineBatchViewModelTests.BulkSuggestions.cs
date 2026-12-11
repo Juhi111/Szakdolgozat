@@ -26,6 +26,10 @@ public sealed class RoutineBulkSuggestionViewModelTests
     public async Task BulkSuggestionsUseTheSingleRoutineServiceSequentiallyAndEnableSeparateMeasurement()
     {
         var f = await TwoRoutines();
+        f.Service.SuggestedValues = new([
+            new("First", ["7"], "public.items.id"),
+            new("Second", ["8"], "public.items.id"),
+            new("Third", ["9"], "public.items.id")], "Javaslatok elkészültek.");
         var reply = new TaskCompletionSource<RoutineTestValueSuggestions>(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.SuggestionReply = reply;
         Task running = f.Vm.SuggestAllTestCasesAsync();

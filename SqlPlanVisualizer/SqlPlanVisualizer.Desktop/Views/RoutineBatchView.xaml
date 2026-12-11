@@ -73,11 +73,8 @@
                         </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
                     </Expander>
                     <TextBlock Text="Tesztesetek" FontSize="17" FontWeight="SemiBold" Margin="0,12,0,5"/>
-                    <TextBlock Text="A SELECT-eket ezekkel a paraméterértékekkel ellenőrizzük. SQL-konstanst írj, például 42, '2025-01-01' vagy NULL." TextWrapping="Wrap" Margin="0,0,0,4"/>
-                    <TextBlock x:Name="RoutineAllCasesHelp" Text="A mérés minden megadott tesztesetre kiterjed. Előtte töltsd ki vagy töröld a hiányos eseteket." TextWrapping="Wrap" Margin="0,0,0,8"/>
                     <Button x:Name="RoutineSuggestTestCasesButton" Content="Tesztértékek javaslása" Command="{Binding SuggestTestCasesCommand}" IsEnabled="{Binding CanSuggestTestCases}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"
                             ToolTip="Kis adatmintából javasol paraméterértékeket, és új tesztesetként hozzáadja őket. A teljes SELECT-et csak az ellenőrzés és mérés futtatja. A meglévő értékeket megtartjuk."/>
-                    <TextBlock Text="Az első tesztesetből és az adatokból javaslunk értékeket. Hogy adnak-e találatot, azt a mérés ellenőrzi." TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Cases}" IsEnabled="{Binding CanEdit}"><ItemsControl.ItemTemplate><DataTemplate>
                         <Border Background="#DCE8EF" BorderBrush="#8DA5B5" BorderThickness="1" CornerRadius="7" Padding="10" Margin="0,0,0,10">
                             <StackPanel>
