@@ -6,7 +6,7 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.Controls;
 
-/// <summary>Másolható teljes rutindefiníció a módosított SQL-részek jelölésével.</summary>
+/// <summary>Másolható teljes rutindefiníció a módosított SELECT-ek jelölésével.</summary>
 public sealed class RoutineDefinitionView : RichTextBox
 {
     public static readonly DependencyProperty OriginalSqlProperty = DependencyProperty.Register(nameof(OriginalSql), typeof(string), typeof(RoutineDefinitionView), new PropertyMetadata("", Changed));
@@ -36,7 +36,7 @@ public sealed class RoutineDefinitionView : RichTextBox
             {
                 Background = new SolidColorBrush(Color.FromRgb(207, 235, 213)),
                 Foreground = new SolidColorBrush(Color.FromRgb(21, 64, 34)),
-                ToolTip = "Módosított SQL-rész"
+                ToolTip = "Módosított SELECT"
             });
             end = change.Start + change.Length;
         }

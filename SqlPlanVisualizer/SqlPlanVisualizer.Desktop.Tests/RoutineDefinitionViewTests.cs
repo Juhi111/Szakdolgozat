@@ -18,7 +18,9 @@ public sealed class RoutineDefinitionViewTests
         Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(suggested), view.DisplayText);
         var runs = Assert.Single(view.Document.Blocks.OfType<Paragraph>()).Inlines.OfType<Run>().ToArray();
         Assert.Equal(view.DisplayText, string.Concat(runs.Select(r => r.Text)));
-        Assert.Contains(runs, run => run.ReadLocalValue(TextElement.BackgroundProperty) != DependencyProperty.UnsetValue);
+        var changed = Assert.Single(runs.Where(run => run.ReadLocalValue(TextElement.BackgroundProperty) != DependencyProperty.UnsetValue));
+        Assert.Equal("SELECT 1", changed.Text);
+        Assert.Equal("Módosított SELECT", changed.ToolTip);
         view.SelectAll();
         Assert.Equal(Normalize(view.DisplayText), Normalize(view.Selection.Text));
         Assert.Equal(original, view.OriginalSql);
