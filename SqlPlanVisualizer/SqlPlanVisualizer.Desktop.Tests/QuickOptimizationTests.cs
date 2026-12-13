@@ -402,7 +402,9 @@ public sealed class QuickOptimizationTests
             Assert.Contains(card.VerificationSummary, detailTexts);
             Assert.Contains(card.Comparison.DisplayTimingAssessment, detailTexts);
             var sampleGrid = Assert.Single(Descendants(details).OfType<DataGrid>());
-            Assert.Equal(card.Comparison.Execution!.Benchmark.Samples, sampleGrid.Items.Cast<BenchmarkSample>());
+            Assert.Equal(
+                card.Comparison.Execution!.Benchmark.Samples.Select(sample => (sample.Round, sample.OriginalMilliseconds, sample.SuggestedMilliseconds)),
+                sampleGrid.Items.Cast<QuickOptimizationSuggestionViewModel.MeasurementSample>().Select(sample => (sample.Round, sample.OriginalMilliseconds, sample.SuggestedMilliseconds)));
             ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
                 card.MeasureCommand, card.CancelCommand];
             // A DataGrid kijelölési parancsai elérhetők maradnak; az oldal nem indíthat alkalmazásműveletet.

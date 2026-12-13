@@ -69,7 +69,11 @@ public sealed class PreviewCardInteractionTests
             {
                 grid.ScrollIntoView(item, grid.Columns[2]);
                 Layout(window);
-                var cell = Assert.IsType<DataGridCell>(VisualTreeHelper.GetParent(grid.Columns[2].GetCellContent(item)));
+                DependencyObject? ancestor = grid.Columns[2].GetCellContent(item);
+                while (ancestor is not null && ancestor is not DataGridCell)
+                    ancestor = VisualTreeHelper.GetParent(ancestor);
+                var cell = Assert.IsType<DataGridCell>(ancestor);
+                Assert.Same(grid.Columns[2], cell.Column);
                 Assert.Equal(item.IsSuggestedFaster, cell.Background?.ToString() == "#FFD8EEDF");
             }
         }
