@@ -36,13 +36,20 @@ internal static class PlpgsqlNativeParser
             var source = Utf8.GetBytes(sql);
             var scan = ScanResult.Parser.ParseFrom(bytes);
             var tokens = new List<Token>();
+            int previousByteEnd = 0, previousCharacterEnd = 0, line = 1;
             foreach (var token in scan.Tokens)
             {
-                int start = Utf8.GetCharCount(source.AsSpan(0, token.Start));
-                int end = Utf8.GetCharCount(source.AsSpan(0, token.End));
+                // A rendezett tokenek között csak az új bájtokat és sorokat járjuk be.
+                int start = previousCharacterEnd + Utf8.GetCharCount(source.AsSpan(previousByteEnd, token.Start - previousByteEnd));
+                int end = start + Utf8.GetCharCount(source.AsSpan(token.Start, token.End - token.Start));
+                line += sql.AsSpan(previousCharacterEnd, start - previousCharacterEnd).Count('\n');
+                int tokenLine = line;
                 string text = sql[start..end];
+                line += text.AsSpan().Count('\n');
+                previousByteEnd = token.End;
+                previousCharacterEnd = end;
                 if (text.StartsWith("--", StringComparison.Ordinal) || text.StartsWith("/*", StringComparison.Ordinal)) continue;
-                tokens.Add(new(start, end, text, 1 + sql.AsSpan(0, start).Count('\n')));
+                tokens.Add(new(start, end, text, tokenLine));
             }
             return tokens;
         }

@@ -94,7 +94,10 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
                     await CheckRewriteConditionsAsync(change, source, sourcePassword, token);
                     var executor = _execution ?? new PostgreSqlRewriteExecutionService(strictRoutineReads: true, change.UnqualifiedInputNames);
                     var execution = await executor.RunMeasuredAsync(source, sourcePassword, original, suggested, measurementPairs, progress, token);
-                    rows.Add(new(name, execution.ResultCheck, execution.Benchmark, execution.Benchmark.BriefAssessment(execution.ResultCheck))
+                    string assessment = execution.ResultCheck.Status == ResultCheckStatus.MatchingRows && execution.ResultCheck.BothEmpty
+                        ? "Az eredeti és a javasolt SELECT is 0 sort adott vissza. Nincs összehasonlítható adatsor."
+                        : execution.Benchmark.BriefAssessment(execution.ResultCheck);
+                    rows.Add(new(name, execution.ResultCheck, execution.Benchmark, assessment)
                     { SqlNumber = change.Number, Execution = execution, OriginalSql = original, SuggestedSql = suggested });
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -111,9 +114,15 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         token.ThrowIfCancellationRequested();
         int measured = rows.Count(row => row.Benchmark is not null);
         int matching = rows.Count(row => row.ResultsMatch && row.ResultCheck.OriginalRows is > 0);
-        int empty = rows.Count(row => row.ResultCheck.BothEmpty);
-        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {matching}/{rows.Count} ellenőrzésnél nem üres, egyező eredményt kaptunk.";
-        if (empty > 0) summary += $" {empty} ellenőrzésnél mindkét eredmény üres. Próbálj ki találatot adó tesztértékeket is.";
+        int empty = rows.Count(row => row.ResultsMatch && row.ResultCheck.BothEmpty);
+        int different = rows.Count(row => row.ResultCheck.Status == ResultCheckStatus.Different);
+        int unverified = rows.Count - matching - empty - different;
+        var outcomes = new List<string>();
+        if (matching > 0) outcomes.Add($"{matching} ellenőrzésnél a nem üres eredmények egyeznek");
+        if (empty > 0) outcomes.Add($"{empty} ellenőrzésnél mindkét SELECT 0 sort adott vissza");
+        if (different > 0) outcomes.Add($"{different} ellenőrzésnél az eredmények eltérnek");
+        if (unverified > 0) outcomes.Add($"{unverified} ellenőrzésnél az eredményegyezést nem sikerült igazolni");
+        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {string.Join("; ", outcomes)}.";
         var report = new RoutineTestReport(request.Fingerprint, rows.AsReadOnly(), DateTimeOffset.UtcNow,
             $"{source.Host}:{source.Port}/{source.Database} · {source.Schema}", summary);
         if (report.CanApply)

@@ -57,7 +57,8 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     public bool HasStatus => !string.IsNullOrWhiteSpace(Status);
     public IReadOnlyList<RoutineOptimizationItemViewModel> Items { get; private set; } = [];
     public IReadOnlyList<RoutineOptimizationSkip> Skipped { get; private set; } = [];
-    public RoutineOptimizationItemViewModel? SelectedItem { get => _selected; set { _selected = value; OnPropertyChanged(); } }
+    public bool HasSelectedItem => SelectedItem is not null;
+    public RoutineOptimizationItemViewModel? SelectedItem { get => _selected; set { _selected = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelectedItem)); } }
 
     public void RefreshConnection()
     {
@@ -450,7 +451,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
             ? !Report.Completed
                 ? "Az eredmények egyeznek, de az ismételt futásidőmérés nem fejeződött be. A rutinmódosítás nem menthető."
                 : Plan.Parameters.Count == 0
-                    ? "Az eredmények üresek. Ennek a rutinnak nincs bemeneti paramétere; találatot adó adatállapottal lehet újramérni. A rutinmódosítás nem menthető."
+                    ? "A módosított SELECT-ek között van olyan, amelynél mindkét változat 0 sort adott. Az érintett táblákban nincs adat, vagy a szűrés és a kapcsolás nem hagyott találatot. Ennek a rutinnak nincs bemeneti paramétere; a mentéshez olyan adatokkal is kell mérés, amelyekre a SELECT visszaad sort."
                     : "Még nincs minden módosított SELECT-hez találatot adó teszteset. Kérj tesztérték-javaslatot, majd mérj újra. A rutinmódosítás még nem menthető."
             : "Nem minden módosított SELECT ellenőrzése sikerült. A rutinmódosítás nem menthető.";
     public IReadOnlyList<RoutineCaseResultViewModel> TestResults => Report?.Cases.Select(test => new RoutineCaseResultViewModel(test, () => _openPlans?.Invoke(this, test) ?? Task.CompletedTask)).ToArray() ?? [];
@@ -519,7 +520,7 @@ public sealed class RoutineCaseResultViewModel(RoutineCaseTestReport result, Fun
     {
         get
         {
-            if (result.ResultCheck.BothEmpty) return "Üres eredményből nem értékeljük a gyorsulást.";
+            if (result.ResultCheck.BothEmpty) return "";
             if (Benchmark is not { } benchmark) return "";
             double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
             if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))

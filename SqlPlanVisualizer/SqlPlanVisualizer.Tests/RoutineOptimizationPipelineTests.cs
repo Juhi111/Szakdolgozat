@@ -508,12 +508,17 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.True(empty.Completed);
         Assert.True(empty.NeedsNonEmptyCase);
         Assert.False(empty.CanApply);
+        Assert.Contains("2 ellenőrzésnél mindkét SELECT 0 sort adott vissza", empty.Message);
+        Assert.DoesNotContain("nem sikerült", empty.Message);
+        Assert.DoesNotContain("tesztérték", empty.Message);
         Assert.All(empty.Cases, row =>
         {
             Assert.True(row.ResultCheck.BothEmpty);
             Assert.True(row.ResultsMatch);
             Assert.False(row.Verified);
             Assert.DoesNotContain("%", row.Message);
+            Assert.Contains("0 sort adott vissza", row.Message);
+            Assert.DoesNotContain("tesztérték", row.Message);
         });
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, empty, f.Options, f.Password));
         Assert.Equal(f.OriginalDefinition, await f.Definition());
@@ -526,8 +531,45 @@ public sealed class RoutineOptimizationPipelineTests
         Assert.False(covered.NeedsNonEmptyCase);
         Assert.Equal(2, covered.Cases.Count(row => row.ResultCheck.BothEmpty));
         Assert.Equal(2, covered.Cases.Count(row => row.Verified));
+        Assert.Contains("2 ellenőrzésnél a nem üres eredmények egyeznek", covered.Message);
+        Assert.Contains("2 ellenőrzésnél mindkét SELECT 0 sort adott vissza", covered.Message);
         await service.ApplyAsync(plan, covered, f.Options, f.Password);
         Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(await f.Definition(), plan.ReplacementDefinition));
+        Assert.Equal(f.Baseline, await f.Rows());
+    }
+
+    [PostgreSqlMetadataFact]
+    public async Task EmptyParameterlessRoutineReportsZeroRowsWithoutAskingForParameters()
+    {
+        await using var f = await PipelineFixture.Create();
+        await f.Execute($$"""
+            CREATE FUNCTION {{f.Schema}}.empty_report() RETURNS TABLE(order_id integer, amount numeric)
+            LANGUAGE sql STABLE AS $body$
+                SELECT o.id, o.amount FROM {{f.Schema}}.orders o
+                WHERE o.id < 0 AND o.status IN ('paid', 'paid');
+            $body$;
+            """);
+        var catalog = new PostgreSqlRoutineCatalogService();
+        var routine = Assert.Single(await catalog.SearchAsync(f.Options, f.Password, "empty_report", f.Schema));
+        string definition = (await catalog.GetDefinitionAsync(f.Options, f.Password, routine))!;
+        var service = new RoutineOptimizationService();
+        var plan = service.Prepare(new(routine, definition));
+        Assert.Empty(plan.Parameters);
+
+        var report = await service.TestAsync(plan, [new("Próba", [])], 5, f.Options, f.Password);
+
+        Assert.True(report.Completed);
+        Assert.True(report.NeedsNonEmptyCase);
+        Assert.False(report.CanApply);
+        var result = Assert.Single(report.Cases);
+        Assert.True(result.ResultsMatch);
+        Assert.True(result.ResultCheck.BothEmpty);
+        Assert.Contains("mindkét SELECT 0 sort adott vissza", report.Message);
+        Assert.DoesNotContain("nem sikerült", report.Message);
+        Assert.DoesNotContain("tesztérték", report.Message);
+        Assert.DoesNotContain("tesztérték", result.Message);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
+        Assert.Equal(definition, await catalog.GetDefinitionAsync(f.Options, f.Password, routine));
         Assert.Equal(f.Baseline, await f.Rows());
     }
 
@@ -554,7 +596,7 @@ public sealed class RoutineOptimizationPipelineTests
             Assert.Null(row.Benchmark);
             Assert.Null(row.Execution);
         });
-        Assert.StartsWith($"0/{report.Cases.Count} SELECT-mérés elkészült; {report.Cases.Count}/{report.Cases.Count} ellenőrzésnél", report.Message);
+        Assert.StartsWith($"0/{report.Cases.Count} SELECT-mérés elkészült; {report.Cases.Count} ellenőrzésnél a nem üres eredmények egyeznek", report.Message);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.ApplyAsync(plan, report, f.Options, f.Password));
         Assert.Equal(f.OriginalDefinition, await f.Definition());
         Assert.Equal(f.Baseline, await f.Rows());

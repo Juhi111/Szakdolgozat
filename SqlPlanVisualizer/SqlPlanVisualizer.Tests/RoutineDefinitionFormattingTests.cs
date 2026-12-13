@@ -36,7 +36,7 @@ public sealed class RoutineDefinitionFormattingTests
     }
 
     [Fact]
-    public void PlpgsqlBodyPreservesCommentsStringsAndProceduralCodeExactly()
+    public void PlpgsqlBodyFormatsSelectButPreservesCommentsStringsAndProceduralCode()
     {
         const string definition = """
             CREATE OR REPLACE FUNCTION lab.demo(p_day date) RETURNS SETOF integer LANGUAGE plpgsql AS $body$
@@ -54,8 +54,38 @@ public sealed class RoutineDefinitionFormattingTests
             """;
         string formatted = SqlDisplayFormatter.FormatRoutineDefinition(definition);
         Assert.Contains("\nLANGUAGE plpgsql", NormalizeLines(formatted));
-        Assert.Equal(Body(Parse(definition)), Body(Parse(formatted)));
-        Assert.Equal(Deparse(Parse(definition)), Deparse(Parse(formatted)));
+        string originalBody = Body(Parse(definition));
+        string displayedBody = Body(Parse(formatted));
+        Assert.Equal(originalBody[..originalBody.IndexOf("RETURN QUERY", StringComparison.Ordinal)],
+            displayedBody[..displayedBody.IndexOf("RETURN QUERY", StringComparison.Ordinal)]);
+        Assert.Contains("\n    FROM lab.orders", NormalizeLines(displayedBody));
+        AssertPlpgsqlEquivalent(definition, formatted);
+        Assert.Equal(formatted, SqlDisplayFormatter.FormatRoutineDefinition(formatted));
+    }
+
+    [Fact]
+    public void PlpgsqlSelectIntoFormatsLongReplacementWithoutLosingTargetsCommentsOrOrdering()
+    {
+        const string definition = """
+            CREATE PROCEDURE lab.preview(p_from date, p_limit integer) LANGUAGE plpgsql AS $$
+            DECLARE
+                v_count bigint;
+                v_total numeric;
+            BEGIN
+                IF p_from IS NULL THEN RAISE EXCEPTION 'Dátum szükséges'; END IF;
+                SELECT count(*), coalesce(sum(o.amount), 0) INTO v_count, v_total FROM lab.orders o WHERE o.day >= p_from AND o.note <> 'FROM AND LIMIT' /* megőrzött */ AND o.id > 0;
+                PERFORM o.id FROM lab.orders o WHERE o.day >= p_from ORDER BY o.id LIMIT p_limit;
+            END;
+            $$;
+            """;
+        string formatted = SqlDisplayFormatter.FormatRoutineDefinition(definition);
+        string body = NormalizeLines(Body(Parse(formatted)));
+        Assert.Contains("\n    FROM lab.orders", body);
+        Assert.Contains("\n    WHERE o.day", body);
+        Assert.Contains("\n        AND o.note", body);
+        Assert.Contains("'FROM AND LIMIT' /* megőrzött */ AND", body);
+        Assert.Contains("\n    ORDER BY o.id\n    LIMIT p_limit", body);
+        AssertPlpgsqlEquivalent(definition, formatted);
         Assert.Equal(formatted, SqlDisplayFormatter.FormatRoutineDefinition(formatted));
     }
 
@@ -75,6 +105,20 @@ public sealed class RoutineDefinitionFormattingTests
         display.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval = Body(source);
         Assert.Equal(Deparse(source), Deparse(display));
     }
+    private static void AssertPlpgsqlEquivalent(string original, string formatted)
+    {
+        var source = Parse(original);
+        var display = Parse(formatted);
+        Assert.Equal(PlpgsqlNativeParser.Scan(Body(source)).Select(t => t.Text),
+            PlpgsqlNativeParser.Scan(Body(display)).Select(t => t.Text));
+        var before = PlpgsqlRoutineDocument.Parse(original);
+        var after = PlpgsqlRoutineDocument.Parse(formatted);
+        Assert.Equal(before.Selects.Select(s => Deparse(Parse(s.Sql))), after.Selects.Select(s => Deparse(Parse(s.Sql))));
+        Assert.Equal(before.Selects.Select(s => IntoTokens(s.IntoClause)), after.Selects.Select(s => IntoTokens(s.IntoClause)));
+        display.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval = Body(source);
+        Assert.Equal(Deparse(source), Deparse(display));
+    }
+    private static string IntoTokens(string? sql) => sql is null ? "" : string.Join(" ", PlpgsqlNativeParser.Scan(sql).Select(t => t.Text));
     private static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
     private static string Body(ParseResult parsed) => parsed.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
     private static string Deparse(ParseResult parsed) => Parser.Deparse(parsed).Value!;

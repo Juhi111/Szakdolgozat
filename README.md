@@ -26,7 +26,7 @@ A megoldás: `SqlPlanVisualizer/SqlPlanVisualizer.sln`. Az induló projekt a `Sq
 
 Az **Optimalizálás és összehasonlítás** elkészíti az SQL-javaslatokat, majd elvégzi az ellenőrzést és az ismételt mérést. A **Csak SQL-javaslatok** külön, futtatás nélkül használható. A **Terv lekérése** lefuttatja a SELECT-et, és a mért végrehajtási tervét nyitja meg. Új SQL betöltése törli a korábbi munkamenet mérési eredményeit; egy opcionális változat elkészítése az aktuális munkamenetben marad.
 
-A **Javasolt SQL** fül minden kártyáján az **SQL letöltése (.sql)** az adott változat formázott SQL-jét menti UTF-8 fájlba. A mért javasolt terv JSON-ként is menthető.
+A **Javasolt SQL** fül minden kártyáján az **SQL letöltése (.sql)** az adott változat formázott SQL-jét menti UTF-8 fájlba. A mért javasolt terv JSON-ként is menthető. A **Mi változott?** listában minden átírástípus egyszer szerepel, az előfordulások számával. A mérési táblázat zölddel jelöli a gyorsabb javasolt futásokat, ha az eredményellenőrzés nem üres, egyező sorokat igazolt.
 
 Az **Archív** menü az offline elemzést és a mentett előzményeket nyitja meg. Az aktuális megfigyeléseket a **Részletek → Elemzési megállapítások** mutatja; a nézet megnyitása nem futtat új lekérdezést. A **Tanulás** menüben tudástár és gyakorló kvíz található. A **Beállítások** kezeli többek között az automatikus előzménymentést és a források mentését.
 
@@ -40,7 +40,7 @@ A **Rutinok → Átírható rutinok keresése** új listát készít; a korábbi
 2. Adj meg teszteseteket, vagy kérj **Tesztértékek javaslása** műveletet. A **Tesztesetek javaslása mindhez** sorban végigmegy az alkalmas rutinokon.
 3. Indítsd a SELECT-ek ellenőrzését és mérését. Minden megadott tesztesettel minden módosított SELECT-et külön vizsgálunk.
 4. A **Mért tervek megnyitása** az adott teszteset eredeti és javasolt tervét mutatja.
-5. Nézd át a teljes javasolt definíciót és a **Mi változott?** összefoglalót. Az egyedi mentést az előnézetben indíthatod; a **Sikeresen tesztelt rutinok mentése** gomb az összes menthető rutint sorban elmenti.
+5. Nézd át a teljes javasolt definíciót és a **Mi változott?** összefoglalót. A definícióban zöld kiemelés jelöli a módosított részeket; a formázás a megjelenítést érinti. Az egyedi mentést az előnézetben indíthatod; a **Sikeresen tesztelt rutinok mentése** gomb az összes menthető rutint sorban elmenti.
 
 A közös mentés ugyanazokat az ellenőrzéseket használja, mint az egyedi. Csak az aktuális definícióhoz és tesztértékekhez tartozó sikeres, nem üres eredménnyel is igazolt mérések menthetők. A hiányos, nem tesztelt, sikertelen, csak üres eredményt adó és már mentett rutinokat kihagyja. Minden rutin külön tranzakcióban mentődik; egy sikertelen mentés nem vonja vissza a korábbi sikereseket. Megszakításkor a további rutinok mentése nem indul el, a visszaigazolt mentések megmaradnak. Bizonytalan véglegesítés után az érintett rutint újra kell tölteni.
 

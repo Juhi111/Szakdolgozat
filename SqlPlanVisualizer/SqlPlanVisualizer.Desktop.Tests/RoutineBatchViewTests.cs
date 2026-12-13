@@ -6,6 +6,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views;
 using SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
@@ -16,6 +17,43 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 
 public sealed class RoutineBatchViewTests
 {
+    [Fact]
+    public Task RescanningHidesSelectedRoutinePanelsAndKeepsCancellationVisible() => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.TestAllAsync();
+        await f.Vm.ApplyAllAsync();
+        var view = new RoutineBatchView { DataContext = f.Vm };
+        var window = new Window { Content = view, Width = 1300, Height = 850 };
+        try
+        {
+            Layout(window);
+            Assert.Equal(Visibility.Visible, Named<Border>(view, "RoutineAppliedPanel").Visibility);
+            Assert.Equal(Visibility.Visible, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            f.Catalog.ScanReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            var scan = f.Vm.ScanAsync();
+            Layout(window);
+            Assert.False(f.Vm.HasSelectedItem);
+            Assert.Equal(Visibility.Collapsed, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            var cancel = Named<Button>(view, "RoutineCancelButton");
+            Assert.True(cancel.IsEnabled);
+            Assert.Equal(Color.FromRgb(242, 171, 85), Assert.IsType<SolidColorBrush>(cancel.Background).Color);
+            f.Catalog.ScanReply.SetResult([]);
+            await scan;
+            Layout(window);
+            Assert.False(cancel.IsEnabled);
+            Assert.Equal(Visibility.Collapsed, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            f.Catalog.ScanReply = null;
+            await f.Vm.ScanAsync();
+            Layout(window);
+            Assert.True(f.Vm.HasSelectedItem);
+            Assert.Equal(Visibility.Visible, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineAppliedPanel").Visibility);
+        }
+        finally { window.Close(); }
+    });
+
     [Fact]
     public Task SqlRoutineDefinitionPreviewFormatsHeaderAndQueryWithoutChangingThePlan() => OnStaAsync(async () =>
     {
@@ -34,11 +72,11 @@ public sealed class RoutineBatchViewTests
             view.DataContext = f.Vm;
             await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
             Layout(window);
-            var text = Named<TextBox>(view, "RoutineReplacementDefinition");
+            var text = Named<RoutineDefinitionView>(view, "RoutineReplacementDefinition");
             Assert.True(text.IsReadOnly);
-            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(replacement), text.Text);
-            Assert.Contains("\nWHERE", text.Text.Replace("\r\n", "\n", StringComparison.Ordinal));
-            Assert.Contains("\nRETURNS TABLE", text.Text.Replace("\r\n", "\n", StringComparison.Ordinal));
+            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(replacement), text.DisplayText);
+            Assert.Contains("\nWHERE", text.DisplayText.Replace("\r\n", "\n", StringComparison.Ordinal));
+            Assert.Contains("\nRETURNS TABLE", text.DisplayText.Replace("\r\n", "\n", StringComparison.Ordinal));
             Assert.Equal(replacement, item.Plan.ReplacementDefinition);
             Assert.Equal(definition, item.Plan.Source.Definition);
             var summary = Named<ItemsControl>(view, "RoutineChangeSummary");
@@ -144,10 +182,10 @@ public sealed class RoutineBatchViewTests
             await RoutineWorkflowFake.ExecuteAsync(preview.Command);
             Layout(window);
             Assert.True(item.IsPreviewVisible);
-            var definition = Named<TextBox>(view, "RoutineReplacementDefinition");
-            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(item.Plan.ReplacementDefinition), definition.Text);
-            Assert.Contains("DECLARE", definition.Text);
-            Assert.Contains("p_id", definition.Text);
+            var definition = Named<RoutineDefinitionView>(view, "RoutineReplacementDefinition");
+            Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(item.Plan.ReplacementDefinition), definition.DisplayText);
+            Assert.Contains("DECLARE", definition.DisplayText);
+            Assert.Contains("p_id", definition.DisplayText);
             var apply = Named<Button>(view, "RoutineApplyButton");
             Assert.True(apply.IsEnabled);
             Assert.Equal(0, service.ApplyCalls);

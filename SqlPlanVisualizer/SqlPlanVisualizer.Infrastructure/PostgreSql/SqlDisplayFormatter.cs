@@ -80,7 +80,7 @@ public static class SqlDisplayFormatter
                 return definition;
 
             string body = bodyNode.Items[0].String.Sval;
-            string displayBody = language == "sql" ? Format(body).Trim() : body;
+            string displayBody = language == "sql" ? Format(body).Trim() : FormatPlpgsqlBody(definition, body);
             if (language == "sql" && Canonical(body) != Canonical(displayBody)) return definition;
             string delimiter = "$$";
             for (int i = 0; displayBody.Contains(delimiter, StringComparison.Ordinal); i++) delimiter = "$spv" + i + "$";
@@ -133,14 +133,65 @@ public static class SqlDisplayFormatter
             var verification = new PostgreSqlQueryParser().Parse(formatted);
             var displayRoutine = verification.Stmts.Single().Stmt.CreateFunctionStmt;
             var displayBodyNode = displayRoutine.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String;
-            // A SQL-törzs külön lett ellenőrizve. A PL/pgSQL-törzs, a paraméterek és minden rutinopció változatlan.
-            if (language == "plpgsql" && displayBodyNode.Sval != body) return definition;
+            // A PL/pgSQL-törzsben kizárólag tokenek közötti szóközöket tördelünk; minden rutinopció változatlan.
+            if (language == "plpgsql" && !SameTokens(body, displayBodyNode.Sval)) return definition;
             if (language == "sql" && Canonical(displayBodyNode.Sval) != Canonical(body)) return definition;
             displayBodyNode.Sval = body;
             return RoutineSqlPreparation.Deparse(verification) == canonical ? formatted : definition;
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException or RegexMatchTimeoutException) { return definition; }
     }
+
+    private static string FormatPlpgsqlBody(string definition, string body)
+    {
+        var document = PlpgsqlRoutineDocument.Parse(definition);
+        string formatted = body;
+        foreach (var fragment in document.Selects.OrderByDescending(fragment => fragment.Start))
+        {
+            int lineStart = body.LastIndexOf('\n', Math.Max(0, fragment.Start - 1)) + 1;
+            int indent = 0;
+            while (lineStart + indent < fragment.Start && body[lineStart + indent] == ' ') indent++;
+            string query = FormatFragment(fragment.OriginalText, indent);
+            formatted = formatted.Remove(fragment.Start, fragment.Length).Insert(fragment.Start, query);
+        }
+        return SameTokens(body, formatted) ? formatted : body;
+    }
+
+    private static string FormatFragment(string sql, int indent)
+    {
+        var tokens = PlpgsqlNativeParser.Scan(sql);
+        var output = new StringBuilder();
+        var queries = new HashSet<int>();
+        var between = new HashSet<int>();
+        int depth = 0, end = 0;
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            string word = token.Text.ToUpperInvariant();
+            string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
+            bool closeQuery = word == ")" && queries.Contains(depth);
+            if (word == ")") { queries.Remove(depth); between.Remove(depth); depth = Math.Max(0, depth - 1); }
+            if (word is "SELECT" or "PERFORM") queries.Add(depth);
+            bool clause = queries.Contains(depth) && word is "FROM" or "WHERE" or "HAVING" or "LIMIT" or "OFFSET" or "UNION" or "INTERSECT" or "EXCEPT" or "GROUP" or "ORDER" or "LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "ON";
+            if (word == "JOIN" && previous is not ("LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "OUTER")) clause = queries.Contains(depth);
+            bool condition = word is "AND" or "OR";
+            if (word == "BETWEEN") between.Add(depth);
+            if (word == "AND" && between.Remove(depth)) condition = false;
+            string gap = sql[end..token.Start];
+            if (i > 0 && string.IsNullOrWhiteSpace(gap) &&
+                (word == "SELECT" || clause || condition || closeQuery || previous == "," && queries.Contains(depth)))
+                output.AppendLine().Append(' ', indent + Math.Min(depth + (condition || previous == "," ? 1 : 0), 24) * 4);
+            else output.Append(gap);
+            output.Append(token.Text);
+            end = token.End;
+            if (word == "(") depth++;
+        }
+        output.Append(sql.AsSpan(end));
+        return output.ToString();
+    }
+
+    private static bool SameTokens(string original, string formatted) =>
+        PlpgsqlNativeParser.Scan(original).Select(token => token.Text).SequenceEqual(PlpgsqlNativeParser.Scan(formatted).Select(token => token.Text));
 
     private static string Canonical(string sql)
     {

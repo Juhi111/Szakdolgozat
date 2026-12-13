@@ -34,6 +34,4 @@ public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<
         Cases.GroupBy(test => test.SqlNumber).Any(group => !group.Any(test => test.Verified));
     public bool CanApply => Completed && Cases.All(test => test.ResultsMatch) &&
         Cases.GroupBy(test => test.SqlNumber).All(group => group.Any(test => test.Verified));
-    public string Method => "Csak a kiemelt SELECT-eket futtattuk, az eredeti és a javasolt változatot azonos tesztértékekkel. " +
-        "Az eredmények és az idők ezekre a lekérdezésekre vonatkoznak; a teljes rutint nem futtattuk.";
 }

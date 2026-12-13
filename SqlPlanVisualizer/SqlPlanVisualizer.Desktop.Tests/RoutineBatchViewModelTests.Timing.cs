@@ -89,7 +89,7 @@ public sealed class RoutineCaseResultViewModelTests
         Assert.Same(benchmark, result.Benchmark);
         Assert.DoesNotContain("%", result.TimeChange);
         Assert.DoesNotContain("rövidebb", result.TimeChange);
-        Assert.Contains("Üres", result.TimeChange);
+        Assert.Equal("", result.TimeChange);
     }
 
     private static RoutineCaseResultViewModel Present(QueryBenchmark? benchmark) => new(new RoutineCaseTestReport(
