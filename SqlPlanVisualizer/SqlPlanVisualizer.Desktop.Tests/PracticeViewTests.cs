@@ -155,20 +155,25 @@ public class PracticeViewTests
             var graph = (PlanGraphView)practice.FindName("Graph");
             var details = (Expander)practice.FindName("NodeDetailsExpander");
             var questionScroll = (ScrollViewer)practice.FindName("QuestionScroll");
+            Descendants(graph).OfType<Button>().Single(b => Equals(b.Content, "Igazítás"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout(window, width, height);
+            Snapshot(window, "practice-compact-" + width);
             Assert.False(details.IsExpanded);
-            Assert.True(graph.ActualHeight > 200);
-            Assert.True(questionScroll.ActualWidth > 220);
+            Assert.True(graph.ActualHeight > 200, $"A mintaterv magassága: {graph.ActualHeight}");
+            Assert.True(questionScroll.ActualWidth > 220, $"A kérdéspanel szélessége: {questionScroll.ActualWidth}");
             Assert.Equal(0, questionScroll.ScrollableWidth);
             var next = (Button)practice.FindName("UnansweredButton");
             var nextPosition = next.TranslatePoint(new Point(), practice);
             Assert.InRange(nextPosition.X + next.ActualWidth, 0, practice.ActualWidth);
-            Snapshot(window, "practice-compact-" + width);
+            var planHeight = graph.ActualHeight;
 
             ((TextBox)practice.FindName("RawData")).Text = string.Join("\n", Enumerable.Repeat("Becsült és mért sorok: 100", 20));
             details.IsExpanded = true;
             Layout(window, width, height);
-            Assert.True(details.ActualHeight <= 210);
-            Assert.True(graph.ActualHeight > 100);
+            Snapshot(window, "practice-compact-details-" + width);
+            Assert.True(details.ActualHeight <= 210, $"A műveletadatok magassága: {details.ActualHeight}");
+            Assert.Equal(planHeight, graph.ActualHeight);
             details.IsExpanded = false;
             Click(window, "TestButton");
             Layout(window, width, height);
@@ -220,7 +225,7 @@ public class PracticeViewTests
         thread.Start();
         Assert.True(thread.Join(TimeSpan.FromSeconds(90)));
         if (error is not null)
-            throw error;
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
     }
     private static void Layout(PracticeHost w, double width = 1360, double height = 900)
     {
