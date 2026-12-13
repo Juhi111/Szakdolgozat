@@ -92,6 +92,15 @@ public sealed class SqlRewriteExplanationTests
     }
 
     [Fact]
+    public void DateCastPresentationOmitsTheExtraParameterNoticeWithoutChangingEngineConditions()
+    {
+        var suggestion = Suggestion("DATE_CAST_RANGE_REWRITE");
+        Assert.False(suggestion.HasUserCheck);
+        Assert.False(Assert.Single(suggestion.ExplanationSteps).HasUserCheck);
+        Assert.Equal("technical-precondition", suggestion.Preconditions);
+    }
+
+    [Fact]
     public void NumberLimitsAreExplainedOnlyWhereTheUserCanLearnTheTerm()
     {
         var article = SqlKnowledgeCatalog.Find("number-limits")!;

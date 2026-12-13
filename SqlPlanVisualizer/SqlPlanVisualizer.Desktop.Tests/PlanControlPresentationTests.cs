@@ -204,14 +204,66 @@ public sealed class PlanControlPresentationTests
         NodeButton(originalGraph, "Seq Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         Layout(view);
         var details = (StackPanel)comparisonView.FindName("SelectedNodeDetails");
+        Assert.Single(details.Children.OfType<Expander>()).IsExpanded = true;
+        Layout(view);
         Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti megfigyelés");
         Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti SQL-kapcsolat");
         NodeButton(suggestedGraph, "Bitmap Heap Scan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        Layout(view);
+        var suggestedDetails = Assert.Single(details.Children.OfType<Expander>());
+        Assert.False(suggestedDetails.IsExpanded);
+        suggestedDetails.IsExpanded = true;
         Layout(view);
         Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Javasolt megfigyelés");
         Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Javasolt SQL-kapcsolat");
         Assert.DoesNotContain(Descendants(details).OfType<TextBlock>(), text => text.Text == "Eredeti megfigyelés");
         SaveScreenshot(view, "node-findings.png");
+    });
+
+    [Theory]
+    [InlineData("Seq Scan")]
+    [InlineData("BitmapOr")]
+    public Task FindingsKeepTheDefaultNodeGuideCompactAndExpandedDetailsScroll(string nodeType) => OnSta(() =>
+    {
+        var withFindings = ResultWithFindings(nodeType, "Megfigyelés", "SQL-kapcsolat");
+        var withoutFindings = new CombinedAnalysisResult(new(new() { StatementIndex = 1 },
+            new(1, new PlanNode { NodeType = nodeType, RelationName = "orders", ActualLoops = 1 })), [], []);
+        var comparison = new SqlRewriteComparison(withFindings,
+            new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" },
+            withoutFindings.Pair.Plan, [], []);
+        var view = new PlanComparisonView { Comparison = comparison, OriginalResult = withFindings, SuggestedResult = withoutFindings };
+        Layout(view);
+        view.FocusNode(withoutFindings, withoutFindings.Pair.Plan.Root);
+        Layout(view);
+        var panel = (Border)view.FindName("SelectedNodePanel");
+        double basicHeight = panel.ActualHeight;
+
+        view.FocusNode(withFindings, withFindings.Pair.Plan.Root);
+        Layout(view);
+        var details = (StackPanel)view.FindName("SelectedNodeDetails");
+        var more = Assert.Single(details.Children.OfType<Expander>());
+        Assert.False(more.IsExpanded);
+        AssertGuide(details);
+        Assert.InRange(panel.ActualHeight, basicHeight - 1, basicHeight + 1);
+        SaveScreenshot(view, "compact-findings-" + nodeType.Replace(" ", "-") + ".png");
+
+        more.IsExpanded = true;
+        Layout(view);
+        var scroll = (ScrollViewer)view.FindName("SelectedNodeScroll");
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "Megfigyelés");
+        Assert.Contains(Descendants(details).OfType<TextBlock>(), text => text.Text == "SQL-kapcsolat");
+        Assert.Single(Descendants(details).OfType<KnowledgeLinkButton>());
+        Assert.True(scroll.ScrollableHeight > 0);
+        Assert.True(panel.ActualHeight < 220);
+        Assert.True(((PlanGraphView)view.FindName("OriginalGraph")).ActualHeight > 300);
+        scroll.ScrollToEnd();
+        Layout(view);
+        Assert.True(scroll.VerticalOffset > 0);
+
+        view.FocusNode(withoutFindings, withoutFindings.Pair.Plan.Root);
+        Layout(view);
+        Assert.False(Assert.Single(details.Children.OfType<Expander>()).IsExpanded);
+        Assert.Equal(0, scroll.VerticalOffset);
     });
 
     [Fact]

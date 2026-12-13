@@ -42,10 +42,24 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
             OnPropertyChanged(nameof(SuggestedTime));
             OnPropertyChanged(nameof(TimeChange));
             OnPropertyChanged(nameof(TimingSummary));
+            OnPropertyChanged(nameof(MeasurementSamples));
         }
     }
 
     public bool HasMeasurement => Comparison?.Execution is not null;
+    public IReadOnlyList<MeasurementSample> MeasurementSamples
+    {
+        get
+        {
+            if (Comparison?.Execution is not { } report)
+                return [];
+            bool matchingRows = report.ResultCheck is { Status: ResultCheckStatus.MatchingRows, OriginalRows: > 0 } check &&
+                check.OriginalRows == check.SuggestedRows;
+            return report.Benchmark.Samples.Select(sample => new MeasurementSample(sample.Round,
+                sample.OriginalMilliseconds, sample.SuggestedMilliseconds,
+                matchingRows && sample.SuggestedMilliseconds > 0 && sample.SuggestedMilliseconds < sample.OriginalMilliseconds)).ToArray();
+        }
+    }
     public string VerificationSummary => Comparison?.Execution?.ResultCheck switch
     {
         { BothEmpty: true } => "Mindkét eredmény üres – érdemi egyezés nem igazolható.",
@@ -88,4 +102,6 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
                 : $"{Math.Abs(change):N1}%-kal {(change < 0 ? "rövidebb" : "hosszabb")}";
         }
     }
+
+    public sealed record MeasurementSample(int Round, double OriginalMilliseconds, double SuggestedMilliseconds, bool IsSuggestedFaster);
 }

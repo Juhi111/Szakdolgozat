@@ -346,12 +346,12 @@
                                         <TextBlock Text="Mi változott?" FontSize="17" FontWeight="SemiBold" Margin="0,14,0,6"/>
                                         <TextBlock Text="{Binding Suggestion.BriefExplanation}" TextWrapping="Wrap"/>
                                         <Button Content="Miért történik az átírás?" Tag="{Binding Suggestion.RuleId}" Click="OpenRule_Click" HorizontalAlignment="Left" Margin="0,10,0,0" ToolTip="Rövid szabálymagyarázat a tudástárban"/>
-                                        <ItemsControl ItemsSource="{Binding Suggestion.AppliedSteps}">
-                                            <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding Title}" Tag="{Binding RuleId}" Click="OpenRule_Click" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="Az átírási lépés magyarázata"/></DataTemplate></ItemsControl.ItemTemplate>
+                                        <ItemsControl x:Name="SuggestedChangeLinks" ItemsSource="{Binding Suggestion.ExplanationSteps}">
+                                            <ItemsControl.ItemTemplate><DataTemplate><Button Content="{Binding DisplayTitle}" Tag="{Binding RuleId}" Click="OpenRule_Click" HorizontalAlignment="Left" Margin="0,6,0,0" ToolTip="Az átírási lépés magyarázata"/></DataTemplate></ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <Expander Header="Eredeti SQL és rövid tudnivalók" IsExpanded="False" Margin="0,10,0,0">
                                             <StackPanel Margin="8">
-                                                <TextBlock Text="{Binding Suggestion.UserCheck}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                                                <TextBlock Text="{Binding Suggestion.UserCheck}" TextWrapping="Wrap" Margin="0,0,0,10" Visibility="{Binding Suggestion.HasUserCheck, Converter={StaticResource BoolToVisibility}}"/>
                                                 <TextBox Text="{Binding Suggestion.OriginalSql, Mode=OneWay}" IsReadOnly="True" MinHeight="90" MaxHeight="260" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto"/>
                                             </StackPanel>
                                         </Expander>
@@ -414,11 +414,19 @@
                                             <StackPanel Margin="8">
                                                 <TextBlock Text="{Binding VerificationSummary}" TextWrapping="Wrap"/>
                                                 <TextBlock Text="{Binding Comparison.DisplayTimingAssessment}" TextWrapping="Wrap" Margin="0,8"/>
-                                                <DataGrid x:Name="MeasurementSamples" ItemsSource="{Binding Comparison.Execution.Benchmark.Samples}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Background="#EAF0F5" Foreground="#172639" BorderBrush="#9EAFBD">
+                                                <DataGrid x:Name="MeasurementSamples" ItemsSource="{Binding MeasurementSamples}" AutoGenerateColumns="False" IsReadOnly="True" CanUserAddRows="False" HeadersVisibility="Column" Background="#EAF0F5" Foreground="#172639" BorderBrush="#9EAFBD">
                                                     <DataGrid.Columns>
                                                         <DataGridTextColumn Header="Kör" Binding="{Binding Round}" Width="60"/>
                                                         <DataGridTextColumn Header="Eredeti (ms)" Binding="{Binding OriginalMilliseconds, StringFormat=N3}" Width="*"/>
-                                                        <DataGridTextColumn Header="Javasolt (ms)" Binding="{Binding SuggestedMilliseconds, StringFormat=N3}" Width="*"/>
+                                                        <DataGridTextColumn Header="Javasolt (ms)" Binding="{Binding SuggestedMilliseconds, StringFormat=N3}" Width="*">
+                                                            <DataGridTextColumn.CellStyle><Style TargetType="DataGridCell">
+                                                                <Style.Triggers><DataTrigger Binding="{Binding IsSuggestedFaster}" Value="True">
+                                                                    <Setter Property="Background" Value="#D8EEDF"/>
+                                                                    <Setter Property="Foreground" Value="#14653B"/>
+                                                                    <Setter Property="FontWeight" Value="SemiBold"/>
+                                                                </DataTrigger></Style.Triggers>
+                                                            </Style></DataGridTextColumn.CellStyle>
+                                                        </DataGridTextColumn>
                                                     </DataGrid.Columns>
                                                 </DataGrid>
                                             </StackPanel>

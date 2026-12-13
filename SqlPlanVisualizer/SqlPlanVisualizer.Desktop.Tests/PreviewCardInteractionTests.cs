@@ -22,6 +22,61 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class PreviewCardInteractionTests
 {
     [Fact]
+    public Task ChangedRuleLinksAppearOnceWhileKeepingTheOccurrenceCount() => OnStaAsync(async () =>
+    {
+        using var fixture = await Fixture.CreateAsync();
+        fixture.Vm.SqlText = "SELECT id FROM orders WHERE customer_id IN (42) AND order_id IN (17);";
+        await ExecuteAsync(fixture.Vm.OptimizeCommand);
+        var card = Assert.Single(fixture.Vm.SuggestionCards);
+        Assert.Equal(2, card.Suggestion.AppliedSteps.Count);
+        var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
+        try
+        {
+            fixture.Vm.SelectedTabIndex = 3;
+            Layout(window);
+            var suggestions = (ItemsControl)window.FindName("SuggestedSqlList");
+            var links = Named<ItemsControl>(FindCard(suggestions, card), "SuggestedChangeLinks");
+            var explanation = Assert.IsType<SqlRewriteExplanation>(Assert.Single(links.Items.Cast<object>()));
+            Assert.Equal("SINGLETON_IN_REWRITE", explanation.RuleId);
+            Assert.Equal(2, explanation.OccurrenceCount);
+            var link = Assert.Single(Descendants(links).OfType<Button>());
+            Assert.Equal(explanation.DisplayTitle, link.Content);
+            Assert.Equal(explanation.RuleId, link.Tag);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task OnlyFasterSuggestedMeasurementCellsAreGreen() => OnStaAsync(async () =>
+    {
+        using var fixture = await Fixture.CreateAsync();
+        fixture.Measurement.Samples = [new(1, true, 10, 4), new(2, false, 10, 10), new(3, true, 10, 12)];
+        await CreateOptionalCardAsync(fixture.Vm);
+        var card = fixture.Vm.SuggestionCards[0];
+        await ExecuteAsync(card.MeasureCommand);
+        var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
+        try
+        {
+            fixture.Vm.SelectedTabIndex = 4;
+            Layout(window);
+            var details = (ItemsControl)window.FindName("SuggestionDetailsList");
+            var expander = Descendants(details).OfType<Expander>().Single(item => ReferenceEquals(item.DataContext, card) && Equals(item.Header, "Mérési adatok"));
+            expander.IsExpanded = true;
+            Layout(window);
+            var grid = Named<DataGrid>(expander, "MeasurementSamples");
+            Assert.Equal(3, grid.Items.Count);
+            foreach (var item in grid.Items.Cast<QuickOptimizationSuggestionViewModel.MeasurementSample>())
+            {
+                grid.ScrollIntoView(item, grid.Columns[2]);
+                Layout(window);
+                var cell = Assert.IsType<DataGridCell>(VisualTreeHelper.GetParent(grid.Columns[2].GetCellContent(item)));
+                Assert.Equal(item.IsSuggestedFaster, cell.Background?.ToString() == "#FFD8EEDF");
+            }
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task EachSuggestedSqlCardHasItsOwnDownloadAction() => OnStaAsync(async () =>
     {
         using var fixture = await Fixture.CreateAsync();
@@ -217,6 +272,7 @@ public sealed class PreviewCardInteractionTests
     private sealed class Measurement : IQuickOptimizationMeasurementService
     {
         public int Calls;
+        public IReadOnlyList<BenchmarkSample> Samples = [new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)];
         public Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password, int measurementPairs,
             IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
@@ -225,7 +281,7 @@ public sealed class PreviewCardInteractionTests
             var original = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 1, StatementType = "SELECT" }, plan), [], []);
             return Task.FromResult(new SqlRewriteComparison(original, suggestion, plan, [], [])
             {
-                Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1), new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
+                Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1), new QueryBenchmark(Samples), "", "", DateTimeOffset.UtcNow)
             });
         }
     }

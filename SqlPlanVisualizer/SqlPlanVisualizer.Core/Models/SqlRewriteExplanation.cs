@@ -33,8 +33,7 @@ public static class SqlRewriteExplanations
             "A CASE először 1-re vagy 0-ra alakítja az értéket, majd ezt a számot hasonlítja össze. A közvetlen logikai feltétel ugyanezt rövidebben mondja el. Az IS TRUE alak a hiányzó értéket is külön kezeli."),
         ["DATE_CAST_RANGE_REWRITE"] = new(
             "A dátummá alakítás helyett a keresett nap elejét és végét adjuk meg.",
-            "A korábbi feltétel minden vizsgált időpontból levágja az időrészt. A tartományos feltételnél az oszlop értéke változatlan marad, ezért az időpontokra készített index rögtön a megfelelő naphoz vezetheti a keresést. A következő nap kezdete már nem tartozik bele.",
-            "Paraméterként véges dátumot használj, amelyhez még hozzáadható egy nap; az infinity különértékeket ez a változat nem kezeli. Időzónás adatoknál a helyi nap határait is ellenőrizd."),
+            "A korábbi feltétel minden vizsgált időpontból levágja az időrészt. A tartományos feltételnél az oszlop értéke változatlan marad, ezért az időpontokra készített index rögtön a megfelelő naphoz vezetheti a keresést. A következő nap kezdete már nem tartozik bele."),
         ["YEAR_RANGE_REWRITE"] = new(
             "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk.",
             "A dátumok időrendben szerepelnek az indexben. Két időhatár megadásával az adatbázis egy összefüggő részt kereshet meg, ahelyett hogy minden vizsgált dátumból külön kiolvasná az évet.",

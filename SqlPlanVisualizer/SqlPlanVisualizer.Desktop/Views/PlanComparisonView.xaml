@@ -41,7 +41,7 @@
 <Border x:Name="SelectedNodePanel" Grid.Row="1" Visibility="Collapsed" Background="#E4EBF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="6" Padding="12,6" Margin="6,6,6,0">
     <StackPanel>
         <TextBlock x:Name="SelectedNodeTitle" FontWeight="SemiBold" TextWrapping="Wrap"/>
-        <ScrollViewer MaxHeight="235" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="SelectedNodeDetails"/></ScrollViewer>
+        <ScrollViewer x:Name="SelectedNodeScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="SelectedNodeDetails"/></ScrollViewer>
     </StackPanel>
 </Border>
 </Grid></TabItem>

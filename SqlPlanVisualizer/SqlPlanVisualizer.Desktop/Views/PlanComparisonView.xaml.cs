@@ -68,6 +68,7 @@ public partial class PlanComparisonView : UserControl
         string side = ReferenceEquals(view, OriginalGraph) ? "Eredeti terv" : "Javasolt terv";
         SelectedNodeTitle.Text = side + " • " + node.NodeType + (node.RelationName is { } relation ? " • " + relation : "");
         PlanNodeDetailsBuilder.Fill(SelectedNodeDetails, view.Result, node, compact: true);
+        SelectedNodeScroll.ScrollToTop();
         SelectedNodePanel.Visibility = Visibility.Visible;
     }
     private void Story_Click(object sender, RoutedEventArgs e)

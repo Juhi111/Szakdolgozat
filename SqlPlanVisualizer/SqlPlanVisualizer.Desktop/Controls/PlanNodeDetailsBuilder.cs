@@ -40,21 +40,23 @@ internal static class PlanNodeDetailsBuilder
         target.Children.Add(sections);
 
         var findings = result.PlanFindings.Where(f => ReferenceEquals(f.Node, node)).ToArray();
-        if (findings.Length > 0) target.Children.Add(Text("Amit ebben a tervben találtunk", true));
+        // A tervpár mellett a találatok részletei nem szoríthatják össze a gráfot már kijelöléskor.
+        var findingDetails = compact ? new StackPanel() : target;
+        if (findings.Length > 0) findingDetails.Children.Add(Text("Amit ebben a tervben találtunk", true));
         foreach (var finding in findings)
         {
-            target.Children.Add(Text(finding.Title, true));
-            target.Children.Add(Text(finding.Brief));
-            target.Children.Add(Text(finding.NextStep));
-            target.Children.Add(new KnowledgeLinkButton { RuleId = finding.RuleId });
+            findingDetails.Children.Add(Text(finding.Title, true));
+            findingDetails.Children.Add(Text(finding.Brief));
+            findingDetails.Children.Add(Text(finding.NextStep));
+            findingDetails.Children.Add(new KnowledgeLinkButton { RuleId = finding.RuleId });
         }
         var linked = result.CombinedFindings.Where(f => ReferenceEquals(f.RelatedPlanFinding.Node, node)).ToArray();
-        if (linked.Length > 0) target.Children.Add(Text("Kapcsolat az SQL-lel", true));
+        if (linked.Length > 0) findingDetails.Children.Add(Text("Kapcsolat az SQL-lel", true));
         foreach (var finding in linked)
         {
-            target.Children.Add(Text(finding.Title, true));
-            target.Children.Add(Text(finding.Brief));
-            target.Children.Add(Text(finding.NextStep));
+            findingDetails.Children.Add(Text(finding.Title, true));
+            findingDetails.Children.Add(Text(finding.Brief));
+            findingDetails.Children.Add(Text(finding.NextStep));
         }
 
         var rowHelp = new StackPanel();
@@ -66,7 +68,16 @@ internal static class PlanNodeDetailsBuilder
             rowHelp.Children.Add(Text($"Mért sorszám egy végrehajtásra: {Rows(actual)}. Végrehajtások száma: {Rows(node.ActualLoops)}."));
         else
             rowHelp.Children.Add(Text("Mért sorszám még nincs. Ezt futtatással lekért tervből tudjuk megmutatni."));
-        target.Children.Add(new Expander { Header = "Mit jelentenek itt a sorszámok?", Content = rowHelp, Foreground = Ink, Margin = new Thickness(0, 10, 0, 0) });
+        var more = new Expander { Header = "Mit jelentenek itt a sorszámok?", Foreground = Ink, Margin = new Thickness(0, 10, 0, 0) };
+        if (compact && (findings.Length > 0 || linked.Length > 0))
+        {
+            findingDetails.Children.Add(Text("Mit jelentenek itt a sorszámok?", true));
+            findingDetails.Children.Add(rowHelp);
+            more.Header = "Tervmegfigyelések és sorszámok";
+            more.Content = findingDetails;
+        }
+        else more.Content = rowHelp;
+        target.Children.Add(more);
 
         if (compact) return;
         var raw = new StackPanel();
