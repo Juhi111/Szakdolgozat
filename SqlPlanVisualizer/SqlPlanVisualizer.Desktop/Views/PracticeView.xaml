@@ -22,59 +22,72 @@
   </Style>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
  </ResourceDictionary></UserControl.Resources>
- <Grid Background="#CDD7E0">
+ <Grid Margin="16">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-  <Border Background="#15354B" Padding="20,14"><StackPanel>
-   <TextBlock Text="Gyakorlótér" FontSize="26" FontWeight="SemiBold" Foreground="White"/>
-   <TextBlock Text="Vajon hol történik a legtöbb munka? Fedezd fel a tervet, majd válaszolj." Foreground="#C3DFED" Margin="0,6,0,0"/>
-   <TextBlock Text="Offline, szerkesztett mintatervek • Nincs SQL-futtatás • A válaszok a lapváltások alatt megmaradnak; az alkalmazás bezárásakor elvesznek" Foreground="#C3DFED" Margin="0,6,0,0"/>
-  </StackPanel></Border>
-  <StackPanel Grid.Row="1" Margin="16,12,16,0">
-   <WrapPanel><Button Content="Új gyakorlás — segítséggel" Click="Guided_Click"/><Button Content="Új tudáspróba — önállóan" Click="Test_Click"/>
-    <Button x:Name="FinishButton" Content="Feladatsor lezárása" Click="Finish_Click" IsEnabled="False"/>
-   </WrapPanel>
-   <ProgressBar x:Name="ProgressBar" Height="7" Margin="0,4,0,8" Foreground="#278875" Background="#DCE5ED"/>
-   <WrapPanel x:Name="QuestionNavigation" Margin="0,0,0,6"/>
-   <TextBlock x:Name="ProgressText" FontWeight="SemiBold" Margin="0,2,0,8"/>
+  <StackPanel Margin="0,0,0,12">
+   <TextBlock Text="Gyakorlótér" FontSize="24" FontWeight="SemiBold"/>
+   <TextBlock Text="Vizsgáld meg a mintatervet, majd válaszolj a kérdésre." Foreground="#526078" Margin="0,5,0,0"/>
   </StackPanel>
-  <TabControl x:Name="MainTabs" Grid.Row="2" Margin="16,0,16,16">
+  <Grid Grid.Row="1" Margin="0,0,0,10">
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel LastChildFill="False">
+    <TextBlock x:Name="ProgressText" DockPanel.Dock="Right" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,6"/>
+    <WrapPanel>
+     <Button x:Name="GuidedButton" Content="Új gyakorlás" Click="Guided_Click" ToolTip="Támpontok és azonnali visszajelzés minden válasz után."/>
+     <Button x:Name="TestButton" Content="Új tudáspróba" Click="Test_Click" ToolTip="Önálló válaszadás, részletes értékelés a feladatsor végén."/>
+     <Button x:Name="FinishButton" Content="Lezárás és értékelés" Click="Finish_Click" IsEnabled="False"/>
+    </WrapPanel>
+   </DockPanel>
+   <ProgressBar x:Name="ProgressBar" Grid.Row="1" Height="5" Margin="0,4,0,0" Foreground="#278875" Background="#DCE5ED"/>
+  </Grid>
+  <TabControl x:Name="MainTabs" Grid.Row="2">
    <TabItem Header="Feladatok"><Grid Margin="10">
-    <Grid.ColumnDefinitions><ColumnDefinition Width="340" MinWidth="260"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*" MinWidth="330"/></Grid.ColumnDefinitions>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,12,0"><StackPanel>
-     <TextBlock Text="Melyik feladatot nézzük?" Margin="0,0,0,6"/>
-     <ComboBox x:Name="ExercisePicker" DisplayMemberPath="Title" SelectionChanged="Exercise_Changed" Padding="6" AutomationProperties.Name="Gyakorlófeladat"/>
-     <TextBlock Text="A számozott gombokkal bármelyik feladathoz visszatérhetsz. A ✓ azt jelenti, hogy a válaszodat rögzítettük." FontSize="12" Foreground="#526078" Margin="0,8"/>
-     <TextBlock x:Name="QuestionMeta" Margin="0,12,0,6" Foreground="#526078"/>
-     <TextBlock x:Name="QuestionTitle" FontSize="22" FontWeight="SemiBold"/>
-     <TextBlock x:Name="ContextText" Margin="0,10"/>
-     <TextBlock Text="SQL — szemléltető feladat, nem futtatjuk" FontWeight="SemiBold" Margin="0,8"/>
-     <TextBox x:Name="SqlBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Padding="10" Background="#EAF0F6" BorderThickness="0"/>
-     <Border Background="#E4F1F3" CornerRadius="6" Padding="12" Margin="0,14"><TextBlock x:Name="QuestionText" FontSize="16" FontWeight="SemiBold"/></Border>
-     <StackPanel x:Name="AnswersPanel"/>
-     <TextBlock x:Name="NodeAnswerText" Margin="0,8"/>
-     <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="Válasz ellenőrzése" Click="Submit_Click"/>
-      <Button x:Name="HintButton" Content="Kérek egy támpontot" Click="Hint_Click"/></WrapPanel>
-     <TextBlock x:Name="HintText" Foreground="#8A590D" Margin="0,6"/>
-     <Border x:Name="FeedbackBorder" Background="#E4EBF0" BorderBrush="#CBD6E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8" Visibility="Collapsed"><StackPanel>
-      <TextBlock x:Name="FeedbackText"/>
-      <Button x:Name="SolutionButton" Content="Megoldás kijelölése a tervben" Click="Solution_Click" Margin="0,12,0,0"/>
-      <Button x:Name="ArticleButton" Content="Kapcsolódó tudástári magyarázat ↗" Click="Article_Click" Margin="0,12,0,0"/>
-     </StackPanel></Border>
-     <WrapPanel Margin="0,12,0,0"><Button x:Name="PreviousButton" Content="← Előző" Click="Previous_Click"/><Button x:Name="NextButton" Content="Következő →" Click="Next_Click"/><Button x:Name="UnansweredButton" Content="Következő megválaszolatlan" Click="Unanswered_Click"/></WrapPanel>
-    </StackPanel></ScrollViewer>
-    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#DCE5ED"/>
-    <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="200"/></Grid.RowDefinitions>
-     <TabControl x:Name="PlanTabs">
-      <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" ShowDetails="False" IsExercise="True"/></TabItem>
-      <TabItem x:Name="ComparisonTab" Header="Másik terv"><controls:PlanGraphView x:Name="OtherGraph" ShowDetails="False" IsExercise="True"/></TabItem>
-     </TabControl>
-     <Border Grid.Row="1" Background="#E4EBF0" CornerRadius="6" Padding="12" Margin="0,10,0,0"><DockPanel>
-      <TextBlock DockPanel.Dock="Top" Text="Mit mondanak a kijelölt művelet adatai?" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,8"/>
-      <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
-     </DockPanel></Border>
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Grid Margin="0,0,0,10">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+     <ComboBox x:Name="ExercisePicker" DisplayMemberPath="Title" SelectionChanged="Exercise_Changed" Padding="8" Margin="0,0,12,6" VerticalAlignment="Center" AutomationProperties.Name="Gyakorlófeladat"/>
+     <WrapPanel Grid.Column="1">
+      <Button x:Name="PreviousButton" Content="← Előző" Click="Previous_Click"/>
+      <Button x:Name="NextButton" Content="Következő →" Click="Next_Click"/>
+      <Button x:Name="UnansweredButton" Content="Megválaszolatlan" Click="Unanswered_Click" ToolTip="Ugrás a következő még megválaszolatlan feladatra."/>
+     </WrapPanel>
+    </Grid>
+    <Grid Grid.Row="1">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="0.95*" MinWidth="280"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.25*" MinWidth="300"/></Grid.ColumnDefinitions>
+     <Border Background="#F7FAFC" BorderBrush="#BACBD8" BorderThickness="1" CornerRadius="8" Padding="14">
+      <ScrollViewer x:Name="QuestionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0"><StackPanel>
+       <TextBlock x:Name="QuestionMeta" Foreground="#526078" Margin="0,0,0,6"/>
+       <TextBlock x:Name="QuestionTitle" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock x:Name="ContextText" Margin="0,10,0,8"/>
+       <Expander Header="A feladat SQL-je" Margin="0,0,0,8">
+        <TextBox x:Name="SqlBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Padding="10" Margin="0,8,0,0" Background="#EAF0F6" BorderThickness="0"/>
+       </Expander>
+       <Border Background="#E4F1F3" CornerRadius="6" Padding="12" Margin="0,4,0,12"><TextBlock x:Name="QuestionText" FontSize="16" FontWeight="SemiBold"/></Border>
+       <StackPanel x:Name="AnswersPanel"/>
+       <TextBlock x:Name="NodeAnswerText" Margin="0,8"/>
+       <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="Válasz ellenőrzése" Click="Submit_Click" Background="#245368" Foreground="White"/>
+        <Button x:Name="HintButton" Content="Támpont" Click="Hint_Click"/></WrapPanel>
+       <TextBlock x:Name="HintText" Foreground="#8A590D" Margin="0,6"/>
+       <Border x:Name="FeedbackBorder" Background="#E4EBF0" BorderBrush="#CBD6E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8" Visibility="Collapsed"><StackPanel>
+        <TextBlock x:Name="FeedbackText"/>
+        <Button x:Name="SolutionButton" Content="Megoldás kijelölése a tervben" Click="Solution_Click" Margin="0,12,0,0"/>
+        <Button x:Name="ArticleButton" Content="Kapcsolódó magyarázat ↗" Click="Article_Click" Margin="0,12,0,0"/>
+       </StackPanel></Border>
+      </StackPanel></ScrollViewer>
+     </Border>
+     <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#BACBD8"/>
+     <Grid Grid.Column="2"><Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TabControl x:Name="PlanTabs">
+       <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" ShowDetails="False" IsExercise="True"/></TabItem>
+       <TabItem x:Name="ComparisonTab" Header="Másik terv"><controls:PlanGraphView x:Name="OtherGraph" ShowDetails="False" IsExercise="True"/></TabItem>
+      </TabControl>
+      <Expander x:Name="NodeDetailsExpander" Grid.Row="1" Header="Kijelölt művelet adatai" IsExpanded="False" Background="#E4EBF0" Padding="10" Margin="0,10,0,0">
+       <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" Margin="0,10,0,0" MaxHeight="130" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
+      </Expander>
+     </Grid>
     </Grid>
    </Grid></TabItem>
-   <TabItem x:Name="ResultsTab" Header="Értékelés és továbblépés" IsEnabled="False">
+   <TabItem x:Name="ResultsTab" Header="Értékelés" IsEnabled="False">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="ResultsPanel" Margin="24"/></ScrollViewer>
    </TabItem>
   </TabControl>

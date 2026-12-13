@@ -7,6 +7,40 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class SqlKnowledgeViewModelTests
 {
     [Fact]
+    public void TopicGroupsHaveStableOrderAndAlphabeticalTitlesWithinEachGroup()
+    {
+        var vm = new SqlKnowledgeViewModel();
+        Assert.Equal(new[] { "Minden téma" }.Concat(SqlKnowledgeCatalog.Categories), vm.Categories);
+        Assert.Equal(SqlKnowledgeCatalog.Categories, vm.Articles.Select(a => a.Category).Distinct());
+        var comparer = StringComparer.Create(System.Globalization.CultureInfo.GetCultureInfo("hu-HU"), false);
+        foreach (var category in SqlKnowledgeCatalog.Categories)
+        {
+            var titles = vm.Articles.Where(a => a.Category == category).Select(a => a.Title).ToArray();
+            Assert.NotEmpty(titles);
+            Assert.Equal(titles.OrderBy(title => title, comparer), titles);
+            vm.Category = category;
+            Assert.All(vm.Articles, a => Assert.Equal(category, a.Category));
+            Assert.NotNull(vm.SelectedArticle);
+            vm.Category = "Minden téma";
+        }
+    }
+
+    [Fact]
+    public void RuleLinkOpensItsTopicFromAnotherGroupAndBackRestoresTheArticle()
+    {
+        var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.ExplainObservations };
+        var observation = vm.SelectedArticle;
+        Assert.NotNull(observation);
+        Assert.True(vm.OpenRule("DATE_CAST_RANGE_REWRITE"));
+        Assert.Equal(SqlKnowledgeCatalog.Rewrites, vm.SelectedArticle!.Category);
+        Assert.Contains(vm.SelectedArticle, vm.Articles);
+        Assert.NotEmpty(vm.SelectedArticle.Sections);
+        vm.Back();
+        Assert.Same(observation, vm.SelectedArticle);
+        Assert.Contains(observation, vm.Articles);
+    }
+
+    [Fact]
     public void LinkedConceptNavigationClearsFiltersAndReturnsToRewrite()
     {
         var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.Rewrites, Search = "date_cast_range" };

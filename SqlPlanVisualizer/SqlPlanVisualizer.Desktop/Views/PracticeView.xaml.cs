@@ -69,6 +69,7 @@ public partial class PracticeView : UserControl
         if (Current is not { } e)
             return;
         _rendering = true;
+        QuestionScroll.ScrollToTop();
         QuestionMeta.Text = $"{ExercisePicker.SelectedIndex + 1} / {Session.Exercises.Count} • {e.Topic} • {e.Level}";
         QuestionTitle.Text = e.Title;
         ContextText.Text = e.Context;
@@ -129,28 +130,12 @@ public partial class PracticeView : UserControl
             return;
         var latest = Session.Latest(e.Id);
         bool guided = Session.Mode == PracticeMode.Guided;
-        ProgressText.Text = $"{(guided ? "Gyakorlás" : "Tudáspróba")} • {Session.Answered} / {Session.Exercises.Count} válasz rögzítve" +
-            (Session.IsFinished ? $" • Lezárva: {Session.Score} elsőre helyes válasz" : guided ? " • A pontszám az első választ méri; az újrapróbálkozás tanulásra szolgál." : " • Visszajelzés a végén; a rögzített válasz nem módosítható.");
+        ProgressText.Text = $"{(guided ? "Gyakorlás" : "Tudáspróba")} • {Session.Answered} / {Session.Exercises.Count} válasz" +
+            (Session.IsFinished ? $" • {Session.Score} helyes" : "");
+        ProgressText.ToolTip = guided ? "A pontszám az első választ méri; az újrapróbálkozás tanulásra szolgál."
+            : "Visszajelzés a feladatsor végén; a rögzített válasz nem módosítható.";
         ProgressBar.Maximum = Session.Exercises.Count;
         ProgressBar.Value = Session.Answered;
-        QuestionNavigation.Children.Clear();
-        for (int i = 0; i < Session.Exercises.Count; i++)
-        {
-            int index = i;
-            var question = Session.Exercises[i];
-            bool answered = Session.First(question.Id) is not null;
-            var button = new Button
-            {
-                Content = $"{i + 1}" + (answered ? " ✓" : ""),
-                ToolTip = question.Title + (answered ? " — válasz rögzítve" : " — még nincs válasz"),
-                Padding = new Thickness(10, 5, 10, 5),
-                MinWidth = 38,
-                FontWeight = i == ExercisePicker.SelectedIndex ? FontWeights.Bold : FontWeights.Normal,
-                Background = (System.Windows.Media.Brush)new System.Windows.Media.BrushConverter().ConvertFromString(i == ExercisePicker.SelectedIndex ? "#C3DFED" : answered ? "#E4F1EB" : "#E4EBF0")!
-            };
-            button.Click += (_, _) => ExercisePicker.SelectedIndex = index;
-            QuestionNavigation.Children.Add(button);
-        }
         UnansweredButton.IsEnabled = Session.Answered < Session.Exercises.Count;
         var draft = _drafts.GetValueOrDefault(e.Id);
         NodeAnswerText.Visibility = e.Kind == "node" ? Visibility.Visible : Visibility.Collapsed;

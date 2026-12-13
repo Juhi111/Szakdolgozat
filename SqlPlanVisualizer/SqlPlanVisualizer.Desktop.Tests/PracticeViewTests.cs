@@ -64,7 +64,7 @@ public class PracticeViewTests
     {
         OnSta(window =>
         {
-            Descendants((DependencyObject)window.Window.Content).OfType<Button>().Single(b => b.Content as string == "Új tudáspróba — önállóan").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Click(window, "TestButton");
             Layout(window);
             Assert.Equal(PracticeMode.Test, window.Session.Mode);
             Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("HintButton")).Visibility);
@@ -87,25 +87,94 @@ public class PracticeViewTests
         });
     }
     [Fact]
-    public void NavigationTracksRecordedAnswersWithoutRevealingCorrectness()
+    public void SingleQuestionSelectorKeepsRecordedProgressAndAnswers()
     {
         OnSta(window =>
         {
             var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             var progress = (ProgressBar)window.PracticeContent.FindName("ProgressBar");
-            var navigation = (WrapPanel)window.PracticeContent.FindName("QuestionNavigation");
-            Assert.Equal(16, navigation.Children.Count);
+            Assert.Equal(16, picker.Items.Count);
+            Assert.Null(window.PracticeContent.FindName("QuestionNavigation"));
             Assert.Equal(0, progress.Value);
             var q = window.Session.Exercises.First(e => e.Kind == "choice");
             picker.SelectedItem = q;
-            ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
+            var chosen = ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First();
+            chosen.IsChecked = true;
+            string answer = (string)chosen.Tag;
             Click(window, "SubmitButton");
             Assert.Equal(1, progress.Value);
-            Assert.Single(navigation.Children.OfType<Button>().Where(b => b.Content.ToString()!.Contains("✓")));
             Click(window, "UnansweredButton");
             Assert.Null(window.Session.First(((PracticeExercise)picker.SelectedItem).Id));
-            navigation.Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            picker.SelectedItem = q;
+            Assert.Equal(answer, window.Session.First(q.Id)!.Answer);
+            Assert.True(((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().Single(r => (string)r.Tag == answer).IsChecked);
+            picker.SelectedIndex = 0;
+            Click(window, "NextButton");
+            Assert.Equal(1, picker.SelectedIndex);
+            Click(window, "PreviousButton");
             Assert.Equal(0, picker.SelectedIndex);
+        });
+    }
+
+    [Fact]
+    public void KnowledgeTabNavigationPreservesThePracticeSessionAndUnsubmittedDraft()
+    {
+        OnSta(window =>
+        {
+            var practice = window.PracticeContent;
+            var session = window.Session;
+            var picker = (ComboBox)practice.FindName("ExercisePicker");
+            var question = session.Exercises.First(q => q.Kind == "choice");
+            picker.SelectedItem = question;
+            var answer = ((StackPanel)practice.FindName("AnswersPanel")).Children.OfType<RadioButton>().First();
+            answer.IsChecked = true;
+            var vm = (QuickOptimizationViewModel)window.Window.DataContext;
+            vm.SelectedTabIndex = 5;
+            Layout(window);
+            vm.SelectedTabIndex = 6;
+            Layout(window);
+            Assert.Same(practice, window.PracticeContent);
+            Assert.Same(session, window.Session);
+            Assert.Same(question, picker.SelectedItem);
+            Assert.True(answer.IsChecked);
+            Assert.True(((Button)practice.FindName("SubmitButton")).IsEnabled);
+            Assert.Equal(0, session.Answered);
+            Assert.True(practice.HasProgress);
+        });
+    }
+
+    [Theory]
+    [InlineData(1180, 780)]
+    [InlineData(980, 700)]
+    public void PracticeKeepsThePlanSpaciousAndExtraNodeDataCollapsed(double width, double height)
+    {
+        OnSta(window =>
+        {
+            Layout(window, width, height);
+            var practice = window.PracticeContent;
+            var graph = (PlanGraphView)practice.FindName("Graph");
+            var details = (Expander)practice.FindName("NodeDetailsExpander");
+            var questionScroll = (ScrollViewer)practice.FindName("QuestionScroll");
+            Assert.False(details.IsExpanded);
+            Assert.True(graph.ActualHeight > 200);
+            Assert.True(questionScroll.ActualWidth > 220);
+            Assert.Equal(0, questionScroll.ScrollableWidth);
+            var next = (Button)practice.FindName("UnansweredButton");
+            var nextPosition = next.TranslatePoint(new Point(), practice);
+            Assert.InRange(nextPosition.X + next.ActualWidth, 0, practice.ActualWidth);
+            Snapshot(window, "practice-compact-" + width);
+
+            ((TextBox)practice.FindName("RawData")).Text = string.Join("\n", Enumerable.Repeat("Becsült és mért sorok: 100", 20));
+            details.IsExpanded = true;
+            Layout(window, width, height);
+            Assert.True(details.ActualHeight <= 210);
+            Assert.True(graph.ActualHeight > 100);
+            details.IsExpanded = false;
+            Click(window, "TestButton");
+            Layout(window, width, height);
+            Assert.False(details.IsExpanded);
+            Assert.Equal(Visibility.Collapsed, ((Button)practice.FindName("HintButton")).Visibility);
+            Snapshot(window, "practice-compact-test-" + width);
         });
     }
     private sealed class PracticeHost

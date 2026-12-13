@@ -8,30 +8,38 @@ public sealed record SqlKnowledgeArticle(string Id, string Title, string Categor
     string BeforeSql = "", string AfterSql = "", string[]? Rules = null, string? DetailedArticleId = null)
 {
     public IReadOnlyList<string> RuleIds { get; } = Array.AsReadOnly(Rules ?? []);
+    public IReadOnlyList<KnowledgeSection> Sections { get; init; } = [];
 }
 
-/// <summary>Rövid, offline tudástár: az alkalmazott átírások indoka és a hozzájuk szükséges alapfogalmak.</summary>
+/// <summary>Offline tudástár rövid bevezetőkkel, témakörökkel és külön részletes magyarázatokkal.</summary>
 public static class SqlKnowledgeCatalog
 {
     public const string Basics = "SQL alapfogalmak";
     public const string Rewrites = "Átírási szabályok";
-    public const string Observations = "Elemzési megfigyelések";
+    public const string SqlObservations = "SQL megfigyelések";
+    public const string ExplainObservations = "EXPLAIN megfigyelések";
+    public static IReadOnlyList<string> Categories { get; } = Array.AsReadOnly(new[] { Basics, Rewrites, SqlObservations, ExplainObservations });
     public static IReadOnlyList<SqlKnowledgeArticle> Articles { get; } = Build();
     public static SqlKnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
     public static SqlKnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
     public static IEnumerable<SqlKnowledgeArticle> Search(string? text)
     {
         var words = Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return Articles.Where(a => words.All(word => Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)}").Contains(word, StringComparison.Ordinal)));
+        if (words.Length == 0) return Articles;
+        return Articles.Where(a =>
+        {
+            string searchable = Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)} {string.Join(" ", a.Sections.Select(section => section.Title + " " + section.Text))}");
+            return words.All(word => searchable.Contains(word, StringComparison.Ordinal));
+        });
     }
     private static string Fold(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
         .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
     private static IReadOnlyList<SqlKnowledgeArticle> Build()
     {
         var items = new List<SqlKnowledgeArticle>();
-        void Concept(string id, string title, string explanation, string caution = "") => items.Add(new(id, title, Basics, explanation, caution));
+        void Concept(string id, string title, string explanation, string caution = "") => items.Add(new(id, title, Basics, explanation, caution) { Sections = SqlBasicKnowledgeSections.For(id) });
         void Rewrite(string id, string title, string explanation, string caution, string before = "", string after = "") =>
-            items.Add(new("rewrite-" + id.ToLowerInvariant(), title, Rewrites, explanation, caution, before, after, [id]));
+            items.Add(new("rewrite-" + id.ToLowerInvariant(), title, Rewrites, explanation, caution, before, after, [id]) { Sections = SqlRewriteKnowledgeSections.For(id) });
 
         Concept("select", "SELECT és eredménysorok", "A SELECT adatokat kérdez le. A FROM adja a forrást, a WHERE szűri a sorokat, a kimeneti lista pedig meghatározza a visszaadott oszlopokat.", "A SELECT függvényt is hívhat, ezért a szöveg eleje önmagában nem bizonyítja, hogy mellékhatásmentes.");
         Concept("predicate", "Szűrési feltétel (predikátum)", "Igaz, hamis vagy ismeretlen értékre kiértékelhető kifejezés. A WHERE csak az igaz eredményű sorokat tartja meg; a [NULL](concept:null) miatti ismeretleneket nem.");
@@ -41,7 +49,7 @@ public static class SqlKnowledgeCatalog
         Concept("expression-index", "Kifejezésindex", "Nem az eredeti oszlopra, hanem egy kifejezés eredményére készülő [index](concept:index), például lower(name). Az ugyanilyen kifejezésre szűrő lekérdezést segítheti.", "Nem tetszőleges függvény indexelhető; az indexelt kifejezésnek a PostgreSQL változatlansági feltételeit is teljesítenie kell.");
         Concept("null", "NULL és háromértékű logika", "A NULL hiányzó vagy ismeretlen érték. A NULL = NULL eredménye sem igaz, hanem ismeretlen. Hiányzó értéket IS NULL vagy IS NOT NULL feltétellel vizsgálunk.", "Átíráskor a NULL kezelését is meg kell őrizni; a NOT IN és a NOT EXISTS általában nem felcserélhető.");
         Concept("types", "Adattípus és CAST", "Az adattípus mondja meg, hogy egy oszlop számot, szöveget vagy például időpontot tárol. A CAST más alakra vált: az időpontból például csak a napot tartja meg.", "Az átalakítás kerekíthet, levághat részleteket, vagy hibát jelezhet, ha az érték nem fér el az új típusban.");
-        Concept("number-limits", "Meddig fér el egy szám?", "Egyes számfajták csak adott határok között tárolnak értékeket. Az int32 például egy 32 bites egész szám: legfeljebb 2 147 483 647 fér bele. Ha egy művelet ennél nagyobb eredményt adna, az adatbázis hibát jelez; ezt hívják túlcsordulásnak.", "A tizedes törteket közelítő számfajták kerekíthetnek is. Ezért egy papíron helyes átrendezésnél az [adattípust](concept:types) is figyelembe kell venni.");
+        Concept("number-limits", "Számábrázolás és túlcsordulás", "Egyes számfajták csak adott határok között tárolnak értékeket. Az int32 például egy 32 bites egész szám: legfeljebb 2 147 483 647 fér bele. Ha egy művelet ennél nagyobb eredményt adna, az adatbázis hibát jelez; ezt hívják túlcsordulásnak.", "A tizedes törteket közelítő számfajták kerekíthetnek is. Ezért egy papíron helyes átrendezésnél az [adattípust](concept:types) is figyelembe kell venni.");
         Concept("range", "Félig nyílt időintervallum", "A kezdő időpontot megtartjuk, a következő időszak kezdetét kizárjuk: ts >= kezdet AND ts < vég. Így nem kell a nap utolsó lehetséges törtrészét megadni.", "Időzónás adatoknál az is számít, melyik helyi idő szerint értjük a nap kezdetét. Mindkét lekérdezésnél ugyanazt használd.");
         Concept("exists", "EXISTS és NOT EXISTS", "Az EXISTS azt vizsgálja, van-e legalább egy megfelelő sor; a NOT EXISTS ennek hiányát. Nem kell a találatok teljes darabszámát előállítani.", "A létezésvizsgálat hamarabb befejeződhet. Mellékhatásos vagy hibát okozó kifejezéseknél a kiértékelés megváltozása is számít.");
         Concept("join", "JOIN és a sorok többszöröződése", "A JOIN kapcsolási feltétel alapján párosít sorokat. Ha egy bal oldali sorhoz három jobb oldali sor illik, abból három eredménysor keletkezhet.", "Ha csak a kapcsolat létezése kell, az [EXISTS](concept:exists) gyakran pontosabban fejezi ki a szándékot. A cseréhez a kívánt eredményt is ismerni kell.");
@@ -59,7 +67,7 @@ public static class SqlKnowledgeCatalog
         Rewrite("LIKE_LITERAL_REWRITE", "Mintakeresés helyett egyenlőség", "Aktív % és _ nélkül a LIKE teljes szöveges értéket keres. Az egyenlőség egyszerűbben jelzi ezt a szándékot.", "A kis- és nagybetűk, valamint az ékezetek [összehasonlítása](concept:collation) maradjon ugyanaz. A program csak a támogatott szöveges eseteket írja át; gyorsulás nem garantált.", "name LIKE 'Anna'", "name = 'Anna'");
         Rewrite("BOOLEAN_CASE_REWRITE", "CASE helyett logikai vizsgálat", "A logikai oszlopból 1/0 értéket képző CASE közvetlen feltétellel helyettesíthető. Az IS TRUE és IS NOT TRUE a [NULL](concept:null) helyes kezelését is kifejezi.", "Csak a támogatott egyfeltételes 1/0 vagy 0/1 CASE alakokra alkalmazzuk.", "CASE WHEN active THEN 1 ELSE 0 END = 1", "active IS TRUE");
         Rewrite("DATE_CAST_RANGE_REWRITE", "Dátummá alakítás helyett napi tartomány", "A napi keresést [időintervallummal](concept:range) adjuk meg. Nem kell minden oszlopértéken CAST-ot végezni, így megfelelő [B-fa index](concept:btree) is segíthet.", "Időzónás adatoknál ugyanazt a helyi napot kell érteni az eredeti és az új feltétel alatt. A program az oszlop [adattípusát](concept:types) is ellenőrzi. Ismert date paraméterrel és BETWEEN feltétellel is működik; a zárónap teljes egészében beletartozik. Paraméterrel is közvetlen határokat írunk, például created_at >= p_day AND created_at < p_day + 1. Ehhez véges dátumot várunk, amelynek van következő napja; az infinity különértékek nem támogatottak.", "created_at::date = DATE '2026-01-15'", "created_at >= DATE '2026-01-15' AND created_at < DATE '2026-01-16'");
-        Rewrite("YEAR_RANGE_REWRITE", "Évkinyerés helyett éves tartomány", "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk. Az [indexszel jól kereshető feltétel](concept:sargable) kevesebb beolvasást tehet lehetővé.", "Időzónás adatoknál az évhatárt is ugyanabban az időzónában kell értelmezni. Ismert egész paramétert, például p_year-t is támogatunk. A paraméter neve a rutinban megmarad; a szokatlan évszámokra az eredeti feltételt használjuk.", "EXTRACT(YEAR FROM created_at) = 2026", "created_at >= DATE '2026-01-01' AND created_at < DATE '2027-01-01'");
+        Rewrite("YEAR_RANGE_REWRITE", "Évkinyerés helyett éves tartomány", "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk. Az [indexszel jól kereshető feltétel](concept:sargable) kevesebb beolvasást tehet lehetővé.", "Időzónás adatoknál az évhatárt is ugyanabban az időzónában kell értelmezni. Ismert egész paramétert, például p_year-t is támogatunk. A paraméter neve a rutinban megmarad; a közvetlen éves tartomány támogatott bemenete az 1–9998 közötti év vagy NULL.", "EXTRACT(YEAR FROM created_at) = 2026", "created_at >= DATE '2026-01-01' AND created_at < DATE '2027-01-01'");
         Rewrite("DATE_TRUNC_RANGE_REWRITE", "Dátumcsonkolás helyett időszakhatárok", "A date_trunc eredményének vizsgálata helyett közvetlen [időtartományra](concept:range) szűrünk; a nyers oszlopra készített [index](concept:index) így használhatóbb lehet.", "A megadott dátumnak valóban az időszak elejére kell esnie. Ezt a változatot a program csak időzónát nem tároló időpontoknál engedi futtatni. Ismert dátumparaméternél is ellenőrzi az időszakkezdést; eltérő értéknél megtartja az eredeti feltételt.", "date_trunc('month', created_at) = TIMESTAMP '2026-01-01 00:00:00'", "created_at >= TIMESTAMP '2026-01-01 00:00:00' AND created_at < TIMESTAMP '2026-02-01 00:00:00'");
         Rewrite("TO_CHAR_DATE_RANGE_REWRITE", "Dátumformázás helyett időszakhatárok", "A to_char szöveget készít az időpontból. A YYYY, YYYY-MM vagy YYYY-MM-DD pontos egyezését közvetlen [időtartománnyal](concept:range) írjuk le, így az időpontokra épített [index](concept:index) is segíthet. Mivel ezek a formátumok nem jelzik az időszámítást, a megfelelő időszámítás előtti dátumoknak is külön tartományt hagyunk.", "Csak igazolt, időzóna nélküli időpontokat támogatunk, 0001 és 4712 közötti évvel. Egyéni formátum, negált feltétel és eltérő szöveg-összehasonlítás esetén nincs automatikus átírás. A gyorsulást méréssel ellenőrizd.", "to_char(created_at, 'YYYY-MM') = '2026-01'", "(created_at >= TIMESTAMP '2026-01-01' AND created_at < TIMESTAMP '2026-02-01') OR (created_at >= TIMESTAMP '2026-01-01 BC' AND created_at < TIMESTAMP '2026-02-01 BC')");
         Rewrite("HAVING_GROUP_KEY_REWRITE", "Csoportkulcs szűrése a WHERE részben", "A csoportosító oszlop feltétele már a [GROUP BY](concept:grouping) előtt szűkítheti a feldolgozandó sorokat.", "Összesített érték feltételét nem visszük át. A PostgreSQL ugyanezt már optimalizálhatta, ezért a [terv](concept:plan) akár változatlan maradhat.", "GROUP BY customer_id HAVING customer_id > 100", "WHERE customer_id > 100 GROUP BY customer_id");
@@ -79,24 +87,50 @@ public static class SqlKnowledgeCatalog
         Rewrite("EXPERIMENTAL_COLUMNS_REWRITE", "Csak a szükséges oszlopok lekérése", "Kevesebb oszlop esetén kevesebb adatot kell továbbítani és a későbbi műveletekben kezelni. Ha minden szükséges adat benne van egy [indexben](concept:index), a táblasorok olvasásának egy része is elmaradhat.", "A kihagyott oszlopok eltűnnek az eredményből. DISTINCT mellett a sorok száma is változhat.", "SELECT * FROM orders", "SELECT id, customer_id FROM orders");
 
         Rewrite("COMBINED_REWRITE", "Több támogatott átírás egymás után", "A változat több külön ellenőrzött szabályt alkalmaz sorrendben. A részletekben minden lépés saját indoka megtekinthető.", "A lépések hatása összefügghet. Az egész változat [eredményazonosságát és futási idejét](concept:benchmark) is ellenőrizd; a részidők nem feltétlenül adhatók össze.");
-        items.Add(new("trigram-search", "Részszöveges keresés trigramindexszel", Observations,
+        items.Add(new("trigram-search", "Részszöveges keresés trigramindexszel", SqlObservations,
             "A szöveg belsejében is kereső LIKE/ILIKE mintához a pg_trgm bővítmény GIN vagy GiST indexe adhat keresési lehetőséget, amikor a hagyományos [B-fa](concept:btree) nem tud megfelelő tartományt kijelölni.",
-            "Ez vizsgálati javaslat, nem automatikus indexlétrehozás. A minta, a találatok száma és az index fenntartásának költsége is számít.", Rules: ["TRIGRAM_SEARCH_CANDIDATE"]));
-        items.Add(new("foreign-key-index", "Idegen kulcs keresését segítő index", Observations,
+            "Ez vizsgálati javaslat, nem automatikus indexlétrehozás. A minta, a találatok száma és az index fenntartásának költsége is számít.", Rules: ["TRIGRAM_SEARCH_CANDIDATE"]) { Sections = SqlBasicKnowledgeSections.For("trigram-search") });
+        items.Add(new("foreign-key-index", "Idegen kulcs keresését segítő index", SqlObservations,
             "Az idegen kulcs hivatkozást ír elő, de a hivatkozó oszlopokra nem készít automatikusan keresési [indexet](concept:index). Egy megfelelő index segítheti a kapcsolásokat és a hivatkozott sor módosításakor szükséges ellenőrzést.",
-            "A meglévő összetett index is elég lehet. Új index csak a tényleges használat és fenntartási költség vizsgálata után indokolt.", Rules: ["FOREIGN_KEY_INDEX_CANDIDATE"]));
+            "A meglévő összetett index is elég lehet. Új index csak a tényleges használat és fenntartási költség vizsgálata után indokolt.", Rules: ["FOREIGN_KEY_INDEX_CANDIDATE"]) { Sections = SqlBasicKnowledgeSections.For("foreign-key-index") });
 
         foreach (var article in KnowledgeCatalog.Articles)
         {
             var ruleText = article.RuleIds.FirstOrDefault() is { } id ? FindingTextCatalog.Get(id, article.Summary, article.Risk) : null;
-            items.Add(new(article.Id, article.Title, Observations, ruleText?.Summary ?? article.Summary,
-                ruleText?.NextStep ?? article.Risk, Rules: article.RuleIds, DetailedArticleId: article.Id));
+            items.Add(new(article.Id, article.Title, DetailedCategory(article.Id), ruleText?.Summary ?? article.Summary,
+                ruleText?.NextStep ?? article.Risk, Rules: article.RuleIds, DetailedArticleId: article.Id)
+            { Sections = Array.AsReadOnly(article.Sections) });
         }
         foreach (var id in FindingTextCatalog.RuleIds.Where(id => items.All(a => !a.RuleIds.Contains(id))))
         {
             var text = FindingTextCatalog.Get(id, "", "");
-            items.Add(new("finding-" + id.ToLowerInvariant(), text.Summary.TrimEnd('.'), Observations, text.Summary, text.NextStep, Rules: [id]));
+            items.Add(new("finding-" + id.ToLowerInvariant(), ObservationTitle(id), ObservationCategory(id), text.Summary, text.NextStep, Rules: [id])
+            { Sections = SqlBasicKnowledgeSections.For(id) });
         }
         return items.AsReadOnly();
     }
+
+    private static string DetailedCategory(string id) => id switch
+    {
+        "aggregate-null" or "window-frames" or "composite-index" or "partial-index" => Basics,
+        "row-estimates" or "scan-choice" or "index-only" or "bitmap-recheck" or "filter-removal" or
+        "join-strategies" or "join-filter" or "sort-memory" or "hash-memory" or "cte-materialization" or
+        "buffers" or "loops-time" or "parallel-workers" or "jit-planning" or "statistics-maintenance" => ExplainObservations,
+        _ => SqlObservations
+    };
+    private static string ObservationCategory(string id) => id switch
+    {
+        "RANDOM_ORDERING_WITH_SPILL" or "CONCATENATION_WITH_HIGH_REMOVAL" or "CASE_FILTER_WITH_HIGH_REMOVAL" => ExplainObservations,
+        _ => SqlObservations
+    };
+    private static string ObservationTitle(string id) => id switch
+    {
+        "CONCATENATION_IN_PREDICATE" => "Összefűzött szöveg a szűrésben",
+        "CASE_IN_PREDICATE" => "CASE alapú feltételes szűrés",
+        "RANDOM_ORDERING" => "Véletlen rendezés: ORDER BY random()",
+        "RANDOM_ORDERING_WITH_SPILL" => "Véletlen rendezés lemezhasználattal",
+        "CONCATENATION_WITH_HIGH_REMOVAL" => "Sok kiszűrt sor összefűzött szöveg keresésekor",
+        "CASE_FILTER_WITH_HIGH_REMOVAL" => "Sok kiszűrt sor CASE feltételnél",
+        _ => throw new InvalidOperationException($"Hiányzó tudástári cím: {id}")
+    };
 }

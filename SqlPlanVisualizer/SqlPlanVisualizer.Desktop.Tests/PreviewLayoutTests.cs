@@ -42,7 +42,7 @@ public sealed class PreviewLayoutTests
         {
             Layout(window, 1240, 880);
             var tabs = (TabControl)window.FindName("ScreenTabs");
-            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek", "Tudástár", "Rutinok" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
+            Assert.Equal(new[] { "SQL és rutin", "Eredmények", "Tervek", "Javasolt SQL", "Részletek", "Tudástár", "Gyakorlótér", "Rutinok" }, tabs.Items.Cast<TabItem>().Where(t => t.Visibility == Visibility.Visible).Select(t => t.Header?.ToString()));
             var menu = (Menu)window.FindName("MainMenu");
             var items = MenuItems(menu.Items).ToArray();
             Assert.DoesNotContain(items, i => Equals(i.Header, "_Nézet") || Equals(i.Header, "_Elemzés"));
@@ -64,9 +64,16 @@ public sealed class PreviewLayoutTests
             Assert.True(knowledgeTab.ActualWidth > 0);
             Assert.Same(knowledgeTab, tabs.SelectedItem);
             Assert.NotNull(vm.Knowledge.SelectedArticle);
+            Assert.Equal(Visibility.Collapsed, ((Border)window.FindName("WorkspaceStatusBanner")).Visibility);
             vm.BackCommand.Execute(null);
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("SuggestedSqlTab"), tabs.SelectedItem);
+            Assert.Equal(Visibility.Visible, ((Border)window.FindName("WorkspaceStatusBanner")).Visibility);
+            items.Single(i => Equals(i.Tag, "practice")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Layout(window, 1240, 880);
+            Assert.Same(window.FindName("PracticeTab"), tabs.SelectedItem);
+            Assert.IsType<PracticeView>(tabs.SelectedContent);
+            Assert.Equal(Visibility.Collapsed, ((Border)window.FindName("WorkspaceStatusBanner")).Visibility);
             items.Single(i => Equals(i.Tag, "offline")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("OfflineTab"), tabs.SelectedItem);

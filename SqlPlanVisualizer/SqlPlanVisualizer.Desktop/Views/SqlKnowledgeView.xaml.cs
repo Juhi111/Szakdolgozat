@@ -24,11 +24,17 @@ public partial class SqlKnowledgeView : UserControl
     }
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(SqlKnowledgeViewModel.SelectedArticle)) { RenderState(); ArticleScroll.ScrollToTop(); }
+        if (e.PropertyName == nameof(SqlKnowledgeViewModel.SelectedArticle))
+        {
+            RenderState(); ArticleScroll.ScrollToTop();
+            if (ViewModel?.SelectedArticle is { } article) ArticleList.ScrollIntoView(article);
+        }
     }
     private void RenderState()
     {
         var article = ViewModel?.SelectedArticle;
+        ArticleCard.Visibility = article is null ? Visibility.Collapsed : Visibility.Visible;
+        CautionPanel.Visibility = string.IsNullOrWhiteSpace(article?.Caution) ? Visibility.Collapsed : Visibility.Visible;
         ExamplePanel.Visibility = string.IsNullOrEmpty(article?.BeforeSql) ? Visibility.Collapsed : Visibility.Visible;
         DetailedButton.Visibility = article?.DetailedArticleId is null ? Visibility.Collapsed : Visibility.Visible;
         EmptyMessage.Visibility = article is null ? Visibility.Visible : Visibility.Collapsed;

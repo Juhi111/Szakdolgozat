@@ -28,7 +28,8 @@ public class SqlKnowledgeCatalogTests
     public void ConceptLinksResolveAndIndexExplanationReachesBTree()
     {
         foreach (var article in SqlKnowledgeCatalog.Articles)
-            foreach (var link in SqlKnowledgeText.Parse(article.Explanation).Concat(SqlKnowledgeText.Parse(article.Caution)).Where(p => p.ArticleId is not null))
+            foreach (var link in SqlKnowledgeText.Parse(article.Explanation).Concat(SqlKnowledgeText.Parse(article.Caution))
+                .Concat(article.Sections.SelectMany(section => SqlKnowledgeText.Parse(section.Text))).Where(p => p.ArticleId is not null))
                 Assert.NotNull(SqlKnowledgeCatalog.Find(link.ArticleId));
         Assert.Contains(SqlKnowledgeText.Parse(SqlKnowledgeCatalog.ForRule("DATE_CAST_RANGE_REWRITE")!.Explanation), p => p.ArticleId == "btree");
         Assert.Contains(SqlKnowledgeText.Parse(SqlKnowledgeCatalog.Find("index")!.Explanation), p => p.ArticleId == "btree");
@@ -55,5 +56,66 @@ public class SqlKnowledgeCatalogTests
         Assert.Equal("index", Assert.Single(parts.Where(p => p.ArticleId is not null)).ArticleId);
         Assert.Equal("Az index segíthet. [Web](https://example.com)", string.Concat(parts.Select(p => p.Text)));
         Assert.Empty(SqlKnowledgeText.Parse(null));
+    }
+
+    [Fact]
+    public void ArticlesHaveReadableTitlesAndBelongToTheFourTopicGroups()
+    {
+        Assert.Equal(new[] { SqlKnowledgeCatalog.Basics, SqlKnowledgeCatalog.Rewrites, SqlKnowledgeCatalog.SqlObservations, SqlKnowledgeCatalog.ExplainObservations }, SqlKnowledgeCatalog.Categories);
+        Assert.All(SqlKnowledgeCatalog.Categories, category => Assert.Contains(SqlKnowledgeCatalog.Articles, article => article.Category == category));
+        Assert.All(SqlKnowledgeCatalog.Articles, article =>
+        {
+            Assert.Contains(article.Category, SqlKnowledgeCatalog.Categories);
+            Assert.False(string.IsNullOrWhiteSpace(article.Title));
+            Assert.DoesNotContain(article.Title, article.RuleIds);
+            Assert.NotEqual(article.Explanation.TrimEnd('.'), article.Title);
+        });
+        Assert.Equal("Összefűzött szöveg a szűrésben", SqlKnowledgeCatalog.ForRule("CONCATENATION_IN_PREDICATE")!.Title);
+        Assert.Equal(SqlKnowledgeCatalog.Basics, SqlKnowledgeCatalog.Find("index")!.Category);
+        Assert.Equal(SqlKnowledgeCatalog.Rewrites, SqlKnowledgeCatalog.ForRule("YEAR_RANGE_REWRITE")!.Category);
+        Assert.Equal(SqlKnowledgeCatalog.SqlObservations, SqlKnowledgeCatalog.ForRule("CASE_IN_PREDICATE")!.Category);
+        Assert.Equal(SqlKnowledgeCatalog.ExplainObservations, SqlKnowledgeCatalog.ForRule("SORT_SPILL")!.Category);
+        Assert.Equal(SqlKnowledgeCatalog.ExplainObservations, SqlKnowledgeCatalog.ForRule("HIGH_HEAP_FETCHES")!.Category);
+    }
+
+    [Fact]
+    public void ExpandedArticleSectionsStaySeparateFromTheBriefExplanations()
+    {
+        Assert.All(SqlKnowledgeCatalog.Articles, article =>
+        {
+            Assert.True(article.Sections.Count >= 2, article.Id);
+            Assert.All(article.Sections, section =>
+            {
+                Assert.False(string.IsNullOrWhiteSpace(section.Title), article.Id);
+                Assert.False(string.IsNullOrWhiteSpace(section.Text), article.Id);
+                Assert.NotEqual(article.Explanation, section.Text);
+            });
+        });
+        var index = SqlKnowledgeCatalog.Find("index")!;
+        Assert.DoesNotContain("customer_id = 42", index.Explanation);
+        Assert.Contains(index.Sections, section => section.Text.Contains("customer_id = 42", StringComparison.Ordinal));
+        Assert.All(KnowledgeCatalog.Articles, source =>
+        {
+            var imported = SqlKnowledgeCatalog.Find(source.Id)!;
+            Assert.Equal(source.Sections, imported.Sections);
+            Assert.Equal(source.Id, imported.DetailedArticleId);
+            Assert.Equal(source.RuleIds, imported.RuleIds);
+        });
+    }
+
+    [Theory]
+    [InlineData("karakterharmasok", "trigram-search")]
+    [InlineData("customer_id = 42", "index")]
+    [InlineData("rogzitett", "window")]
+    public void SearchIncludesTheExpandedSections(string search, string id)
+        => Assert.Contains(SqlKnowledgeCatalog.Search(search), article => article.Id == id);
+
+    [Fact]
+    public void YearRewriteExplainsTheCurrentDirectParameterRange()
+    {
+        var year = SqlKnowledgeCatalog.ForRule("YEAR_RANGE_REWRITE")!;
+        Assert.Contains("1–9998", year.Caution);
+        Assert.Contains("NULL", year.Caution);
+        Assert.DoesNotContain("eredeti feltételt használjuk", year.Caution);
     }
 }
