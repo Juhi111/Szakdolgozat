@@ -49,6 +49,8 @@ public sealed class PreviewLayoutTests
             Assert.DoesNotContain(items, i => Equals(i.Header, "SQL megnyitása…") || Equals(i.Header, "EXPLAIN JSON megnyitása…"));
             var archive = menu.Items.Cast<MenuItem>().Single(i => Equals(i.Header, "A_rchív"));
             Assert.Equal(new[] { "Offline elemzés", "Mentett előzmények" }, archive.Items.Cast<MenuItem>().Select(i => i.Header?.ToString()));
+            var database = menu.Items.Cast<MenuItem>().Single(i => Equals(i.Header, "_Adatbázis"));
+            Assert.Equal(new[] { "Kapcsolat beállítása…", "Kiválasztott kapcsolat…", "Kapcsolat elfelejtése" }, database.Items.Cast<MenuItem>().Select(i => i.Header?.ToString()));
             Assert.Single(items.Where(i => Equals(i.Tag, "history")));
             Assert.DoesNotContain(items, i => Equals(i.Tag, "diagnostics"));
             Assert.All(items.Where(i => i.Tag is string), i => Assert.Null(i.Command));
@@ -90,7 +92,7 @@ public sealed class PreviewLayoutTests
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("DiagnosticsTab"), tabs.SelectedItem);
             Assert.Empty(vm.Diagnostics.Items);
-            items.Single(i => Equals(i.Tag, "batch")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            tabs.SelectedItem = window.FindName("RoutineBatchTab");
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("RoutineBatchTab"), tabs.SelectedItem);
             Assert.IsType<RoutineBatchView>(tabs.SelectedContent);
@@ -104,7 +106,8 @@ public sealed class PreviewLayoutTests
             Layout(window, 1240, 880);
             Assert.Same(routineView, tabs.SelectedContent);
             Assert.False(vm.RoutineBatch.IsBusy);
-            items.Single(i => Equals(i.Tag, "routine")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            tabs.SelectedItem = window.FindName("QuickTab");
+            vm.InputSourceTabIndex = 2;
             Layout(window, 1240, 880);
             Assert.Equal(0, vm.SelectedTabIndex);
             Assert.Equal(2, vm.InputSourceTabIndex);

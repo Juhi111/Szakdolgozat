@@ -106,6 +106,11 @@ public sealed class RoutineBatchViewTests
             Assert.Same(f.Vm.SuggestAllTestCasesCommand, button.Command);
             await f.Vm.ScanAsync(); Layout(window);
             Assert.True(button.IsEnabled);
+            var list = Named<ListBox>(view, "RoutineList");
+            var labels = Descendants(list).OfType<TextBlock>().Select(block => block.Text).ToArray();
+            Assert.All(f.Vm.Items, item => Assert.Contains(item.ListTitle, labels));
+            Assert.DoesNotContain(labels, text => f.Vm.Items.Any(item => text == item.Title || text == item.Status));
+            Assert.Equal(2, labels.Count(text => text == "Tesztelhető"));
             Assert.Empty(f.Service.Suggestions);
             await RoutineWorkflowFake.ExecuteAsync(button.Command);
             Layout(window);

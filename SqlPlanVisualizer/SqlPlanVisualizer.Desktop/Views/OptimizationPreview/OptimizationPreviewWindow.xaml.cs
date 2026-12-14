@@ -74,7 +74,6 @@ public partial class OptimizationPreviewWindow : Window
             "diagnostics" => DiagnosticsTab, "knowledge" => KnowledgeTab, "practice" => PracticeTab,
             "batch" => RoutineBatchTab, "offline" => OfflineTab, "history" => HistoryTab, _ => QuickTab
         };
-        if (target == "routine" && DataContext is QuickOptimizationViewModel vm) vm.InputSourceTabIndex = 2;
     }
 
     private void Navigate_Click(object sender, RoutedEventArgs e)

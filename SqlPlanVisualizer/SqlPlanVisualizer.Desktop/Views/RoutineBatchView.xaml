@@ -64,8 +64,8 @@
         </StackPanel>
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="220"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <ListBox ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6"><TextBlock Text="{Binding Title}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding Status}" TextWrapping="Wrap" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
+            <ListBox x:Name="RoutineList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+                <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6" ToolTip="{Binding Title}"><TextBlock Text="{Binding ListTitle}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding TestabilityLabel}" ToolTip="{Binding TestReadiness}" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
             </ListBox>
             <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#9EAFBD"/>
             <ScrollViewer x:Name="RoutineSelectedContent" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="{Binding HasSelectedItem, Converter={StaticResource RoutineVisible}, FallbackValue=Collapsed}">

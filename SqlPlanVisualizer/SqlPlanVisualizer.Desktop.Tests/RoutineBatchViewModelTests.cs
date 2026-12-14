@@ -33,13 +33,38 @@ public sealed class RoutineBatchViewModelTests
         Assert.Contains("p_id", item.Plan.ReplacementDefinition);
         Assert.Single(item.Plan.Changes);
         Assert.False(item.CanTest);
+        Assert.Equal("Tesztelhető", item.TestabilityLabel);
         Assert.False(f.Vm.CanTestAll);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         item.Cases[0].Parameters[0].SqlValue = "42";
         Assert.True(item.CanTest);
+        Assert.Equal("Tesztelhető", item.TestabilityLabel);
         Assert.True(f.Vm.CanTestAll);
         Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
+    public async Task ShortRoutineNamesPreserveOverloadIdentityAndSelectedTestInputs()
+    {
+        var f = new RoutineWorkspaceFixture();
+        var first = RoutineWorkflowFake.Source(1, "same_name");
+        var second = RoutineWorkflowFake.Source(2, "same_name");
+        second = second with { Routine = second.Routine with { Arguments = "p_id bigint" } };
+        f.Catalog.Sources = [first, second];
+        await f.Vm.ScanAsync();
+        Assert.Equal(2, f.Vm.Items.Count);
+        Assert.All(f.Vm.Items, item => Assert.Equal("public.same_name", item.ListTitle));
+        Assert.NotEqual(f.Vm.Items[0].Title, f.Vm.Items[1].Title);
+        f.Vm.Items[0].Cases[0].Parameters[0].SqlValue = "7";
+        f.Vm.SelectedItem = f.Vm.Items[1];
+        f.Vm.SelectedItem.Cases[0].Parameters[0].SqlValue = "42";
+        await f.Vm.TestItemAsync(f.Vm.SelectedItem);
+        var request = Assert.Single(f.Service.Tests);
+        Assert.Equal(second.Routine, request.Plan.Source.Routine);
+        Assert.Equal("42", Assert.Single(Assert.Single(request.Cases).Arguments));
+        Assert.Equal("7", f.Vm.Items[0].Cases[0].Parameters[0].SqlValue);
+        Assert.Null(f.Vm.Items[0].Report);
     }
 
     [Fact]
@@ -468,6 +493,7 @@ public sealed class RoutineBatchViewModelTests
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.Plan.HasChanges);
         Assert.False(item.CanTest);
+        Assert.Equal("Nem tesztelhető", item.TestabilityLabel);
         Assert.Equal(item.Plan.TestBlockReason, item.Status);
         await f.Vm.TestItemAsync(item);
         Assert.Empty(f.Service.Tests);

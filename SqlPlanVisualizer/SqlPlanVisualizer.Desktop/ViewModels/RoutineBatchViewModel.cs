@@ -402,6 +402,8 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
     }
     public RoutineOptimizationPlan Plan { get; }
     public string Title => Plan.Source.Routine.Signature;
+    public string ListTitle => $"{Plan.Source.Routine.Schema}.{Plan.Source.Routine.Name}";
+    public string TestabilityLabel => Plan.HasChanges && Plan.CanTest ? "Tesztelhető" : "Nem tesztelhető";
     public string OriginalDefinition => Plan.Source.Definition;
     public string SuggestedDefinition => Plan.ReplacementDefinition;
     public string Notices => string.Join("\n", Plan.Notices);

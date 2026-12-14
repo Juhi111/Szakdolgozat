@@ -180,9 +180,6 @@
                 <MenuItem Header="Kapcsolat beállítása…" Click="ConfigureConnection_Click" IsEnabled="{Binding CanChangeConnection}"/>
                 <MenuItem Header="Kiválasztott kapcsolat…" Click="ShowConnectionMenu_Click"/>
                 <MenuItem Header="Kapcsolat elfelejtése" Click="ForgetConnectionMenu_Click" IsEnabled="{Binding CanChangeConnection}"/>
-                <Separator/>
-                <MenuItem Header="Egy rutin keresése és optimalizálása" Tag="routine" Click="Navigate_Click"/>
-                <MenuItem Header="Összes rutin vizsgálata és mérése" Tag="batch" Click="Navigate_Click"/>
             </MenuItem>
             <MenuItem Header="_Tanulás">
                 <MenuItem Header="SQL-tudástár" Tag="knowledge" Click="Navigate_Click"/>
