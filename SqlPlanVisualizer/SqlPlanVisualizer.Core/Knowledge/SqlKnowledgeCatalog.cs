@@ -17,8 +17,9 @@ public static class SqlKnowledgeCatalog
     public const string Basics = "SQL alapfogalmak";
     public const string Rewrites = "Átírási szabályok";
     public const string SqlObservations = "SQL megfigyelések";
+    public const string ExplainNodes = "EXPLAIN műveletek";
     public const string ExplainObservations = "EXPLAIN megfigyelések";
-    public static IReadOnlyList<string> Categories { get; } = Array.AsReadOnly(new[] { Basics, Rewrites, SqlObservations, ExplainObservations });
+    public static IReadOnlyList<string> Categories { get; } = Array.AsReadOnly(new[] { Basics, Rewrites, SqlObservations, ExplainNodes, ExplainObservations });
     public static IReadOnlyList<SqlKnowledgeArticle> Articles { get; } = Build();
     public static SqlKnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
     public static SqlKnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
@@ -37,6 +38,8 @@ public static class SqlKnowledgeCatalog
     private static IReadOnlyList<SqlKnowledgeArticle> Build()
     {
         var items = new List<SqlKnowledgeArticle>();
+        items.AddRange(SqlDatabaseBasicsArticles.Articles);
+        items.AddRange(SqlExplainNodeArticles.All);
         void Concept(string id, string title, string explanation, string caution = "") => items.Add(new(id, title, Basics, explanation, caution) { Sections = SqlBasicKnowledgeSections.For(id) });
         void Rewrite(string id, string title, string explanation, string caution, string before = "", string after = "") =>
             items.Add(new("rewrite-" + id.ToLowerInvariant(), title, Rewrites, explanation, caution, before, after, [id]) { Sections = SqlRewriteKnowledgeSections.For(id) });

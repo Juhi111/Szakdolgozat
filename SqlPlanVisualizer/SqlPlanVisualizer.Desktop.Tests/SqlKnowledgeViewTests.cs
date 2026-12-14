@@ -46,6 +46,15 @@ public sealed class SqlKnowledgeViewTests
         Assert.True(title.ActualWidth > 200);
         Assert.True(Assert.IsType<ScrollViewer>(view.FindName("ArticleScroll")).ViewportWidth > 300);
         SaveSnapshot(view, "knowledge-basic-topic-compact", 900, 650);
+        vm.OpenArticle("database-system");
+        Layout(view);
+        SaveSnapshot(view, "knowledge-database-basics");
+        vm.OpenArticle("explain-node-bitmap-heap-scan");
+        vm.Category = SqlKnowledgeCatalog.ExplainNodes;
+        Layout(view);
+        Assert.Equal(SqlKnowledgeCatalog.ExplainNodes, vm.SelectedArticle!.Category);
+        Assert.Same(vm.SelectedArticle, list.SelectedItem);
+        SaveSnapshot(view, "knowledge-explain-node");
     });
 
     [Fact]

@@ -21,7 +21,7 @@ A megoldás: `SqlPlanVisualizer/SqlPlanVisualizer.sln`. Az induló projekt a `Sq
 | Tervek | Eredeti és javasolt terv, műveletmagyarázatok és változások |
 | Javasolt SQL | Átírások, opcionális változatok, ellenőrzés és `.sql` letöltés |
 | Részletek | Átírási magyarázatok és elemzési megállapítások |
-| Tudástár | Alapfogalmak, átírási szabályok, SQL- és EXPLAIN-megfigyelések témakörökbe rendezve |
+| Tudástár | Adatbázis- és SQL-alapfogalmak, átírási szabályok, gyakori EXPLAIN-műveletek és megfigyelések témakörökbe rendezve |
 | Gyakorlótér | Segített gyakorlás és önálló tudáspróba mintatervekkel |
 | Rutinok | Egy vagy több rutin közös előkészítése, tesztesetei, mérése és külön mentése |
 

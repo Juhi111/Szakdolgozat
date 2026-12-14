@@ -59,9 +59,9 @@ public class SqlKnowledgeCatalogTests
     }
 
     [Fact]
-    public void ArticlesHaveReadableTitlesAndBelongToTheFourTopicGroups()
+    public void ArticlesHaveReadableTitlesAndBelongToTheTopicGroups()
     {
-        Assert.Equal(new[] { SqlKnowledgeCatalog.Basics, SqlKnowledgeCatalog.Rewrites, SqlKnowledgeCatalog.SqlObservations, SqlKnowledgeCatalog.ExplainObservations }, SqlKnowledgeCatalog.Categories);
+        Assert.Equal(new[] { SqlKnowledgeCatalog.Basics, SqlKnowledgeCatalog.Rewrites, SqlKnowledgeCatalog.SqlObservations, SqlKnowledgeCatalog.ExplainNodes, SqlKnowledgeCatalog.ExplainObservations }, SqlKnowledgeCatalog.Categories);
         Assert.All(SqlKnowledgeCatalog.Categories, category => Assert.Contains(SqlKnowledgeCatalog.Articles, article => article.Category == category));
         Assert.All(SqlKnowledgeCatalog.Articles, article =>
         {
@@ -107,6 +107,11 @@ public class SqlKnowledgeCatalogTests
     [InlineData("karakterharmasok", "trigram-search")]
     [InlineData("customer_id = 42", "index")]
     [InlineData("rogzitett", "window")]
+    [InlineData("rekord", "table-row-column")]
+    [InlineData("idegen kulcs", "relationships")]
+    [InlineData("GroupAggregate", "explain-node-aggregate")]
+    [InlineData("Gather Merge", "explain-node-gather")]
+    [InlineData("Heap Fetches", "explain-node-index-only-scan")]
     public void SearchIncludesTheExpandedSections(string search, string id)
         => Assert.Contains(SqlKnowledgeCatalog.Search(search), article => article.Id == id);
 
