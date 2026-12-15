@@ -123,7 +123,7 @@ namespace SqlPlanVisualizer.Tests.ParserTests
             Assert.Equal(statement.StatementIndex, generalFinding.StatementIndex);
             Assert.Equal(statement.CastOnColumnOccurrences.Single(o => o.ColumnName == "customer_id").SourceOffset, generalFinding.SourceOffset);
             Assert.Contains("c.customer_id", generalFinding.Description);
-            Assert.Contains("bigint", generalFinding.Description);
+            Assert.Contains("pg_catalog.int8", generalFinding.Description);
         }
 
         [Fact]
