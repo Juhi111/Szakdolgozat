@@ -62,8 +62,8 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         input.LimitCount = null;
         input.LimitOffset = null;
         input.LimitOption = RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt.LimitOption;
-        var cols = string.Join(", ", Enumerable.Range(0, names.Length).Select(i => Quote($"__spv_col_{i}")));
-        var output = string.Join(", ", names.Select((name, i) => $"{Quote($"__spv_col_{i}")} AS {Quote(name!)}"));
+        var cols = string.Join(", ", Enumerable.Range(0, names.Length).Select(i => PostgreSqlIdentifier.Quote($"__spv_col_{i}")));
+        var output = string.Join(", ", names.Select((name, i) => $"{PostgreSqlIdentifier.Quote($"__spv_col_{i}")} AS {PostgreSqlIdentifier.Quote(name!)}"));
         var candidate = RewriteAst.Parse($"WITH __spv_input ({cols}) AS MATERIALIZED (SELECT 1), " +
             $"__spv_ranked AS (SELECT {cols}, pg_catalog.row_number() OVER (PARTITION BY {cols}) AS __spv_rn FROM __spv_input) " +
             $"SELECT {output} FROM __spv_ranked WHERE __spv_rn = 1");
@@ -158,6 +158,6 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
         return Parser.Deparse(parsed).Value ?? "";
     }
-    private static Node Column(int index) => RewriteAst.Parse($"SELECT __spv_ranked.{Quote($"__spv_col_{index}")}").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+    private static Node Column(int index) => RewriteAst.Parse($"SELECT __spv_ranked.{PostgreSqlIdentifier.Quote($"__spv_col_{index}")}").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+
 }

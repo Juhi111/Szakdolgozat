@@ -74,8 +74,6 @@ public sealed class DatabaseIndexMetadata
     }
     public List<DatabaseIndexElement> Elements { get; init; } = new();
     public bool IsUsable => IsValid && IsReady && IsLive;
-    public string KeysText => string.Join(", ", Elements.Where(e => !e.Included).OrderBy(e => e.Position).Select(e => e.Definition));
-    public string IncludedText => string.Join(", ", Elements.Where(e => e.Included).OrderBy(e => e.Position).Select(e => e.Definition));
     public string StateText => $"{Method}; {(IsPrimary ? "elsődleges kulcs" : IsUnique ? "egyedi index" : "nem egyedi index")}; " +
         $"érvényes: {(IsValid ? "igen" : "nem")}; írásra kész: {(IsReady ? "igen" : "nem")}; élő: {(IsLive ? "igen" : "nem")}; NULLS NOT DISTINCT: {(NullsNotDistinct ? "igen" : "nem")}";
 }

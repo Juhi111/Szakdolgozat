@@ -1,6 +1,6 @@
 namespace SqlPlanVisualizer.Desktop.Services
 {
-    public class FileDialogService : IInputFileDialogService
+    public class FileDialogService
     {
         public string? SelectSqlSavePath(string defaultFileName)
         {

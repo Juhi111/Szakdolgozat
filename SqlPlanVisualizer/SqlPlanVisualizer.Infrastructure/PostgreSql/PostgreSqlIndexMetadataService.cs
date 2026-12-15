@@ -28,8 +28,8 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
         await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
         await using var connection = await source.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
-        await PostgreSqlReadSession.ConfigureAsync(connection, transaction, cancellationToken);
-        await PostgreSqlReadSession.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
+        await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
+        await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
         const string settingsSql = "SELECT jsonb_object_agg(name, current_setting(name, true))::text FROM unnest(ARRAY['server_version','work_mem','hash_mem_multiplier','max_parallel_workers_per_gather','max_parallel_workers','max_worker_processes','effective_cache_size','random_page_cost','seq_page_cost','default_statistics_target','TimeZone','DateStyle','track_counts','track_io_timing']) AS setting(name)";
         await using var settingsCommand = new NpgsqlCommand(settingsSql, connection, transaction);
         var settings = JsonSerializer.Deserialize<Dictionary<string, string?>>((string)(await settingsCommand.ExecuteScalarAsync(cancellationToken))!)!;

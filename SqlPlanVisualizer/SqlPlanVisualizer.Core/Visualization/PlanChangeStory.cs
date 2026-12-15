@@ -27,21 +27,14 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
     }
     public static IReadOnlyList<PlanChangeStory> Create(PlanNode original, PlanNode suggested)
     {
-        static IEnumerable<PlanNode> Walk(PlanNode n)
-        {
-            yield return n;
-            foreach (var c in n.Children)
-                foreach (var d in Walk(c))
-                    yield return d;
-        }
         static string Property(PlanNode node, string key) => node.AdditionalProperties.TryGetValue(key, out var value) ? value.ToString() : "";
         static OperationGroup Group(PlanNode n) => n.NodeType.Contains("Scan") && n.RelationName is { Length: > 0 } name
             ? new("table", name, Property(n, "Schema"), Property(n, "Alias"))
             : n.NodeType is "Nested Loop" or "Hash Join" or "Merge Join" ? new("join", "Táblák összekapcsolása")
             : n.NodeType.Contains("Sort") ? new("sort", "Rendezés") : new("operation", n.NodeType);
         static string Describe(IEnumerable<PlanNode> nodes) => string.Join(" + ", nodes.GroupBy(n => n.NodeType).OrderBy(g => g.Key).Select(g => g.Key + (g.Count() > 1 ? $" ({g.Count()} db)" : "")));
-        var a = Walk(original).GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
-        var b = Walk(suggested).GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
+        var a = original.DescendantsAndSelf().GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
+        var b = suggested.DescendantsAndSelf().GroupBy(Group).ToDictionary(g => g.Key, g => g.ToArray());
         return a.Keys.Union(b.Keys).Select(key =>
         {
             var left = a.GetValueOrDefault(key) ?? [];

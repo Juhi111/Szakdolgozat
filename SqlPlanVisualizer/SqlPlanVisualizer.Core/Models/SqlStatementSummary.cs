@@ -18,7 +18,6 @@ namespace SqlPlanVisualizer.Core.Models
             get; set;
         }
         public string StatementType { get; set; } = string.Empty;
-        public bool HasWildcardProjection => WildcardProjections.Count > 0;
         public List<WildcardProjectionOccurrence> WildcardProjections { get; set; } = new();
         public List<DistinctOccurrence> DistinctOccurrences { get; } = new();
         public List<NullComparisonOccurrence> NullComparisons { get; } = new();

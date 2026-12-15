@@ -121,8 +121,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static string Qualifier(RangeVar relation) => relation.Alias?.Aliasname ?? relation.Relname;
     protected static Node QualifiedColumn(RangeVar relation, string column) => RewriteAst.Parse(
-        "SELECT " + Quote(Qualifier(relation)) + "." + Quote(column)).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        "SELECT " + PostgreSqlIdentifier.Quote(Qualifier(relation)) + "." + PostgreSqlIdentifier.Quote(column)).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
         if (!RewriteAst.Column(node))

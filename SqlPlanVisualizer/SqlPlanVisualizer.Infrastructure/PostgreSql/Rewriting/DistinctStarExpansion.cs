@@ -38,7 +38,7 @@ internal static class DistinctStarExpansion
                     return false;
                 foreach (var column in matches[0].Columns)
                 {
-                    var expr = RewriteAst.Parse($"SELECT {Quote(relation.Alias?.Aliasname ?? relation.Relname)}.{Quote(column.Name)}").Stmts[0].Stmt.SelectStmt.TargetList[0];
+                    var expr = RewriteAst.Parse($"SELECT {PostgreSqlIdentifier.Quote(relation.Alias?.Aliasname ?? relation.Relname)}.{PostgreSqlIdentifier.Quote(column.Name)}").Stmts[0].Stmt.SelectStmt.TargetList[0];
                     expanded.Add(expr);
                 }
             }
@@ -47,5 +47,5 @@ internal static class DistinctStarExpansion
         query.TargetList.Add(expanded);
         return true;
     }
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+
 }

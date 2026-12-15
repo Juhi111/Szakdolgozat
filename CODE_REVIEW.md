@@ -82,3 +82,12 @@ A felületből jelenleg nem elérhető önálló sémaátvizsgálót nem töröl
 - A százalékos eltérés és a mérési tartományok egyértelműségének vizsgálata a QueryBenchmark feladata; a normál SQL és a rutin eredménynézet nem ismétli meg a számítást.
 - A rutinmunkamenet verzió- és megszakításkezelésének közös kezdő- és zárólépése van; a mentés különleges véglegesítési sorrendje megmarad. A mentési időkorlát névvel ellátott konstans.
 - Hat tesztosztály ugyanazt a rögzítő EXPLAIN tesztduplát használja, a késleltetett mérést szimuláló külön fake megmaradt. Az időértékelés és típusellenőrzés ismétlődő tesztjei összevonva; a domain, időzóna, NULL, érvénytelen idő és megszakítás esetek ellenőrzése megmarad.
+
+## Ötödik karcsúsítási kör
+
+- Az aktív felület által már nem használt két régi terv-összehasonlítót (PlanNodeComparison, PlanWorkComparison), modellpropertyjeiket és a kizárólag ezeket tesztelő eseteket eltávolítottuk. A működő tervnézet, műveletkártyák és tervváltozás-magyarázatok változatlanok.
+- Két nem használt interfész és a már nem hívott külön, nem összevont SQL-javaslatkészítő belépési pont megszűnt. A Unicode utasításhatárok és a hibás tartomány tesztjei a ténylegesen használt összevont belépési pontot vizsgálják.
+- A külön, solutionon és CI-n kívüli ViewModels.Tests projekt csak a Windows-tesztprojekt forrásait linkelte; megszűnt. A WPF projektben az összes érintett teszt megmaradt, az önálló Linux ViewModel-futtatási lehetőség viszont megszűnt.
+- A kapcsolat opcióinak másolása egy helyen történik; öt tervfa-bejárás, kilenc SQL-azonosító-idéző megvalósítás és az adatbázisos search_path beállítások közösítve. Az EXPLAIN, mérés és mintavétel továbbra is sémalétezést és USAGE jogosultságot ellenőriz, immár közös lekérdezéssel. A többi hívó korábbi tranzakciós feltételei változatlanok.
+- A mintavételi, mentési, visszagörgetési és vizualizációs határértékek beszédes neveket kaptak. A mentés advisory lock kulcsa változatlan; a sémaátvizsgáló és idegenkulcs-index szabály kódja megmaradt, mert később külön funkcionális döntés szükséges hozzájuk.
+- A meglévő PostgreSQL jogosultsági teszt az EXPLAIN szolgáltatáson keresztül is ellenőrzi az engedélyezett, tiltott és hiányzó sémákat. A két régi terv-összehasonlítóhoz kötődő tesztek törlése nem érinti a használt tervvizualizáció regresszióit.

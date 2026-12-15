@@ -15,7 +15,6 @@ public sealed record OverviewItem(string Title, string Brief, string NextStep)
     public List<OverviewEvidence> Evidence { get; } = new();
     public IReadOnlyList<string> DetailRecommendations => Evidence.Select(e => e.Recommendation.Trim())
         .Where(text => text.Length > 0 && text != NextStep.Trim()).Distinct().ToArray();
-    public string EvidenceHeader => $"Megfigyelések és feltételek ({Evidence.Count})";
 }
 
 /// <summary>Közös, veszteségmentes megjelenítési modell a felület és a PDF számára.</summary>

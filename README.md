@@ -118,7 +118,6 @@ A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) h
 | Infrastructure | PostgreSQL, SQL AST és átírások, mérés, rutinok, fájlkezelés és PDF |
 | Desktop | Aktuális WPF-felület, ViewModelek, parancsok és közös vezérlők |
 | Tests | Core- és Infrastructure-tesztek, PostgreSQL-integrációk |
-| ViewModels.Tests | Opcionális, külön indítható Linux/Windows ViewModel-tesztprojekt; ugyanazokat a teszteket a WPF-csomag is tartalmazza |
 | Desktop.Tests | Windows WPF-nézetek, kötések, navigáció és képernyőképek |
 
 A rutinok közös folyamatát a `RoutineOptimizationService`, a listák előkészítését a `RoutineOptimizationDiscovery` kezeli. Az átíró szabályok regisztrációja a `SqlRewriteRuleFactory`, a felületi elemzőszolgáltatások összeállítása az `AnalysisServiceFactory` feladata. A fájlmentések közös ideiglenesfájl-kezelését az `AtomicFileWriter` végzi.
@@ -129,16 +128,13 @@ A rutinok közös folyamatát a `RoutineOptimizationService`, a listák előkés
 # Core és Infrastructure
 dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj -c Release
 
-# Felületi logika Linuxon (opcionális; a WPF-csomaggal együtt ne futtasd újra)
-dotnet test SqlPlanVisualizer/SqlPlanVisualizer.ViewModels.Tests/SqlPlanVisualizer.ViewModels.Tests.csproj -c Release
-
 # WPF-nézetek Windowson
 dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj -c Release
 ```
 
 A PostgreSQL-integrációkhoz a `SQLPLAN_METADATA_TEST_CONNECTION` környezeti változóban külön, tesztelésre használható adatbázis-kapcsolatot kell megadni. Ez a fejlesztői tesztcsomag feltétele, nem az alkalmazás rutinméréséé. A tesztek saját tesztobjektumokat hoznak létre és törölnek; ne éles adatbázison futtasd őket.
 
-A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon egyszer futtatja a teljes Core/Infrastructure csomagot tesztadatbázissal, Windowson a teljes WPF- és ViewModel-csomagot, valamint a platformfüggő UTF-8/PLpgSQL regressziókat. A platformfüggetlen ViewModel-projekt nem része a normál solutionnak, külön indítható. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
+A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon egyszer futtatja a teljes Core/Infrastructure csomagot tesztadatbázissal, Windowson a teljes WPF- és ViewModel-csomagot, valamint a platformfüggő UTF-8/PLpgSQL regressziókat. A felületi logika és a WPF-vezérlők tesztjei ugyanabban a Windows-projektben találhatók. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
 
 [2026. decemberi kódáttekintés és egyszerűsítések](CODE_REVIEW.md)
 

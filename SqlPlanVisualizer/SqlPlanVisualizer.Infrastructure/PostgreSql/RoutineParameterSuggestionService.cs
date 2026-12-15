@@ -16,6 +16,10 @@ internal sealed class RoutineParameterSuggestionService
     private const int MaxCandidates = 24;
     private const int MaxSuggestions = 1;
     private const int SampleTimeoutSeconds = 2;
+    private const int SampleLockTimeoutSeconds = 1;
+    private const int MaxSources = 12;
+    private const int MaxNotices = 3;
+    private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(30);
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
     private sealed record Choice(IReadOnlyDictionary<int, string> Values);
     private sealed record Candidate(string?[] Arguments);
@@ -29,11 +33,11 @@ internal sealed class RoutineParameterSuggestionService
         var changes = plan.Changes.Where(change => change.CanTest).ToArray();
         if (changes.Length == 0) return new([], "Nincs önállóan futtatható SELECT, amelyhez tesztértéket kereshetnénk.");
         var seeds = ReadSeeds(plan, currentArguments);
-        var sources = changes.SelectMany(change => FindSources(change, plan.Parameters)).DistinctBy(source => (source.Sql, string.Join(",", source.Parameters))).Take(12).ToArray();
+        var sources = changes.SelectMany(change => FindSources(change, plan.Parameters)).DistinctBy(source => (source.Sql, string.Join(",", source.Parameters))).Take(MaxSources).ToArray();
         if (sources.Length == 0 && seeds.Any(value => value is null))
             return new([], "A hiányzó paraméterekhez nem található egyértelmű tábla–oszlop kapcsolat. Adj meg tesztértéket kézzel.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
-        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        deadline.CancelAfter(SearchTimeout);
         var workToken = deadline.Token;
         var notes = new List<string>();
         var choices = new List<Choice>();
@@ -42,12 +46,8 @@ internal sealed class RoutineParameterSuggestionService
             await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
             await connection.OpenAsync(workToken);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, workToken);
-            await Execute($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{SampleTimeoutSeconds}s'; SET LOCAL lock_timeout = '1s'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL standard_conforming_strings = on", connection, transaction, workToken);
-            await using (var setup = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true) FROM pg_catalog.pg_namespace WHERE nspname=$1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')", connection, transaction))
-            {
-                setup.Parameters.AddWithValue(options.Schema);
-                if (await setup.ExecuteScalarAsync(workToken) is not string) throw new InvalidOperationException("A kijelölt séma nem érhető el.");
-            }
+            await Execute($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{SampleTimeoutSeconds}s'; SET LOCAL lock_timeout = '{SampleLockTimeoutSeconds}s'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL standard_conforming_strings = on", connection, transaction, workToken);
+            await PostgreSqlSessionSetup.SetSearchPathAsync(options.Schema, connection, transaction, workToken, requireUsage: true);
             // Csak a ténylegesen futtatott kis mintát ellenőrizzük; a teljes SELECT vizsgálata a mérés feladata.
             foreach (var source in sources)
             {
@@ -109,7 +109,7 @@ internal sealed class RoutineParameterSuggestionService
     }
 
     private static string AddNotes(string message, IReadOnlyList<string> notes)
-        => string.Join(" ", new[] { message }.Concat(notes.Distinct().Take(3)).Where(value => value.Length > 0));
+        => string.Join(" ", new[] { message }.Concat(notes.Distinct().Take(MaxNotices)).Where(value => value.Length > 0));
 
     private static string DescribeFailure(string state, string operation, int timeoutSeconds) => operation + ": " + (state switch
     {

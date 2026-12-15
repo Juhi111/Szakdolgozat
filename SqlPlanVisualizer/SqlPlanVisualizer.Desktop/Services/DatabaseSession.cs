@@ -19,7 +19,7 @@ namespace SqlPlanVisualizer.Desktop.Services
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(password);
 
-            _options = CopyOptions(options);
+            _options = options.Copy();
             _password = password;
             Version++;
         }
@@ -33,7 +33,7 @@ namespace SqlPlanVisualizer.Desktop.Services
                     "Nincs beállított adatbázis-kapcsolat.");
             }
 
-            return (CopyOptions(_options), _password);
+            return (_options.Copy(), _password);
         }
 
         public void Clear()
@@ -43,18 +43,5 @@ namespace SqlPlanVisualizer.Desktop.Services
             Version++;
         }
 
-        private static DatabaseConnectionOptions CopyOptions(
-            DatabaseConnectionOptions source)
-        {
-            return new DatabaseConnectionOptions
-            {
-                Host = source.Host,
-                Port = source.Port,
-                Database = source.Database,
-                Username = source.Username,
-                Schema = source.Schema,
-                TlsMode = source.TlsMode
-            };
-        }
     }
 }

@@ -15,13 +15,6 @@ namespace SqlPlanVisualizer.Core.Analysis
             _rules = rules.ToArray();
         }
 
-        /// <summary>A kiválasztott utasítás szövegét emeli ki az elemzett dokumentumból.</summary>
-        public IReadOnlyList<SqlRewriteSuggestion> SuggestStatement(string document, SqlStatementSummary statement)
-        {
-            var sql = GetStatementSql(document, statement);
-            return sql is null ? [] : Suggest(sql);
-        }
-
         /// <summary>Az egymásra építhető átírásokat egy közös változatba gyűjti. Minden lépés az előző eredményét vizsgálja újra.</summary>
         public SqlRewriteSuggestion? SuggestCombined(string sql)
         {

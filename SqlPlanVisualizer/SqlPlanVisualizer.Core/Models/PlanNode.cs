@@ -4,6 +4,13 @@ namespace SqlPlanVisualizer.Core.Models
 {
     public class PlanNode
     {
+        public IEnumerable<PlanNode> DescendantsAndSelf()
+        {
+            yield return this;
+            foreach (var child in Children)
+                foreach (var node in child.DescendantsAndSelf())
+                    yield return node;
+        }
         public string NodeType { get; set; } = string.Empty;
         public string? RelationName
         {

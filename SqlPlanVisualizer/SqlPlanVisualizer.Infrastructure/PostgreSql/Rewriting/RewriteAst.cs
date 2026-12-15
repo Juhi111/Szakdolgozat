@@ -51,7 +51,7 @@ internal static class RewriteAst
         expression.Args.Add(list);
         return new Node { BoolExpr = expression };
     }
-    public static string ColumnSql(Node node) => string.Join(".", node.ColumnRef.Fields.Select(f => "\"" + f.String.Sval.Replace("\"", "\"\"") + "\""));
+    public static string ColumnSql(Node node) => string.Join(".", node.ColumnRef.Fields.Select(f => PostgreSqlIdentifier.Quote(f.String.Sval)));
     public static bool Type(TypeName type, string name) => type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);

@@ -1,11 +1,10 @@
 using Npgsql;
-using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 /// <summary>Egy séma korlátozott, külön indítható katalógusvizsgálata. Nem olvas alkalmazásadatokat és nem futtat DDL-t.</summary>
-public sealed class PostgreSqlDatabaseReviewService : IDatabaseReviewService
+public sealed class PostgreSqlDatabaseReviewService
 {
     public const int MaximumTables = PostgreSqlIndexMetadataService.MaximumTables;
     public async Task<IndexAssessmentSnapshot> ReviewAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken cancellationToken = default)

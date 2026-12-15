@@ -24,7 +24,6 @@ namespace SqlPlanVisualizer.Tests
             Assert.Contains(expected, suggestion.SuggestedSql);
             Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
             Assert.Contains("túlcsordulást", suggestion.Preconditions);
-            Assert.Contains("nincs igazolva", suggestion.VerificationStatus);
         }
 
         [Theory]
@@ -74,11 +73,11 @@ namespace SqlPlanVisualizer.Tests
             var summary = new PostgreSqlQueryService().ParseSummary(document);
             Assert.True(summary.IsSuccess);
             var service = new SqlRewriteService(new ISqlRewriteRule[] { _rule });
-            var suggestion = Assert.Single(service.SuggestStatement(document, summary.Statements[1]));
+            var suggestion = Assert.Single(service.SuggestCombinedStatement(document, summary.Statements[1]));
             Assert.Contains("customer_id = 100", suggestion.SuggestedSql);
             Assert.DoesNotContain("= 11", suggestion.OriginalSql);
             summary.Statements[1].TextLength = int.MaxValue;
-            Assert.Empty(service.SuggestStatement(document, summary.Statements[1]));
+            Assert.Empty(service.SuggestCombinedStatement(document, summary.Statements[1]));
         }
     }
 }

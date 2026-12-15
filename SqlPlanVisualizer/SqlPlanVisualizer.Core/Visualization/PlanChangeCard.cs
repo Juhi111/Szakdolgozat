@@ -8,6 +8,7 @@ public sealed record PlanNodeBar(string Label, string Metrics, double Width, boo
 /// <summary>Egymás mellé helyezett műveletcsoportok; nem rendel össze csomópontokat és nem állapít meg ok-okozati kapcsolatot.</summary>
 public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyList<PlanNodeBar> Bars)
 {
+    private const int MaximumBarWidth = 300;
     public string Key { get; init; } = "";
     public double WorkWeight
     {
@@ -19,18 +20,11 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
     }
     private static double Work(PlanNode n) => Time(n) is double t && n.ActualLoops is double loops && loops >= 0 && double.IsFinite(t * loops) ? t * loops : 0;
     private static string N(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
-    private static IEnumerable<PlanNode> Walk(PlanNode node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-            foreach (var descendant in Walk(child))
-                yield return descendant;
-    }
     private static double? Time(PlanNode node) => node.ActualTotalTime is double t && double.IsFinite(t) && t >= 0 ? t : null;
     public static IReadOnlyList<PlanChangeCard> Create(PlanNode before, PlanNode after)
     {
-        var a = Walk(before).ToArray();
-        var b = Walk(after).ToArray();
+        var a = before.DescendantsAndSelf().ToArray();
+        var b = after.DescendantsAndSelf().ToArray();
         double max = a.Concat(b).Select(n => Time(n) ?? 0).DefaultIfEmpty(0).Max();
         var left = a.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());
         var right = b.GroupBy(n => PlanStructureComparison.Key(n)).ToDictionary(g => g.Key, g => g.ToArray());
@@ -51,6 +45,6 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
         PlanNodeBar Bar(PlanNode item, bool original) => new(
             $"{(original ? "Eredeti" : "Javasolt")} · {item.NodeType}",
             $"Átlagos idő: {N(Time(item))} ms/végrehajtás · Végrehajtások: {N(item.ActualLoops)} · Sor/végrehajtás: {N(item.ActualRows)}",
-            max > 0 ? 300 * ((Time(item) ?? 0) / max) : 0, original);
+            max > 0 ? MaximumBarWidth * ((Time(item) ?? 0) / max) : 0, original);
     }
 }

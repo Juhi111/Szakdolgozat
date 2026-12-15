@@ -121,6 +121,14 @@ public class AutomaticMetadataTests
             Assert.NotNull(table);
             Assert.Equal("id", Assert.Single(table.Columns).Name);
             Assert.Null(await snapshot.GetColumnAsync(options, "", new(schema, "t", "secret")));
+            var explain = new PostgreSqlExplainService();
+            Assert.Contains("Plan", await explain.GetEstimatedPlanAsync(options, password, "SELECT id FROM t"));
+            var hiddenOptions = options.Copy();
+            hiddenOptions.Schema = hidden;
+            var missingOptions = options.Copy();
+            missingOptions.Schema = "missing_" + suffix;
+            foreach (var denied in new[] { hiddenOptions, missingOptions })
+                await Assert.ThrowsAsync<InvalidOperationException>(() => explain.GetEstimatedPlanAsync(denied, password, "SELECT 1"));
         }
         finally
         {

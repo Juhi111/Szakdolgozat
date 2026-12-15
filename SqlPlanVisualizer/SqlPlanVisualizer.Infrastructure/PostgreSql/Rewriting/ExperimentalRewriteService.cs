@@ -131,7 +131,7 @@ public static class ExperimentalRewriteService
                 if (wildcards.Length == 0)
                     throw new ArgumentException("Ehhez a változathoz a legkülső SELECT-ben kell * vagy tábla.* elemnek lennie.");
                 foreach (var target in wildcards)
-                    affected?.Add("SELECT " + string.Join(".", target.ResTarget.Val.ColumnRef.Fields.Select(f => f.AStar is not null ? "*" : "\"" + f.String.Sval.Replace("\"", "\"\"") + "\"")) + " …");
+                    affected?.Add("SELECT " + string.Join(".", target.ResTarget.Val.ColumnRef.Fields.Select(f => f.AStar is not null ? "*" : PostgreSqlIdentifier.Quote(f.String.Sval))) + " …");
                 if (string.IsNullOrWhiteSpace(columns))
                     throw new ArgumentException("Add meg, mely oszlopok kerüljenek a * helyére, például: c.id, c.email.");
                 var projection = RewriteAst.Parse("SELECT " + columns);

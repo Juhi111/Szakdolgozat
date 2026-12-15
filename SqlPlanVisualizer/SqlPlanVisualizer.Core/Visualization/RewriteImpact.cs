@@ -3,12 +3,12 @@ namespace SqlPlanVisualizer.Core.Visualization;
 
 public sealed record RewriteImpact(RewriteStepMeasurement Step, double SavedMilliseconds, double? SavedPercent, bool Checked)
 {
+    private const int MaximumBarWidth = 200;
     public double BarWidth
     {
         get; init;
     }
     public bool IsReduction => SavedMilliseconds >= 0;
-    public string ChangeLabel => $"{(IsReduction ? "−" : "+")}{Math.Abs(SavedMilliseconds):N3} ms";
     public string Title => $"{Step.Index}. {Step.Title}";
     public string Description => $"{Step.BeforeMedian:N3} → {Step.AfterMedian:N3} ms; " +
         (SavedMilliseconds >= 0 ? $"{SavedMilliseconds:N3} ms csökkenés" : $"{-SavedMilliseconds:N3} ms növekedés") +
@@ -20,7 +20,7 @@ public sealed record RewriteImpact(RewriteStepMeasurement Step, double SavedMill
             step.BeforeMedian > 0 ? (1 - step.AfterMedian / step.BeforeMedian) * 100 : null,
             step.Execution.ResultCheck.Status == ResultCheckStatus.MatchingRows && !step.Execution.ResultCheck.BothEmpty)).OrderByDescending(i => i.SavedMilliseconds).ToArray();
         double scale = impacts.Select(i => Math.Abs(i.SavedMilliseconds)).DefaultIfEmpty(0).Max();
-        return impacts.Select(i => i with { BarWidth = scale > 0 ? Math.Abs(i.SavedMilliseconds) / scale * 200 : 0 }).ToArray();
+        return impacts.Select(i => i with { BarWidth = scale > 0 ? Math.Abs(i.SavedMilliseconds) / scale * MaximumBarWidth : 0 }).ToArray();
     }
     public static string Summary(IEnumerable<RewriteStepMeasurement> steps)
     {

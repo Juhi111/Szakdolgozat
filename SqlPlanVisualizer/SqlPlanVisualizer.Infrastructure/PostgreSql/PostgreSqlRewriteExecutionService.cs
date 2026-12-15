@@ -64,16 +64,8 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             await using var connection = await source.OpenConnectionAsync(token);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
             phase = "A mérés előkészítése";
-            await PostgreSqlReadSession.ConfigureAsync(connection, transaction, token);
-            await using (var setup = new NpgsqlCommand("""
-                SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)
-                FROM pg_catalog.pg_namespace WHERE nspname = $1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')
-                """, connection, transaction))
-            {
-                setup.Parameters.AddWithValue(snapshot.Schema);
-                if (await setup.ExecuteScalarAsync(token) is not string)
-                    throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
-            }
+            await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, token);
+            await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, token, requireUsage: true);
             if (_strictRoutineReads)
                 await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(original, suggested, snapshot.Schema, connection, transaction, token, _routineInputNames);
             var captured = DateTimeOffset.UtcNow;

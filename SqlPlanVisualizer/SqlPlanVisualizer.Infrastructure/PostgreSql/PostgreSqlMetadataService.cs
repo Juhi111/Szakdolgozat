@@ -21,8 +21,8 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
         await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
         await using var connection = await source.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
-        await PostgreSqlReadSession.ConfigureAsync(connection, transaction, cancellationToken);
-        await PostgreSqlReadSession.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
+        await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
+        await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
         const string sql = """
             SELECT n.nspname::text, c.relname::text, a.attname::text, tn.nspname::text, t.typname::text,
                    pg_catalog.format_type(a.atttypid, a.atttypmod), t.typtype = 'd',
@@ -52,7 +52,7 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
 
     public static string RelationName(DatabaseColumnReference column)
     {
-        static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-        return column.Schema is null ? Quote(column.Table) : Quote(column.Schema) + "." + Quote(column.Table);
+
+        return column.Schema is null ? PostgreSqlIdentifier.Quote(column.Table) : PostgreSqlIdentifier.Quote(column.Schema) + "." + PostgreSqlIdentifier.Quote(column.Table);
     }
 }
