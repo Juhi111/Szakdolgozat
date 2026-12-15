@@ -1,4 +1,5 @@
 using System.IO;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -138,7 +139,7 @@ public sealed class OfflineAnalysisViewModelTests
         public readonly Reader Reader = new();
         public CombinedAnalysisResult? Result;
         public OfflineAnalysisViewModel Vm { get; }
-        public Fixture() => Vm = new(Workflow, Reader, () => null, () => null, result => Result = result, () => Result = null);
+        public Fixture() => Vm = new(Workflow, Reader, () => null, () => null, new SqlRewriteService([]), (result, _) => Result = result, () => Result = null);
     }
     private sealed class Reader : ITextFileReader
     {

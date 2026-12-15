@@ -13,15 +13,19 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
     private bool _isMeasuring;
     private bool _canCancel;
     public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
-        Func<string, string?>? selectSqlSavePath = null)
+        Func<string, string?>? selectSqlSavePath = null, bool offline = false)
     {
         Suggestion = suggestion;
+        IsOffline = offline;
+        if (offline) _measurementStatus = "Offline javaslat: az eredményegyezés és a gyorsulás adatbázis-kapcsolat nélkül nem ellenőrizhető.";
         MeasureCommand = new AsyncRelayCommand(() => measure(this));
         CancelCommand = new AsyncRelayCommand(() => { cancel(); return Task.CompletedTask; });
         InitializeSqlExport(selectSqlSavePath);
     }
 
     public SqlRewriteSuggestion Suggestion { get; }
+    public bool IsOffline { get; }
+    public bool SupportsMeasurement => !IsOffline;
     public ICommand MeasureCommand { get; }
     public ICommand CancelCommand { get; }
     public bool CanMeasure { get => _canMeasure; internal set { _canMeasure = value; OnPropertyChanged(); } }

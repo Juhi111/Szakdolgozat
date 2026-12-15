@@ -48,16 +48,18 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
     {
         get => _rewriteSuggestions;
-        private set
-        {
-            ResetExperimental();
-            _rewriteSuggestions = value;
-            SuggestionCards = value.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath)).ToArray();
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(HasRewriteSuggestions));
-            OnPropertyChanged(nameof(SuggestionCards));
-            RefreshAvailability();
-        }
+        private set => PublishRewriteSuggestions(value);
+    }
+
+    private void PublishRewriteSuggestions(IReadOnlyList<SqlRewriteSuggestion> suggestions, bool offline = false)
+    {
+        ResetExperimental();
+        _rewriteSuggestions = suggestions;
+        SuggestionCards = suggestions.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath, offline)).ToArray();
+        OnPropertyChanged(nameof(RewriteSuggestions));
+        OnPropertyChanged(nameof(HasRewriteSuggestions));
+        OnPropertyChanged(nameof(SuggestionCards));
+        RefreshAvailability();
     }
 
     public RoutineBrowserViewModel RoutineBrowser { get; }
@@ -183,12 +185,12 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             _observedConnectionVersion = _databaseSession.Version;
             ClearLiveAnalysis();
             CancelMeasurement();
-            foreach (var card in SuggestionCards)
+            foreach (var card in SuggestionCards.Where(c => c.SupportsMeasurement))
             {
                 card.Comparison = null;
                 card.MeasurementStatus = "A kapcsolat megváltozott. Ellenőrizd és mérd újra ezt a változatot.";
             }
-            if (HasRewriteSuggestions)
+            if (SuggestionCards.Any(c => c.SupportsMeasurement))
                 StatusMessage = "A kapcsolat megváltozott. A korábbi mérések érvényüket vesztették.";
         }
         RefreshAvailability();
@@ -206,7 +208,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsFetchingPlan));
         foreach (var card in SuggestionCards)
         {
-            card.CanMeasure = CanStartAnalysis && _databaseSession.HasConfiguration && _measurementService is not null;
+            card.CanMeasure = card.SupportsMeasurement && CanStartAnalysis && _databaseSession.HasConfiguration && _measurementService is not null;
         }
     }
 
@@ -226,6 +228,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
     private async Task MeasureCoreAsync(QuickOptimizationSuggestionViewModel card, bool fromWorkflow)
     {
+        if (!card.SupportsMeasurement) return;
         RefreshConnectionStatus();
         if ((!card.CanMeasure && !(fromWorkflow && WorkflowCanRun)) || !SuggestionCards.Contains(card) || _measurementService is null)
             return;

@@ -72,6 +72,7 @@ public partial class QuickOptimizationViewModel
 
     public void ViewComparison(SqlRewriteComparison comparison, string source = "live")
     {
+        ClearOfflineSuggestions();
         _currentLabel = null;
         var original = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
         if (comparison.Original.IndexAssessment is { } assessment) original.SetIndexAssessment(assessment);
@@ -117,6 +118,7 @@ public partial class QuickOptimizationViewModel
             var result = _workflow.Combine(new(analysis.Summary.Statements[0], plans[0]), analysis.Findings, findings);
             await _workflow.EnrichAsync(result, options, password, token);
             if (!IsCurrent()) return;
+            ClearOfflineSuggestions();
             _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
             _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
             Plans.ShowAnalysis(result); Diagnostics.Show(result);

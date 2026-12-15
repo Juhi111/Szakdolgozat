@@ -1,5 +1,6 @@
 using System.IO;
 using System.Windows.Input;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Desktop.Commands;
@@ -13,7 +14,8 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
     private readonly IAnalysisWorkflowService _workflow;
     private readonly ITextFileReader _reader;
     private readonly Func<string?> _selectJson, _selectSql;
-    private readonly Action<CombinedAnalysisResult> _show;
+    private readonly SqlRewriteService _rewriteService;
+    private readonly Action<CombinedAnalysisResult, IReadOnlyList<SqlRewriteSuggestion>> _show;
     private readonly Action _clear;
     private CancellationTokenSource? _cancellation;
     private int _revision;
@@ -24,9 +26,9 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
     private bool _pairConfirmed;
     private string _sqlText = "";
     public OfflineAnalysisViewModel(IAnalysisWorkflowService workflow, ITextFileReader reader, Func<string?> selectJson,
-        Func<string?> selectSql, Action<CombinedAnalysisResult> show, Action clear)
+        Func<string?> selectSql, SqlRewriteService rewriteService, Action<CombinedAnalysisResult, IReadOnlyList<SqlRewriteSuggestion>> show, Action clear)
     {
-        _workflow = workflow; _reader = reader; _selectJson = selectJson; _selectSql = selectSql; _show = show; _clear = clear;
+        _workflow = workflow; _reader = reader; _selectJson = selectJson; _selectSql = selectSql; _rewriteService = rewriteService; _show = show; _clear = clear;
         OpenJsonCommand = new AsyncRelayCommand(OpenJsonAsync);
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync);
@@ -221,6 +223,8 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
             var findings = await _workflow.AnalyzePlansAsync([plan], token);
             token.ThrowIfCancellationRequested();
             CombinedAnalysisResult result;
+            IReadOnlyList<SqlRewriteSuggestion> suggestions = [];
+            string status = hasSql ? "Az offline SQL- és tervelemzés elkészült." : "Az önálló tervelemzés elkészült.";
             if (hasSql)
             {
                 var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
@@ -228,12 +232,30 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
                 if (!analysis.Summary.IsSuccess) throw new FormatException(analysis.Summary.ErrorMessage);
                 var selected = analysis.Summary.Statements.Single(s => s.StatementIndex == statement!.StatementIndex);
                 result = _workflow.Combine(new(selected, plan), analysis.Findings.Where(f => f.StatementIndex == selected.StatementIndex), findings.Where(f => f.PlanIndex == plan.PlanIndex));
+                if (selected.StatementType == "SELECT")
+                {
+                    try
+                    {
+                        // Ugyanaz a motor, mint az online javaslatoknál, de katalógusadatok és adatbázis-kapcsolat nélkül.
+                        suggestions = await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, selected), token);
+                        status += suggestions.Count > 0
+                            ? $" {suggestions.Count} SQL-javaslat készült; az eredményegyezés és a gyorsulás nincs ellenőrizve."
+                            : " A rendelkezésre álló adatok alapján nem készült SQL-átírási javaslat.";
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException)
+                    {
+                        DiagnosticLog.Default.Write("OfflineAnalysis.Rewrite", ex);
+                        status += " Az SQL-javaslatok előállítása nem sikerült.";
+                    }
+                }
+                else status += " SQL-átírás csak SELECT utasításhoz érhető el.";
             }
             else result = new(new(new SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, plan), [], findings.Where(f => f.PlanIndex == plan.PlanIndex));
             result.IsOffline = true;
+            token.ThrowIfCancellationRequested();
             if (!Current()) return;
-            _show(result);
-            SetStatus(hasSql ? "Az offline SQL- és tervelemzés elkészült. Adatbázis-művelet nem történt." : "Az önálló tervelemzés elkészült. Adatbázis-művelet nem történt.");
+            SetStatus(status + " Adatbázis-művelet nem történt.");
+            _show(result, suggestions);
             if (RecordAnalysis is not null)
             {
                 // Megőrizzük a teljes dokumentumot, mert az utasítások sorszáma és forráspozíciója erre vonatkozik.

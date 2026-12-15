@@ -38,6 +38,7 @@ public partial class QuickOptimizationViewModel
         var snapshot = HistorySnapshot.Restore(entry);
         SuspendLivePublication();
         Offline.Cancel();
+        ClearOfflineSuggestions();
         _currentAnalysis = snapshot.Analysis; _currentSuggested = snapshot.SuggestedAnalysis;
         _currentComparison = snapshot.Comparison; _currentSql = snapshot.SqlText;
         _currentIsSqlOnly = snapshot.IsSqlOnly; _analysisSource = "history"; _currentLabel = entry.Label;
