@@ -50,13 +50,18 @@ jobs:
       - name: Core and PostgreSQL integration tests
         env:
           SQLPLAN_METADATA_TEST_CONNECTION: Host=localhost;Port=5432;Database=rewrite_tests;Username=postgres;Password=local_ci_only;SSL Mode=Disable
-        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults/Linux --blame-hang-timeout 2m
+        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults/Linux --blame-hang-timeout 2m --collect "XPlat Code Coverage" --settings .github/coverage.runsettings
+      - name: Report coverage
+        run: python .github/scripts/coverage.py TestResults/Linux
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: linux-test-results
-          path: TestResults/Linux/**/*.trx
+          path: |
+            TestResults/Linux/**/*.trx
+            TestResults/Linux/**/coverage.json
+            TestResults/Linux/**/coverage.cobertura.xml
           if-no-files-found: warn
           retention-days: 14
 
@@ -78,9 +83,11 @@ jobs:
       - name: Build Desktop and tests
         run: dotnet build SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj --configuration Release --no-restore
       - name: Test
-        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=desktop-tests.trx" --results-directory TestResults/Windows --blame-hang-timeout 2m
+        run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=desktop-tests.trx" --results-directory TestResults/Windows --blame-hang-timeout 2m --collect "XPlat Code Coverage" --settings .github/coverage.runsettings
       - name: Windows UTF-8 and PLpgSQL parser regression
         run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --filter "FullyQualifiedName~PostgreSqlUnicodeTests|FullyQualifiedName~PlpgsqlExtractionTests|FullyQualifiedName~RoutineOptimizationPipelineTests" --logger "trx;LogFileName=unicode-parser.trx" --results-directory TestResults/Windows
+      - name: Report coverage
+        run: python .github/scripts/coverage.py TestResults/Windows
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -88,6 +95,8 @@ jobs:
           name: windows-test-results
           path: |
             TestResults/Windows/**/*.trx
+            TestResults/Windows/**/coverage.json
+            TestResults/Windows/**/coverage.cobertura.xml
             TestResults/Windows/knowledge/*.png
             TestResults/Windows/preview/*.png
           if-no-files-found: warn
