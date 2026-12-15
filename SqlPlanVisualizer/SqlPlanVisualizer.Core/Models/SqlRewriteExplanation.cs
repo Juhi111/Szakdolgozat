@@ -21,8 +21,7 @@ public static class SqlRewriteExplanations
     {
         ["ARITHMETIC_EQUALITY_REWRITE"] = new(
             "A számítást az érték oldalára tettük, így közvetlenül az oszlopot hasonlítjuk össze.",
-            "Az index az oszlop eredeti értékei szerint rendezett. Az amount + 5 feltételhez ez a sorrend nem használható olyan közvetlenül, mint az amount = 15 kereséshez. Az átrendezés ezért segíthet megtalálni a megfelelő sorokat a teljes tábla átnézése helyett.",
-            "Nagyon nagy számoknál és kerekített értékeknél az eredeti számítás külön figyelmet igényel."),
+            "Az index az oszlop eredeti értékei szerint rendezett. Az amount + 5 feltételhez ez a sorrend nem használható olyan közvetlenül, mint az amount = 15 kereséshez. Az átrendezés ezért segíthet megtalálni a megfelelő sorokat a teljes tábla átnézése helyett."),
         ["COUNT_EXISTENCE_REWRITE"] = new(
             "A találatok megszámolása helyett azt kérdezzük, van-e legalább egy.",
             "Ha csak az igen vagy nem válasz kell, felesleges az összes találatot megszámolni. Az EXISTS már az első megfelelő sornál választ adhat. Sok kapcsolódó sor esetén így kevesebb munka maradhat az adatbázisnak."),
@@ -41,8 +40,7 @@ public static class SqlRewriteExplanations
             "A dátumok időrendben szerepelnek az indexben. Két időhatár megadásával az adatbázis egy összefüggő részt kereshet meg, ahelyett hogy minden vizsgált dátumból külön kiolvasná az évet."),
         ["DATE_TRUNC_RANGE_REWRITE"] = new(
             "Az időpontok kerekítése helyett közvetlenül a keresett időszakra szűrünk.",
-            "A date_trunc például minden időpontot a hónap első napjára alakít. Ha inkább a hónap kezdetét és a következő hónap kezdetét adjuk meg, az eredeti időpontokra készített index is segíthet. Így a keresésnek nem kell minden vizsgált értéket előbb átalakítania.",
-            "Ezt az átírást a program csak időzónát nem tároló időpontoknál engedi futtatni."),
+            "A date_trunc például minden időpontot a hónap első napjára alakít. Ha inkább a hónap kezdetét és a következő hónap kezdetét adjuk meg, az eredeti időpontokra készített index is segíthet. Így a keresésnek nem kell minden vizsgált értéket előbb átalakítania."),
         ["TO_CHAR_DATE_RANGE_REWRITE"] = new(
             "A dátum szöveggé alakítása helyett a keresett év, hónap vagy nap határaival szűrünk.",
             "A to_char minden vizsgált időpontból szöveget készít. A közvetlen időhatárokhoz az időpontokra készített index is használható lehet. A formátumból hiányzó időszámítás-jelölés miatt az azonos szöveget adó régi dátumokat is megtartjuk.",

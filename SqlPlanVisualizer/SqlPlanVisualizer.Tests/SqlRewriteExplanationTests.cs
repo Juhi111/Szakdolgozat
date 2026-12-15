@@ -34,7 +34,7 @@ public sealed class SqlRewriteExplanationTests
     [Fact]
     public void CombinedExplanationFollowsTheActualStepsInsteadOfShowingCombinedConditions()
     {
-        var first = Suggestion("ARITHMETIC_EQUALITY_REWRITE");
+        var first = Suggestion("LIKE_LITERAL_REWRITE");
         var second = Suggestion("DATE_CAST_RANGE_REWRITE");
         var combined = Suggestion(SqlRewriteSuggestion.CombinedRuleId) with { AppliedSteps = [first, second, first] };
         Assert.Equal(new[] { first.RuleId, second.RuleId }, combined.ExplanationSteps.Select(e => e.RuleId));
@@ -44,8 +44,9 @@ public sealed class SqlRewriteExplanationTests
         Assert.Equal(1, combined.ExplanationSteps[1].OccurrenceCount);
         Assert.Equal(3, combined.AppliedSteps.Count);
         Assert.DoesNotContain("technical-precondition", combined.UserCheck);
-        Assert.Contains(first.UserCheck, combined.UserCheck);
-        Assert.Contains(second.UserCheck, combined.UserCheck);
+        Assert.True(first.HasUserCheck);
+        Assert.False(second.HasUserCheck);
+        Assert.Equal(first.UserCheck, combined.UserCheck);
         Assert.Equal("technical-precondition", combined.Preconditions);
     }
 
@@ -94,7 +95,9 @@ public sealed class SqlRewriteExplanationTests
     [Theory]
     [InlineData("DATE_CAST_RANGE_REWRITE")]
     [InlineData("YEAR_RANGE_REWRITE")]
-    public void DateRangePresentationOmitsTheExtraNoticeWithoutChangingEngineConditions(string ruleId)
+    [InlineData("DATE_TRUNC_RANGE_REWRITE")]
+    [InlineData("ARITHMETIC_EQUALITY_REWRITE")]
+    public void PresentationOmitsTheExtraNoticeWithoutChangingEngineConditions(string ruleId)
     {
         var suggestion = Suggestion(ruleId);
         Assert.False(suggestion.HasUserCheck);
