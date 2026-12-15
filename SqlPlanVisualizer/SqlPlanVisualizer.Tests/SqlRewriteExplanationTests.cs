@@ -91,10 +91,12 @@ public sealed class SqlRewriteExplanationTests
         Assert.Equal(suggestion.ExplanationSteps, restored.ExplanationSteps);
     }
 
-    [Fact]
-    public void DateCastPresentationOmitsTheExtraParameterNoticeWithoutChangingEngineConditions()
+    [Theory]
+    [InlineData("DATE_CAST_RANGE_REWRITE")]
+    [InlineData("YEAR_RANGE_REWRITE")]
+    public void DateRangePresentationOmitsTheExtraNoticeWithoutChangingEngineConditions(string ruleId)
     {
-        var suggestion = Suggestion("DATE_CAST_RANGE_REWRITE");
+        var suggestion = Suggestion(ruleId);
         Assert.False(suggestion.HasUserCheck);
         Assert.False(Assert.Single(suggestion.ExplanationSteps).HasUserCheck);
         Assert.Equal("technical-precondition", suggestion.Preconditions);

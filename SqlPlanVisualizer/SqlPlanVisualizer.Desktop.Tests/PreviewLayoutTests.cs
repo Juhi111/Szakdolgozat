@@ -87,6 +87,7 @@ public sealed class PreviewLayoutTests
             tabs.SelectedItem = window.FindName("DetailsTab");
             Layout(window, 1240, 880);
             var diagnostics = (Button)window.FindName("ShowDiagnosticsButton");
+            Assert.Equal("Diagnosztika", diagnostics.Content);
             Assert.Null(diagnostics.Command);
             diagnostics.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window, 1240, 880);

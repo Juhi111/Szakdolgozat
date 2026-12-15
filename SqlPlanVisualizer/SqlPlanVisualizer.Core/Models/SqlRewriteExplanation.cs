@@ -38,8 +38,7 @@ public static class SqlRewriteExplanations
             "A korábbi feltétel minden vizsgált időpontból levágja az időrészt. A tartományos feltételnél az oszlop értéke változatlan marad, ezért az időpontokra készített index rögtön a megfelelő naphoz vezetheti a keresést. A következő nap kezdete már nem tartozik bele."),
         ["YEAR_RANGE_REWRITE"] = new(
             "Az évszám kiszámítása helyett az év eleje és a következő év eleje között keresünk.",
-            "A dátumok időrendben szerepelnek az indexben. Két időhatár megadásával az adatbázis egy összefüggő részt kereshet meg, ahelyett hogy minden vizsgált dátumból külön kiolvasná az évet.",
-            "Időzónás adatoknál az évhatárt is ugyanabban az időzónában kell értelmezni."),
+            "A dátumok időrendben szerepelnek az indexben. Két időhatár megadásával az adatbázis egy összefüggő részt kereshet meg, ahelyett hogy minden vizsgált dátumból külön kiolvasná az évet."),
         ["DATE_TRUNC_RANGE_REWRITE"] = new(
             "Az időpontok kerekítése helyett közvetlenül a keresett időszakra szűrünk.",
             "A date_trunc például minden időpontot a hónap első napjára alakít. Ha inkább a hónap kezdetét és a következő hónap kezdetét adjuk meg, az eredeti időpontokra készített index is segíthet. Így a keresésnek nem kell minden vizsgált értéket előbb átalakítania.",
