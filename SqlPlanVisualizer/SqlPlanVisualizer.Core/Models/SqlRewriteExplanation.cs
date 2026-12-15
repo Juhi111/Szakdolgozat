@@ -1,4 +1,5 @@
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 
 namespace SqlPlanVisualizer.Core.Models;
 
@@ -10,6 +11,7 @@ public sealed record SqlRewriteExplanation(string RuleId, string Title, string C
     public bool HasExample => !string.IsNullOrWhiteSpace(BeforeSql) && !string.IsNullOrWhiteSpace(AfterSql);
     public bool HasUserCheck => !string.IsNullOrWhiteSpace(UserCheck);
     public bool HasArticle => ArticleId is not null;
+    public string ClassificationLabel => RuleCatalog.Classify(RuleId) is { } rule ? $"{rule.FamilyName} · {rule.ApplicationName}" : "";
 }
 
 public static class SqlRewriteExplanations

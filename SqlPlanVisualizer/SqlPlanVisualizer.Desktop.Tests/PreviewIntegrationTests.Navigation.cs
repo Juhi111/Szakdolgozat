@@ -59,6 +59,9 @@ public sealed class PreviewNavigationTests
         vm.Knowledge.OpenRule("DATE_CAST_RANGE_REWRITE");
         vm.Knowledge.Search = "date_cast_range";
         vm.Knowledge.Category = SqlKnowledgeCatalog.Rewrites;
+        vm.Knowledge.RuleFamily = RuleCatalog.FamilyName(RuleFamily.Predicates);
+        vm.Knowledge.RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Conditional);
+        vm.Knowledge.OfflineRewritesOnly = true;
         string article = vm.Knowledge.SelectedArticle!.Id;
         vm.SelectedTabIndex = 2;
         vm.Knowledge.OpenArticle("btree");
@@ -67,6 +70,9 @@ public sealed class PreviewNavigationTests
         Assert.Equal(article, vm.Knowledge.SelectedArticle!.Id);
         Assert.Equal("date_cast_range", vm.Knowledge.Search);
         Assert.Equal(SqlKnowledgeCatalog.Rewrites, vm.Knowledge.Category);
+        Assert.Equal(RuleCatalog.FamilyName(RuleFamily.Predicates), vm.Knowledge.RuleFamily);
+        Assert.Equal(RuleCatalog.ApplicationName(RuleApplication.Conditional), vm.Knowledge.RuleApplication);
+        Assert.True(vm.Knowledge.OfflineRewritesOnly);
         Assert.Single(vm.Knowledge.Articles);
     }
 

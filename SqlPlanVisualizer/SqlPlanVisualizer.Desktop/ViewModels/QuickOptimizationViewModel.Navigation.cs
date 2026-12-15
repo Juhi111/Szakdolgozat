@@ -5,7 +5,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public partial class QuickOptimizationViewModel
 {
-    private sealed record ScreenLocation(int Screen, int InputSource, string? ArticleId, string Search, string Category);
+    private sealed record ScreenLocation(int Screen, int InputSource, string? ArticleId, string Search, string Category, string RuleFamily, string RuleApplication, bool OfflineRewritesOnly);
     private readonly Stack<ScreenLocation> _screenHistory = new();
     private bool _restoringScreen;
     public ICommand BackCommand { get; private set; } = null!;
@@ -18,7 +18,7 @@ public partial class QuickOptimizationViewModel
     private void RecordScreenNavigation(int oldIndex, int newIndex)
     {
         if (_restoringScreen || oldIndex == newIndex || oldIndex < 0 || newIndex < 0) return;
-        var location = new ScreenLocation(oldIndex, InputSourceTabIndex, Knowledge.SelectedArticle?.Id, Knowledge.Search, Knowledge.Category);
+        var location = new ScreenLocation(oldIndex, InputSourceTabIndex, Knowledge.SelectedArticle?.Id, Knowledge.Search, Knowledge.Category, Knowledge.RuleFamily, Knowledge.RuleApplication, Knowledge.OfflineRewritesOnly);
         if (!_screenHistory.TryPeek(out var previous) || previous != location) _screenHistory.Push(location);
         NotifyBackNavigation();
     }
@@ -34,6 +34,9 @@ public partial class QuickOptimizationViewModel
             {
                 Knowledge.Search = location.Search;
                 Knowledge.Category = location.Category;
+                Knowledge.RuleFamily = location.RuleFamily;
+                Knowledge.RuleApplication = location.RuleApplication;
+                Knowledge.OfflineRewritesOnly = location.OfflineRewritesOnly;
                 Knowledge.SelectedArticle = location.ArticleId is { } id ? SqlKnowledgeCatalog.Find(id) : null;
             }
             SelectedTabIndex = location.Screen;

@@ -141,3 +141,15 @@ A PostgreSQL-integrációkhoz a `SQLPLAN_METADATA_TEST_CONNECTION` környezeti v
 A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon és Windowson is ellenőrzi a projektet. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
 
 [2026. decemberi kódáttekintés és egyszerűsítések](CODE_REVIEW.md)
+
+## Szabálycsoportok
+
+A Core közös `RuleCatalog` katalógusa a szabályazonosítóhoz funkcionális családot (például szűrés, táblakapcsolat, aggregáció, allekérdezés), alkalmazási módot és offline átírási lehetőséget társít. A régi megfigyelési szerződések és a tudástári szakmai magyarázatok változatlanul megmaradnak. A Tudástárban a témakör, szabálycsoport és alkalmazási mód együtt szűrhető, külön választhatók az offline is javasolható átírások. Az átírási lépések részletei megjelenítik a besorolást.
+
+- Az automatikus átírás AST-feltételek mellett készül; nem bizonyított gyorsulás vagy minden bemenetre igazolt eredményazonosság.
+- A feltételes átírás típus- vagy relációs metaadatot igényel. A típusfüggő alak offline feltételes javaslatként elkészülhet, de a kulcsokra/NULL-adatokra épülő négy szabály nem.
+- A külön mérhető alternatíva (DISTINCT → ROW_NUMBER) offline csak az AST-ből feloldható kimenetnél ajánlható; a csillag kibontásához metaadat kell.
+- A felhasználói döntést igénylő kísérleti változatok külön maradnak; offline nem kínáljuk őket. A diagnosztikai találat megfigyelés, nem önálló átírási szabály.
+- Az összevont variáns a tényleges lépések feltételeit örökli.
+
+A `SqlRewriteRuleFactory` a katalógusban rögzített, korábbi sorrendben regisztrálja a 17 meglévő szabályt. A típusellenőrzések és a relációs metaadatot igénylő szabályok listája ugyanebből a katalógusból származik. Sem új átírás, sem új automatikus végrehajtás nem került be.

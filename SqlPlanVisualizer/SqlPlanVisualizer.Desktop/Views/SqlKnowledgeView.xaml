@@ -18,7 +18,12 @@
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <TextBox x:Name="SearchBox" Text="{Binding Search, UpdateSourceTrigger=PropertyChanged}" Padding="8" Margin="0,0,0,8" ToolTip="Keresés cím, fogalom vagy szabályazonosító alapján" AutomationProperties.Name="Keresés a tudástárban"/>
     <ComboBox x:Name="CategoryPicker" Grid.Row="1" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}" Margin="0,0,0,8" Padding="6" AutomationProperties.Name="Tudástári témakör"/>
-    <TextBlock Grid.Row="2" Text="{Binding ResultsText}" Foreground="#526078" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    <StackPanel Grid.Row="2">
+     <ComboBox x:Name="RuleFamilyPicker" ItemsSource="{Binding RuleFamilies}" SelectedItem="{Binding RuleFamily}" Padding="6" Margin="0,0,0,8" AutomationProperties.Name="Szabálycsoport"/>
+     <ComboBox x:Name="RuleApplicationPicker" ItemsSource="{Binding RuleApplications}" SelectedItem="{Binding RuleApplication}" Padding="6" Margin="0,0,0,8" AutomationProperties.Name="Átírás alkalmazási módja"/>
+     <CheckBox x:Name="OfflineRewritesFilter" IsChecked="{Binding OfflineRewritesOnly}" Margin="0,0,0,8"><TextBlock Text="Csak offline is javasolható átírások" TextWrapping="Wrap"/></CheckBox>
+     <TextBlock Text="{Binding ResultsText}" Foreground="#526078" TextWrapping="Wrap" Margin="0,0,0,8"/>
+    </StackPanel>
     <ListBox x:Name="ArticleList" Grid.Row="3" ItemsSource="{Binding Source={StaticResource GroupedArticles}}" SelectedItem="{Binding SelectedArticle}" BorderThickness="0" Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" AutomationProperties.Name="Tudástári témák témakörönként">
      <ListBox.GroupStyle><GroupStyle><GroupStyle.HeaderTemplate><DataTemplate>
       <Border Background="#DFE9F0" CornerRadius="4" Padding="9,8" Margin="0,10,0,4">
@@ -36,6 +41,11 @@
      <Border x:Name="ArticleCard" Background="White" CornerRadius="8" Padding="24" MaxWidth="920" HorizontalAlignment="Stretch"><StackPanel>
       <TextBlock Text="{Binding SelectedArticle.Category}" Foreground="#526078"/>
       <TextBlock x:Name="ArticleTitle" Text="{Binding SelectedArticle.Title}" TextWrapping="Wrap" FontSize="24" FontWeight="SemiBold" Margin="0,6,0,16"/>
+      <StackPanel Margin="0,0,0,16">
+       <StackPanel.Style><Style TargetType="StackPanel"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding SelectedArticle.HasRuleClassification}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+       <TextBlock Text="{Binding SelectedArticle.RuleClassificationSummary}" Foreground="#173747" FontWeight="SemiBold" TextWrapping="Wrap"/>
+       <TextBlock Text="{Binding SelectedArticle.RuleOfflineSummary}" Foreground="#526078" TextWrapping="Wrap" Margin="0,4,0,0"/>
+      </StackPanel>
       <controls:KnowledgeTextBlock Markup="{Binding SelectedArticle.Explanation}" FontSize="16" LineHeight="25"/>
       <ItemsControl x:Name="ArticleSections" ItemsSource="{Binding SelectedArticle.Sections}">
        <ItemsControl.ItemTemplate><DataTemplate><StackPanel Margin="0,20,0,0">

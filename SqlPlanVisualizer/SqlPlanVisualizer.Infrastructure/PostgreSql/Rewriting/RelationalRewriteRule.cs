@@ -1,4 +1,5 @@
 using PgSqlParser;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -24,7 +25,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     }
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
-    public static bool IsRelationalRule(string id) => id is "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE";
+    public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;
 
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {

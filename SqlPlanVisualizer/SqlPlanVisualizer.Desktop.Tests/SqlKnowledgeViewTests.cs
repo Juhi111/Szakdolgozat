@@ -6,6 +6,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views;
@@ -90,6 +91,30 @@ public sealed class SqlKnowledgeViewTests
         Assert.Equal(Visibility.Collapsed, Assert.IsType<TextBlock>(view.FindName("EmptyMessage")).Visibility);
         Assert.Equal(Visibility.Visible, Assert.IsType<StackPanel>(view.FindName("ExamplePanel")).Visibility);
         Assert.Same(vm.SelectedArticle, list.SelectedItem);
+    });
+
+    [Fact]
+    public Task RuleClassificationPickersFilterAndExposeOfflineLimits() => OnSta(() =>
+    {
+        var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.Rewrites };
+        var view = new SqlKnowledgeView { DataContext = vm };
+        Layout(view);
+        var family = Assert.IsType<ComboBox>(view.FindName("RuleFamilyPicker"));
+        var application = Assert.IsType<ComboBox>(view.FindName("RuleApplicationPicker"));
+        var offline = Assert.IsType<CheckBox>(view.FindName("OfflineRewritesFilter"));
+        var list = Assert.IsType<ListBox>(view.FindName("ArticleList"));
+        family.SelectedItem = RuleCatalog.FamilyName(RuleFamily.Subqueries);
+        application.SelectedItem = RuleCatalog.ApplicationName(RuleApplication.Conditional);
+        Layout(view);
+        Assert.Equal("NOT_IN_EXISTS_REWRITE", Assert.Single(Assert.IsType<SqlKnowledgeArticle>(Assert.Single(list.Items)).RuleIds));
+        Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("offline nem készül"));
+        offline.IsChecked = true;
+        Layout(view);
+        Assert.Empty(list.Items);
+        application.SelectedItem = SqlKnowledgeViewModel.AllApplications;
+        Layout(view, 900, 650);
+        Assert.Equal("COUNT_EXISTENCE_REWRITE", Assert.Single(Assert.IsType<SqlKnowledgeArticle>(Assert.Single(list.Items)).RuleIds));
+        SaveSnapshot(view, "knowledge-rule-classification", 900, 650);
     });
 
     private static void Layout(FrameworkElement view, double width = 1260, double height = 800)

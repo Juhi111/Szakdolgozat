@@ -8,7 +8,7 @@ public sealed record RuleDescriptor(string RuleId, RuleCategory Category, string
     string RewriteConditions, string PlanEvidence, string DocumentationUrl);
 
 /// <summary>Az új szabálycsomag ellenőrizhető szerződései. A régi szabályok leírása fokozatosan migrálható ide.</summary>
-public static class RuleCatalog
+public static partial class RuleCatalog
 {
     public static IReadOnlyList<RuleDescriptor> Entries
     {
