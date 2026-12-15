@@ -446,12 +446,15 @@ public sealed class QuickOptimizationTests
             var back = (Button)window.FindName("PreviewBackButton");
             Assert.True(back.IsEnabled);
             Assert.Same(vm.BackCommand, back.Command);
+            Assert.Equal("Vissza: Javasolt SQL", vm.BackToolTip);
             back.Command.Execute(null);
             Layout(window);
             Assert.Equal(3, vm.SelectedTabIndex);
             Assert.Same(suggestion, Assert.Single(vm.SuggestionCards));
             Assert.Equal(0, measurement.Calls);
             Assert.Equal(SingletonSql, vm.SqlText);
+            Assert.False(vm.IsRunningWorkflow);
+            Assert.False(vm.IsFetchingPlan);
         }
         finally { window.Close(); }
     });

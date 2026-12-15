@@ -26,13 +26,16 @@ public sealed partial class PreviewIntegrationTests
             await f.Vm.Offline.AnalyzeAsync();
         }
         Assert.True(f.Vm.Plans.HasPlan);
-        var savedIds = (await f.SavedAsync()).Select(entry => entry.Entry.Id).OrderBy(id => id).ToArray();
+        var savedIds = await f.SavedIdsAsync();
         int sqlCalls = f.Workflow.SqlCalls, measurements = f.Measurement.Calls;
         f.Reader.Text = sameSql ? Sql : "SELECT 99 AS new_input;";
 
+        f.Vm.InputSourceTabIndex = 2;
+        f.Vm.SelectedTabIndex = 1;
         await f.Vm.LoadSqlAsync("new-input.sql");
 
         Assert.Equal(f.Reader.Text, f.Vm.SqlText);
+        Assert.Contains("new-input.sql", f.Vm.StatusMessage);
         Assert.Empty(f.Vm.SuggestionCards);
         Assert.Empty(f.Vm.RewriteSuggestions);
         Assert.Null(f.Vm.Experimental);
@@ -43,7 +46,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Equal(0, f.Vm.InputSourceTabIndex);
         Assert.Equal(sqlCalls, f.Workflow.SqlCalls);
         Assert.Equal(measurements, f.Measurement.Calls);
-        Assert.Equal(savedIds, (await f.SavedAsync()).Select(entry => entry.Entry.Id).OrderBy(id => id).ToArray());
+        Assert.Equal(savedIds, await f.SavedIdsAsync());
     }
 
     [Fact]

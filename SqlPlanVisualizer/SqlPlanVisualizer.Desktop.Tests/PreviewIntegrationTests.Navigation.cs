@@ -12,24 +12,6 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class PreviewNavigationTests
 {
     [Fact]
-    public void KnowledgeLinkReturnsToItsSourcePageWithoutExecutingAnything()
-    {
-        var vm = Create();
-        vm.SqlText = "SELECT customer_id FROM orders;";
-        vm.SelectedTabIndex = 3;
-        vm.NavigationRequested += target => { if (target == "knowledge") vm.SelectedTabIndex = 5; };
-        vm.OpenKnowledge("DATE_CAST_RANGE_REWRITE");
-        Assert.Equal(5, vm.SelectedTabIndex);
-        Assert.True(vm.BackCommand.CanExecute(null));
-        Assert.Equal("Vissza: Javasolt SQL", vm.BackToolTip);
-        vm.BackCommand.Execute(null);
-        Assert.Equal(3, vm.SelectedTabIndex);
-        Assert.Equal("SELECT customer_id FROM orders;", vm.SqlText);
-        Assert.False(vm.IsRunningWorkflow);
-        Assert.False(vm.IsFetchingPlan);
-    }
-
-    [Fact]
     public void RepeatedBackPopsPagesWithoutMakingNavigationLoops()
     {
         var vm = Create();
