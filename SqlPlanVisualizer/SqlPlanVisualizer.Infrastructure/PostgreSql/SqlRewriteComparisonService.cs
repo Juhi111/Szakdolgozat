@@ -159,7 +159,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     }
 
     public async Task<IReadOnlyList<RewriteStepMeasurement>> MeasureStepsAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
-        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default, int measurementPairs = 5, IProgress<string>? progress = null)
+        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default, int measurementPairs = RewriteMeasurementPolicy.DefaultPairs, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
@@ -187,7 +187,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
     }
 
     public async Task<SqlRewriteComparison> CompareAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
-        DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default, int measurementPairs = 5, IProgress<string>? progress = null)
+        DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default, int measurementPairs = RewriteMeasurementPolicy.DefaultPairs, IProgress<string>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);

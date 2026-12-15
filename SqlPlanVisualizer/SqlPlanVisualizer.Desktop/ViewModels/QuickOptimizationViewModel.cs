@@ -69,7 +69,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
     public bool CanStartAnalysis => !IsRunningWorkflow && !IsMeasuring && !_isAnalyzing && _planCancellation is null && !RoutineBatch.IsBusy;
-    public bool CanRunSqlActions => InputSourceTabIndex != 2 && CanStartAnalysis;
+    public bool CanRunSqlActions => InputSourceTabIndex != InputSource.Routine && CanStartAnalysis;
     public int SelectedTabIndex
     {
         get => _selectedTabIndex;
@@ -105,7 +105,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         RoutineBatch.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RoutineBatch.IsBusy) or nameof(RoutineBatch.IsApplying)) RefreshAvailability();
-            if (e.PropertyName == nameof(RoutineBatch.Status) && SelectedTabIndex == 7) StatusMessage = RoutineBatch.Status;
+            if (e.PropertyName == nameof(RoutineBatch.Status) && SelectedTabIndex == Screen.Routines) StatusMessage = RoutineBatch.Status;
         };
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
@@ -141,7 +141,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
                 ? "Először adj meg egy SQL-lekérdezést."
                 : "Az SQL megváltozott. Indítsd el az elemzést az aktuális javaslatokhoz.";
-            SelectedTabIndex = 0;
+            SelectedTabIndex = Screen.Input;
 
             OnPropertyChanged();
         }
@@ -236,7 +236,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion, navigation = _navigationRevision;
         long connectionVersion = _databaseSession.Version;
-        const int pairs = 5;
+        const int pairs = RewriteMeasurementPolicy.DefaultPairs;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(fromWorkflow ? _quickWorkflowCancellation!.Token : CancellationToken.None);
         var token = cancellation.Token;
         _measurementCancellation = cancellation;
@@ -266,7 +266,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             await RecordCurrentAsync();
             if (!IsCurrent() || token.IsCancellationRequested) return;
             card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
-            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = 1;
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = Screen.Results;
         }
         catch (OperationCanceledException)
         {
@@ -318,8 +318,8 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (string.IsNullOrWhiteSpace(content)) { StatusMessage = "A kiválasztott fájl üres. A korábbi SQL megmaradt."; return; }
             if (SqlText == content) ResetForNewSql();
             else SqlText = content;
-            InputSourceTabIndex = 0;
-            SelectedTabIndex = 0;
+            InputSourceTabIndex = InputSource.Sql;
+            SelectedTabIndex = Screen.Input;
             StatusMessage = $"Betöltve: {Path.GetFileName(path)} ({content.Length:N0} karakter). Az SQL a szerkesztőben látható.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
@@ -328,7 +328,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
     }
 
-    private Task OptimizeAsync() => InputSourceTabIndex == 2 ? OptimizeSelectedRoutineAsync() : AnalyzeSqlCoreAsync(false);
+    private Task OptimizeAsync() => InputSourceTabIndex == InputSource.Routine ? OptimizeSelectedRoutineAsync() : AnalyzeSqlCoreAsync(false);
 
     private async Task AnalyzeSqlCoreAsync(bool fromWorkflow)
     {
@@ -337,7 +337,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _lastAnalyzedVersion = -1;
         _cancelOffline?.Invoke();
         RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
-        if (!fromWorkflow) SelectedTabIndex = 0;
+        if (!fromWorkflow) SelectedTabIndex = Screen.Input;
         if (string.IsNullOrWhiteSpace(SqlText))
         {
             StatusMessage = "Először adj meg egy SQL-lekérdezést.";
@@ -423,7 +423,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                     : "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
             if (prepared.Notices.Count > 0) StatusMessage += " " + string.Join(" ", prepared.Notices);
-            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = 3;
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = Screen.Suggestions;
             await RecordCurrentAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

@@ -49,7 +49,7 @@ public partial class QuickOptimizationViewModel
             OnPropertyChanged(nameof(SuggestionCards));
             RefreshAvailability();
             StatusMessage = "Az opcionális SQL-változat elkészült. Nézd át a változást; a mérést külön indíthatod.";
-            SelectedTabIndex = 3;
+            SelectedTabIndex = Screen.Suggestions;
         }, automatic?.RemainingFindings ?? analysis.Findings);
         Experimental = panel;
         OnPropertyChanged(nameof(Experimental));

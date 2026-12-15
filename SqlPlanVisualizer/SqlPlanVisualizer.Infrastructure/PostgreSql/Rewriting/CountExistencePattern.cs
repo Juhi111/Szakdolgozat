@@ -14,14 +14,7 @@ internal static class CountExistencePattern
         if (left?.SubLink is null && right?.SubLink is not null)
         {
             (left, right) = (right, left);
-            op = op switch
-            {
-                ">" => "<",
-                "<" => ">",
-                ">=" => "<=",
-                "<=" => ">=",
-                _ => op
-            };
+            op = RewriteAst.ReverseComparison(op);
         }
         if (left?.SubLink is not { SubLinkType: SubLinkType.ExprSublink } link || !RewriteAst.Integer(right, out int value))
             return false;

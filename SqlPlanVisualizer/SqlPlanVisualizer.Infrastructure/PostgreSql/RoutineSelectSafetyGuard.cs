@@ -162,13 +162,8 @@ public static class RoutineSelectSafetyGuard
         await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
         await connection.OpenAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, token);
-        await using (var setup = new NpgsqlCommand("SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '10s'; SET LOCAL lock_timeout = '3s'", connection, transaction))
-            await setup.ExecuteNonQueryAsync(token);
-        await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)", connection, transaction))
-        {
-            path.Parameters.AddWithValue(options.Schema);
-            await path.ExecuteScalarAsync(token);
-        }
+        await PostgreSqlReadSession.ConfigureAsync(connection, transaction, token);
+        await PostgreSqlReadSession.SetSearchPathAsync(options.Schema, connection, transaction, token);
         await ValidateEnvironmentAsync(original, suggested, options.Schema, connection, transaction, token, routineInputNames);
         await transaction.RollbackAsync(token);
     }

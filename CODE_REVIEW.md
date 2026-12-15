@@ -51,3 +51,20 @@ A változtatásokhoz regressziók készültek többek között a megszakításra
 A törölt ablakokhoz kötött tesztek közül a még használt vezérlők vizsgálata átkerült az aktív felületre. A megszűnt, elérhetetlen felület működését ellenőrző tesztek is megszűntek; a tesztek darabszáma ezért önmagában nem összehasonlítható a korábbi állapottal.
 
 Az automatikus ellenőrzés Core/PostgreSQL-, platformfüggetlen ViewModel- és Windows WPF-futtatásból áll; a futási bizonyítékokat a branch GitHub Actions eredményei tartalmazzák.
+
+## Második karcsúsítási kör – 2026. december 15.
+
+| Terület | Módosítás |
+| --- | --- |
+| Elavult belépési pont | A solutionon kívüli, .NET 10-es `ConnectionTest` konzolprojekt törölve; az aktív WPF kapcsolatpróba változatlan. |
+| Előzmények | A nem hívott `AnalysisHistoryRecorder` és szerződése törölve. A tényleges előzménymentés és fájlolvasás megmaradt. |
+| SQL AST | A fordított összehasonlítás operátorát hat hely egyetlen `RewriteAst.ReverseComparison` segéddel kezeli. |
+| Adatbázis | Közös olvasási tranzakcióbeállítás és keresési útvonal; a hívók saját izolációja és jogosultsági ellenőrzése változatlan. |
+| Határértékek | Közös mérési darabszám és validáció, egy táblaszámkorlát, névvel ellátott navigációs indexek, JIT/tervezési határértékek, átírási lépésszámkorlát. |
+| WPF-tesztek | Közös STA-futtató és vizuális fa bejáró, a szinkron és aszinkron viselkedés külön megőrzésével. |
+| CI | A Linux csomag egyszer, PostgreSQL-lel fut; a teljes ViewModel-csomag csak a Windows WPF futásban szerepel. A külön ViewModel projekt opcionális, nem része a normál solutionnak. A platformfüggő Unicode/PLpgSQL ellenőrzés megmaradt. |
+| Tesztstátusz | Egy valódi PostgreSQL-integráció adatbázis nélkül nem látszik többé sikeresnek: ugyanazt a skip attribútumot használja, mint a többi integráció. |
+
+A redundáns futtatások megszüntetése nem azonos a különböző SQL-szemantikai határesetek törlésével. A pozitív/negatív átírások, NULL, típushatárok, eredményazonosság, rutinmentési és WPF navigációs esetek külön ellenőrzése megmarad. Néhány teszt most először fut valódi adatbázissal a normál CI-ben, mert a korábbi névszűrő kizárhatta őket.
+
+A felületből jelenleg nem elérhető önálló sémaátvizsgálót nem töröltük: ez az idegenkulcs-index szabály egyetlen nem tesztbeli hívója. Eltávolítása vagy bekötése külön funkcionális döntés. A szabályonkénti AST-parszolás csökkentése, a diagnosztikai modellek közösítése és a konfigurációs küszöbértékek további egységesítése későbbi, külön tesztelt átalakítást igényel. A numerikus SQL-literálokat, matematikai konstansokat és tesztadatokat nem váltottuk indokolatlan névkonstansokra.

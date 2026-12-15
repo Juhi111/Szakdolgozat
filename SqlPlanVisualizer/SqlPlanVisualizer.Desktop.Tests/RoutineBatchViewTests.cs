@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -378,31 +379,5 @@ public sealed class RoutineBatchViewTests
         Directory.CreateDirectory(directory);
         using var output = File.Create(Path.Combine(directory, name + ".png"));
         encoder.Save(output);
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i); yield return child;
-            foreach (var descendant in Descendants(child)) yield return descendant;
-        }
-    }
-    private static Task OnStaAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(new Action(async () =>
-            {
-                try { await action(); completion.TrySetResult(); }
-                catch (Exception ex) { completion.TrySetException(ex); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            }));
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(45));
     }
 }

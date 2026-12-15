@@ -41,16 +41,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-            const string setupSql = """
-                SET TRANSACTION READ ONLY;
-                SET LOCAL statement_timeout = '10s';
-                SET LOCAL lock_timeout = '3s';
-                """;
-
-            await using (var setupCommand = new NpgsqlCommand(setupSql, connection, transaction))
-            {
-                await setupCommand.ExecuteNonQueryAsync(cancellationToken);
-            }
+            await PostgreSqlReadSession.ConfigureAsync(connection, transaction, cancellationToken);
 
             const string schemaCheckSql = """
                 SELECT EXISTS (
@@ -71,19 +62,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                     throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
             }
 
-            const string searchPathSql = """
-                SELECT pg_catalog.set_config(
-                    'search_path',
-                    'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp',
-                    true
-                );
-                """;
-
-            await using (var schemaCommand = new NpgsqlCommand(searchPathSql, connection, transaction))
-            {
-                schemaCommand.Parameters.AddWithValue(schema);
-                await schemaCommand.ExecuteScalarAsync(cancellationToken);
-            }
+            await PostgreSqlReadSession.SetSearchPathAsync(schema, connection, transaction, cancellationToken);
 
             string explainPrefix = analyze ? "EXPLAIN (ANALYZE, BUFFERS, VERBOSE, SETTINGS, FORMAT JSON)" : "EXPLAIN (VERBOSE, FORMAT JSON)";
 

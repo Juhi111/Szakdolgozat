@@ -22,14 +22,7 @@ public sealed class ArithmeticEqualityRewriteRule : PredicateRewriteRule
         if (left?.AExpr is null && right?.AExpr is not null)
         {
             (left, right) = (right, left);
-            op = op switch
-            {
-                ">" => "<",
-                "<" => ">",
-                ">=" => "<=",
-                "<=" => ">=",
-                _ => op
-            };
+            op = RewriteAst.ReverseComparison(op);
         }
         if (left?.AExpr is not { } arithmetic || RewriteAst.Op(arithmetic) is not ("+" or "-") ||
             !RewriteAst.Integer(right, out int target))

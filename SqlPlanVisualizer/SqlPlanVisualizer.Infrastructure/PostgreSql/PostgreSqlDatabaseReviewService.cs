@@ -7,7 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Egy séma korlátozott, külön indítható katalógusvizsgálata. Nem olvas alkalmazásadatokat és nem futtat DDL-t.</summary>
 public sealed class PostgreSqlDatabaseReviewService : IDatabaseReviewService
 {
-    public const int MaximumTables = 64;
+    public const int MaximumTables = PostgreSqlIndexMetadataService.MaximumTables;
     public async Task<IndexAssessmentSnapshot> ReviewAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
@@ -26,7 +26,7 @@ public sealed class PostgreSqlDatabaseReviewService : IDatabaseReviewService
             command.Parameters.AddWithValue(schema);
             if (await command.ExecuteScalarAsync(token) is null)
                 throw new InvalidOperationException("A séma nem létezik, vagy nincs hozzá használati jogosultság.");
-            await using var tables = new NpgsqlCommand("SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','p','m') AND pg_catalog.has_table_privilege(c.oid,'SELECT') ORDER BY c.relname LIMIT 65", connection);
+            await using var tables = new NpgsqlCommand($"SELECT c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relkind IN ('r','p','m') AND pg_catalog.has_table_privilege(c.oid,'SELECT') ORDER BY c.relname LIMIT {MaximumTables + 1}", connection);
             tables.Parameters.AddWithValue(schema);
             await using var reader = await tables.ExecuteReaderAsync(token);
             while (await reader.ReadAsync(token))

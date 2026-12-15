@@ -12,7 +12,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Teljes sorhalmaz-ellenőrzés és ismételt mérés közös, csak olvasható adatpillanatban.</summary>
 public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 {
-    public const int MeasurementPairs = 5;
     private readonly RewriteMeasurementLimits _limits;
     private readonly bool _strictRoutineReads;
     private readonly string[] _routineInputNames;
@@ -34,13 +33,12 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 
     public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, CancellationToken cancellationToken = default)
-        => RunMeasuredAsync(options, password, originalSql, suggestedSql, MeasurementPairs, null, cancellationToken);
+        => RunMeasuredAsync(options, password, originalSql, suggestedSql, RewriteMeasurementPolicy.DefaultPairs, null, cancellationToken);
 
     public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        if (measurementPairs is not (3 or 5))
-            throw new ArgumentOutOfRangeException(nameof(measurementPairs));
+        RewriteMeasurementPolicy.ValidatePairs(measurementPairs);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
@@ -66,7 +64,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             await using var connection = await source.OpenConnectionAsync(token);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
             phase = "A mérés előkészítése";
-            await ExecuteAsync($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{RewriteMeasurementLimits.MetadataTimeoutMilliseconds}ms'; SET LOCAL lock_timeout = '3s';", connection, transaction, token);
+            await PostgreSqlReadSession.ConfigureAsync(connection, transaction, token);
             await using (var setup = new NpgsqlCommand("""
                 SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)
                 FROM pg_catalog.pg_namespace WHERE nspname = $1 AND pg_catalog.has_schema_privilege(oid, 'USAGE')

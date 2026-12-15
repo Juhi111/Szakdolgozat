@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -250,15 +251,5 @@ public class PracticeViewTests
         Directory.CreateDirectory(dir);
         using var file = File.Create(Path.Combine(dir, name + ".png"));
         encoder.Save(file);
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var item in Descendants(child))
-                yield return item;
-        }
     }
 }

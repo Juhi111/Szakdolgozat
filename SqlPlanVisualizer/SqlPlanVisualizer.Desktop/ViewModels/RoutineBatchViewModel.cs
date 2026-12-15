@@ -47,7 +47,6 @@ public sealed class RoutineBatchViewModel : ViewModelBase
     public bool CanApplyAll => CanScan && Items.Any(item => item.CanSaveVerified);
     public bool HasReports => Items.Any(item => item.Report is not null);
     public string SourceSummary => !_sourceSession.HasConfiguration ? "Nincs forráskapcsolat." : Describe(_sourceSession.GetConnectionDetails().Options);
-    internal const int MeasurementPairs = 5;
     public string SchemaFilter
     {
         get => _schema;
@@ -270,7 +269,7 @@ public sealed class RoutineBatchViewModel : ViewModelBase
             {
                 cancellation.Token.ThrowIfCancellationRequested(); if (!IsCurrent()) return;
                 long itemRevision = item.Revision;
-                var cases = item.SnapshotCases(); int pairs = MeasurementPairs;
+                var cases = item.SnapshotCases(); int pairs = RewriteMeasurementPolicy.DefaultPairs;
                 item.InvalidateReport("A SELECT-ek ellenőrzése és mérése folyamatban…"); item.IsTesting = true;
                 Status = "SELECT-ek ellenőrzése: " + item.Title;
                 try
@@ -421,7 +420,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
     public bool InputsReady => Cases.Count > 0 && Cases.All(test => test.Parameters.All(parameter => !string.IsNullOrWhiteSpace(parameter.SqlValue)));
     public bool IsFinished => _finished || IsApplied;
     public bool CanEdit => _available && !IsFinished;
-    public bool CanAddCase => CanEdit && Cases.Count < 20;
+    public bool CanAddCase => CanEdit && Cases.Count < RoutineTestRequest.MaximumCases;
     public bool CanSuggestTestCases => CanAddCase && Plan.CanTest && Plan.Parameters.Count > 0;
     public bool CanSuggestNonEmptyCase => Report?.NeedsNonEmptyCase == true && Plan.Parameters.Count > 0;
     public bool CanTest => CanEdit && Plan.CanTest && Plan.HasChanges && InputsReady;
@@ -435,7 +434,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
         : IsTesting ? "A SELECT-ek ellenőrzése és mérése folyamatban van."
         : "";
     public bool CanSaveVerified => _available && !_finished && !IsApplied && Report?.CanApply == true &&
-        Report.RequestFingerprint == new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases(), RoutineBatchViewModel.MeasurementPairs).Fingerprint;
+        Report.RequestFingerprint == new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases(), RewriteMeasurementPolicy.DefaultPairs).Fingerprint;
     public bool CanApply => CanSaveVerified && IsPreviewVisible;
     public bool HasReport => Report is not null;
     public bool IsPreviewVisible { get => _isPreviewVisible; private set { _isPreviewVisible = value; OnPropertyChanged(); OnPropertyChanged(nameof(CanApply)); } }
@@ -460,7 +459,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
     public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
     public void AddCase(bool notify = true)
     {
-        if (Cases.Count >= 20) { Status = "Legfeljebb 20 teszteset adható meg. Új esethez törölj egy korábbit."; return; }
+        if (Cases.Count >= RoutineTestRequest.MaximumCases) { Status = $"Legfeljebb {RoutineTestRequest.MaximumCases} teszteset adható meg. Új esethez törölj egy korábbit."; return; }
         var test = new RoutineTestCaseViewModel($"{Cases.Count + 1}. eset", Plan.Parameters, InputsChanged, remove =>
         {
             if (!CanEdit || Cases.Count <= 1) return;
@@ -475,7 +474,7 @@ public sealed class RoutineOptimizationItemViewModel : ViewModelBase
             Cases[0].Parameters.All(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)) ? Cases[0] : null;
         foreach (var suggestion in suggestions)
         {
-            if (Cases.Count >= 20) break;
+            if (Cases.Count >= RoutineTestRequest.MaximumCases) break;
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
                 Cases.Any(test => test.Parameters.Select(parameter => parameter.SqlValue).SequenceEqual(suggestion.Arguments))) continue;
             if (emptyPlaceholder is not null) { Cases.Remove(emptyPlaceholder); emptyPlaceholder = null; }

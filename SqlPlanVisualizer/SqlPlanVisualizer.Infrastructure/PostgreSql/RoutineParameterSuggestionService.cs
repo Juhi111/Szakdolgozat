@@ -176,7 +176,7 @@ internal sealed class RoutineParameterSuggestionService
                     {
                         string op = RewriteAst.Op(expression);
                         if (!Add(expression.Rexpr, expression.Lexpr, op))
-                            Add(expression.Lexpr, expression.Rexpr, op switch { ">" => "<", "<" => ">", ">=" => "<=", "<=" => ">=", _ => op });
+                            Add(expression.Lexpr, expression.Rexpr, RewriteAst.ReverseComparison(op));
                     }
                     else if (expression.Kind is A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
                         expression.Name.Count == 1 && expression.Name[0].String?.Sval is "~~" or "~~*")

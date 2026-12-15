@@ -8,8 +8,10 @@ namespace SqlPlanVisualizer.Core.Models.Database;
 public sealed record RoutineTestCase(string Name, IReadOnlyList<string> Arguments);
 
 public sealed record RoutineTestRequest(DatabaseRoutine Routine, string OriginalDefinition, string ReplacementDefinition,
-    IReadOnlyList<RoutineTestCase> Cases, int MeasurementPairs = 5)
+    IReadOnlyList<RoutineTestCase> Cases, int MeasurementPairs = RewriteMeasurementPolicy.DefaultPairs)
 {
+    public const int MaximumCases = 20;
+
     public string Fingerprint => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
         new { Routine, OriginalDefinition, ReplacementDefinition, Cases, MeasurementPairs }))));
 }

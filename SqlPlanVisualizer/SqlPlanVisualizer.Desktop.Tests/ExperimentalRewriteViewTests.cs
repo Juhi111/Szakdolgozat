@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -70,26 +71,5 @@ public sealed class ExperimentalRewriteViewTests
         element.UpdateLayout();
         element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
         element.UpdateLayout();
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var next in Descendants(child)) yield return next;
-        }
-    }
-    private static Task OnSta(Action action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try { action(); completion.SetResult(); }
-            catch (Exception ex) { completion.SetException(ex); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 }

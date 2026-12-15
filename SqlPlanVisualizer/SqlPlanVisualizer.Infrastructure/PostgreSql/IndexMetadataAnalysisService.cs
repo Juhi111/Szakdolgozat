@@ -41,9 +41,9 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             reader = loaded;
             notices.AddRange(loaded.Errors);
         }
-        if (references.Count > 64)
-            notices.Add("Legfeljebb 64 tábla metaadatait kérjük le.");
-        foreach (var reference in references.Take(64))
+        if (references.Count > PostgreSqlIndexMetadataService.MaximumTables)
+            notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla metaadatait kérjük le.");
+        foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))
         {
             token.ThrowIfCancellationRequested();
             try

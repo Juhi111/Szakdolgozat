@@ -5,6 +5,16 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public partial class QuickOptimizationViewModel
 {
+    // A főfülek és a bemeneti fülek sorrendje a WPF nézetnek felel meg.
+    private static class Screen
+    {
+        public const int Input = 0, Results = 1, Plans = 2, Suggestions = 3, Details = 4, Knowledge = 5, Practice = 6, Routines = 7, Diagnostics = 8, Offline = 9, History = 10;
+    }
+    private static class InputSource
+    {
+        public const int Sql = 0, Routine = 2;
+    }
+
     private sealed record ScreenLocation(int Screen, int InputSource, string? ArticleId, string Search, string Category, string RuleFamily, string RuleApplication, bool OfflineRewritesOnly);
     private readonly Stack<ScreenLocation> _screenHistory = new();
     private bool _restoringScreen;
@@ -29,8 +39,8 @@ public partial class QuickOptimizationViewModel
         _restoringScreen = true;
         try
         {
-            if (location.Screen == 0) InputSourceTabIndex = location.InputSource;
-            if (location.Screen == 5)
+            if (location.Screen == Screen.Input) InputSourceTabIndex = location.InputSource;
+            if (location.Screen == Screen.Knowledge)
             {
                 Knowledge.Search = location.Search;
                 Knowledge.Category = location.Category;
@@ -59,8 +69,8 @@ public partial class QuickOptimizationViewModel
 
     private static string ScreenName(int index) => index switch
     {
-        0 => "SQL és rutin", 1 => "Eredmények", 2 => "Tervek", 3 => "Javasolt SQL", 4 => "Részletek",
-        5 => "Tudástár", 6 => "Gyakorlótér", 7 => "Rutinok", 8 => "Diagnosztika", 9 => "Offline elemzés", 10 => "Előzmények",
+        Screen.Input => "SQL és rutin", Screen.Results => "Eredmények", Screen.Plans => "Tervek", Screen.Suggestions => "Javasolt SQL", Screen.Details => "Részletek",
+        Screen.Knowledge => "Tudástár", Screen.Practice => "Gyakorlótér", Screen.Routines => "Rutinok", Screen.Diagnostics => "Diagnosztika", Screen.Offline => "Offline elemzés", Screen.History => "Előzmények",
         _ => "előző oldal"
     };
 

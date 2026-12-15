@@ -9,6 +9,6 @@ public interface IRewriteExecutionService
         string suggestedSql, CancellationToken cancellationToken = default);
     Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
-        => measurementPairs == 5 ? RunAsync(options, password, originalSql, suggestedSql, cancellationToken)
+        => measurementPairs == RewriteMeasurementPolicy.DefaultPairs ? RunAsync(options, password, originalSql, suggestedSql, cancellationToken)
             : throw new NotSupportedException("Ez a mérési szolgáltatás csak öt mérési párt támogat.");
 }

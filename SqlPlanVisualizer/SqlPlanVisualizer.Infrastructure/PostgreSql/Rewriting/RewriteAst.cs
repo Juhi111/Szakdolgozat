@@ -11,6 +11,7 @@ internal static class RewriteAst
     public static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
     public static Node Expression(string sql) => Parse("SELECT 1 WHERE " + sql).Stmts[0].Stmt.SelectStmt.WhereClause;
     public static string Op(A_Expr? expr) => expr?.Kind == A_Expr_Kind.AexprOp && expr.Name.Count == 1 ? expr.Name[0].String?.Sval ?? "" : "";
+    public static string ReverseComparison(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
     public static string Name(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
         function.Funcname.Count == 2 && function.Funcname[0].String?.Sval == "pg_catalog" ? function.Funcname[1].String?.Sval ?? "" : "";
     public static bool Column(Node? node) => node?.ColumnRef is { } column && column.Fields.Count > 0 && column.Fields.All(f => f.String is not null);

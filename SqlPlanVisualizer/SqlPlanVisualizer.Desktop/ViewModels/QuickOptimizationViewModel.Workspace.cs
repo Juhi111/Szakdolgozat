@@ -62,7 +62,8 @@ public partial class QuickOptimizationViewModel
         Plans.Clear(); Diagnostics.Clear();
         _currentAnalysis = _currentSuggested = null; _currentComparison = null; _currentSql = _currentLabel = null;
         _currentIsSqlOnly = false; _lastAnalyzedVersion = -1;
-        InputSourceTabIndex = SelectedTabIndex = 0;
+        SelectedTabIndex = Screen.Input;
+        InputSourceTabIndex = InputSource.Sql;
         ResetNavigationHistory();
         StatusMessage = "Az elemzési felület üres. A kiválasztott kapcsolat és a mentett előzmények megmaradtak.";
         RefreshAvailability();
@@ -71,7 +72,7 @@ public partial class QuickOptimizationViewModel
     private async Task OptimizeSelectedRoutineAsync()
     {
         RefreshConnectionStatus();
-        if (!CanStartAnalysis || InputSourceTabIndex != 2) return;
+        if (!CanStartAnalysis || InputSourceTabIndex != InputSource.Routine) return;
         if (RoutineBrowser.SelectedRoutine is not { } routine || !RoutineBrowser.HasDefinition || !RoutineBrowser.CanPrepareAnalysis)
         {
             StatusMessage = RoutineBrowser.AnalysisHint;
@@ -83,7 +84,7 @@ public partial class QuickOptimizationViewModel
         long connection = _databaseSession.Version;
         await RoutineBatch.LoadSelectedAsync(source, []);
         if (workspace != _workspaceRevision || version != _sqlVersion || connection != _databaseSession.Version || RoutineBatch.Items.Count == 0) return;
-        if (navigation == _navigationRevision) SelectedTabIndex = 7;
+        if (navigation == _navigationRevision) SelectedTabIndex = Screen.Routines;
         StatusMessage = RoutineBatch.Status;
     }
 
@@ -93,7 +94,7 @@ public partial class QuickOptimizationViewModel
     {
         RefreshConnectionStatus();
         if (!CanStartAnalysis) return;
-        if (InputSourceTabIndex == 2)
+        if (InputSourceTabIndex == InputSource.Routine)
         {
             StatusMessage = "A kiválasztott rutin vizsgálatához használd a Kiválasztott rutin optimalizálása gombot.";
             return;
@@ -137,7 +138,7 @@ public partial class QuickOptimizationViewModel
             int measured = cards.Count(c => c.HasMeasurement);
             StatusMessage = measured == cards.Length ? $"Az optimalizálás elkészült: {measured} változat eredményellenőrzéssel, futásidő- és terv-összehasonlítással."
                 : $"{measured}/{cards.Length} változat mérése készült el. A többi változatnál a kártyán látható, mi akadályozta a mérést.";
-            if (navigation == _navigationRevision) SelectedTabIndex = 1;
+            if (navigation == _navigationRevision) SelectedTabIndex = Screen.Results;
         }
         catch (OperationCanceledException)
         {

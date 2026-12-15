@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis
     /// <summary>Összegyűjti a regisztrált átírások javaslatait. Nem futtat SQL-t.</summary>
     public sealed class SqlRewriteService
     {
+        private const int MaximumCombinedSteps = 256;
         private readonly IReadOnlyList<ISqlRewriteRule> _rules;
 
         public SqlRewriteService(IEnumerable<ISqlRewriteRule> rules)
@@ -38,7 +39,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                     throw new InvalidOperationException("Érvénytelen átírási lépés; nem készült közös javaslat.");
                 if (!visited.Add(next.SuggestedSql))
                     throw new InvalidOperationException("Az átírások ismétlődő állapothoz vezettek; nem készült közös javaslat.");
-                if (steps.Count == 256)
+                if (steps.Count == MaximumCombinedSteps)
                     throw new InvalidOperationException("Túl sok átírási lépés; bontsd kisebb részekre a lekérdezést.");
                 steps.Add(next);
                 current = next.SuggestedSql;

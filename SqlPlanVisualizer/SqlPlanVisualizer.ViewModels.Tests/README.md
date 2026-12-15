@@ -6,4 +6,4 @@ Ez a projekt a tényleges felületi ViewModel-forrásokat és tesztjeiket fordí
 dotnet test SqlPlanVisualizer/SqlPlanVisualizer.ViewModels.Tests/SqlPlanVisualizer.ViewModels.Tests.csproj -c Release
 ```
 
-A `SqlPlanVisualizer.Desktop.Tests` továbbra is a Windows WPF-tesztcsomag. Ez a projekt a tényleges nézetek, kötések és navigáció Windows alatti ellenőrzését egészíti ki.
+A `SqlPlanVisualizer.Desktop.Tests` Windows alatt ezeket a teszteket is futtatja a tényleges nézetek, kötések és navigáció mellett. A platformfüggetlen projekt külön, opcionálisan indítható; a normál solution és CI nem duplázza meg ezeket a futásokat.
