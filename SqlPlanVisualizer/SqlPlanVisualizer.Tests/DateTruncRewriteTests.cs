@@ -39,19 +39,6 @@ public class DateTruncRewriteTests
     [InlineData("date_trunc('month',ts)=DATE '01/02/2024'")]
     public void UnsupportedOrAmbiguousShape_IsNotRewritten(string predicate) => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT * FROM lab.events WHERE " + predicate));
 
-    [Theory]
-    [InlineData("timestamp", false, "pg_catalog", MetadataCheckStatus.Passed)]
-    [InlineData("timestamptz", false, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("date", false, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("timestamp", true, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("timestamp", false, "custom", MetadataCheckStatus.Failed)]
-    public void TypePrecondition_MustBeProven(string type, bool domain, string schema, MetadataCheckStatus status)
-    {
-        var column = new DatabaseColumnMetadata("lab", "events", "ts", schema, type, type, domain, true);
-        Assert.Equal(status, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, column).Status);
-        Assert.True(RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, null).BlocksExecution);
-    }
-
     [Fact]
     public void CombinedRewrite_AppliesAllDateTruncAndArithmeticSteps()
     {

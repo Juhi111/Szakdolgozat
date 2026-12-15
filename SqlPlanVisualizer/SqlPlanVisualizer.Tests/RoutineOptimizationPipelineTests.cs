@@ -632,11 +632,7 @@ public sealed class RoutineOptimizationPipelineTests
         public DatabaseRoutine Routine { get; private set; } = null!;
         public string OriginalDefinition { get; private set; } = "";
         public string Baseline { get; private set; } = "";
-        public async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
+        public Task Execute(string sql) => connection.ExecuteTestSqlAsync(sql);
         public async Task<string> Definition()
         {
             await using var command = new NpgsqlCommand("SELECT pg_catalog.pg_get_functiondef(p.oid) FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = @schema AND p.proname = 'report'", connection);

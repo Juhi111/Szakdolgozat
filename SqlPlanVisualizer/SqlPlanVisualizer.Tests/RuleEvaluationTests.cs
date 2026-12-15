@@ -56,14 +56,9 @@ public sealed class RuleEvaluationTests
         };
         await using var connection = new NpgsqlConnection(source.ConnectionString);
         await connection.OpenAsync();
-        async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
         try
         {
-            await Execute(setup.Replace("__SCHEMA__", schema));
+            await connection.ExecuteTestSqlAsync(setup.Replace("__SCHEMA__", schema));
             await using (var command = new NpgsqlCommand("SELECT version(), name, setting, unit FROM pg_catalog.pg_settings WHERE name IN ('work_mem','shared_buffers','effective_cache_size','random_page_cost','seq_page_cost','jit','max_parallel_workers_per_gather','TimeZone','DateStyle') ORDER BY name", connection))
             await using (var reader = await command.ExecuteReaderAsync())
                 while (await reader.ReadAsync())
@@ -135,7 +130,7 @@ public sealed class RuleEvaluationTests
         }
         finally
         {
-            await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+            await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE");
         }
     }
 

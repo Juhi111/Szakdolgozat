@@ -19,6 +19,15 @@ public class RewriteMetadataTests
     [InlineData("numeric", RewriteTypeRequirement.Integer, MetadataCheckStatus.Failed)]
     [InlineData("varchar", RewriteTypeRequirement.Text, MetadataCheckStatus.Passed)]
     [InlineData("bpchar", RewriteTypeRequirement.Text, MetadataCheckStatus.Failed)]
+    [InlineData("bool", RewriteTypeRequirement.Boolean, MetadataCheckStatus.Passed)]
+    [InlineData("int4", RewriteTypeRequirement.Boolean, MetadataCheckStatus.Failed)]
+    [InlineData("numeric", RewriteTypeRequirement.IntegerOrNumeric, MetadataCheckStatus.Passed)]
+    [InlineData("float8", RewriteTypeRequirement.IntegerOrNumeric, MetadataCheckStatus.Failed)]
+    [InlineData("timestamptz", RewriteTypeRequirement.DateTimestampOrTimestampTz, MetadataCheckStatus.Passed)]
+    [InlineData("interval", RewriteTypeRequirement.DateTimestampOrTimestampTz, MetadataCheckStatus.Failed)]
+    [InlineData("timestamp", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Passed)]
+    [InlineData("timestamptz", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Failed)]
+    [InlineData("date", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Failed)]
     public void Evaluate_OnlySupportedBuiltinTypesPass(string type, RewriteTypeRequirement requirement, MetadataCheckStatus expected)
     {
         var result = RewriteMetadataEvaluator.Evaluate(requirement, Column(type));
@@ -39,6 +48,9 @@ public class RewriteMetadataTests
         {
             TypeSchema = "custom"
         }).Status);
+        Assert.True(RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, null).BlocksExecution);
+        Assert.Equal(MetadataCheckStatus.Failed, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, Column("timestamp") with { IsDomain = true }).Status);
+        Assert.Equal(MetadataCheckStatus.Failed, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, Column("timestamp") with { TypeSchema = "custom" }).Status);
     }
 
     [Theory]

@@ -332,7 +332,9 @@ public sealed partial class PreviewIntegrationTests
         { EnrichmentCalls++; return Task.CompletedTask; }
         public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw new InvalidOperationException("No metadata calls expected.");
     }
-    private sealed class Measurement : IQuickOptimizationMeasurementService
+    private static QueryBenchmark DefaultBenchmark() => new([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]);
+
+    private sealed class Measurement(Func<SqlRewriteSuggestion, SqlRewriteComparison>? comparison = null) : IQuickOptimizationMeasurementService
     {
         public int Calls;
         public SqlRewriteComparison? Last;
@@ -344,16 +346,20 @@ public sealed partial class PreviewIntegrationTests
         {
             Calls++;
             Cancellation = cancellationToken;
+            Last = comparison is null ? DefaultComparison(suggestion) : comparison(suggestion);
+            Entered.TrySetResult(true);
+            return Reply?.Task ?? Task.FromResult(Last);
+        }
+        private static SqlRewriteComparison DefaultComparison(SqlRewriteSuggestion suggestion)
+        {
             var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
             var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
             var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
-            Last = new(result, suggestion, suggestedPlan, [], [])
+            return new(result, suggestion, suggestedPlan, [], [])
             {
                 Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
-                    new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
+                    DefaultBenchmark(), "", "", DateTimeOffset.UtcNow)
             };
-            Entered.TrySetResult(true);
-            return Reply?.Task ?? Task.FromResult(Last);
         }
         public void Complete() => Reply!.SetResult(Last!);
     }

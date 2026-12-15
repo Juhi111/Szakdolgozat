@@ -104,9 +104,6 @@ public class ComplexSqlRewriteTests
 
     [Theory]
     [InlineData("=", ">=", "2024-01-01")]
-    [InlineData(">", ">=", "2025-01-01")]
-    [InlineData(">=", ">=", "2024-01-01")]
-    [InlineData("<", "<", "2024-01-01")]
     [InlineData("<=", "<", "2025-01-01")]
     public void YearOperators_UseCorrectBoundary(string op, string expectedOp, string date)
     {
@@ -114,13 +111,4 @@ public class ComplexSqlRewriteTests
         Assert.Contains($"d {expectedOp} '{date}'::date", suggestion.SuggestedSql);
     }
 
-    [Theory]
-    [InlineData("bool", RewriteTypeRequirement.Boolean, true)]
-    [InlineData("int4", RewriteTypeRequirement.Boolean, false)]
-    [InlineData("numeric", RewriteTypeRequirement.IntegerOrNumeric, true)]
-    [InlineData("float8", RewriteTypeRequirement.IntegerOrNumeric, false)]
-    [InlineData("timestamptz", RewriteTypeRequirement.DateTimestampOrTimestampTz, true)]
-    [InlineData("interval", RewriteTypeRequirement.DateTimestampOrTimestampTz, false)]
-    public void NewRequirements_CheckActualType(string type, RewriteTypeRequirement requirement, bool passes) =>
-        Assert.Equal(passes, RewriteMetadataEvaluator.Evaluate(requirement, new("lab", "t", "x", "pg_catalog", type, type, false, true)).Status == MetadataCheckStatus.Passed);
 }

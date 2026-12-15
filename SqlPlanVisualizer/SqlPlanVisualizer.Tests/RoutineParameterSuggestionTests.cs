@@ -637,11 +637,7 @@ public sealed class RoutineParameterSuggestionTests
                 });
             }
         }
-        public async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
+        public Task Execute(string sql) => connection.ExecuteTestSqlAsync(sql);
         public async Task<object?> Scalar(string sql)
         {
             await using var command = new NpgsqlCommand(sql, connection);

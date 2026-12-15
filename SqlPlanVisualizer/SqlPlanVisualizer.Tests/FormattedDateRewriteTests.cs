@@ -143,8 +143,7 @@ public sealed class FormattedDateRewriteTests
                 {
                     string original = "SELECT id FROM formatted_date_events WHERE " + condition;
                     string changed = Assert.Single(new FormattedDateRangeRewriteRule().Suggest(original)).SuggestedSql;
-                    await using var equal = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({changed})) UNION ALL (({changed}) EXCEPT ALL ({original}))) differences", connection);
-                    Assert.Equal(0L, (long)(await equal.ExecuteScalarAsync())!);
+                    await connection.AssertEquivalentRowsAsync(original, changed);
                 }
             }
         }

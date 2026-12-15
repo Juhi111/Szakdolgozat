@@ -46,12 +46,17 @@ public class RelationalRewriteTests
 
     [Theory]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c ORDER BY c.id")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c LIMIT 1")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c OFFSET 1")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c WHERE c.id > 1")]
-    public void Distinct_WithFiltersOrderingAndStar_UsesPrimaryKey(string sql) =>
-        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", Assert.Single(Suggest(sql)).RuleId);
+    [InlineData("SELECT DISTINCT c.id FROM lab.customers c WHERE c.id > 1 ORDER BY c.id LIMIT 1 OFFSET 1")]
+    public void Distinct_WithFiltersOrderingAndStar_UsesPrimaryKey(string sql)
+    {
+        var suggestion = Assert.Single(Suggest(sql));
+        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", suggestion.RuleId);
+        Assert.True(new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql).IsSuccess);
+        Assert.DoesNotContain("DISTINCT", suggestion.SuggestedSql);
+        if (sql.Contains("LIMIT"))
+            foreach (string fragment in new[] { "WHERE c.id > 1", "ORDER BY c.id", "LIMIT 1", "OFFSET 1" })
+                Assert.Contains(fragment, suggestion.SuggestedSql);
+    }
 
     [Theory]
     [InlineData(NotIn, "NOT_IN_EXISTS_REWRITE")]

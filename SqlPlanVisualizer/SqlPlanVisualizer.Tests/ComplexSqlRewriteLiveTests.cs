@@ -18,19 +18,9 @@ public class ComplexSqlRewriteLiveTests
         await connection.OpenAsync();
         string schema = "complex_" + Guid.NewGuid().ToString("N");
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-        async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
-        async Task Equal(string original, string changed)
-        {
-            await using var command = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({changed})) UNION ALL (({changed}) EXCEPT ALL ({original}))) differences", connection);
-            Assert.True((long)(await command.ExecuteScalarAsync())! == 0, $"Different results:\n{original}\n{changed}");
-        }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(customer_id bigint PRIMARY KEY, first_name varchar, last_name varchar, email varchar, city varchar, registered_at timestamptz, marketing_opt_in bool, country_code char(2));
                 CREATE TABLE {schema}.orders(order_id bigint PRIMARY KEY, customer_id bigint, order_date timestamptz, total_amount numeric, sales_channel varchar, shipping_fee numeric);
@@ -77,27 +67,27 @@ public class ComplexSqlRewriteLiveTests
                 if (i == 1)
                 {
                     // A random() szándékosan megmarad; az állandó értékeket és az ismétlődéseket hasonlítjuk össze.
-                    await Equal($"SELECT customer_id,first_name,last_name,email FROM ({sql}) q", $"SELECT customer_id,first_name,last_name,email FROM ({suggestion.SuggestedSql}) q");
+                    await connection.AssertEquivalentRowsAsync($"SELECT customer_id,first_name,last_name,email FROM ({sql}) q", $"SELECT customer_id,first_name,last_name,email FROM ({suggestion.SuggestedSql}) q");
                 }
                 else
-                    await Equal(sql, suggestion.SuggestedSql);
+                    await connection.AssertEquivalentRowsAsync(sql, suggestion.SuggestedSql);
             }
             foreach (string zone in new[] { "UTC", "Europe/Budapest", "America/New_York" })
             {
-                await Execute($"SET TIME ZONE '{zone}'");
+                await connection.ExecuteTestSqlAsync($"SET TIME ZONE '{zone}'");
                 foreach (string column in new[] { "d", "t", "z" })
                     foreach (string op in new[] { "=", "<", "<=", ">", ">=" })
                         foreach (string expression in new[] { $"{column}::date {op} DATE '2024-02-29'", $"DATE '2024-02-29' {op} {column}::date", $"EXTRACT(YEAR FROM {column}) {op} 2024", $"2024 {op} EXTRACT(YEAR FROM {column})" })
                         {
                             string sql = $"SELECT * FROM {schema}.dates WHERE {expression}";
-                            await Equal(sql, engine.SuggestCombined(sql)!.SuggestedSql);
+                            await connection.AssertEquivalentRowsAsync(sql, engine.SuggestCombined(sql)!.SuggestedSql);
                         }
             }
             string booleanSql = $"SELECT * FROM {schema}.dates WHERE CASE WHEN flag THEN 1 ELSE 0 END = 1";
-            await Equal(booleanSql, engine.SuggestCombined(booleanSql)!.SuggestedSql);
+            await connection.AssertEquivalentRowsAsync(booleanSql, engine.SuggestCombined(booleanSql)!.SuggestedSql);
             string numericSql = $"SELECT * FROM {schema}.dates WHERE amount + 50 > 200";
-            await Equal(numericSql, engine.SuggestCombined(numericSql)!.SuggestedSql);
+            await connection.AssertEquivalentRowsAsync(numericSql, engine.SuggestCombined(numericSql)!.SuggestedSql);
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

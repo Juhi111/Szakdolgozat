@@ -18,11 +18,6 @@ public class RelationalRewriteLiveTests
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
-        async Task Execute(string sql)
-        {
-            await using var cmd = new NpgsqlCommand(sql, connection);
-            await cmd.ExecuteNonQueryAsync();
-        }
         async Task<List<DatabaseTableMetadata>> Metadata(params string[] names)
         {
             var refs = names.Select(n => new DatabaseTableReference(schema, n)).ToArray();
@@ -35,7 +30,7 @@ public class RelationalRewriteLiveTests
         }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY, name text);
                 CREATE TABLE {schema}.orders(id bigint PRIMARY KEY, customer_id bigint NOT NULL);
@@ -67,38 +62,37 @@ public class RelationalRewriteLiveTests
             foreach (bool emptyRight in new[] { false, true })
             {
                 if (emptyRight)
-                    await Execute($"TRUNCATE {schema}.orders, {schema}.nullable_orders");
+                    await connection.ExecuteTestSqlAsync($"TRUNCATE {schema}.orders, {schema}.nullable_orders");
                 foreach (string sql in cases)
                 {
                     var rewrite = Assert.Single(rules.Suggest(sql).Where(s => !s.IsAlternative));
                     string rewritten = rewrite.SuggestedSql.TrimEnd().TrimEnd(';');
                     // A kétirányú EXCEPT ALL az értékeket és az ismétlődések számát is ellenőrzi.
-                    await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({sql}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({sql}))) differences", connection);
-                    Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
+                    await connection.AssertEquivalentRowsAsync(sql, rewritten);
                 }
             }
             string nullableNotIn = $"SELECT c.id FROM {schema}.customers c WHERE c.id NOT IN (SELECT o.customer_id FROM {schema}.nullable_orders o)";
             Assert.Empty(rules.Suggest(nullableNotIn)); // A jelenlegi üres eredmény nem helyettesíti a NOT NULL megszorítást.
-            await Execute($"ALTER TABLE {schema}.orders ALTER COLUMN customer_id DROP NOT NULL");
+            await connection.ExecuteTestSqlAsync($"ALTER TABLE {schema}.orders ALTER COLUMN customer_id DROP NOT NULL");
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(await Metadata("customers", "orders"))).Suggest(cases[0]));
             if (connection.PostgreSqlVersion.Major >= 18)
             {
-                await Execute($"ALTER TABLE {schema}.orders ADD CONSTRAINT pending_not_null NOT NULL customer_id NOT VALID");
+                await connection.ExecuteTestSqlAsync($"ALTER TABLE {schema}.orders ADD CONSTRAINT pending_not_null NOT NULL customer_id NOT VALID");
                 var pending = await Metadata("customers", "orders");
                 Assert.Null(pending[1].Columns.Single(c => c.Name == "customer_id").IsNullable);
                 Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(pending)).Suggest(cases[0]));
                 var column = await new PostgreSqlMetadataService().GetColumnAsync(options, "", new(schema, "orders", "customer_id"));
                 Assert.Null(column!.IsNullable);
             }
-            await Execute($"CREATE TABLE {schema}.child() INHERITS ({schema}.customers)");
+            await connection.ExecuteTestSqlAsync($"CREATE TABLE {schema}.child() INHERITS ({schema}.customers)");
             var inherited = await Metadata("customers");
             Assert.True(inherited[0].HasDescendants);
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(inherited)).Suggest(cases[2]).Where(s => !s.IsAlternative));
-            await Execute($"ALTER TABLE {schema}.composite ENABLE ROW LEVEL SECURITY");
+            await connection.ExecuteTestSqlAsync($"ALTER TABLE {schema}.composite ENABLE ROW LEVEL SECURITY");
             var rls = await Metadata("composite");
             Assert.True(rls[0].RowSecurity);
             Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(rls)).Suggest(cases[5]).Where(s => !s.IsAlternative));
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

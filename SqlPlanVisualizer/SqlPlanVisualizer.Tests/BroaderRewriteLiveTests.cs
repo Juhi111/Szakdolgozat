@@ -18,16 +18,10 @@ public class BroaderRewriteLiveTests
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         string schema = "wide_" + Guid.NewGuid().ToString("N");
-        async Task Exec(string sql)
-        {
-            await using var cmd = new NpgsqlCommand(sql, connection);
-            await cmd.ExecuteNonQueryAsync();
-        }
         async Task Equal(string original, string rewrite, bool ordered = false)
         {
             rewrite = rewrite.TrimEnd().TrimEnd(';');
-            await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewrite})) UNION ALL (({rewrite}) EXCEPT ALL ({original}))) d", connection);
-            Assert.True((long)(await compare.ExecuteScalarAsync())! == 0, $"Different rows:\n{original}\n{rewrite}");
+            await connection.AssertEquivalentRowsAsync(original, rewrite);
             async Task<(string[] Names, string[] Rows)> Read(string sql)
             {
                 await using var cmd = new NpgsqlCommand(sql, connection);
@@ -46,7 +40,7 @@ public class BroaderRewriteLiveTests
         }
         try
         {
-            await Exec($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY, customer_id bigint NOT NULL, name text);
                 CREATE TABLE {schema}.orders(id bigint PRIMARY KEY, customer_id bigint NOT NULL, name text);
@@ -137,6 +131,6 @@ public class BroaderRewriteLiveTests
                 await Equal(sql, rewrite!.SuggestedSql, ordered: sql.Contains("ORDER BY"));
             }
         }
-        finally { await Exec($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }
