@@ -68,3 +68,10 @@ Az automatikus ellenőrzés Core/PostgreSQL-, platformfüggetlen ViewModel- és 
 A redundáns futtatások megszüntetése nem azonos a különböző SQL-szemantikai határesetek törlésével. A pozitív/negatív átírások, NULL, típushatárok, eredményazonosság, rutinmentési és WPF navigációs esetek külön ellenőrzése megmarad. Néhány teszt most először fut valódi adatbázissal a normál CI-ben, mert a korábbi névszűrő kizárhatta őket.
 
 A felületből jelenleg nem elérhető önálló sémaátvizsgálót nem töröltük: ez az idegenkulcs-index szabály egyetlen nem tesztbeli hívója. Eltávolítása vagy bekötése külön funkcionális döntés. A szabályonkénti AST-parszolás csökkentése, a diagnosztikai modellek közösítése és a konfigurációs küszöbértékek további egységesítése későbbi, külön tesztelt átalakítást igényel. A numerikus SQL-literálokat, matematikai konstansokat és tesztadatokat nem váltottuk indokolatlan névkonstansokra.
+
+## Harmadik karcsúsítási kör
+
+- Az automatikus SQL-átírások keresése kihagyja a csak alternatívát előállító szabályokat; az alternatívák keresése pedig az automatikus szabályokat. A regisztrációs sorrend és a külső szabályok alapértelmezett működése megmarad.
+- A mérési mediánokat és a tartományok átfedését egyszer számítjuk ki, nem minden felületi lekérdezésnél. A rövid és részletes szöveg azonos küszöbértékeket használ.
+- Öt ismétlődő teszteset ellenőrzése átkerült a már létező rövid/részletes értékelési tesztekbe; a formázás és a véletlen eredmények figyelmeztetése külön maradt. Egy új regresszió védi az automatikus/alternatív szabályok szétválasztását.
+- A teljes adatbázisos CI felszínre hozott egy tesztkonfigurációs hibát: a jogosultsági teszt ideiglenes felhasználója jelszó nélkül próbált SCRAM-hitelesítést. Az elszigetelt teszt véletlen jelszóval hozza létre ezt a felhasználót.

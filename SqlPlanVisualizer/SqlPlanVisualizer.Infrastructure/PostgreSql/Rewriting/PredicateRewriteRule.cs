@@ -27,6 +27,8 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
     protected virtual Node PredicateForRewrite(Node predicate) => predicate;
     protected virtual bool IncludeNegatedPredicates => true;
 
+    public RewriteOutput Output => RewriteOutput.Automatic;
+
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);

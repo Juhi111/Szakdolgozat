@@ -10,6 +10,8 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? [];
     public const string Id = "DISTINCT_ROW_NUMBER_REWRITE";
+    public RewriteOutput Output => RewriteOutput.Alternative;
+
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ParseResult parsed;

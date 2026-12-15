@@ -20,19 +20,30 @@ public sealed record BenchmarkSample(int Round, bool OriginalFirst, double Origi
 
 public sealed class QueryBenchmark
 {
+    private const double MinimumMeaningfulDifferencePercent = 5;
+    private const double SubMillisecondThreshold = 1;
+    private readonly bool _overlappingRanges;
+    private double ChangePercent => (SuggestedMedian / OriginalMedian - 1) * 100;
+    private bool IsSmallDifference(double percent) => Math.Abs(percent) < MinimumMeaningfulDifferencePercent || _overlappingRanges;
+    private bool IsSubMillisecond => Math.Max(OriginalMedian, SuggestedMedian) < SubMillisecondThreshold;
     public QueryBenchmark(IEnumerable<BenchmarkSample> samples)
     {
         var values = samples.ToArray();
-        if (values.Length < 3 || values.Any(s => !double.IsFinite(s.OriginalMilliseconds) || !double.IsFinite(s.SuggestedMilliseconds) || s.OriginalMilliseconds < 0 || s.SuggestedMilliseconds < 0))
+        if (values.Length < RewriteMeasurementPolicy.ShortPairs || values.Any(s => !double.IsFinite(s.OriginalMilliseconds) || !double.IsFinite(s.SuggestedMilliseconds) || s.OriginalMilliseconds < 0 || s.SuggestedMilliseconds < 0))
             throw new ArgumentException("Legalább három teljes, érvényes mérési pár szükséges.", nameof(samples));
         Samples = Array.AsReadOnly(values);
+        var original = values.Select(s => s.OriginalMilliseconds).Order().ToArray();
+        var suggested = values.Select(s => s.SuggestedMilliseconds).Order().ToArray();
+        OriginalMedian = Median(original);
+        SuggestedMedian = Median(suggested);
+        _overlappingRanges = original[0] <= suggested[^1] && suggested[0] <= original[^1];
     }
     public IReadOnlyList<BenchmarkSample> Samples
     {
         get;
     }
-    public double OriginalMedian => Median(Samples.Select(s => s.OriginalMilliseconds));
-    public double SuggestedMedian => Median(Samples.Select(s => s.SuggestedMilliseconds));
+    public double OriginalMedian { get; }
+    public double SuggestedMedian { get; }
     public string Summary => $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +
         (OriginalMedian > 0 && SuggestedMedian > 0 ? $"Eredeti / javasolt arány: {OriginalMedian / SuggestedMedian:N2}×." : "Nulla közeli mérésből nem számítunk arányt.");
     /// <summary>A tervnézet rövid összegzése; a mérési módszer és a teljes értékelés külön megmarad.</summary>
@@ -46,16 +57,14 @@ public sealed class QueryBenchmark
             correctness = "Kísérleti SQL. " + (correctness.Length == 0 ? "Ellenőrizd, hogy a kívánt feladatot oldja-e meg. " : correctness);
         if (OriginalMedian <= 0 || SuggestedMedian <= 0)
             return correctness + "Az idők túl közel vannak a nullához, így nem hasonlítjuk össze őket.";
-        double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
+        double percent = ChangePercent;
         if (!double.IsFinite(percent))
             return correctness + "Ezekből az időadatokból nem számítható megbízható arány.";
         string times = $"{OriginalMedian:N3} → {SuggestedMedian:N3} ms";
-        bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
-            Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
         string change = Math.Round(Math.Abs(percent), 1) == 0 ? $"A két SQL most közel ugyanannyi ideig futott: {times}."
-            : Math.Abs(percent) < 5 || overlap ? $"A mérések alapján nincs egyértelmű különbség: {times}. Érdemes újramérni."
+            : IsSmallDifference(percent) ? $"A mérések alapján nincs egyértelmű különbség: {times}. Érdemes újramérni."
             : $"Most a javasolt SQL {Math.Abs(percent):N1}%-kal {(percent > 0 ? "hosszabb" : "rövidebb")} ideig futott: {times}.";
-        if (Math.Max(OriginalMedian, SuggestedMedian) < 1)
+        if (IsSubMillisecond)
             change += " Mindkét futás 1 ms alatti; a különbség időben nagyon kicsi.";
         return correctness + change;
     }
@@ -67,16 +76,14 @@ public sealed class QueryBenchmark
             : check.Status != ResultCheckStatus.MatchingRows ? "Az eredményegyezés nincs igazolva; az átírás helyességéről nem dönthetünk. " : "";
         if (OriginalMedian <= 0 || SuggestedMedian <= 0)
             return correctness + "A nulla közeli időkből nem adunk teljesítményjavaslatot.";
-        double percent = (SuggestedMedian / OriginalMedian - 1) * 100;
+        double percent = ChangePercent;
         if (!double.IsFinite(percent))
             return correctness + "A futásidők aránya nem értékelhető.";
         string change = Math.Round(Math.Abs(percent), 1) == 0 ? "A két változat mért teljesítménye lényegében azonos. " : $"A javasolt változat futási ideje ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "nőtt" : "csökkent")}. ";
         change += $"{Samples.Count} mérési pár alapján a medián futásidő: {OriginalMedian:N3} → {SuggestedMedian:N3} ms; különbség: {Math.Abs(SuggestedMedian - OriginalMedian):N3} ms. ";
-        if (Math.Max(OriginalMedian, SuggestedMedian) < 1)
+        if (IsSubMillisecond)
             change += "Mindkét futás egy ezredmásodpercnél rövidebb; a százalékos eltérés gyakorlati jelentősége a használattól függ. ";
-        bool overlap = Samples.Min(s => s.OriginalMilliseconds) <= Samples.Max(s => s.SuggestedMilliseconds) &&
-            Samples.Min(s => s.SuggestedMilliseconds) <= Samples.Max(s => s.OriginalMilliseconds);
-        if (Math.Abs(percent) < 5 || overlap)
+        if (IsSmallDifference(percent))
             return correctness + change + "A különbség kicsi vagy a mérési tartományok átfednek; nincs egyértelmű teljesítményelőny. Érdemes újramérni.";
         if (check.Status != ResultCheckStatus.MatchingRows)
             return correctness + change;
@@ -84,9 +91,8 @@ public sealed class QueryBenchmark
             : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");
     }
     public string Method => "Egy bemelegítő pár után, váltogatott sorrendben futtatott EXPLAIN ANALYZE mérések, egy kapcsolaton és közös REPEATABLE READ adatpillanatban. A bemelegítés nincs a statisztikában. A terhelés és a gyorsítótár továbbra is befolyásolhatja az időket; ez nem tartós gyorsulási garancia.";
-    private static double Median(IEnumerable<double> values)
+    private static double Median(double[] sorted)
     {
-        var sorted = values.Order().ToArray();
         int middle = sorted.Length / 2;
         return sorted.Length % 2 == 1 ? sorted[middle] : sorted[middle - 1] / 2 + sorted[middle] / 2;
     }

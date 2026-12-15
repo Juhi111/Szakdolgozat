@@ -1,5 +1,6 @@
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
@@ -32,7 +33,9 @@ public sealed class RuleClassificationTests
             "DateCastRangeRewriteRule", "YearRangeRewriteRule", "DateTruncRangeRewriteRule", "FormattedDateRangeRewriteRule",
             "HavingGroupKeyRewriteRule", "OrToInRewriteRule", "SingletonInRewriteRule", "DuplicateInRewriteRule",
             "NotInExistsRewriteRule", "LeftJoinAntiRewriteRule", "RedundantDistinctRewriteRule", "DistinctJoinExistsRewriteRule", "DistinctRowNumberRewriteRule"];
-        Assert.Equal(names, SqlRewriteRuleFactory.CreateDefault().Select(rule => rule.GetType().Name));
+        var rules = SqlRewriteRuleFactory.CreateDefault();
+        Assert.Equal(names, rules.Select(rule => rule.GetType().Name));
+        Assert.Equal(RuleCatalog.EngineRewrites.Select(rule => rule.Application == RuleApplication.Alternative ? RewriteOutput.Alternative : RewriteOutput.Automatic), rules.Select(rule => rule.Output));
         Assert.Equal(17, RuleCatalog.EngineRewrites.Count);
         Assert.Equal(RuleCatalog.Classifications.Where(r => r.IsEngineRule), RuleCatalog.EngineRewrites);
         Assert.Single(RuleCatalog.EngineRewrites.Where(r => r.Application == RuleApplication.Alternative));

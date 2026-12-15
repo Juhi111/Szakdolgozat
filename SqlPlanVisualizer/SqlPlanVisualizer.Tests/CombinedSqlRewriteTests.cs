@@ -71,6 +71,36 @@ public class CombinedSqlRewriteTests
     }
 
     [Fact]
+    public void CombinedStatementOnlyRunsRulesThatCanProduceTheRequestedOutput()
+    {
+        const string sql = "SELECT 1";
+        var automatic = new ProbeRule(RewriteOutput.Automatic);
+        var alternative = new ProbeRule(RewriteOutput.Alternative);
+        var both = new ProbeRule(RewriteOutput.Both);
+        var service = new SqlRewriteService([automatic, alternative, both]);
+        var statement = new PostgreSqlQueryService().ParseSummary(sql).Statements[0];
+        var results = service.SuggestCombinedStatement(sql, statement);
+        Assert.Equal(2, automatic.Calls);
+        Assert.Equal(1, alternative.Calls);
+        Assert.Equal(2, both.Calls);
+        Assert.Equal(new[] { false, true }, results.Select(result => result.IsAlternative));
+        Assert.All(results, result => Assert.Equal(sql, result.OriginalSql));
+        Assert.Equal(2, service.Suggest(sql).Count);
+    }
+
+    private sealed class ProbeRule(RewriteOutput output) : ISqlRewriteRule
+    {
+        public RewriteOutput Output => output;
+        public int Calls { get; private set; }
+        public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+        {
+            Calls++;
+            if (sql != "SELECT 1" || output == RewriteOutput.Both) return [];
+            return [new() { RuleId = output.ToString(), Title = "Test", OriginalSql = sql, SuggestedSql = output == RewriteOutput.Automatic ? "SELECT 2" : "SELECT 3", Explanation = "", Preconditions = "", IsAlternative = output == RewriteOutput.Alternative }];
+        }
+    }
+
+    [Fact]
     public void CyclicRules_FailInsteadOfReturningAnIncompleteCandidate()
     {
         Assert.Throws<InvalidOperationException>(() => new SqlRewriteService([new Flip()]).SuggestCombined("a"));

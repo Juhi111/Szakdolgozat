@@ -31,7 +31,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             string current = sql;
             while (true)
             {
-                var next = _rules.SelectMany(rule => rule.Suggest(current))
+                var next = _rules.Where(rule => (rule.Output & RewriteOutput.Automatic) != 0).SelectMany(rule => rule.Suggest(current))
                     .FirstOrDefault(s => !s.IsAlternative && s.SuggestedSql != current);
                 if (next is null)
                     break;
@@ -68,7 +68,8 @@ namespace SqlPlanVisualizer.Core.Analysis
             var suggestions = new List<SqlRewriteSuggestion>();
             if (combined is not null)
                 suggestions.Add(combined);
-            suggestions.AddRange(Suggest(sql).Where(s => s.IsAlternative));
+            suggestions.AddRange(_rules.Where(rule => (rule.Output & RewriteOutput.Alternative) != 0)
+                .SelectMany(rule => rule.Suggest(sql)).Where(s => s.IsAlternative));
             return suggestions;
         }
 

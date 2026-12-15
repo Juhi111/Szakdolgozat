@@ -6,6 +6,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
 {
+    public RewriteOutput Output => RewriteOutput.Automatic;
+
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);

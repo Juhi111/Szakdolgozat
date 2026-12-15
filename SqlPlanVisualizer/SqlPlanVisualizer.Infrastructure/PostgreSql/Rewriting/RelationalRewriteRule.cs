@@ -27,6 +27,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected virtual bool Supports(SelectStmt select) => Simple(select);
     public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;
 
+    public RewriteOutput Output => RewriteOutput.Automatic;
+
     public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         if (_tables.Count == 0)

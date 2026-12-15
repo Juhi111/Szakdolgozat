@@ -111,10 +111,11 @@ public class AutomaticMetadataTests
         await connection.OpenAsync();
         try
         {
-            await using var setup = new NpgsqlCommand($"CREATE ROLE {role} LOGIN; CREATE SCHEMA {schema}; CREATE SCHEMA {hidden}; CREATE TABLE {schema}.t (id integer, secret text); CREATE TABLE {hidden}.t(id integer); GRANT USAGE ON SCHEMA {schema} TO {role}; GRANT SELECT(id) ON {schema}.t TO {role};", connection);
+            string password = Guid.NewGuid().ToString("N");
+            await using var setup = new NpgsqlCommand($"CREATE ROLE {role} LOGIN PASSWORD '{password}'; CREATE SCHEMA {schema}; CREATE SCHEMA {hidden}; CREATE TABLE {schema}.t (id integer, secret text); CREATE TABLE {hidden}.t(id integer); GRANT USAGE ON SCHEMA {schema} TO {role}; GRANT SELECT(id) ON {schema}.t TO {role};", connection);
             await setup.ExecuteNonQueryAsync();
             var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = role, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-            var snapshot = await new PostgreSqlIndexMetadataService().LoadSnapshotAsync(options, "", [new(hidden, "t"), new(schema, "t")]);
+            var snapshot = await new PostgreSqlIndexMetadataService().LoadSnapshotAsync(options, password, [new(hidden, "t"), new(schema, "t")]);
             Assert.Null(await snapshot.GetTableAsync(options, "", new(hidden, "t")));
             var table = await snapshot.GetTableAsync(options, "", new(schema, "t"));
             Assert.NotNull(table);
