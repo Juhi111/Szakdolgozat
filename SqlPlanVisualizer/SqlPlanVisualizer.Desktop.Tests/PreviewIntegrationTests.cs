@@ -294,7 +294,7 @@ public sealed partial class PreviewIntegrationTests
         public TaskCompletionSource<string>? Reply;
         public Task<string> ReadAsync(string path) => Reply?.Task ?? Task.FromResult(Text);
     }
-    private sealed class Explain(string defaultJson) : IDatabaseExplainService
+    private sealed class Explain(string defaultJson = PlanJson) : IDatabaseExplainService
     {
         public int EstimatedCalls, ActualCalls;
         public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -304,7 +304,7 @@ public sealed partial class PreviewIntegrationTests
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
         { ActualCalls++; Entered.TrySetResult(true); return Reply?.Task ?? Task.FromResult(defaultJson); }
     }
-    private sealed class Workflow(bool includeFindings) : IAnalysisWorkflowService
+    private sealed class Workflow(bool includeFindings = true) : IAnalysisWorkflowService
     {
         public int SqlCalls, EnrichmentCalls;
         public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
