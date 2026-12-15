@@ -24,7 +24,12 @@ public sealed class QueryBenchmark
     private const double SubMillisecondThreshold = 1;
     private readonly bool _overlappingRanges;
     private double ChangePercent => (SuggestedMedian / OriginalMedian - 1) * 100;
-    private bool IsSmallDifference(double percent) => Math.Abs(percent) < MinimumMeaningfulDifferencePercent || _overlappingRanges;
+    public bool IsSmallDifference(double percent) => Math.Abs(percent) < MinimumMeaningfulDifferencePercent || _overlappingRanges;
+    public bool TryGetChangePercent(out double percent)
+    {
+        percent = ChangePercent;
+        return OriginalMedian > 0 && SuggestedMedian > 0 && double.IsFinite(percent);
+    }
     private bool IsSubMillisecond => Math.Max(OriginalMedian, SuggestedMedian) < SubMillisecondThreshold;
     public QueryBenchmark(IEnumerable<BenchmarkSample> samples)
     {
@@ -57,8 +62,7 @@ public sealed class QueryBenchmark
             correctness = "Kísérleti SQL. " + (correctness.Length == 0 ? "Ellenőrizd, hogy a kívánt feladatot oldja-e meg. " : correctness);
         if (OriginalMedian <= 0 || SuggestedMedian <= 0)
             return correctness + "Az idők túl közel vannak a nullához, így nem hasonlítjuk össze őket.";
-        double percent = ChangePercent;
-        if (!double.IsFinite(percent))
+        if (!TryGetChangePercent(out double percent))
             return correctness + "Ezekből az időadatokból nem számítható megbízható arány.";
         string times = $"{OriginalMedian:N3} → {SuggestedMedian:N3} ms";
         string change = Math.Round(Math.Abs(percent), 1) == 0 ? $"A két SQL most közel ugyanannyi ideig futott: {times}."
@@ -76,8 +80,7 @@ public sealed class QueryBenchmark
             : check.Status != ResultCheckStatus.MatchingRows ? "Az eredményegyezés nincs igazolva; az átírás helyességéről nem dönthetünk. " : "";
         if (OriginalMedian <= 0 || SuggestedMedian <= 0)
             return correctness + "A nulla közeli időkből nem adunk teljesítményjavaslatot.";
-        double percent = ChangePercent;
-        if (!double.IsFinite(percent))
+        if (!TryGetChangePercent(out double percent))
             return correctness + "A futásidők aránya nem értékelhető.";
         string change = Math.Round(Math.Abs(percent), 1) == 0 ? "A két változat mért teljesítménye lényegében azonos. " : $"A javasolt változat futási ideje ebben a mérésben {Math.Abs(percent):N1}%-kal {(percent > 0 ? "nőtt" : "csökkent")}. ";
         change += $"{Samples.Count} mérési pár alapján a medián futásidő: {OriginalMedian:N3} → {SuggestedMedian:N3} ms; különbség: {Math.Abs(SuggestedMedian - OriginalMedian):N3} ms. ";

@@ -88,6 +88,32 @@ public class CombinedSqlRewriteTests
         Assert.Equal(2, service.Suggest(sql).Count);
     }
 
+    [Fact]
+    public void FactoryParsesEachInputOnceAndKeepsRelationalChangesIsolated()
+    {
+        const string sql = "SELECT DISTINCT c.id FROM customers c WHERE c.id + 1 = 10";
+        var tables = new[] { RelationalRewriteTests.Table("customers").WithResolvedReferences([new(null, "customers")]) };
+        int parses = 0;
+        var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables, input =>
+        {
+            parses++;
+            return RewriteAst.Parse(input);
+        }));
+        var first = engine.Suggest(sql);
+        Assert.Equal(1, parses);
+        Assert.Contains(first, result => result.RuleId == "ARITHMETIC_EQUALITY_REWRITE");
+        Assert.Contains(first, result => result.RuleId == "REDUNDANT_DISTINCT_REWRITE");
+        Assert.Contains(first, result => result.IsAlternative);
+        // Az alternatív és a feltételátírás nem örökölheti a relációs szabály sémafeloldását.
+        Assert.All(first.Where(result => !result.RequiresRelationalMetadata), result => Assert.DoesNotContain("lab.customers", result.SuggestedSql));
+        Assert.Equal(first.Select(result => result.SuggestedSql), engine.Suggest(sql).Select(result => result.SuggestedSql));
+        Assert.Equal(1, parses);
+        Assert.Empty(engine.Suggest("SELECT 1"));
+        Assert.Equal(2, parses);
+        Assert.Equal(first.Select(result => result.SuggestedSql), engine.Suggest(sql).Select(result => result.SuggestedSql));
+        Assert.Equal(3, parses);
+    }
+
     private sealed class ProbeRule(RewriteOutput output) : ISqlRewriteRule
     {
         public RewriteOutput Output => output;
@@ -112,7 +138,7 @@ public class CombinedSqlRewriteTests
     public async Task LaterStepTypeFailure_BlocksTheWholeCandidate(bool analyze)
     {
         var suggestion = Engine().SuggestCombined("SELECT x FROM lab.t WHERE x + 1 = 2 AND y + 2 = 3")!;
-        var explain = new FakeExplain();
+        var explain = new RecordingExplainService();
         var metadata = new FakeMetadata { FailColumn = "y" };
         var service = Service(explain, metadata);
         await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(suggestion), suggestion, Options(), "", analyze));
@@ -124,7 +150,7 @@ public class CombinedSqlRewriteTests
     public async Task SuccessfulComposition_ChecksAllColumnsAndExecutesOnlyFinalSql()
     {
         var suggestion = Engine().SuggestCombined("SELECT x FROM lab.t WHERE x + 1 = 2 AND y + 2 = 3")!;
-        var explain = new FakeExplain();
+        var explain = new RecordingExplainService();
         var metadata = new FakeMetadata();
         var comparison = await Service(explain, metadata).CompareAsync(Original(suggestion), suggestion, Options(), "", false);
         Assert.Equal(new[] { "x", "y" }, metadata.Columns);
@@ -137,7 +163,7 @@ public class CombinedSqlRewriteTests
     public async Task ModifiedFinalSqlOrBrokenChain_CannotBypassPreflight()
     {
         var suggestion = Engine().SuggestCombined("SELECT x FROM lab.t WHERE x + 1 = 2 AND y + 2 = 3")!;
-        var explain = new FakeExplain();
+        var explain = new RecordingExplainService();
         var service = Service(explain, new());
         var changed = suggestion with
         {
@@ -174,7 +200,7 @@ public class CombinedSqlRewriteTests
             Schema = "lab"
         }
     }), [], []);
-    private static SqlRewriteComparisonService Service(FakeExplain explain, FakeMetadata metadata) => new(explain, new([]), new([]), metadata);
+    private static SqlRewriteComparisonService Service(RecordingExplainService explain, FakeMetadata metadata) => new(explain, new([]), new([]), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
         public string? FailColumn
@@ -188,23 +214,5 @@ public class CombinedSqlRewriteTests
             string type = column.Column == FailColumn ? "text" : "int8";
             return Task.FromResult<DatabaseColumnMetadata?>(new("lab", "t", column.Column, "pg_catalog", type, type, false, false));
         }
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        public string? Sql
-        {
-            get; private set;
-        }
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            Sql = sql;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

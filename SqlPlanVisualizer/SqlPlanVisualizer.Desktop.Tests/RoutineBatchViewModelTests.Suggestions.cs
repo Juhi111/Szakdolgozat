@@ -324,7 +324,9 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Contains("találat", item.ReportSummary);
         Assert.DoesNotContain("A rutinmódosítás menthető.", item.ReportSummary);
         var empty = Assert.Single(item.TestResults);
-        Assert.DoesNotContain("%", empty.TimeChange);
+        Assert.NotNull(empty.Benchmark);
+        Assert.Same(item.Report.Cases[0].Benchmark, empty.Benchmark);
+        Assert.Equal("", empty.TimeChange);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         Assert.False(item.CanApply);
         await f.Vm.SuggestTestCasesAsync(item);

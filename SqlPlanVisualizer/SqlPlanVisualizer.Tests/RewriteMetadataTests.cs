@@ -66,7 +66,7 @@ public class RewriteMetadataTests
     [InlineData(true)]
     public async Task FailedMetadata_BlocksBothExplainModesBeforeExecution(bool analyze)
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService();
         var service = Service(fake, new FakeMetadata { Value = Column("interval") });
         var suggestion = Suggestion();
         var error = await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(suggestion), suggestion, Options(), "secret", analyze));
@@ -77,7 +77,7 @@ public class RewriteMetadataTests
     [Fact]
     public async Task FreshMetadataIsReadForEachRunAndCapturedInComparison()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService();
         var metadata = new FakeMetadata { Value = Column("date") };
         var service = Service(fake, metadata);
         var suggestion = Suggestion();
@@ -126,7 +126,7 @@ public class RewriteMetadataTests
                 Schema = "lab"
             }
         }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
-    private static SqlRewriteComparisonService Service(FakeExplain explain, FakeMetadata metadata) => new(explain,
+    private static SqlRewriteComparisonService Service(RecordingExplainService explain, FakeMetadata metadata) => new(explain,
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
@@ -148,18 +148,5 @@ public class RewriteMetadataTests
             Calls++;
             return Error is null ? Task.FromResult(Value) : Task.FromException<DatabaseColumnMetadata?>(Error);
         }
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

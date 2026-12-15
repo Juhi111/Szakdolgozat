@@ -1,8 +1,6 @@
 using Npgsql;
-using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
@@ -102,20 +100,6 @@ public sealed class UntypedDateRewriteTests
     public void UnsupportedTimestampShapeDoesNotWidenTheRule(string predicate)
         => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT id FROM events WHERE " + predicate));
 
-    [Theory]
-    [InlineData("timestamp", false)]
-    [InlineData("timestamp", true)]
-    [InlineData("timestamptz", false)]
-    [InlineData("date", false)]
-    public async Task UntypedTruncBoundaryStillRequiresBuiltinTimestamp(string type, bool domain)
-    {
-        const string sql = "SELECT id FROM lab.events WHERE date_trunc('day',ts) = '2024-02-29'";
-        var result = Assert.Single(new DateTruncRangeRewriteRule().Suggest(sql));
-        var service = new SqlRewriteComparisonService(null!, new SqlAnalysisService([]), new PlanAnalysisService([]), new Metadata(type, domain));
-        var check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(sql), result, RelationalRewriteTests.Options(), "");
-        Assert.Equal(type != "timestamp" || domain, check.BlocksExecution);
-    }
-
     [PostgreSqlMetadataFact]
     public async Task LiveIsoRangesPreserveRowsAcrossDateStylesTimeZonesAndBoundaries()
     {
@@ -167,10 +151,5 @@ public sealed class UntypedDateRewriteTests
     {
         await using var command = new NpgsqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
-    }
-    private sealed class Metadata(string type, bool domain) : IDatabaseMetadataService
-    {
-        public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
-            => Task.FromResult<DatabaseColumnMetadata?>(new("lab", "events", "ts", "pg_catalog", type, type, domain, true));
     }
 }

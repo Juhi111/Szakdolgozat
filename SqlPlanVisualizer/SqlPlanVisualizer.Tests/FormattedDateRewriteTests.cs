@@ -91,7 +91,7 @@ public sealed class FormattedDateRewriteTests
         var combined = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(sql)!;
         // A mentett javaslatból hiányzó metaadat-feltétel nem kerülheti meg az ellenőrzést.
         combined = combined with { AppliedSteps = combined.AppliedSteps.Select(s => s with { MetadataRequirement = null }).ToArray() };
-        var explain = new FakeExplain();
+        var explain = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var service = new SqlRewriteComparisonService(explain, new SqlAnalysisService([]), new PlanAnalysisService([]),
             type == "missing-service" ? null : new FakeMetadata(type));
         if (type == "timestamp")
@@ -156,16 +156,5 @@ public sealed class FormattedDateRewriteTests
             => column.Column == "id" ? Task.FromResult<DatabaseColumnMetadata?>(new("lab", "events", "id", "pg_catalog", "int4", "integer", false, false)) :
                 type == "timeout" ? Task.FromException<DatabaseColumnMetadata?>(new TimeoutException()) :
                 Task.FromResult(type == "missing-column" ? null : new DatabaseColumnMetadata("lab", "events", "ts", "pg_catalog", type == "domain" ? "timestamp" : type, type, type == "domain", true));
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls { get; private set; }
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-            => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

@@ -5,7 +5,7 @@ using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 /// <summary>Egy SELECT saját WHERE/ON feltételét cserél egy klónozott AST-ben.</summary>
-public abstract class PredicateRewriteRule : ISqlRewriteRule
+public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
 {
     protected abstract string RuleId
     {
@@ -27,12 +27,12 @@ public abstract class PredicateRewriteRule : ISqlRewriteRule
     protected virtual Node PredicateForRewrite(Node predicate) => predicate;
     protected virtual bool IncludeNegatedPredicates => true;
 
-    public RewriteOutput Output => RewriteOutput.Automatic;
+    public override RewriteOutput Output => RewriteOutput.Automatic;
 
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        var parsed = RewriteAst.Parse(sql);
+        var parsed = ReadInput(sql);
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
             return Array.Empty<SqlRewriteSuggestion>();
         var suggestions = new List<SqlRewriteSuggestion>();

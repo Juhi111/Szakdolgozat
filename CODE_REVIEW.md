@@ -75,3 +75,10 @@ A felületből jelenleg nem elérhető önálló sémaátvizsgálót nem töröl
 - A mérési mediánokat és a tartományok átfedését egyszer számítjuk ki, nem minden felületi lekérdezésnél. A rövid és részletes szöveg azonos küszöbértékeket használ.
 - Öt ismétlődő teszteset ellenőrzése átkerült a már létező rövid/részletes értékelési tesztekbe; a formázás és a véletlen eredmények figyelmeztetése külön maradt. Egy új regresszió védi az automatikus/alternatív szabályok szétválasztását.
 - A teljes adatbázisos CI felszínre hozott egy tesztkonfigurációs hibát: a jogosultsági teszt ideiglenes felhasználója jelszó nélkül próbált SCRAM-hitelesítést. Az elszigetelt teszt véletlen jelszóval hozza létre ezt a felhasználót.
+
+## Negyedik karcsúsítási kör
+
+- Az egy gyárból létrehozott SQL-átíró szabályok az utoljára feldolgozott SQL bemeneti AST-jét közösen olvassák. A relációs szabályok a sémafeloldás előtt külön másolatot készítenek; az összes módosítás elkülönített jelöltet használ. Az új SQL új parszolást vált ki, a generált SQL szintaktikai ellenőrzése változatlan. A gyorsulás mértéke nincs benchmarkkal igazolva.
+- A százalékos eltérés és a mérési tartományok egyértelműségének vizsgálata a QueryBenchmark feladata; a normál SQL és a rutin eredménynézet nem ismétli meg a számítást.
+- A rutinmunkamenet verzió- és megszakításkezelésének közös kezdő- és zárólépése van; a mentés különleges véglegesítési sorrendje megmarad. A mentési időkorlát névvel ellátott konstans.
+- Hat tesztosztály ugyanazt a rögzítő EXPLAIN tesztduplát használja, a késleltetett mérést szimuláló külön fake megmaradt. Az időértékelés és típusellenőrzés ismétlődő tesztjei összevonva; a domain, időzóna, NULL, érvénytelen idő és megszakítás esetek ellenőrzése megmarad.

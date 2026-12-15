@@ -8,7 +8,7 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 /// <summary>Kulcs- és NULL-feltételekre épülő átírások közös, szándékosan szűk bizonyítási kerete.</summary>
-public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : ISqlRewriteRule
+public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : PostgreSqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.Distinct().ToArray() ?? Array.Empty<DatabaseTableMetadata>();
     protected abstract string RuleId
@@ -27,16 +27,16 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected virtual bool Supports(SelectStmt select) => Simple(select);
     public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;
 
-    public RewriteOutput Output => RewriteOutput.Automatic;
+    public override RewriteOutput Output => RewriteOutput.Automatic;
 
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         if (_tables.Count == 0)
             return Array.Empty<SqlRewriteSuggestion>();
         ParseResult parsed;
         try
         {
-            parsed = RewriteAst.Parse(sql);
+            parsed = ReadInput(sql).Clone();
         }
         catch (FormatException) { return Array.Empty<SqlRewriteSuggestion>(); }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)

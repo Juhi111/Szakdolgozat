@@ -161,7 +161,7 @@ public class RelationalRewriteTests
     {
         string sql = change == "deferrable" ? Distinct : NotIn;
         var suggestion = Assert.Single(Suggest(sql));
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
         if (change == "missing")
             metadata.Items.Clear();
@@ -185,7 +185,7 @@ public class RelationalRewriteTests
     [Fact]
     public async Task FreshPreflight_ValidatesAllTablesBeforeExecuting()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         var comparison = await service.CompareAsync(Original(NotIn), Assert.Single(Suggest(NotIn)), Options(), "", false);
@@ -210,7 +210,7 @@ public class RelationalRewriteTests
     [Fact]
     public async Task CancelledPreflight_DoesNotRunExplain()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var tables = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: tables);
         using var cancellation = new CancellationTokenSource();
@@ -232,15 +232,5 @@ public class RelationalRewriteTests
                 throw new TimeoutException();
             return Task.FromResult(Items.SingleOrDefault(i => i.Schema == t.Schema && i.Table == t.Table));
         }
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls;
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(o, p, sql, cancellationToken);
     }
 }

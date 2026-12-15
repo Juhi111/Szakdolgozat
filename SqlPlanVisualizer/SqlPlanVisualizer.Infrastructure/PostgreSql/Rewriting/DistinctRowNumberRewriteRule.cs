@@ -6,18 +6,18 @@ using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 /// <summary>A teljes eredeti lekérdezést beágyazza, majd rendezés és lapozás előtt eltávolítja az ismétlődő kimeneti sorokat.</summary>
-public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetadata>? tables = null) : ISqlRewriteRule
+public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetadata>? tables = null) : PostgreSqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.ToArray() ?? [];
     public const string Id = "DISTINCT_ROW_NUMBER_REWRITE";
-    public RewriteOutput Output => RewriteOutput.Alternative;
+    public override RewriteOutput Output => RewriteOutput.Alternative;
 
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ParseResult parsed;
         try
         {
-            parsed = RewriteAst.Parse(sql);
+            parsed = ReadInput(sql);
         }
         catch (FormatException) { return []; }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is not { } original ||

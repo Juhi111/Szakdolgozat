@@ -1,3 +1,4 @@
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -8,9 +9,35 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 public static class SqlRewriteRuleFactory
 {
     public static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables = null) =>
-        RuleCatalog.EngineRewrites.Select(rule => Create(rule.RuleId, tables)).ToArray();
+        CreateDefault(tables, RewriteAst.Parse);
 
-    private static ISqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables) => id switch
+    internal static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables, Func<string, ParseResult> parse)
+    {
+        var gate = new object();
+        string? lastSql = null;
+        ParseResult? lastParsed = null;
+        ParseResult ReadInput(string sql)
+        {
+            lock (gate)
+            {
+                if (lastParsed is null || lastSql != sql)
+                {
+                    lastParsed = parse(sql);
+                    lastSql = sql;
+                }
+                return lastParsed;
+            }
+        }
+
+        return RuleCatalog.EngineRewrites.Select(entry =>
+        {
+            var rule = Create(entry.RuleId, tables);
+            rule.ReadInput = ReadInput;
+            return rule;
+        }).ToArray();
+    }
+
+    private static PostgreSqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables) => id switch
     {
         "ARITHMETIC_EQUALITY_REWRITE" => new ArithmeticEqualityRewriteRule(),
         "COUNT_EXISTENCE_REWRITE" => new CountExistenceRewriteRule(),
