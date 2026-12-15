@@ -350,34 +350,7 @@ public sealed class RoutineBatchViewTests
         finally { window.Close(); }
     });
 
-    private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement => Descendants(root).OfType<T>().Single(element => element.Name == name);
+    private static void SaveSnapshot(FrameworkElement content, string name) =>
+        WpfTestHelpers.SaveSnapshot(content, name, new SolidColorBrush(Color.FromRgb(186, 203, 216)));
 
-    private static void Layout(Window window)
-    {
-        var content = (FrameworkElement)window.Content;
-        content.Measure(new Size(1180, 780));
-        content.Arrange(new Rect(0, 0, 1180, 780));
-        content.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        content.UpdateLayout();
-    }
-    private static void SaveSnapshot(FrameworkElement content, string name)
-    {
-        if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
-        var bitmap = new RenderTargetBitmap(1180, 780, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(content);
-        var visual = new DrawingVisual();
-        using (var context = visual.RenderOpen())
-        {
-            context.DrawRectangle(new SolidColorBrush(Color.FromRgb(186, 203, 216)), null, new Rect(0, 0, 1180, 780));
-            context.DrawImage(bitmap, new Rect(0, 0, 1180, 780));
-        }
-        var composed = new RenderTargetBitmap(1180, 780, 96, 96, PixelFormats.Pbgra32);
-        composed.Render(visual);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(composed));
-        string directory = Path.Combine(workspace, "TestResults", "Windows", "preview");
-        Directory.CreateDirectory(directory);
-        using var output = File.Create(Path.Combine(directory, name + ".png"));
-        encoder.Save(output);
-    }
 }

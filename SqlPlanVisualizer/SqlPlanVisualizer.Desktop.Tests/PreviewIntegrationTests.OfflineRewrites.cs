@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using Xunit;
 
 namespace SqlPlanVisualizer.Desktop.Tests;

@@ -91,3 +91,7 @@ A felületből jelenleg nem elérhető önálló sémaátvizsgálót nem töröl
 - A kapcsolat opcióinak másolása egy helyen történik; öt tervfa-bejárás, kilenc SQL-azonosító-idéző megvalósítás és az adatbázisos search_path beállítások közösítve. Az EXPLAIN, mérés és mintavétel továbbra is sémalétezést és USAGE jogosultságot ellenőriz, immár közös lekérdezéssel. A többi hívó korábbi tranzakciós feltételei változatlanok.
 - A mintavételi, mentési, visszagörgetési és vizualizációs határértékek beszédes neveket kaptak. A mentés advisory lock kulcsa változatlan; a sémaátvizsgáló és idegenkulcs-index szabály kódja megmaradt, mert később külön funkcionális döntés szükséges hozzájuk.
 - A meglévő PostgreSQL jogosultsági teszt az EXPLAIN szolgáltatáson keresztül is ellenőrzi az engedélyezett, tiltott és hiányzó sémákat. A két régi terv-összehasonlítóhoz kötődő tesztek törlése nem érinti a használt tervvizualizáció regresszióit.
+
+## Tesztkód-karcsúsítás
+
+A teljes kiinduló tesztfájl-leltár és az egyes fájlok döntései: [docs/test-audit.md](docs/test-audit.md). A parser és a diagnosztikai szabályok átfedő eseteit összevontuk, a tervtárolási szabályok és a WPF tesztsegédek közös kódot használnak. Az adatbázisos biztonsági és eredményegyezési esetek, határértékek és felületi regressziók megmaradtak. Az alkalmazáskód ebben a körben változatlan.

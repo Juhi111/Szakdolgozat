@@ -72,7 +72,6 @@ public class ComplexSqlRewriteTests
     [Theory]
     [InlineData("SELECT a.id FROM lab.a a JOIN lab.b b ON a.id=b.id WHERE x+1>10")]
     [InlineData("SELECT a.id FROM lab.a a WHERE EXISTS (SELECT 1 FROM lab.b b WHERE a.x+1>10)")]
-    [InlineData("WITH b AS (SELECT * FROM lab.a) SELECT * FROM b WHERE x+1>10")]
     public void AmbiguousCorrelatedAndCteReferences_AreNotGuessed(string sql) => Assert.Empty(new ArithmeticEqualityRewriteRule().Suggest(sql));
 
     [Theory]

@@ -245,7 +245,6 @@ public sealed class PreviewCardInteractionTests
 
     private static Border FindCard(ItemsControl list, QuickOptimizationSuggestionViewModel card) =>
         Descendants(list).OfType<Border>().Single(border => border.Name == "SuggestedSqlCard" && ReferenceEquals(border.DataContext, card));
-    private static T Named<T>(DependencyObject root, string name) where T : FrameworkElement => Descendants(root).OfType<T>().Single(element => element.Name == name);
 
     private sealed class Fixture : IDisposable
     {
@@ -291,46 +290,4 @@ public sealed class PreviewCardInteractionTests
         }
     }
 
-    private static Task ExecuteAsync(ICommand command)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        EventHandler? handler = null;
-        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; completion.TrySetResult(); };
-        command.CanExecuteChanged += handler;
-        command.Execute(null);
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
-    }
-
-
-    private static void Layout(Window window)
-    {
-        var content = (FrameworkElement)window.Content;
-        content.Measure(new Size(1180, 780));
-        content.Arrange(new Rect(0, 0, 1180, 780));
-        content.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        content.UpdateLayout();
-    }
-
-
-    private static void SaveSnapshot(Window window, string name)
-    {
-        if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
-        var content = (FrameworkElement)window.Content;
-        var bitmap = new RenderTargetBitmap(1180, 780, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(content);
-        var visual = new DrawingVisual();
-        using (var context = visual.RenderOpen())
-        {
-            context.DrawRectangle(window.Background, null, new Rect(0, 0, 1180, 780));
-            context.DrawImage(bitmap, new Rect(0, 0, 1180, 780));
-        }
-        var composed = new RenderTargetBitmap(1180, 780, 96, 96, PixelFormats.Pbgra32);
-        composed.Render(visual);
-        var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(composed));
-        string directory = Path.Combine(workspace, "TestResults", "Windows", "preview");
-        Directory.CreateDirectory(directory);
-        using var output = File.Create(Path.Combine(directory, name + ".png"));
-        encoder.Save(output);
-    }
 }

@@ -64,12 +64,5 @@ public sealed class ExperimentalRewriteViewTests
         Assert.Null(created);
     });
 
-    private static void Layout(FrameworkElement element)
-    {
-        element.Measure(new Size(1000, 1000));
-        element.Arrange(new Rect(0, 0, 1000, 1000));
-        element.UpdateLayout();
-        element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        element.UpdateLayout();
-    }
+    private static void Layout(FrameworkElement element) => WpfTestHelpers.Layout(element, 1000, 1000);
 }

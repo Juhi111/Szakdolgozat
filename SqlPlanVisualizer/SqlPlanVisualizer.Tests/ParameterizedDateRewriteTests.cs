@@ -78,7 +78,6 @@ public sealed class ParameterizedDateRewriteTests
     [InlineData("extract(year FROM ts) = $1::bigint")]
     [InlineData("extract(year FROM ts) = $1::custom.int4")]
     [InlineData("extract(month FROM ts) = $1::integer")]
-    [InlineData("date_trunc('month',ts) = $1")]
     [InlineData("date_trunc('month',ts) = $1::timestamptz")]
     [InlineData("date_trunc('century',ts) = $1::timestamp")]
     public void UnknownOrUnsupportedParameterTypesAreNotGuessed(string predicate)

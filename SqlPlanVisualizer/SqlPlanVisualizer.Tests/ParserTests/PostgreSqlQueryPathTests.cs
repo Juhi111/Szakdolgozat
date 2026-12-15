@@ -19,9 +19,11 @@ namespace SqlPlanVisualizer.Tests.ParserTests
             var occurrence = Assert.Single(statement.WildcardProjections);
             Assert.Equal(expectedQualifier, occurrence.Qualifier);
             Assert.Equal(expectedPath, occurrence.Location);
+            Assert.Equal((int?)sql.IndexOf(expectedQualifier + ".*", StringComparison.Ordinal), occurrence.SourceOffset);
         }
 
         [Theory]
+        [InlineData("SELECT o.* FROM orders o WHERE order_id IN (SELECT a.* FROM archived_orders a);", "o", "select_stmt", "a", "select_stmt / where_clause / sub_link / subselect / select_stmt")]
         [InlineData("SELECT o.* FROM orders o UNION ALL SELECT a.* FROM archived_orders a;", "o", "select_stmt / larg", "a", "select_stmt / rarg")]
         [InlineData("SELECT order_id FROM orders WHERE order_id IN (SELECT a.* FROM archived_orders a) OR order_id IN (SELECT p.* FROM pending_orders p);", "a", "select_stmt / where_clause / bool_expr / args[0] / sub_link / subselect / select_stmt", "p", "select_stmt / where_clause / bool_expr / args[1] / sub_link / subselect / select_stmt")]
         [InlineData("SELECT power((SELECT a.* FROM archived_orders a LIMIT 1), (SELECT p.* FROM pending_orders p LIMIT 1));", "a", "select_stmt / target_list[0] / res_target / val / func_call / args[0] / sub_link / subselect / select_stmt", "p", "select_stmt / target_list[0] / res_target / val / func_call / args[1] / sub_link / subselect / select_stmt")]

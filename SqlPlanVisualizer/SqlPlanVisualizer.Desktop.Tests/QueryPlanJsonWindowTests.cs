@@ -38,12 +38,4 @@ public sealed class QueryPlanJsonWindowTests
         Assert.Equal(Visibility.Collapsed, toolbar.Visibility);
     });
 
-    private static void Layout(FrameworkElement element)
-    {
-        element.Measure(new Size(1240, 800));
-        element.Arrange(new Rect(0, 0, 1240, 800));
-        element.UpdateLayout();
-        element.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        element.UpdateLayout();
-    }
 }

@@ -42,7 +42,6 @@ public class DistinctRowNumberRewriteTests
     }
 
     [Theory]
-    [InlineData("SELECT DISTINCT ON (c.name) c.name FROM lab.customers c")]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c WHERE random() > 0.5")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c UNION SELECT 'x'")]

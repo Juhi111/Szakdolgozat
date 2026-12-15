@@ -1,5 +1,6 @@
 using System.Text.Json;
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
 using Xunit;
 
@@ -7,14 +8,10 @@ namespace SqlPlanVisualizer.Tests;
 
 public sealed class SqlRewriteExplanationTests
 {
-    private static readonly string[] AutomaticRuleIds = ["ARITHMETIC_EQUALITY_REWRITE", "COUNT_EXISTENCE_REWRITE", "LIKE_LITERAL_REWRITE", "BOOLEAN_CASE_REWRITE",
-        "DATE_CAST_RANGE_REWRITE", "YEAR_RANGE_REWRITE", "DATE_TRUNC_RANGE_REWRITE", "TO_CHAR_DATE_RANGE_REWRITE", "HAVING_GROUP_KEY_REWRITE", "OR_TO_IN_REWRITE", "SINGLETON_IN_REWRITE",
-        "DUPLICATE_IN_REWRITE", "NOT_IN_EXISTS_REWRITE", "LEFT_JOIN_ANTI_REWRITE", "REDUNDANT_DISTINCT_REWRITE", "DISTINCT_JOIN_EXISTS_REWRITE", "DISTINCT_ROW_NUMBER_REWRITE"];
-
     [Fact]
     public void EveryAutomaticRuleExplainsTheChangeAndReasonWithoutTechnicalBoilerplate()
     {
-        foreach (string rule in AutomaticRuleIds)
+        foreach (string rule in RuleCatalog.EngineRewrites.Select(r => r.RuleId))
         {
             var suggestion = Suggestion(rule);
             var explanation = Assert.Single(suggestion.ExplanationSteps);

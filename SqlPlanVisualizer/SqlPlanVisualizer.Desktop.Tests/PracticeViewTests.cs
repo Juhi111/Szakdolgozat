@@ -228,15 +228,6 @@ public class PracticeViewTests
         if (error is not null)
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
     }
-    private static void Layout(PracticeHost w, double width = 1360, double height = 900)
-    {
-        var root = (FrameworkElement)w.Window.Content;
-        root.Measure(new Size(width, height));
-        root.Arrange(new Rect(0, 0, width, height));
-        root.UpdateLayout();
-        w.Window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
-    }
     private static void Snapshot(PracticeHost w, string name)
     {
         var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
@@ -252,4 +243,5 @@ public class PracticeViewTests
         using var file = File.Create(Path.Combine(dir, name + ".png"));
         encoder.Save(file);
     }
+    private static void Layout(PracticeHost w, double width = 1360, double height = 900) => WpfTestHelpers.Layout(w.Window, width, height);
 }

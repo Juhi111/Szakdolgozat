@@ -118,14 +118,6 @@ public sealed class SqlKnowledgeViewTests
         SaveSnapshot(view, "knowledge-rule-classification", 900, 650);
     });
 
-    private static void Layout(FrameworkElement view, double width = 1260, double height = 800)
-    {
-        view.Measure(new Size(width, height));
-        view.Arrange(new Rect(0, 0, width, height));
-        view.UpdateLayout();
-        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        view.UpdateLayout();
-    }
     private static void SaveSnapshot(FrameworkElement view, string name, int width = 1260, int height = 800)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
@@ -137,4 +129,5 @@ public sealed class SqlKnowledgeViewTests
         using var output = File.Create(Path.Combine(directory, name + ".png"));
         encoder.Save(output);
     }
+    private static void Layout(FrameworkElement view, double width = 1260, double height = 800) => WpfTestHelpers.Layout(view, width, height);
 }

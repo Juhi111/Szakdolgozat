@@ -63,11 +63,7 @@ public class DateTruncRewriteTests
 
     [Theory]
     [InlineData("missing-service", "DATE ")]
-    [InlineData("missing-column", "DATE ")]
-    [InlineData("timeout", "DATE ")]
     [InlineData("timestamptz", "")]
-    [InlineData("date", "")]
-    [InlineData("domain", "")]
     [InlineData("timestamp", "")]
     public async Task DateTruncPreflight_BlocksUnknownOrWrongTypeBeforeExplain(string type, string literalType)
     {

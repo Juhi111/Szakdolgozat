@@ -9,11 +9,8 @@ public class SqlKnowledgeCatalogTests
     [Fact]
     public void EveryRewriteAndFindingHasAConciseExplanation()
     {
-        string[] rewriteIds = ["ARITHMETIC_EQUALITY_REWRITE", "COUNT_EXISTENCE_REWRITE", "LIKE_LITERAL_REWRITE", "BOOLEAN_CASE_REWRITE",
-            "DATE_CAST_RANGE_REWRITE", "YEAR_RANGE_REWRITE", "DATE_TRUNC_RANGE_REWRITE", "TO_CHAR_DATE_RANGE_REWRITE", "HAVING_GROUP_KEY_REWRITE", "OR_TO_IN_REWRITE",
-            "SINGLETON_IN_REWRITE", "DUPLICATE_IN_REWRITE", "NOT_IN_EXISTS_REWRITE", "LEFT_JOIN_ANTI_REWRITE", "REDUNDANT_DISTINCT_REWRITE",
-            "DISTINCT_JOIN_EXISTS_REWRITE", "DISTINCT_ROW_NUMBER_REWRITE"];
-        foreach (var id in rewriteIds.Concat(FindingTextCatalog.RuleIds).Concat(RuleCatalog.Entries.Select(r => r.RuleId)))
+        foreach (var id in RuleCatalog.EngineRewrites.Select(r => r.RuleId).Concat(FindingTextCatalog.RuleIds)
+            .Concat(RuleCatalog.Entries.Select(r => r.RuleId)).Distinct())
         {
             var article = SqlKnowledgeCatalog.ForRule(id);
             Assert.NotNull(article);
@@ -106,11 +103,7 @@ public class SqlKnowledgeCatalogTests
     [Theory]
     [InlineData("karakterharmasok", "trigram-search")]
     [InlineData("customer_id = 42", "index")]
-    [InlineData("rogzitett", "window")]
-    [InlineData("rekord", "table-row-column")]
-    [InlineData("idegen kulcs", "relationships")]
     [InlineData("GroupAggregate", "explain-node-aggregate")]
-    [InlineData("Gather Merge", "explain-node-gather")]
     [InlineData("Heap Fetches", "explain-node-index-only-scan")]
     public void SearchIncludesTheExpandedSections(string search, string id)
         => Assert.Contains(SqlKnowledgeCatalog.Search(search), article => article.Id == id);

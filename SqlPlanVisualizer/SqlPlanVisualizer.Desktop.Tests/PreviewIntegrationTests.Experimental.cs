@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Analysis;
@@ -236,14 +237,5 @@ public sealed class PreviewExperimentalIntegrationTests
             Entered.TrySetResult(true);
             return Block?.Task ?? Task.FromResult(LastResult);
         }
-    }
-    private static Task ExecuteAsync(ICommand command)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        EventHandler? handler = null;
-        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; completion.TrySetResult(); };
-        command.CanExecuteChanged += handler;
-        command.Execute(null);
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
     }
 }

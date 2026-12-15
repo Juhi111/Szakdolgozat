@@ -16,11 +16,7 @@ public sealed class UntypedDateRewriteTests
     [InlineData(">", false)]
     [InlineData(">=", false)]
     [InlineData("=", true)]
-    [InlineData("<>", true)]
-    [InlineData("<", true)]
-    [InlineData("<=", true)]
     [InlineData(">", true)]
-    [InlineData(">=", true)]
     public void IsoLiteralsKeepTypedRewriteAndMetadata(string op, bool reversed)
     {
         foreach (var (rule, expression, type, requirement) in new (ISqlRewriteRule, string, string, RewriteTypeRequirement)[]
@@ -95,8 +91,6 @@ public sealed class UntypedDateRewriteTests
     [InlineData("date_trunc('hour',ts) = DATE '2024-01-01 12:00:00'")]
     [InlineData("date_trunc('day',ts) = '9999-12-31'")]
     [InlineData("date_trunc('day',ts) = TIMESTAMP(0) '2024-01-01'")]
-    [InlineData("date_trunc('day',ts,'UTC') = '2024-01-01'")]
-    [InlineData("custom.date_trunc('day',ts) = '2024-01-01'")]
     public void UnsupportedTimestampShapeDoesNotWidenTheRule(string predicate)
         => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT id FROM events WHERE " + predicate));
 

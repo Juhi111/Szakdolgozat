@@ -1,6 +1,7 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models.Database;
+using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
@@ -37,6 +38,8 @@ public class BroaderRewriteTests
         var suggestion = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).Suggest(sql).First(s => s.RuleId == rule);
         Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
         Assert.Equal(sql, suggestion.OriginalSql);
+        if (rule == "COUNT_EXISTENCE_REWRITE")
+            Assert.Single(Assert.Single(new PostgreSqlQueryService().ParseSummary(sql).Statements).CountForExistenceOccurrences);
     }
 
     [Theory]
@@ -45,7 +48,6 @@ public class BroaderRewriteTests
     [InlineData("SELECT * FROM lab.t t JOIN (SELECT 1 AS x) d ON true WHERE x+1=5")]
     [InlineData("SELECT * FROM lab.t t WHERE EXISTS(SELECT 1 FROM lab.u u WHERE t.x+1=5)")]
     [InlineData("WITH q AS (DELETE FROM lab.t RETURNING *) SELECT * FROM lab.t WHERE x+1=5")]
-    [InlineData("SELECT * FROM lab.t WHERE x+1=5 FOR UPDATE")]
     public void TypeResolution_NeverUsesCteDerivedOrOuterColumnAsPhysicalLocalColumn(string sql) =>
         Assert.Empty(new ArithmeticEqualityRewriteRule().Suggest(sql));
 

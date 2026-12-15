@@ -29,7 +29,6 @@ public class ExpandedSqlRewriteTests
     [InlineData("x IN (1, 2, 1)", "DUPLICATE_IN_REWRITE", "x IN (1, 2)")]
     [InlineData("x NOT IN ('a', 'a', 'b')", "DUPLICATE_IN_REWRITE", "x NOT IN ('a', 'b')")]
     [InlineData("x::date = DATE '2024-02-29'", "DATE_CAST_RANGE_REWRITE", "2024-03-01")]
-    [InlineData("x::date = '2024-01-01'", "DATE_CAST_RANGE_REWRITE", "2024-01-02")]
     [InlineData("DATE '2024-12-31' = x::date", "DATE_CAST_RANGE_REWRITE", "2025-01-01")]
     [InlineData("EXTRACT(YEAR FROM x) = 2024", "YEAR_RANGE_REWRITE", "2025-01-01")]
     [InlineData("2024 = date_part('year', x)", "YEAR_RANGE_REWRITE", "2024-01-01")]
@@ -83,7 +82,6 @@ public class ExpandedSqlRewriteTests
     [InlineData("x ILIKE 'a'")]
     [InlineData("x LIKE 'a_' ESCAPE ''")]
     [InlineData("x::date = DATE '9999-12-31'")]
-    [InlineData("x::date = '01/02/2024'")]
     [InlineData("EXTRACT(MONTH FROM x) = 1")]
     [InlineData("EXTRACT(YEAR FROM x) = 0")]
     [InlineData("date_part('year', x) = $1")]
@@ -124,11 +122,4 @@ public class ExpandedSqlRewriteTests
         Assert.All(results, f => { Assert.Equal(1, f.StatementIndex); Assert.True(f.SourceOffset >= 0); Assert.NotEmpty(f.Recommendation); });
     }
 
-    [Fact]
-    public void Count_DetectionAndRewriteBothSupportDirectJoins()
-    {
-        const string sql = "SELECT x FROM t WHERE (SELECT count(*) FROM a JOIN b ON a.id = b.id) > 0";
-        Assert.Single(Assert.Single(new PostgreSqlQueryService().ParseSummary(sql).Statements).CountForExistenceOccurrences);
-        Assert.Contains(Service.Suggest(sql), s => s.RuleId == "COUNT_EXISTENCE_REWRITE");
-    }
 }

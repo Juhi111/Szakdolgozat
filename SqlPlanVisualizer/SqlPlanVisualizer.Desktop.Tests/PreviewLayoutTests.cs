@@ -133,13 +133,4 @@ public sealed class PreviewLayoutTests
     {
         while (VisualTreeHelper.GetParent(child) is { } parent) { yield return parent; child = parent; }
     }
-    private static void Layout(Window window, double width, double height)
-    {
-        var root = (FrameworkElement)window.Content;
-        root.Measure(new Size(width, height));
-        root.Arrange(new Rect(0, 0, width, height));
-        root.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
-    }
 }
