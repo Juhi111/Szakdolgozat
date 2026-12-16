@@ -1,4 +1,4 @@
-using PgSqlParser;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
@@ -26,7 +26,7 @@ public class CombinedSqlRewriteTests
         Assert.Contains("country_code = 'HU'", suggestion.SuggestedSql);
         Assert.Contains("customer_status = 'active'", suggestion.SuggestedSql);
         Assert.Contains("ORDER BY c.customer_id LIMIT 100", suggestion.SuggestedSql);
-        Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
+        _ = new PostgreSqlQueryParser().Parse(suggestion.SuggestedSql);
         Assert.Null(Engine().SuggestCombined(suggestion.SuggestedSql));
         string current = sql;
         foreach (var step in suggestion.AppliedSteps)
