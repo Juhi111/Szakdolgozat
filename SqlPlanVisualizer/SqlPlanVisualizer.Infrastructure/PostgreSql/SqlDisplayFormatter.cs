@@ -194,10 +194,5 @@ public static class SqlDisplayFormatter
         PlpgsqlNativeParser.Scan(original).Select(token => token.Text).SequenceEqual(PlpgsqlNativeParser.Scan(formatted).Select(token => token.Text));
 
     private static string Canonical(string sql)
-    {
-        var result = Parser.Deparse(new PostgreSqlQueryParser().Parse(sql));
-        if (result.Error is not null || result.Value is null)
-            throw new FormatException("Az SQL nem formázható.");
-        return result.Value;
-    }
+        => RoutineSqlPreparation.Deparse(new PostgreSqlQueryParser().Parse(sql));
 }

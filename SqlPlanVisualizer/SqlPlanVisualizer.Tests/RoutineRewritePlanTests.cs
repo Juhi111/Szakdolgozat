@@ -122,7 +122,7 @@ public sealed class RoutineRewritePlanTests
     [InlineData("plpgsql")]
     public void DisplayedAndReinsertedSqlKeepTheSameNamedAndPositionalParameters(string language)
     {
-        string parameter = language == "sql" ? "p_id" : "\"Wanted Id\"";
+        string parameter = "\"Wanted Id\"";
         string query = $"""
             SELECT o.id FROM lab.orders o
             WHERE o."Customer Id" = demo.{parameter}
@@ -173,4 +173,29 @@ public sealed class RoutineRewritePlanTests
     }
 
     private static string Normalize(string sql) => Parser.Deparse(new PostgreSqlQueryParser().Parse(sql)).Value!;
+
+    [Theory]
+    [InlineData("Wanted Id")]
+    [InlineData("Árvíztűrő")]
+    [InlineData("a\"b")]
+    [InlineData("select")]
+    public void SqlRoutineHeaderPreservesParameterNamesAndTypes(string name)
+    {
+        string quoted = "\"" + name.Replace("\"", "\"\"") + "\"";
+        string definition = $"CREATE FUNCTION lab.demo({quoted} integer DEFAULT 7) RETURNS TABLE (\"Result Id\" integer) LANGUAGE sql AS $$ SELECT o.id FROM lab.orders o WHERE o.id = {quoted} AND o.id IN (7,7) $$";
+        var plan = Prepare(definition);
+        Assert.True(plan.HasChanges, string.Join(" ", plan.Notices));
+        var parser = new PostgreSqlQueryParser();
+        var before = parser.Parse(definition).Stmts[0].Stmt.CreateFunctionStmt;
+        var after = parser.Parse(plan.ReplacementDefinition).Stmts[0].Stmt.CreateFunctionStmt;
+        Assert.Equal(before.Parameters.Select(p => p.FunctionParameter.Name), after.Parameters.Select(p => p.FunctionParameter.Name));
+        Assert.Equal(before.Parameters.Select(p => p.FunctionParameter.Mode), after.Parameters.Select(p => p.FunctionParameter.Mode));
+        Assert.Equal(before.Parameters.Select(p => string.Join(".", p.FunctionParameter.ArgType.Names.Select(n => n.String.Sval))),
+            after.Parameters.Select(p => string.Join(".", p.FunctionParameter.ArgType.Names.Select(n => n.String.Sval))));
+        Assert.Equal(7, after.Parameters[0].FunctionParameter.Defexpr.AConst.Ival.Ival);
+        string formatted = SqlDisplayFormatter.FormatRoutineDefinition(plan.ReplacementDefinition);
+        Assert.NotEqual(plan.ReplacementDefinition, formatted);
+        Assert.Equal(name, parser.Parse(formatted).Stmts[0].Stmt.CreateFunctionStmt.Parameters[0].FunctionParameter.Name);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
 }
