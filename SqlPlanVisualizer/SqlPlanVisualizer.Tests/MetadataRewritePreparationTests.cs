@@ -1,4 +1,5 @@
 using Npgsql;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
@@ -25,12 +26,14 @@ public sealed class MetadataRewritePreparationTests
         Assert.Empty(result.Notices);
     }
 
-    [Fact]
-    public async Task QualifiedRoutineAndDiscoveryUseTheSameMetadataPreparation()
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("plpgsql")]
+    public async Task QualifiedRoutineAndDiscoveryUseTheSameMetadataPreparation(string language)
     {
         var metadata = new Metadata();
         var service = new RoutineOptimizationService(preparation: new(metadata));
-        var source = Source("SELECT DISTINCT c.id FROM lab.customers c");
+        var source = Source("SELECT DISTINCT c.id FROM lab.customers c", language);
         Assert.False(service.Prepare(source).HasChanges);
         var single = await service.PrepareAsync(source, Options(), "");
         var batch = await RoutineOptimizationDiscovery.PrepareAsync([source], service, Options(), "");
@@ -38,6 +41,63 @@ public sealed class MetadataRewritePreparationTests
         Assert.True(single.Update.RequiresRelationalMetadata);
         Assert.Equal(single.ReplacementDefinition, Assert.Single(batch.Plans).ReplacementDefinition);
         Assert.Equal("REDUNDANT_DISTINCT_REWRITE", Assert.Single(single.Changes).Suggestion.RuleId);
+    }
+
+    [Fact]
+    public async Task MetadataLookupPrecedesFallbackRewriting()
+    {
+        var metadata = new Metadata { Table = null };
+        var rule = new ObservingRule(() => Assert.NotEmpty(metadata.Requests));
+        var planner = new RoutineOptimizationPlanner(new SqlRewriteService([rule]));
+        var preparation = new MetadataRewritePreparationService(metadata);
+
+        var plan = await preparation.PrepareRoutineAsync(
+            Source("SELECT c.id FROM lab.customers c"), planner, Options(), "");
+
+        Assert.Equal(1, rule.Calls);
+        Assert.False(plan.HasChanges);
+        Assert.Equal(new DatabaseTableReference("lab", "customers"), Assert.Single(metadata.Requests));
+    }
+
+    [Theory]
+    [InlineData("sql", false)]
+    [InlineData("sql", true)]
+    [InlineData("plpgsql", false)]
+    [InlineData("plpgsql", true)]
+    public async Task UnavailableMetadataRetainsSyntaxRewrites(string language, bool timeout)
+    {
+        var metadata = new Metadata { Table = null, ThrowTimeout = timeout };
+        var service = new RoutineOptimizationService(preparation: new(metadata));
+        var source = Source("SELECT DISTINCT c.id FROM lab.customers c WHERE c.id IN (1)", language);
+
+        var plan = await service.PrepareAsync(source, Options(), "");
+
+        var change = Assert.Single(plan.Changes);
+        Assert.Equal("SINGLETON_IN_REWRITE", change.Suggestion.RuleId);
+        Assert.Contains("SELECT DISTINCT", plan.ReplacementDefinition);
+        Assert.Contains("c.id = 1", plan.ReplacementDefinition);
+        Assert.False(plan.Update.RequiresRelationalMetadata);
+        Assert.NotEmpty(plan.Notices);
+        Assert.Single(metadata.Requests);
+    }
+
+    [Theory]
+    [InlineData("not SQL")]
+    [InlineData("CREATE FUNCTION lab.report() RETURNS integer LANGUAGE plpython3u AS $$ return 1 $$")]
+    [InlineData("CREATE FUNCTION lab.report() RETURNS SETOF bigint LANGUAGE sql SECURITY DEFINER AS $$ SELECT c.id FROM lab.customers c WHERE c.id IN (1) $$")]
+    public async Task UnsupportedRoutineDoesNotLoadMetadata(string definition)
+    {
+        var metadata = new Metadata();
+        var service = new RoutineOptimizationService(preparation: new(metadata));
+        var source = Source("") with { Definition = definition };
+
+        var plan = await service.PrepareAsync(source, Options(), "");
+
+        Assert.False(plan.HasChanges);
+        Assert.False(plan.CanTest);
+        Assert.Equal(definition, plan.ReplacementDefinition);
+        Assert.NotEmpty(plan.Notices);
+        Assert.Empty(metadata.Requests);
     }
 
     [Fact]
@@ -116,18 +176,35 @@ public sealed class MetadataRewritePreparationTests
     }
 
     private static DatabaseConnectionOptions Options() => new() { Database = "test", Username = "reader", Schema = "lab" };
-    private static RoutineSource Source(string sql) => new(new(1, "lab", "report", "f", ""),
-        $"CREATE FUNCTION lab.report() RETURNS SETOF bigint LANGUAGE sql STABLE AS $$ {sql} $$");
+    private static RoutineSource Source(string sql, string language = "sql")
+    {
+        string body = language == "plpgsql" ? $"BEGIN RETURN QUERY {sql}; END;" : sql;
+        return new(new(1, "lab", "report", "f", ""),
+            $"CREATE FUNCTION lab.report() RETURNS SETOF bigint LANGUAGE {language} STABLE AS $$ {body} $$");
+    }
 
     private sealed class Metadata : IDatabaseIndexMetadataService
     {
-        public DatabaseTableMetadata Table { get; set; } = RelationalRewriteTests.Table("customers");
+        public DatabaseTableMetadata? Table { get; set; } = RelationalRewriteTests.Table("customers");
+        public bool ThrowTimeout { get; init; }
         public List<DatabaseTableReference> Requests { get; } = [];
         public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password, DatabaseTableReference table,
             CancellationToken cancellationToken = default)
         {
             Requests.Add(table);
-            return Task.FromResult<DatabaseTableMetadata?>(table.Table == Table.Table ? Table : null);
+            if (ThrowTimeout) throw new TimeoutException("Tesztelt metaadat-időtúllépés.");
+            return Task.FromResult(table.Table == Table?.Table ? Table : null);
+        }
+    }
+
+    private sealed class ObservingRule(Action beforeRewrite) : ISqlRewriteRule
+    {
+        public int Calls { get; private set; }
+        public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+        {
+            beforeRewrite();
+            Calls++;
+            return [];
         }
     }
 

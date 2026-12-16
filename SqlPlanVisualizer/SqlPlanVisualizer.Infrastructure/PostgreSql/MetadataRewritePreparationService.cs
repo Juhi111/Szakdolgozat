@@ -24,17 +24,17 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
         var snapshot = options.Copy();
-        var queries = new List<string>();
-        var initial = await Task.Run(() => planner.Prepare(source, queries.Add), token);
-        if (queries.Count == 0) return initial;
+        var document = await Task.Run(() => planner.Extract(source), token);
+        token.ThrowIfCancellationRequested();
+        if (document.Queries.Count == 0) return planner.Rewrite(document);
         // A tárolt törzs séma nélküli neve más hívó keresési útvonalán mást jelenthet. Itt nem rögzítjük át a sémát.
-        var qualified = await Task.Run(() => queries.Where(sql => RelationalRewriteRule.TableReferences(sql)
+        var qualified = await Task.Run(() => document.Queries.Select(query => query.Sql).Where(sql => RelationalRewriteRule.TableReferences(sql)
             .All(reference => reference.Schema is not null)).ToArray(), token);
         var (tables, loadedNotices) = await LoadAsync(qualified, snapshot, password, token);
-        IReadOnlyList<string> notices = qualified.Length == queries.Count ? loadedNotices : loadedNotices.Append(
+        IReadOnlyList<string> notices = qualified.Length == document.Queries.Count ? loadedNotices : loadedNotices.Append(
             "Séma nélküli táblanevet használó rutin-SELECT-hez nem készítünk kulcsokra épülő átírást: a tábla a hívó keresési útvonalától függhet.").ToArray();
-        var plan = tables.Count == 0 ? initial : await Task.Run(() =>
-            new RoutineOptimizationPlanner(new(SqlRewriteRuleFactory.CreateDefault(tables))).Prepare(source), token);
+        var activePlanner = tables.Count == 0 ? planner : new RoutineOptimizationPlanner(new(SqlRewriteRuleFactory.CreateDefault(tables)));
+        var plan = await Task.Run(() => activePlanner.Rewrite(document), token);
         token.ThrowIfCancellationRequested();
         return notices.Count == 0 ? plan : plan with { Notices = plan.Notices.Concat(notices).Distinct().ToArray() };
     }

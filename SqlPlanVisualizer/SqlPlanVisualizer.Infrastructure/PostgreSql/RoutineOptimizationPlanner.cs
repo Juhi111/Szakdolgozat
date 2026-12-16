@@ -13,9 +13,15 @@ public sealed class RoutineOptimizationPlanner
     private readonly SqlRewriteService _rewrite;
     public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
 
-    public RoutineOptimizationPlan Prepare(RoutineSource source) => Prepare(source, null);
+    public RoutineOptimizationPlan Prepare(RoutineSource source) => Rewrite(Extract(source));
 
-    internal RoutineOptimizationPlan Prepare(RoutineSource source, Action<string>? inspectSql)
+    // A kiemelt SELECT-eket a metaadatlekérés és az átírás ugyanabból az előkészítésből kapja.
+    internal sealed record PreparedSelect(PlpgsqlSelectFragment Fragment, string Sql,
+        IReadOnlyDictionary<int, int> Bindings);
+    internal sealed record PreparedRoutine(RoutineOptimizationPlan Plan, IReadOnlyList<PreparedSelect> Queries,
+        RoutineSelectContext? Context, Func<IReadOnlyDictionary<int, string>, string>? BuildReplacement);
+
+    internal PreparedRoutine Extract(RoutineSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
         var notices = new List<string>();
@@ -92,47 +98,75 @@ public sealed class RoutineOptimizationPlanner
                 };
             }
 
-            var edits = new Dictionary<int, string>();
-            var changes = new List<RoutineSqlChange>();
-            // A teszteset minden bemeneti paraméterét ellenőrizzük, a SELECT-ben nem használtakat is.
-            var unsupportedInput = parameters.FirstOrDefault(parameter => !RoutineSelectPreparation.TryReadType(parameter.SqlType, out _));
+            var prepared = new List<PreparedSelect>();
             foreach (var fragment in fragments)
             {
                 var (symbolic, bindings) = fragment.PrepareWithParameters(parameters, source.Routine.Name);
-                inspectSql?.Invoke(symbolic);
-                var suggestion = _rewrite.SuggestCombined(symbolic);
+                prepared.Add(new(fragment, symbolic, bindings));
+            }
+            var plan = new RoutineOptimizationPlan(source, language, parameters, [], source.Definition,
+                notices.Distinct().ToArray(), false, "");
+            return new(plan, prepared.AsReadOnly(), context, replace);
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+        {
+            notices.Add(ex.Message);
+            return new(new(source, language, parameters, [], source.Definition, notices.Distinct().ToArray(), false, ex.Message), [], null, null);
+        }
+    }
+
+    internal RoutineOptimizationPlan Rewrite(PreparedRoutine prepared)
+    {
+        var plan = prepared.Plan;
+        if (prepared.Context is not { } context || prepared.BuildReplacement is null) return plan;
+        var notices = plan.Notices.ToList();
+        try
+        {
+            var edits = new Dictionary<int, string>();
+            var changes = new List<RoutineSqlChange>();
+            // A teszteset minden bemeneti paraméterét ellenőrizzük, a SELECT-ben nem használtakat is.
+            var unsupportedInput = plan.Parameters.FirstOrDefault(parameter => !RoutineSelectPreparation.TryReadType(parameter.SqlType, out _));
+            foreach (var query in prepared.Queries)
+            {
+                var suggestion = _rewrite.SuggestCombined(query.Sql);
                 if (suggestion is null) continue;
+                var fragment = query.Fragment;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);
                 edits.Add(fragment.Number, suggestion.SuggestedSql);
-                var unqualified = fragment.UnqualifiedInputs(bindings);
+                var unqualified = fragment.UnqualifiedInputs(query.Bindings);
                 string block = unsupportedInput is not null
                     ? $"A(z) {unsupportedInput.Name} paraméter típusa még nem támogatott az önálló SELECT-méréshez."
-                    : RoutineSelectPreparation.BindingBlockReason(symbolic, bindings, parameters);
+                    : RoutineSelectPreparation.BindingBlockReason(query.Sql, query.Bindings, plan.Parameters);
                 if (block.Length == 0) block = RoutineSelectPreparation.ProjectionConflictReason(fragment.Sql, unqualified,
-                    fragment.HasQualifiedInput(bindings) ? source.Routine.Name : null);
-                if (block.Length == 0) block = context.BlockReason(symbolic, bindings, parameters);
+                    fragment.HasQualifiedInput(query.Bindings) ? plan.Source.Routine.Name : null);
+                if (block.Length == 0) block = context.BlockReason(query.Sql, query.Bindings, plan.Parameters);
                 if (block.Length == 0)
                 {
                     try
                     {
-                        RoutineSelectSafetyGuard.ValidateSyntax(symbolic);
+                        RoutineSelectSafetyGuard.ValidateSyntax(query.Sql);
                         RoutineSelectSafetyGuard.ValidateSyntax(suggestion.SuggestedSql);
                     }
                     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { block = ex.Message; }
                 }
                 changes.Add(new(fragment.Number, ContextName(fragment.Context), fragment.Sql, sql, suggestion)
-                    { CanTest = block.Length == 0, TestBlockReason = block, InputBindings = bindings, UnqualifiedInputNames = unqualified });
+                {
+                    CanTest = block.Length == 0, TestBlockReason = block,
+                    InputBindings = query.Bindings, UnqualifiedInputNames = unqualified
+                });
             }
-            string replacement = changes.Count == 0 ? source.Definition : replace(edits);
+            string replacement = changes.Count == 0 ? plan.Source.Definition : prepared.BuildReplacement(edits);
             if (changes.Count == 0) notices.Add("A jelenlegi szabályok nem találtak automatikusan átírható SELECT-et ebben a rutinban.");
-            string blockReason = string.Join(" ", changes.Where(change => !change.CanTest).Select(change => change.TestBlockReason).Distinct());
-            return new(source, language, parameters, changes.AsReadOnly(), replacement, notices.Distinct().ToArray(),
-                changes.Any(change => change.CanTest), blockReason);
+            return plan with
+            {
+                Changes = changes.AsReadOnly(), ReplacementDefinition = replacement, Notices = notices.Distinct().ToArray(),
+                CanTest = changes.Any(change => change.CanTest),
+                TestBlockReason = string.Join(" ", changes.Where(change => !change.CanTest).Select(change => change.TestBlockReason).Distinct())
+            };
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
         {
-            notices.Add(ex.Message);
-            return new(source, language, parameters, [], source.Definition, notices.Distinct().ToArray(), false, ex.Message);
+            return plan with { Notices = notices.Append(ex.Message).Distinct().ToArray(), TestBlockReason = ex.Message };
         }
     }
 
