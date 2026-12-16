@@ -42,7 +42,7 @@ public partial class QuickOptimizationViewModel
                 Title = $"Opcionális változat {number} – " + string.Join(", ", suggestion.ExperimentalChoices.Select(ExperimentalRewriteService.ChoiceTitle))
             };
             // Csak az új kártyát adjuk hozzá; a meglévő mérési eredmények és rutinelőnézetek megmaradnak.
-            _rewriteSuggestions = [.. RewriteSuggestions, suggestion];
+            RewriteSuggestions = [.. RewriteSuggestions, suggestion];
             SuggestionCards = [.. SuggestionCards, new QuickOptimizationSuggestionViewModel(suggestion, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath)];
             OnPropertyChanged(nameof(RewriteSuggestions));
             OnPropertyChanged(nameof(HasRewriteSuggestions));
