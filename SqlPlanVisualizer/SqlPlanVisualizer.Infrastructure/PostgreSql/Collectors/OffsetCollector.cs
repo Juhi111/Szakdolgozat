@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     {
         private readonly AstPathFormatter pathFormatter = new();
 
-        protected override void CollectNode(SelectStmt select, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
         {
             var constant = select.LimitOffset?.AConst;
 

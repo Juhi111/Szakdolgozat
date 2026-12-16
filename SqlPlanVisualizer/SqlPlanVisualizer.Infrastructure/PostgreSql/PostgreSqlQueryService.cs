@@ -1,5 +1,5 @@
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -15,11 +15,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
         /// Az SQL-szöveget absztrakt szintaxisfává alakító parser.
         /// </summary>
         private readonly PostgreSqlQueryParser _parser = new();
-
-        /// <summary>
-        /// Az AST csomópontjainak és bejárási kontextusának előállítását végzi.
-        /// </summary>
-        private readonly PostgreSqlAstWalker _walker = new();
 
         /// <summary>
         /// A bejárt csomópontokból az elemzéshez szükséges előfordulásokat gyűjtő komponensek.
@@ -69,13 +64,13 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                     {
                         statementSummary.StatementType = "SELECT";
 
-                        _walker.Walk(res.Stmt, statementIndex, entry =>
+                        foreach (var entry in res.Walk())
                         {
                             foreach (var collector in _collectors)
                             {
                                 collector.Collect(entry, statementSummary);
                             }
-                        });
+                        }
                     }
                     else
                     {

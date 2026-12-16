@@ -39,7 +39,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
         if (year is < 1 or > 4712 || month is < 1 or > 12 || day < 1)
             return null;
 
-        string column = RewriteAst.ColumnSql(function.Args[0]);
+        string column = function.Args[0].Deparse().GetValueOrThrow();
         var ranges = new List<string>();
         if (day <= DateTime.DaysInMonth(year, month))
         {
@@ -60,7 +60,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
             string end = endYear == 0 ? "0001-01-01" : FormattableString.Invariant($"{endYear:0000}-{endMonth:00}-{endDay:00} BC");
             ranges.Add(Range(column, start, end));
         }
-        return ranges.Count == 0 ? null : RewriteAst.Expression(string.Join(" OR ", ranges.Select(range => "(" + range + ")")));
+        return ranges.Count == 0 ? null : PgAst.Expression(string.Join(" OR ", ranges.Select(range => "(" + range + ")")));
     }
 
     private static string Range(string column, string start, string end)

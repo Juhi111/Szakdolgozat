@@ -12,7 +12,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
-        protected override void CollectNode(FuncCall function, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
         {
             var clause = contextResolver.GetClause(context);
 
@@ -67,12 +67,12 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             return true;
         }
 
-        private static bool TryReadComparison(FuncCall function, AstVisitContext context, out string comparisonOperator, out bool isExtractionOnLeft)
+        private static bool TryReadComparison(FuncCall function, NodeVisit context, out string comparisonOperator, out bool isExtractionOnLeft)
         {
             comparisonOperator = string.Empty;
             isExtractionOnLeft = false;
 
-            if (context.Parent?.Parent?.Node is not A_Expr comparison)
+            if (context.Parent is not A_Expr comparison)
                 return false;
 
             if (comparison.Kind != A_Expr_Kind.AexprOp || comparison.Name.Count != 1)

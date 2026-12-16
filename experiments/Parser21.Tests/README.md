@@ -2,7 +2,7 @@
 
 Ez a projekt nem része az alkalmazás solutionjének és nem hivatkozik az Infrastructure projektre.
 A próba az alkalmazás 1.0.0-s parsere mellett készült, külön folyamatban.
-A `feature/parser-2-migration` ágon az alkalmazás parser- és scanner-adapterei már a 2.1.0-s csomagot használják.
+A `feature/parser-2-migration` ágon az alkalmazás parser-, scanner- és AST-kezelése már a 2.1.0-s csomagot használja.
 
 ## Futtatás
 
@@ -83,3 +83,24 @@ Linuxos alkalmazástesztek: 1111 sikeres, 0 hibás, 84 adatbázisos teszt körny
 A friss Unicode/scanner és PL/pgSQL regresszióteszteket a meglévő Windows CI szűrője is tartalmazza.
 
 A Desktop és Desktop.Tests Windows-célú keresztfordítása Linuxon sikeres (0 figyelmeztetés, 0 hiba). Ez nem Windows alatti tesztfuttatás; a tényleges Windows CI és az élő adatbázisos ellenőrzés még hátravan.
+
+## AST-migráció az alkalmazásban
+
+Az összes collector és az átíró szabályok közös motorja a csomag `Walk`/`NodeVisit` API-jára állt át.
+A feltételcserék és rutinparaméterek kötése/visszaállítása `Rewrite`/`NodeEdit` műveletekkel történik.
+Kikerült a `PostgreSqlAstWalker`, `AstVisitContext`, `AstVisitEntry`, a cserélő closure-öket tároló slotlista és a saját azonosítóidéző segéd.
+A fragmentumok SELECT-be csomagolása helyett `Ast`, `ParseExpression`, `ParseTypeName`, csomópont-`Deparse` és `EqualsIgnoringLocations` dolgozik.
+
+A csomag a bejárás gyökerét és a protobuf `Node` burkolókat nem adja vissza. A collectorok ezért RawStmt gyökérről indulnak;
+az önálló feltételek tartócsomópontot kapnak. A saját kód továbbra is meghatározza a WHERE/HAVING/ON határokat, a megengedett
+logikai ágakat, a típus- és metaadat-feltételeket, valamint a rutin mérhetőségét. Ezek alkalmazási szabályok, nem parserpótlások.
+A technikai helymegjelölés a csomag mezőneveit használja; a listaindexek és a külön lekérdezési ágak megkülönböztetése megmarad.
+
+A törölt bejáró önálló tesztje is kikerült. A valódi elemző-, átíró- és rutinteszteket megtartottuk;
+a típus- és értékfeldolgozás tesztjei további SQL-befecskendezési és érvénytelen Unicode-esetekkel bővültek.
+A Windows CI immár a teljes Core/Infrastructure tesztprojektet futtatja, így az összes szabályt is ellenőrzi.
+A külön PL/pgSQL JSON-feldolgozás és a forráspozíciós visszaillesztés nem része ennek az AST-migrációnak.
+
+Ellenőrzés az AST-migráció után: **1123 sikeres, 0 hibás, 84 kihagyott teszt** (élő PostgreSQL hiányában).
+A Desktop és Desktop.Tests Windows-célú keresztfordítása is sikeres: 0 figyelmeztetés, 0 hiba.
+A Windows alatti futtatás eredménye csak az ág feltöltése után, a CI-ből állapítható meg.

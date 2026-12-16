@@ -1,10 +1,10 @@
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Core.Analysis;
 using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -110,11 +110,11 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
              column.Fields.Count == 3 && relation.Alias is null && column.Fields[0].String.Sval == table.Schema && column.Fields[1].String.Sval == table.Table);
         var functions = new HashSet<(string Function, string Column, int Offset)>();
         if (select.WhereClause is not null)
-            new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
-        {
-            if (entry.Node is FuncCall f && RewriteAst.Name(f) is "lower" or "upper" && f.Args.Count == 1 && f.Args[0].ColumnRef is { } column && ColumnMatches(column))
-                functions.Add((RewriteAst.Name(f), column.Fields.Last().String.Sval, f.Location));
-        });
+            foreach (var entry in (new SelectStmt { WhereClause = select.WhereClause }).Walk())
+            {
+                if (entry.Node is FuncCall f && RewriteAst.Name(f) is "lower" or "upper" && f.Args.Count == 1 && f.Args[0].ColumnRef is { } column && ColumnMatches(column))
+                    functions.Add((RewriteAst.Name(f), column.Fields.Last().String.Sval, f.Location));
+            }
         foreach (var function in functions)
         {
             var matches = table.Indexes.Where(i => i.IsUsable && i.Elements.Where(e => !e.Included).OrderBy(e => e.Position).FirstOrDefault() is { Column: null } key && FunctionMatches(key.Definition, function.Function, function.Column)).ToList();
@@ -169,7 +169,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
     {
         try
         {
-            var node = RewriteAst.Parse("SELECT " + expression).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+            var node = PostgreSqlQueryParser.Read(() => Parser.ParseExpression(expression));
             if (node.FuncCall is not { } f || RewriteAst.Name(f) != function || f.Args.Count != 1)
                 return false;
             var arg = f.Args[0];

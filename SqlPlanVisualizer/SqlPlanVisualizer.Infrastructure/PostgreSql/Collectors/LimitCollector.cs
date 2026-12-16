@@ -9,9 +9,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     {
         private readonly AstPathFormatter pathFormatter = new();
 
-        protected override void CollectNode(SelectStmt selectStatement, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
-            if (context.Parent is null || context.Parent.Parent is not null || context.FieldName != "select_stmt")
+            if (context.FindAncestor<SelectStmt>() is not null || context.Parent is not null)
                 return;
 
             var limitConstant = selectStatement.LimitCount?.AConst;

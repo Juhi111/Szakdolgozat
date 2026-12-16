@@ -1,17 +1,14 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
 /// <summary>Csak közvetlen felső szintű skalár kimenet, egyértelmű, minősített külső hivatkozással.</summary>
 public sealed class CorrelatedScalarCollector : CollectorBase<SelectStmt>
 {
-    protected override void CollectNode(SelectStmt select, AstVisitContext context, SqlStatementSummary summary)
+    protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
     {
-        for (var parent = context.Parent; parent is not null; parent = parent.Parent)
-            if (parent.Node is SelectStmt)
-                return;
+        if (context.FindAncestor<SelectStmt>() is not null) return;
         if (select.WithClause is not null || select.Op != SetOperation.SetopNone || RewriteAst.DirectRelations(select) is not { } outer)
             return;
         var outerNames = outer.Select(r => r.Alias?.Aliasname ?? r.Relname).ToArray();

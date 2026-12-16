@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
         protected override void CollectNode(
             CaseExpr expression,
-            AstVisitContext context,
+            NodeVisit context,
             SqlStatementSummary summary)
         {
             AstClause clause = contextResolver.GetClause(context);
@@ -59,7 +59,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 return;
             }
 
-            var comparison = context.Parent?.Parent?.Node as A_Expr;
+            var comparison = context.Parent as A_Expr;
 
             if (!IsEquality(comparison))
                 return;

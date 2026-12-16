@@ -61,9 +61,9 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         input.SortClause.Clear();
         input.LimitCount = null;
         input.LimitOffset = null;
-        input.LimitOption = RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt.LimitOption;
-        var cols = string.Join(", ", Enumerable.Range(0, names.Length).Select(i => PostgreSqlIdentifier.Quote($"__spv_col_{i}")));
-        var output = string.Join(", ", names.Select((name, i) => $"{PostgreSqlIdentifier.Quote($"__spv_col_{i}")} AS {PostgreSqlIdentifier.Quote(name!)}"));
+        input.LimitOption = LimitOption.Default;
+        var cols = string.Join(", ", Enumerable.Range(0, names.Length).Select(i => PgIdentifier.Quote($"__spv_col_{i}")));
+        var output = string.Join(", ", names.Select((name, i) => $"{PgIdentifier.Quote($"__spv_col_{i}")} AS {PgIdentifier.Quote(name!)}"));
         var candidate = RewriteAst.Parse($"WITH __spv_input ({cols}) AS MATERIALIZED (SELECT 1), " +
             $"__spv_ranked AS (SELECT {cols}, pg_catalog.row_number() OVER (PARTITION BY {cols}) AS __spv_rn FROM __spv_input) " +
             $"SELECT {output} FROM __spv_ranked WHERE __spv_rn = 1");
@@ -148,16 +148,8 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
             if (matches.Length > 1)
                 return -1;
         }
-        string key = ExpressionSql(expression);
-        return original.TargetList.Select((t, i) => (t, i)).Where(x => ExpressionSql(x.t.ResTarget.Val) == key)
+        return original.TargetList.Select((t, i) => (t, i)).Where(x => x.t.ResTarget.Val.EqualsIgnoringLocations(expression))
             .Select(x => x.i).DefaultIfEmpty(-1).First();
     }
-    private static string ExpressionSql(Node node)
-    {
-        var parsed = RewriteAst.Parse("SELECT 1");
-        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
-        return Parser.Deparse(parsed).Value ?? "";
-    }
-    private static Node Column(int index) => RewriteAst.Parse($"SELECT __spv_ranked.{PostgreSqlIdentifier.Quote($"__spv_col_{index}")}").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
-
+    private static Node Column(int index) => PgAst.Column("__spv_ranked", $"__spv_col_{index}").AsNode();
 }

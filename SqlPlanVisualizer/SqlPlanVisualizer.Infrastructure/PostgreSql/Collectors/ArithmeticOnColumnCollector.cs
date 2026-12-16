@@ -11,7 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
-        protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp)
                 return;

@@ -12,7 +12,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
-        protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (!IsConcatenation(expression))
                 return;
@@ -22,7 +22,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             if (clause != AstClause.Where && clause != AstClause.JoinOn)
                 return;
 
-            if (context.Parent?.Parent?.Node is A_Expr parentExpression && IsConcatenation(parentExpression) && (ReferenceEquals(parentExpression.Lexpr?.AExpr, expression) || ReferenceEquals(parentExpression.Rexpr?.AExpr, expression)))
+            if (context.Parent is A_Expr parentExpression && IsConcatenation(parentExpression) && (ReferenceEquals(parentExpression.Lexpr?.AExpr, expression) || ReferenceEquals(parentExpression.Rexpr?.AExpr, expression)))
                 return;
 
             if (!TryReadColumns(expression, out var columns))

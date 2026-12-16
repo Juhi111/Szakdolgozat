@@ -52,6 +52,6 @@ public sealed class LikeLiteralRewriteRule : PredicateRewriteRule
         }
         var constant = patternNode!.Clone();
         constant.AConst.Sval.Sval = literal.ToString();
-        return RewriteAst.Binary(e.Lexpr, op == "~~" ? "=" : "<>", constant);
+        return PgAst.Op(op == "~~" ? "=" : "<>", e.Lexpr.Clone(), constant.Clone()).AsNode();
     }
 }

@@ -42,7 +42,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             string alignedBoundary = $"pg_catalog.date_trunc('{part}', {lower})" + (dateParameter ? "::pg_catalog.date" : "");
             string condition = $"{parameter} BETWEEN {type} '0001-01-01' AND {type} '9998-12-31' AND {parameter} = {alignedBoundary}";
             return DatePredicate.Guard(predicate, condition,
-                DatePredicate.Range(RewriteAst.ColumnSql(f.Args[1]), op, lower, $"({lower} + INTERVAL '{interval}')"));
+                DatePredicate.Range(f.Args[1].Deparse().GetValueOrThrow(), op, lower, $"({lower} + INTERVAL '{interval}')"));
         }
         if (!TryBoundary(right, out var start))
             return null;
@@ -71,10 +71,10 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             "quarter" => start.AddMonths(3),
             _ => start.AddYears(1)
         };
-        string column = RewriteAst.ColumnSql(f.Args[1]);
+        string column = f.Args[1].Deparse().GetValueOrThrow();
         string lo = "TIMESTAMP '" + start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "'";
         string hi = "TIMESTAMP '" + end.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "'";
-        return RewriteAst.Expression(DatePredicate.Range(column, op, lo, hi));
+        return PgAst.Expression(DatePredicate.Range(column, op, lo, hi));
     }
 
     private static bool TryBoundary(Node? node, out DateTime start)

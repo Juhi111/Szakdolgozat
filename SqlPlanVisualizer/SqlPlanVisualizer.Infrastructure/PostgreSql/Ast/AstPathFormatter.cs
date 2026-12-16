@@ -1,37 +1,28 @@
 using PgSqlParser;
 
-namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+
+/// <summary>A csomag kontextusából lekérdezési ágakat is megkülönböztető helymegjelölést készít.</summary>
+public class AstPathFormatter
 {
-    public class AstPathFormatter
+    public string Format(NodeVisit context)
     {
-        /// <summary>
-        /// A szülői lánc mezőneveiből és listaindexeiből összeállítja
-        /// a csomópont technikai AST-útvonalát, a gyökértől a csomópont felé haladva.
-        /// </summary>
-        /// <param name="context">A csomópont kontextusa.</param>
-        /// <returns>Az útvonalelemek „ / ” jellel elválasztva, vagy üres szöveg, ha nincs mezőnév.</returns>
-        /// <exception cref="ArgumentNullException">A kontextus null.</exception>
-        public string Format(AstVisitContext context)
+        var ancestors = context.Ancestors.Reverse().ToArray();
+        if (ancestors.Length == 0) return context.Node.Descriptor.Name;
+        var path = new List<string> { ancestors[0].Descriptor.Name };
+        for (int i = 1; i < ancestors.Length; i++)
         {
-            ArgumentNullException.ThrowIfNull(context);
-
-            Stack<string> pathSegments = new();
-            AstVisitContext? current = context;
-
-            while (current != null)
+            ancestors[i - 1].Walk(visit =>
             {
-                if (current.FieldName != null)
-                {
-                    string segment = current.ItemIndex.HasValue
-                        ? $"{current.FieldName}[{current.ItemIndex.Value}]"
-                        : current.FieldName;
-
-                    pathSegments.Push(segment);
-                }
-
-                current = current.Parent;
-            }
-            return string.Join(" / ", pathSegments);
+                if (!ReferenceEquals(visit.Node, ancestors[i])) return WalkAction.SkipChildren;
+                path.Add(Segment(visit));
+                return WalkAction.Stop;
+            });
         }
+        path.Add(Segment(context));
+        return string.Join(" / ", path);
     }
+
+    private static string Segment(NodeVisit visit) => (visit.FieldName ?? visit.Node.Descriptor.Name) +
+        (visit.Index is int index ? $"[{index}]" : "");
 }

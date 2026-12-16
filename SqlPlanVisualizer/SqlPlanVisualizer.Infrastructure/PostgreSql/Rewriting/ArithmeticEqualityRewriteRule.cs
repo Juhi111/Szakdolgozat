@@ -1,4 +1,3 @@
-using System.Globalization;
 using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
@@ -35,7 +34,7 @@ public sealed class ArithmeticEqualityRewriteRule : PredicateRewriteRule
         long adjusted = RewriteAst.Op(arithmetic) == "+" ? (long)target - delta : (long)target + delta;
         if (adjusted < int.MinValue || adjusted > int.MaxValue)
             return null;
-        var number = RewriteAst.Expression("0 = " + adjusted.ToString(CultureInfo.InvariantCulture)).AExpr.Rexpr;
-        return RewriteAst.Binary(column, op, number);
+        var number = PgAst.Const(adjusted).AsNode();
+        return PgAst.Op(op, column.Clone(), number.Clone()).AsNode();
     }
 }

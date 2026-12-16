@@ -1,7 +1,6 @@
 using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -96,7 +95,7 @@ internal sealed class RoutineSelectContext
         try
         {
             var parsed = new PostgreSqlQueryParser().Parse(sql);
-            new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+            foreach (var entry in parsed.Walk())
             {
                 RangeVar? target = entry.Node switch
                 {
@@ -109,11 +108,11 @@ internal sealed class RoutineSelectContext
                 if (entry.Node is FuncCall call)
                 {
                     // A rutin más részén álló önálló kifejezés írást vagy külső műveletet is rejthet.
-                    try { RoutineSelectSafetyGuard.ValidateSyntax("SELECT " + FunctionSql(call)); }
+                    try { RoutineSelectSafetyGuard.ValidateSyntax("SELECT " + call.Deparse().GetValueOrThrow()); }
                     catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
                     { _unknownState = "A rutin egy másik kifejezése ismeretlen mellékhatású függvényt hívhat. A függő SELECT-et nem futtatjuk önállóan."; }
                 }
-            });
+            }
             if (statement && parsed.Stmts.Any(s => s.Stmt.SelectStmt is null && s.Stmt.InsertStmt is null && s.Stmt.UpdateStmt is null && s.Stmt.DeleteStmt is null))
                 _unknownState = "A rutin ideiglenes táblát vagy más előkészített adatállapotot kezelhet. A függő SELECT-et nem futtatjuk önállóan.";
         }
@@ -123,12 +122,6 @@ internal sealed class RoutineSelectContext
         }
     }
 
-    private static string FunctionSql(FuncCall function)
-    {
-        var parsed = new PostgreSqlQueryParser().Parse("SELECT 1");
-        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.FuncCall = function.Clone();
-        return RoutineSqlPreparation.Deparse(parsed)[7..].Trim().TrimEnd(';');
-    }
 
     internal string BlockReason(string sql, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<RoutineInputParameter> parameters)
     {
@@ -136,7 +129,8 @@ internal sealed class RoutineSelectContext
             if (_changedParameters.Contains(parameters[index].Name))
                 return $"A(z) {parameters[index].Name} paramétert a rutin módosítja vagy helyi változó takarja el; a SELECT futáskori értékét nem ismerjük.";
         var relations = new List<RangeVar>();
-        new PostgreSqlAstWalker().Walk(new PostgreSqlQueryParser().Parse(sql), 1, entry => { if (entry.Node is RangeVar relation) relations.Add(relation); });
+        foreach (var entry in (new PostgreSqlQueryParser().Parse(sql)).Walk())
+        { if (entry.Node is RangeVar relation) relations.Add(relation); }
         if (_unknownState.Length > 0) return _unknownState;
         if (relations.Any(r => _writtenRelations.Contains(r.Relname)))
             return "A SELECT olyan táblából olvas, amelyet a rutin is módosít. Az önálló méréshez hiányozna a rutin közben kialakuló adatállapot.";

@@ -18,7 +18,7 @@ internal static class RoutineSqlPreparation
                 if (statement.Stmt.CreateFunctionStmt is { } function)
                     foreach (var node in function.Parameters)
                         if (node.FunctionParameter.Name is { Length: > 0 } name)
-                            node.FunctionParameter.Name = "\"" + name.Replace("\"", "\"\"") + "\"";
+                            node.FunctionParameter.Name = PgIdentifier.Quote(name);
         }
         var result = Parser.Deparse(parsed);
         if (result.Error is not null || result.Value is null) throw new InvalidOperationException("Az SQL előállítása nem sikerült.");

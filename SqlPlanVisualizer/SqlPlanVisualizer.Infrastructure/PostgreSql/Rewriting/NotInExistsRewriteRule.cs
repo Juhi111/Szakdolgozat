@@ -20,9 +20,9 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
     {
         if (s.FromClause[0].RangeVar is not { } outer || Table(outer) is not { } ot || !Projection(s, outer, ot))
             return false;
-        foreach (var slot in RewriteAst.PredicateSlots(s))
+        foreach (var slot in RewriteAst.Predicates(s))
         {
-            if (slot.Node.BoolExpr is not { Boolop: BoolExprType.NotExpr } not || not.Args.Count != 1 ||
+            if (slot.BoolExpr is not { Boolop: BoolExprType.NotExpr } not || not.Args.Count != 1 ||
                 not.Args[0].SubLink is not { SubLinkType: SubLinkType.AnySublink } link || link.OperName.Count != 0 ||
                 link.Subselect?.SelectStmt is not { } inner || !Simple(inner) || inner.WithClause is not null ||
                 inner.DistinctClause.Count != 0 || inner.TargetList.Count != 1 ||
@@ -33,10 +33,11 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
             var right = Column(inner.TargetList[0].ResTarget?.Val, relation, it);
             if (!SameEqualityType(left, right) || left!.IsNullable != false || right!.IsNullable != false)
                 continue;
-            var predicate = RewriteAst.Binary(QualifiedColumn(relation, right.Name), "=", QualifiedColumn(outer, left.Name));
+            var predicate = PgAst.Op("=", (QualifiedColumn(relation, right.Name)).Clone(), (QualifiedColumn(outer, left.Name)).Clone()).AsNode();
             if (inner.WhereClause is not null)
-                predicate = RewriteAst.And([inner.WhereClause.Clone(), predicate]);
-            slot.Replace(Exists(relation, predicate, true));
+                predicate = PgAst.And(inner.WhereClause.Clone(), predicate).AsNode();
+            var replacement = Exists(relation, predicate, true);
+            s.Rewrite(visit => ReferenceEquals(visit.Node, slot.Unwrap()) ? NodeEdit.ReplaceWith(replacement) : NodeEdit.Keep);
             return true;
         }
         return false;

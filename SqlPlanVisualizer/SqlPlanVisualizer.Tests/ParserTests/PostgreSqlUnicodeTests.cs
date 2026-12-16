@@ -101,10 +101,10 @@ public sealed class PostgreSqlUnicodeTests
         string formatted = SqlDisplayFormatter.Format(suggestion.SuggestedSql);
         var parsed = new PostgreSqlQueryParser().Parse(formatted);
         var constants = new List<string>();
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        foreach (var entry in parsed.Walk())
         {
             if (entry.Node is A_Const { Sval: not null } constant) constants.Add(constant.Sval.Sval);
-        });
+        }
         Assert.Contains("január", constants); Assert.Contains("február", constants);
         Assert.True(parsed.Stmts[0].Stmt.SelectStmt.All);
     }

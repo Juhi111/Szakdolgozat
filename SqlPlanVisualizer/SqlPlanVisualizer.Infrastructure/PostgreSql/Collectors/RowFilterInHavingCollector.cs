@@ -10,7 +10,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     {
         private readonly AstPathFormatter pathFormatter = new();
 
-        protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp || expression.Name.Count != 1)
                 return;
@@ -67,33 +67,14 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             });
         }
 
-        private static SelectStmt? FindHavingSelect(AstVisitContext context)
+        private static SelectStmt? FindHavingSelect(NodeVisit context)
         {
-            var current = context;
-
-            while (current.Parent != null)
+            if (new AstContextResolver().GetClause(context) != SqlPlanVisualizer.Core.Enums.AstClause.Having) return null;
+            foreach (var parent in context.Ancestors)
             {
-                var parent = current.Parent;
-
-                if (parent.Node is SelectStmt select)
-                    return current.FieldName == "having_clause" ? select : null;
-
-                if (parent.Node is Node)
-                {
-                    current = parent;
-                    continue;
-                }
-
-                if (parent.Node is BoolExpr boolean &&
-                    boolean.Boolop == BoolExprType.AndExpr && current.FieldName == "args")
-                {
-                    current = parent;
-                    continue;
-                }
-
-                return null;
+                if (parent is SelectStmt select) return select;
+                if (parent is not BoolExpr { Boolop: BoolExprType.AndExpr }) return null;
             }
-
             return null;
         }
 

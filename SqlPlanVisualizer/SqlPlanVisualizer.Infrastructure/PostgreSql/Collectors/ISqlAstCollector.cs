@@ -1,5 +1,5 @@
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +10,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public interface ISqlAstCollector
     {
-        void Collect(AstVisitEntry entry, SqlStatementSummary summary);
+        void Collect(NodeVisit entry, SqlStatementSummary summary);
     }
 }

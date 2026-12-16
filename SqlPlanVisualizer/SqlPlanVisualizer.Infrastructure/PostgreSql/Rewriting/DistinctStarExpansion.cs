@@ -38,7 +38,7 @@ internal static class DistinctStarExpansion
                     return false;
                 foreach (var column in matches[0].Columns)
                 {
-                    var expr = RewriteAst.Parse($"SELECT {PostgreSqlIdentifier.Quote(relation.Alias?.Aliasname ?? relation.Relname)}.{PostgreSqlIdentifier.Quote(column.Name)}").Stmts[0].Stmt.SelectStmt.TargetList[0];
+                    var expr = PgAst.Target(PgAst.Column(relation.Alias?.Aliasname ?? relation.Relname, column.Name)).AsNode();
                     expanded.Add(expr);
                 }
             }

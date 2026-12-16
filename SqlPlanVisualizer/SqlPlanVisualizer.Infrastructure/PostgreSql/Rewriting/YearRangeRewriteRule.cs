@@ -32,7 +32,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
             !RewriteAst.Text(f.Args[0], out var part) || !part.Equals("year", StringComparison.OrdinalIgnoreCase) ||
             !RewriteAst.Column(f.Args[1]))
             return null;
-        string column = RewriteAst.ColumnSql(f.Args[1]);
+        string column = f.Args[1].Deparse().GetValueOrThrow();
         if (DatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))
         {
             string yearValue = legacy ? $"greatest(1, least({parameter}, 9998))" : parameter;
@@ -40,11 +40,11 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
             string upper = $"pg_catalog.make_date({yearValue} + 1, 1, 1)";
             string range = DatePredicate.Range(column, op, lower, upper);
             return legacy ? DatePredicate.Guard(predicate, $"{parameter} BETWEEN 1 AND 9998", range)
-                : RewriteAst.Expression(range);
+                : PgAst.Expression(range);
         }
         if (!RewriteAst.Integer(right, out int year) || year < 1 || year > 9998)
             return null;
         string start = year.ToString("D4", CultureInfo.InvariantCulture), end = (year + 1).ToString("D4", CultureInfo.InvariantCulture);
-        return RewriteAst.Expression(DatePredicate.Range(column, op, $"DATE '{start}-01-01'", $"DATE '{end}-01-01'"));
+        return PgAst.Expression(DatePredicate.Range(column, op, $"DATE '{start}-01-01'", $"DATE '{end}-01-01'"));
     }
 }

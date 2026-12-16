@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
         protected override void CollectNode(
             FuncCall function,
-            AstVisitContext context,
+            NodeVisit context,
             SqlStatementSummary summary)
         {
             AstClause clause = contextResolver.GetClause(context);

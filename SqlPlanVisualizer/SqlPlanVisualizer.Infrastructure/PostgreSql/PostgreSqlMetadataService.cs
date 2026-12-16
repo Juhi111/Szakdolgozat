@@ -1,3 +1,4 @@
+using PgSqlParser;
 using Npgsql;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -53,6 +54,6 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
     public static string RelationName(DatabaseColumnReference column)
     {
 
-        return column.Schema is null ? PostgreSqlIdentifier.Quote(column.Table) : PostgreSqlIdentifier.Quote(column.Schema) + "." + PostgreSqlIdentifier.Quote(column.Table);
+        return column.Schema is null ? PgIdentifier.Quote(column.Table) : PgIdentifier.Quote(column.Schema) + "." + PgIdentifier.Quote(column.Table);
     }
 }

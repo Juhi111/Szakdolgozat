@@ -27,8 +27,7 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
             }
             foreach (var column in table.Columns)
             {
-                var parsed = RewriteAst.Parse($"SELECT {PostgreSqlIdentifier.Quote(Qualifier(relation))}.{PostgreSqlIdentifier.Quote(column.Name)}");
-                projection.TargetList.Add(parsed.Stmts[0].Stmt.SelectStmt.TargetList[0]);
+                projection.TargetList.Add(PgAst.Target(PgAst.Column(Qualifier(relation), column.Name)).AsNode());
             }
         }
         return UniqueProjection(projection, relation, table);

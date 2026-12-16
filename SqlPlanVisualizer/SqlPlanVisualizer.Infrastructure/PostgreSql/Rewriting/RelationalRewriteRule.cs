@@ -3,7 +3,6 @@ using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -77,17 +76,17 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     private void ResolveTableNames(ParseResult parsed)
     {
         var ctes = RewriteAst.CteNames(parsed);
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        foreach (var entry in parsed.Walk())
         {
             if (entry.Node is not RangeVar relation || !string.IsNullOrEmpty(relation.Schemaname) ||
                 !string.IsNullOrEmpty(relation.Catalogname) || ctes.Contains(relation.Relname))
-                return;
+                continue;
             var reference = new DatabaseTableReference(null, relation.Relname);
             var matches = _tables.Where(t => t.ResolvedReferences.Contains(reference)).ToArray();
             if (matches.Length == 1)
                 // A rögzített séma a javaslat része: eltérő friss feloldásnál az előellenőrzés elutasítja.
                 relation.Schemaname = matches[0].Schema;
-        });
+        }
     }
 
     public static IReadOnlyList<DatabaseTableReference> TableReferences(string sql)
@@ -96,12 +95,12 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         var references = new HashSet<DatabaseTableReference>();
         var ctes = RewriteAst.CteNames(parsed);
         // A sémával megadott név nem hivatkozhat CTE-re, és nem függ a search_path feloldásától.
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        foreach (var entry in parsed.Walk())
         {
             if (entry.Node is RangeVar relation && string.IsNullOrEmpty(relation.Catalogname) &&
                 (!string.IsNullOrEmpty(relation.Schemaname) || !ctes.Contains(relation.Relname)))
                 references.Add(new(string.IsNullOrEmpty(relation.Schemaname) ? null : relation.Schemaname, relation.Relname));
-        });
+        }
         return references.ToArray();
     }
 
@@ -120,8 +119,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     }
 
     protected static string Qualifier(RangeVar relation) => relation.Alias?.Aliasname ?? relation.Relname;
-    protected static Node QualifiedColumn(RangeVar relation, string column) => RewriteAst.Parse(
-        "SELECT " + PostgreSqlIdentifier.Quote(Qualifier(relation)) + "." + PostgreSqlIdentifier.Quote(column)).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+    protected static Node QualifiedColumn(RangeVar relation, string column) => PgAst.Column(Qualifier(relation), column).AsNode();
 
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
@@ -188,15 +186,11 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static Node Exists(RangeVar relation, Node predicate, bool negated)
     {
-        var query = RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt;
-        query.FromClause.Add(new Node { RangeVar = relation.Clone() });
-        query.WhereClause = predicate.Clone();
+        var query = PgAst.Select([PgAst.Const(1)], relation.Clone(), predicate.Clone());
         var exists = new Node { SubLink = new SubLink { SubLinkType = SubLinkType.ExistsSublink, Subselect = new Node { SelectStmt = query } } };
         if (!negated)
             return exists;
-        var not = new BoolExpr { Boolop = BoolExprType.NotExpr };
-        not.Args.Add(exists);
-        return new Node { BoolExpr = not };
+        return PgAst.Not(exists).AsNode();
     }
     protected static Node ReplaceJoin(SelectStmt s, RangeVar left, RangeVar right, Node predicate, bool negated)
     {

@@ -1,3 +1,4 @@
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -23,8 +24,8 @@ public static class ForeignKeyIndexAnalysis
             bool repeated = root.DescendantsAndSelf().Any(n => n.NodeType == "Seq Scan" && n.RelationName == table.Table &&
                 SqlPlanVisualizer.Core.Analysis.PlanNodePropertyReader.TryReadString(n, "Schema", out var schema) && schema == table.Schema &&
                 n.ActualLoops is double loops && double.IsFinite(loops) && loops >= RepeatedScanThreshold);
-            string columns = string.Join(", ", key.Columns.Select(PostgreSqlIdentifier.Quote));
-            string ddl = $"CREATE INDEX ON {PostgreSqlIdentifier.Quote(table.Schema)}.{PostgreSqlIdentifier.Quote(table.Table)} ({columns});";
+            string columns = string.Join(", ", key.Columns.Select(PgIdentifier.Quote));
+            string ddl = $"CREATE INDEX ON {PgIdentifier.Quote(table.Schema)}.{PgIdentifier.Quote(table.Table)} ({columns});";
             yield return new IndexObservation("Általános adatbázis-javaslat: idegen kulcsot támogató index",
                 "Ez a tábla szerkezetére vonatkozó javaslat; a mostani SQL gyorsulását ettől nem igazoltuk. " +
                 $"A(z) {key.Name} idegen kulcs oszlopaihoz ({string.Join(", ", key.Columns)}) nem találtunk érvényes, teljes, alapértelmezett operátorosztályú B-tree indexet megfelelő kezdő kulcsokkal. " +

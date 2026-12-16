@@ -1,6 +1,5 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
@@ -9,17 +8,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     /// </summary>
     public class QueryBlockCollector : CollectorBase<SelectStmt>
     {
-        protected override void CollectNode(SelectStmt select, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
         {
-            var ancestor = context.Parent;
-
-            while (ancestor is not null)
-            {
-                if (ancestor.NodeType == typeof(SelectStmt))
-                    return;
-
-                ancestor = ancestor.Parent;
-            }
+            if (context.FindAncestor<SelectStmt>() is not null) return;
 
             var query = new SqlQueryBlockSummary
             {

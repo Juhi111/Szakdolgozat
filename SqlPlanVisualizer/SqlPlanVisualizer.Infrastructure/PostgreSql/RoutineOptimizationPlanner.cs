@@ -199,17 +199,10 @@ public sealed class RoutineOptimizationPlanner
             if (parameter.Mode is FunctionParameterMode.FuncParamOut or FunctionParameterMode.FuncParamTable) continue;
             if (parameter.Mode == FunctionParameterMode.FuncParamVariadic)
                 throw new InvalidOperationException("A változó számú paraméterrel hívható rutin tesztje még nem támogatott.");
-            result.Add(new(parameter.Name.Length > 0 ? parameter.Name : "$" + (result.Count + 1), TypeSql(parameter.ArgType),
+            result.Add(new(parameter.Name.Length > 0 ? parameter.Name : "$" + (result.Count + 1), parameter.ArgType.Deparse().GetValueOrThrow(),
                 parameter.Mode == FunctionParameterMode.FuncParamInout ? "INOUT" : "IN"));
         }
         return result.AsReadOnly();
-    }
-    private static string TypeSql(PgSqlParser.TypeName type)
-    {
-        var parsed = new PostgreSqlQueryParser().Parse("SELECT NULL::integer");
-        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.TypeCast.TypeName = type.Clone();
-        string sql = RoutineSqlPreparation.Deparse(parsed);
-        return sql[(sql.IndexOf("::", StringComparison.Ordinal) + 2)..].Trim().TrimEnd(';');
     }
     private static void ValidateIdentity(DatabaseRoutine routine, CreateFunctionStmt function)
     {

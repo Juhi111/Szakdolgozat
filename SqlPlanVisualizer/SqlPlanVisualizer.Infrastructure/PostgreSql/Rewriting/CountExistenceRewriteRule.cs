@@ -14,12 +14,10 @@ public sealed class CountExistenceRewriteRule : PredicateRewriteRule
             return null;
         var query = select.Clone();
         query.TargetList.Clear();
-        query.TargetList.Add(RewriteAst.Parse("SELECT 1").Stmts[0].Stmt.SelectStmt.TargetList[0].Clone());
+        query.TargetList.Add(PgAst.Target(PgAst.Const(1)).AsNode());
         var exists = new Node { SubLink = new SubLink { SubLinkType = SubLinkType.ExistsSublink, Subselect = new Node { SelectStmt = query } } };
         if (!negate)
             return exists;
-        var not = new BoolExpr { Boolop = BoolExprType.NotExpr };
-        not.Args.Add(exists);
-        return new Node { BoolExpr = not };
+        return PgAst.Not(exists).AsNode();
     }
 }

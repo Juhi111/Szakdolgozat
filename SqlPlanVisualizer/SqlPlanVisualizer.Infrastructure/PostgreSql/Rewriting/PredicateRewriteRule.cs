@@ -30,11 +30,11 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
-            var predicates = RewriteAst.PredicateSlots(scopes[scopeIndex], IncludeNegatedPredicates);
+            var predicates = RewriteAst.Predicates(scopes[scopeIndex], IncludeNegatedPredicates);
             for (int i = 0; i < predicates.Count; i++)
             {
                 // A sikertelen próbákhoz csak a feltételt másoljuk. A szabály esetleges módosítása így sem érinti a többi jelöltet.
-                var predicate = PredicateForRewrite(predicates[i].Node.Clone());
+                var predicate = PredicateForRewrite(predicates[i].Clone());
                 var requirement = RewriteColumnResolver.Resolve(RuleId, scopes[scopeIndex], predicate, parsed);
                 if (RewriteColumnResolver.RequiresTypeCheck(RuleId) && requirement is null)
                     continue;
@@ -43,8 +43,8 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
                     continue;
                 var candidate = parsed.Clone();
                 var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
-                var slot = RewriteAst.PredicateSlots(scope, IncludeNegatedPredicates)[i];
-                slot.Replace(replacement);
+                var slot = RewriteAst.Predicates(scope, IncludeNegatedPredicates)[i];
+                candidate.Rewrite(visit => ReferenceEquals(visit.Node, slot.Unwrap()) ? NodeEdit.ReplaceWith(replacement) : NodeEdit.Keep);
                 var deparsed = Parser.Deparse(candidate);
                 if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
                     continue;

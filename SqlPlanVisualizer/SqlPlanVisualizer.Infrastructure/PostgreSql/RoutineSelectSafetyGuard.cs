@@ -2,7 +2,6 @@ using Npgsql;
 using NpgsqlTypes;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -42,7 +41,7 @@ public static class RoutineSelectSafetyGuard
         new ExplainQueryValidator().Validate(sql);
         var parsed = new PostgreSqlQueryParser().Parse(sql);
         var result = new Inspection();
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        foreach (var entry in parsed.Walk())
         {
             switch (entry.Node)
             {
@@ -76,7 +75,7 @@ public static class RoutineSelectSafetyGuard
                     break;
                 case CommonTableExpr cte: result.Ctes.Add(cte.Ctename); break;
             }
-        });
+        }
         return result;
     }
 
@@ -95,7 +94,7 @@ public static class RoutineSelectSafetyGuard
         var functionNames = before.Functions.Concat(after.Functions).ToHashSet(StringComparer.Ordinal);
         foreach (var table in before.Tables.Concat(after.Tables).Distinct())
         {
-            string reference = (table.Schema is null ? "" : PostgreSqlIdentifier.Quote(table.Schema) + ".") + PostgreSqlIdentifier.Quote(table.Name);
+            string reference = (table.Schema is null ? "" : PgIdentifier.Quote(table.Schema) + ".") + PgIdentifier.Quote(table.Name);
             await using var find = new NpgsqlCommand("SELECT c.oid, n.nspname, c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=pg_catalog.to_regclass($1)", connection, transaction);
             find.Parameters.AddWithValue(reference);
             uint oid; string resolved;
@@ -107,7 +106,7 @@ public static class RoutineSelectSafetyGuard
                     throw new InvalidOperationException($"A(z) {reference} tábla ezen a kapcsolaton nem érhető el. A rutin közben létrehozott táblákat nem készítjük el a méréshez.");
                 }
                 oid = reader.GetFieldValue<uint>(0);
-                resolved = PostgreSqlIdentifier.Quote(reader.GetString(1)) + "." + PostgreSqlIdentifier.Quote(reader.GetString(2));
+                resolved = PgIdentifier.Quote(reader.GetString(1)) + "." + PgIdentifier.Quote(reader.GetString(2));
             }
             // A tábla azonosítóját és definícióját az összehasonlítások alatt rögzítjük. Felhasználói SQL még nem futott.
             await using (var relationLock = new NpgsqlCommand($"LOCK TABLE ONLY {resolved} IN ACCESS SHARE MODE", connection, transaction))

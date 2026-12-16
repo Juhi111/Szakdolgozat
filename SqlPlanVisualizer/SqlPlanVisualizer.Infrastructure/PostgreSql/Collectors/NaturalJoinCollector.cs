@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     {
         private readonly AstPathFormatter pathFormatter = new();
 
-        protected override void CollectNode(JoinExpr join, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(JoinExpr join, NodeVisit context, SqlStatementSummary summary)
         {
             if (!join.IsNatural)
                 return;

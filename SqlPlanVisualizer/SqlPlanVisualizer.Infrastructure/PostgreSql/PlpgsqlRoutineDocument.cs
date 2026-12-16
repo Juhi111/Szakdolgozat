@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -27,27 +26,26 @@ public sealed class PlpgsqlSelectFragment
         Context = context;
         IntoClause = intoClause;
         var parsed = new PostgreSqlQueryParser().Parse(sql);
-        var nodes = CollectNodes(parsed);
         var names = variables.Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
         var bindingKeys = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var node in nodes)
+        parsed.Rewrite(visit =>
         {
-            if (node.ParamRef is { Number: >= ReservedParameterStart })
+            if (visit.Node is ParamRef { Number: >= ReservedParameterStart })
                 throw new InvalidOperationException("A rutin fenntartott paraméterszámot használ; ez a SELECT nem írható át automatikusan.");
-            if (node.ColumnRef is not { } column || column.Fields.Any(f => f.String is null)) continue;
+            if (visit.Node is not ColumnRef column || column.Fields.Any(f => f.String is null)) return NodeEdit.Keep;
             string[] parts = column.Fields.Select(f => f.String.Sval).ToArray();
             bool variable = parts.Length > 0 && names.Contains(parts[0]) ||
                 (parts.Length > 1 && qualifiers.Contains(parts[0]) && names.Contains(parts[1]));
-            if (!variable) continue;
+            if (!variable) return NodeEdit.Keep;
             string key = string.Join("\0", parts);
             if (!bindingKeys.TryGetValue(key, out int id))
             {
                 id = ReservedParameterStart + _bindings.Count;
                 bindingKeys.Add(key, id);
-                _bindings.Add(id, node.Clone());
+                _bindings.Add(id, column.Clone().AsNode());
             }
-            node.ParamRef = new() { Number = id };
-        }
+            return NodeEdit.ReplaceWith(PgAst.Param(id));
+        });
         RewriteSql = RoutineSqlPreparation.Deparse(parsed);
     }
     public int Number { get; internal set; }
@@ -73,11 +71,11 @@ public sealed class PlpgsqlSelectFragment
                 break;
             }
         }
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
+        foreach (var entry in parsed.Walk())
         {
             if (entry.Node is ParamRef { Number: > 0 and < ReservedParameterStart } p && p.Number <= parameters.Count && parameters[p.Number - 1].Mode == "IN")
                 result[p.Number] = p.Number - 1;
-        });
+        }
         return result;
     }
 
@@ -85,22 +83,10 @@ public sealed class PlpgsqlSelectFragment
     {
         var parsed = new PostgreSqlQueryParser().Parse(RewriteSql);
         var bindings = InputBindings(parsed, parameters, routineName);
-        var nodes = CollectNodes(parsed);
-        foreach (var node in nodes)
-            if (node.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out int index) &&
-                RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type))
-                node.TypeCast = new() { Arg = node.Clone(), TypeName = type };
+        parsed.Rewrite(visit => visit.Node is ParamRef parameter && bindings.TryGetValue(parameter.Number, out int index) &&
+            RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type)
+            ? NodeEdit.ReplaceWith(new TypeCast { Arg = parameter.Clone().AsNode(), TypeName = type }) : NodeEdit.Keep);
         return (RoutineSqlPreparation.Deparse(parsed), bindings);
-    }
-
-    private static List<Node> CollectNodes(IMessage root)
-    {
-        var nodes = new List<Node>();
-        new PostgreSqlAstWalker().Walk(root, 1, entry =>
-        {
-            if (entry.Node is Node node) nodes.Add(node);
-        });
-        return nodes;
     }
 
     internal IReadOnlyList<string> UnqualifiedInputs(IReadOnlyDictionary<int, int> bindings) => _bindings
@@ -113,14 +99,13 @@ public sealed class PlpgsqlSelectFragment
     {
         var parsed = new PostgreSqlQueryParser().Parse(rewrittenSql);
         new ExplainQueryValidator().Validate(rewrittenSql);
-        var nodes = CollectNodes(parsed);
-        foreach (var node in nodes)
+        parsed.Rewrite(visit =>
         {
-            if (node.ParamRef is not { Number: >= ReservedParameterStart } parameter) continue;
+            if (visit.Node is not ParamRef { Number: >= ReservedParameterStart } parameter) return NodeEdit.Keep;
             if (!_bindings.TryGetValue(parameter.Number, out var original))
                 throw new InvalidOperationException("Ismeretlen helyi változóhivatkozás az átírt SELECT-ben.");
-            node.ColumnRef = original.ColumnRef.Clone();
-        }
+            return NodeEdit.ReplaceWith(original.Clone());
+        });
         return RoutineSqlPreparation.Deparse(parsed);
     }
 

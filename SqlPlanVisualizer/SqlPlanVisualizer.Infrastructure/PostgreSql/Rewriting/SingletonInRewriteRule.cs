@@ -18,6 +18,6 @@ public sealed class SingletonInRewriteRule : PredicateRewriteRule
         var value = e.Rexpr.List.Items[0];
         bool SimpleValue(Node n) => n.AConst is not null || n.ParamRef is not null ||
             n.TypeCast is { } cast && (cast.Arg.AConst is not null || cast.Arg.ParamRef is not null);
-        return SimpleValue(value) ? RewriteAst.Binary(e.Lexpr, e.Name[0].String.Sval, value) : null;
+        return SimpleValue(value) ? PgAst.Op(e.Name[0].String.Sval, e.Lexpr.Clone(), value.Clone()).AsNode() : null;
     }
 }

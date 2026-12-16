@@ -2,7 +2,6 @@ using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -89,13 +88,13 @@ public static class MetadataContextEvaluator
         if (!ids.Overlaps(new[] { "HIGH_FILTER_REMOVAL", "FUNCTION_ON_COLUMN", "CAST_ON_COLUMN", "DATE_CAST_IN_PREDICATE", "YEAR_EXTRACTION_IN_PREDICATE", "TEXT_CAST_IN_PREDICATE", "LEADING_WILDCARD_SEARCH", "OPTIONAL_PARAMETER_FILTER", "ARITHMETIC_ON_COLUMN" }))
             yield break;
         var names = new HashSet<string>();
-        new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
+        foreach (var entry in (new SelectStmt { WhereClause = select.WhereClause }).Walk())
         {
             if (entry.Node is not ColumnRef c || c.Fields.Any(f => f.String is null))
-                return;
+                continue;
             if (c.Fields.Count == 1 || c.Fields.Count == 2 && c.Fields[0].String.Sval == (relation.Alias?.Aliasname ?? relation.Relname))
                 names.Add(c.Fields.Last().String.Sval);
-        });
+        }
         foreach (var column in table.Columns.Where(c => names.Contains(c.Name)))
         {
             var stats = table.ColumnStatistics.FirstOrDefault(c => c.Column == column.Name && !c.Inherited);

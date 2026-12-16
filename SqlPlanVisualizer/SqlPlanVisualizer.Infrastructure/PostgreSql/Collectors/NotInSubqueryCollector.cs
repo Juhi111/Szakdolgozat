@@ -13,7 +13,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
         protected override void CollectNode(
             BoolExpr expression,
-            AstVisitContext context,
+            NodeVisit context,
             SqlStatementSummary summary)
         {
             if (expression.Boolop != BoolExprType.NotExpr || expression.Args.Count != 1)

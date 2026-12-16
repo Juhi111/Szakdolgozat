@@ -1,6 +1,5 @@
 using Google.Protobuf;
 using PgSqlParser;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
@@ -9,7 +8,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 internal static class RewriteAst
 {
     public static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
-    public static Node Expression(string sql) => Parse("SELECT 1 WHERE " + sql).Stmts[0].Stmt.SelectStmt.WhereClause;
     public static string Op(A_Expr? expr) => expr?.Kind == A_Expr_Kind.AexprOp && expr.Name.Count == 1 ? expr.Name[0].String?.Sval ?? "" : "";
     public static string ReverseComparison(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
     public static string Name(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
@@ -34,24 +32,6 @@ internal static class RewriteAst
         var list = values.ToList();
         return list.Count > 0 && list.All(Literal) && list.All(n => (n.AConst.Ival is not null) == (list[0].AConst.Ival is not null));
     }
-    public static Node Binary(Node left, string op, Node right)
-    {
-        var node = Expression("0 = 0");
-        node.AExpr.Name[0].String.Sval = op;
-        node.AExpr.Lexpr = left.Clone();
-        node.AExpr.Rexpr = right.Clone();
-        return node;
-    }
-    public static Node And(IEnumerable<Node> nodes)
-    {
-        var list = nodes.ToList();
-        if (list.Count == 1)
-            return list[0];
-        var expression = new BoolExpr { Boolop = BoolExprType.AndExpr };
-        expression.Args.Add(list);
-        return new Node { BoolExpr = expression };
-    }
-    public static string ColumnSql(Node node) => string.Join(".", node.ColumnRef.Fields.Select(f => PostgreSqlIdentifier.Quote(f.String.Sval)));
     public static bool Type(TypeName type, string name) => type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);
@@ -67,20 +47,12 @@ internal static class RewriteAst
         if (Contains(parsed, n => n is CommonTableExpr c && c.Ctequery?.SelectStmt is null ||
             n is SelectStmt q && (q.IntoClause is not null || q.LockingClause.Count > 0)))
             return scopes;
-        new PostgreSqlAstWalker().Walk(parsed, 1, entry =>
-        {
-            if (entry.Node is SelectStmt select && select.Op == SetOperation.SetopNone)
-                scopes.Add(select);
-        });
+        scopes.AddRange(parsed.Descendants<SelectStmt>().Where(select => select.Op == SetOperation.SetopNone));
         return scopes;
     }
 
-    public static HashSet<string> CteNames(ParseResult parsed)
-    {
-        var names = new HashSet<string>(StringComparer.Ordinal);
-        Contains(parsed, n => { if (n is CommonTableExpr c) names.Add(c.Ctename); return false; });
-        return names;
-    }
+    public static HashSet<string> CteNames(ParseResult parsed) => parsed.Descendants<CommonTableExpr>()
+        .Select(cte => cte.Ctename).ToHashSet(StringComparer.Ordinal);
 
     public static List<RangeVar>? DirectRelations(SelectStmt select)
     {
@@ -99,64 +71,47 @@ internal static class RewriteAst
 
     public static bool Contains(IMessage node, Func<IMessage, bool> predicate)
     {
-        bool found = false;
-        new PostgreSqlAstWalker().Walk(node, 1, entry => { if (predicate(entry.Node)) found = true; });
-        return found;
+        var root = node is Node wrapper ? wrapper.Unwrap() : node;
+        return root is not null && predicate(root) || node.Walk().Any(entry => predicate(entry.Node));
     }
-    public static List<(Node Node, Action<Node> Replace)> PredicateSlots(SelectStmt select, bool includeNegated = true)
+    // Csak az adott lekérdezési szint logikai feltételei jelöltek; alkérdésbe itt nem lépünk be.
+    public static List<Node> Predicates(SelectStmt select, bool includeNegated = true)
     {
-        var result = new List<(Node Node, Action<Node> Replace)>();
-        void Visit(Node? node, Action<Node> replace)
+        var result = new List<Node>();
+        void Add(Node? condition)
         {
-            if (node is null)
-                return;
-            if (!includeNegated && node.BoolExpr is { Boolop: BoolExprType.NotExpr })
-                return;
-            result.Add((node, replace)); // Az OR feltétel is jelölt marad az OR -> IN átíráshoz.
-            if (node.BoolExpr is { } boolean)
-                for (int i = 0; i < boolean.Args.Count; i++)
-                {
-                    int index = i;
-                    Visit(boolean.Args[i], n => boolean.Args[index] = n);
-                }
+            if (condition is null) return;
+            new SelectStmt { WhereClause = condition }.Walk(visit =>
+            {
+                if (!includeNegated && visit.Node is BoolExpr { Boolop: BoolExprType.NotExpr })
+                    return WalkAction.SkipChildren;
+                result.Add(visit.Node.AsNode());
+                return visit.Node is BoolExpr ? WalkAction.Continue : WalkAction.SkipChildren;
+            });
         }
-        void Join(Node node)
+        Add(select.WhereClause);
+        Add(select.HavingClause);
+        var from = new SelectStmt();
+        from.FromClause.Add(select.FromClause);
+        from.Walk(visit =>
         {
-            if (node.JoinExpr is not { } join)
-                return;
-            Visit(join.Quals, n => join.Quals = n);
-            Join(join.Larg);
-            Join(join.Rarg);
-        }
-        Visit(select.WhereClause, n => select.WhereClause = n);
-        Visit(select.HavingClause, n => select.HavingClause = n);
-        foreach (var from in select.FromClause)
-            Join(from);
+            if (visit.Node is not JoinExpr join) return WalkAction.SkipChildren;
+            Add(join.Quals);
+            return WalkAction.Continue;
+        });
         return result;
     }
 
-    public static List<(Node Node, Action<Node> Replace)> Slots(SelectStmt select, bool having = false)
+    public static List<Node> Conjuncts(Node? condition)
     {
-        var result = new List<(Node, Action<Node>)>();
-        void Visit(Node? node, Action<Node> replace)
+        var result = new List<Node>();
+        if (condition is null) return result;
+        new SelectStmt { WhereClause = condition }.Walk(visit =>
         {
-            if (node is null)
-                return;
-            if (node.BoolExpr is { Boolop: BoolExprType.AndExpr } boolean)
-            {
-                for (int i = 0; i < boolean.Args.Count; i++)
-                {
-                    int index = i;
-                    Visit(boolean.Args[i], n => boolean.Args[index] = n);
-                }
-            }
-            else
-                result.Add((node, replace));
-        }
-        if (having)
-            Visit(select.HavingClause, n => select.HavingClause = n);
-        else
-            Visit(select.WhereClause, n => select.WhereClause = n);
+            if (visit.Node is BoolExpr { Boolop: BoolExprType.AndExpr }) return WalkAction.Continue;
+            result.Add(visit.Node.AsNode());
+            return WalkAction.SkipChildren;
+        });
         return result;
     }
 }

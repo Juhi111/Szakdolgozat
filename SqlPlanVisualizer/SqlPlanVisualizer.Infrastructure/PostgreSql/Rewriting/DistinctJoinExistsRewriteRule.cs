@@ -15,7 +15,7 @@ public sealed class DistinctJoinExistsRewriteRule(IEnumerable<DatabaseTableMetad
         var filter = s.WhereClause?.Clone();
         var exists = ReplaceJoin(s, left, right, join.Quals, false);
         if (filter is not null)
-            s.WhereClause = RewriteAst.And([filter, exists]);
+            s.WhereClause = PgAst.And(filter, exists).AsNode();
         s.DistinctClause.Clear();
         return true;
     }

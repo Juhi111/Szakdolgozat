@@ -9,7 +9,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
 {
     private readonly AstPathFormatter pathFormatter = new();
 
-    protected override void CollectNode(SelectStmt select, AstVisitContext context, SqlStatementSummary summary)
+    protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
     {
         if (select.Op != SetOperation.SetopNone || select.FromClause.Count < 2 || select.HavingClause is not null ||
             select.FromClause.Any(item => item.RangeVar is null))

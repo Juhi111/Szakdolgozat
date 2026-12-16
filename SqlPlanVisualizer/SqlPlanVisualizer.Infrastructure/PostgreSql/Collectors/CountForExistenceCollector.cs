@@ -11,7 +11,7 @@ public class CountForExistenceCollector : CollectorBase<A_Expr>
 {
     private readonly AstPathFormatter _pathFormatter = new();
     private readonly AstContextResolver _contextResolver = new();
-    protected override void CollectNode(A_Expr expression, AstVisitContext context, SqlStatementSummary summary)
+    protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
     {
         if (_contextResolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn) ||
             !CountExistencePattern.TryRead(expression, out var select, out _, forRewrite: false))

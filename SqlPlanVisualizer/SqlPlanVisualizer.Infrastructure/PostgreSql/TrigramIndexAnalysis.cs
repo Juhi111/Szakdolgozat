@@ -1,7 +1,6 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using System.Text.RegularExpressions;
 
@@ -16,17 +15,17 @@ internal static class TrigramIndexAnalysis
         if (select.WhereClause is null)
             return result;
         var seen = new HashSet<string>(StringComparer.Ordinal);
-        new PostgreSqlAstWalker().Walk(select.WhereClause, 1, entry =>
+        foreach (var entry in (new SelectStmt { WhereClause = select.WhereClause }).Walk())
         {
             if (entry.Node is not A_Expr e || e.Kind is not (A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike) ||
                 e.Name.Count != 1 || e.Name[0].String?.Sval is not ("~~" or "~~*") ||
                 e.Lexpr?.ColumnRef is not { } col || !matchesColumn(col) ||
                 !RewriteAst.Text(e.Rexpr, out var pattern) || pattern.Length == 0 ||
                 pattern[0] is not ('%' or '_') || pattern.Contains('\\'))
-                return;
+                continue;
             string name = col.Fields.Last().String.Sval;
             if (!seen.Add(name + "\0" + pattern))
-                return;
+                continue;
             bool usefulRun = Regex.IsMatch(pattern, @"[\p{L}\p{N}]{3}", RegexOptions.CultureInvariant);
             var candidates = table.Indexes.Where(i => i.IsUsable && i.Method is "gin" or "gist" &&
                 i.Elements.Any(k => !k.Included && k.Column == name && k.OperatorClassExtension == "pg_trgm" &&
@@ -37,7 +36,7 @@ internal static class TrigramIndexAnalysis
                     (i.Predicate is null ? "" : " (részleges: a feltétel illeszkedése nem igazolt)") +
                     (planIndexes.Contains(i.Name) ? " (a terv megnevezi; ez nem bizonyít tényleges futást)" : " (a tervben nem azonosítottuk)"))) + ".";
             result.Add(new("Részszövegkeresés és trigramindex",
-                $"{RewriteAst.ColumnSql(e.Lexpr)} {(e.Kind == A_Expr_Kind.AexprIlike ? "ILIKE" : "LIKE")} '{pattern.Replace("'", "''")}': a keresés elején helyettesítő karakter van. " +
+                $"{e.Lexpr.Deparse().GetValueOrThrow()} {(e.Kind == A_Expr_Kind.AexprIlike ? "ILIKE" : "LIKE")} '{pattern.Replace("'", "''")}': a keresés elején helyettesítő karakter van. " +
                 (usefulRun ? "A mintában van legalább három egymást követő betű vagy szám; trigramindex vizsgálata indokolt lehet. " :
                     "A mintában nincs három egymást követő betű vagy szám. Ez konzervatív előszűrés, nem a PostgreSQL trigramkinyerő algoritmusa; új index helyett először ellenőrizd a minta szelektivitását. Kinyerhető trigram nélkül teljes indexbejárás is szükséges lehet. ") +
                 indexes + " " + (table.Extensions.Contains("pg_trgm") ? "A pg_trgm bővítmény telepítve van. " : "A lekért bővítménylistában nincs pg_trgm; telepítését külön kell egyeztetni. ") +
@@ -52,7 +51,7 @@ internal static class TrigramIndexAnalysis
                         new(EvidenceSource.DatabaseMetadata, "Használható, pg_trgm-hez tartozó indexjelöltek", candidates.Count)]
                 }
             });
-        });
+        }
         return result;
     }
 }

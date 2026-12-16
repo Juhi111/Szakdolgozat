@@ -9,7 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     {
         private readonly AstPathFormatter pathFormatter = new();
 
-        protected override void CollectNode(SelectStmt selectStatement, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (IsDirectSimpleExistsQuery(selectStatement, context))
                 return;
@@ -43,10 +43,10 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             }
         }
 
-        private static bool IsDirectSimpleExistsQuery(SelectStmt selectStatement, AstVisitContext context)
+        private static bool IsDirectSimpleExistsQuery(SelectStmt selectStatement, NodeVisit context)
         {
             return selectStatement.Op == SetOperation.SetopNone
-                && context.Parent?.Parent?.Node is SubLink subLink
+                && context.Parent is SubLink subLink
                 && subLink.SubLinkType == SubLinkType.ExistsSublink
                 && ReferenceEquals(subLink.Subselect?.SelectStmt, selectStatement);
         }

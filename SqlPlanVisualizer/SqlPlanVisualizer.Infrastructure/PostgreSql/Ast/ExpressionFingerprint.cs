@@ -21,10 +21,7 @@ internal static class ExpressionFingerprint
         switch (message)
         {
             case Node node:
-                foreach (var field in Node.Descriptor.Fields.InFieldNumberOrder())
-                    if (field.Accessor.GetValue(node) is IMessage value)
-                        return Child(value);
-                return null;
+                return Child(node.Unwrap());
             case ColumnRef column:
                 var parts = column.Fields.Select(f => f.String?.Sval).ToArray();
                 if (parts.Length == 0 || parts.Any(p => p is null))

@@ -1,6 +1,5 @@
 using System.Globalization;
 using PgSqlParser;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -28,7 +27,7 @@ internal static class DatePredicate
     public static Node Guard(Node original, string condition, string range)
     {
         // Az eredeti feltétel megtartása a NULL és a szokatlan bemenetek viselkedését is megőrzi.
-        var result = RewriteAst.Expression($"CASE WHEN {condition} THEN ({range}) ELSE FALSE END");
+        var result = PgAst.Expression($"CASE WHEN {condition} THEN ({range}) ELSE FALSE END");
         result.CaseExpr.Defresult = original.Clone();
         return result;
     }
@@ -46,23 +45,19 @@ internal static class DatePredicate
     private static string ComparableSql(Node predicate, string[] types)
     {
         var copy = predicate.Clone();
-        var canonicalTypes = types.ToDictionary(type => type, type => RewriteAst.Expression($"NULL::pg_catalog.{type}").TypeCast.TypeName);
-        var nodes = new List<Node>();
-        new PostgreSqlAstWalker().Walk(copy, 1, entry => { if (entry.Node is Node node) nodes.Add(node); });
-        foreach (var node in nodes)
-            if (node.TypeCast is { } cast)
-                foreach (var type in canonicalTypes)
-                    if (RewriteAst.Type(cast.TypeName, type.Key))
-                    {
-                        // Újragyűjtéskor a rutin deklarált paramétertípusa ismét rákerülhet a már típusos kifejezésre.
-                        while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, type.Key))
-                            cast.Arg = inner.Arg;
-                        cast.TypeName = type.Value.Clone();
-                        break;
-                    }
-        var select = RewriteAst.Parse("SELECT 1 WHERE TRUE");
-        select.Stmts[0].Stmt.SelectStmt.WhereClause = copy;
-        return RoutineSqlPreparation.Deparse(select);
+        var canonicalTypes = types.ToDictionary(type => type, type => Parser.ParseTypeName($"pg_catalog.{type}").GetValueOrThrow());
+        var holder = new SelectStmt { WhereClause = copy };
+        foreach (var cast in holder.Descendants<TypeCast>().ToArray())
+            foreach (var type in canonicalTypes)
+                if (RewriteAst.Type(cast.TypeName, type.Key))
+                {
+                    // Újragyűjtéskor a rutin deklarált paramétertípusa ismét rákerülhet a már típusos kifejezésre.
+                    while (cast.Arg.TypeCast is { } inner && RewriteAst.Type(inner.TypeName, type.Key))
+                        cast.Arg = inner.Arg;
+                    cast.TypeName = type.Value.Clone();
+                    break;
+                }
+        return copy.Deparse().GetValueOrThrow();
     }
 
     public static string Range(string column, string op, string lower, string upper) => op switch

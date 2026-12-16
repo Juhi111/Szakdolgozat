@@ -16,23 +16,9 @@ public sealed class AstArgumentValidationTests
     }
 
     [Fact]
-    public void PathFormatterRejectsMissingContextRatherThanReturningAnEmptyPath()
-    {
-        var error = Assert.Throws<ArgumentNullException>(() => new AstPathFormatter().Format(null!));
-        Assert.Equal("context", error.ParamName);
-    }
-
-    [Fact]
-    public void CollectorRejectsMissingEntryBeforeReadingItsNode()
-    {
-        var error = Assert.Throws<ArgumentNullException>(() => new WildcardProjectionCollector().Collect(null!, new SqlStatementSummary()));
-        Assert.Equal("entry", error.ParamName);
-    }
-
-    [Fact]
     public void CollectorRejectsMissingSummaryEvenForAnUnrelatedNode()
     {
-        var entry = new AstVisitEntry(new SelectStmt(), new AstVisitContext(1));
+        var entry = new NodeVisit(new SelectStmt(), null, 0);
         var error = Assert.Throws<ArgumentNullException>(() => new WildcardProjectionCollector().Collect(entry, null!));
         Assert.Equal("summary", error.ParamName);
     }

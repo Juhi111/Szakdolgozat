@@ -43,17 +43,17 @@ internal static class SqlFindingMetadataEvaluator
 
         if (select.WhereClause is null) return observations;
         var resolver = new AstContextResolver();
-        new PostgreSqlAstWalker().Walk(select, 1, entry =>
+        foreach (var entry in (new RawStmt { Stmt = select.AsNode() }).Walk())
         {
             if (entry.Node is not BoolExpr { Boolop: BoolExprType.NotExpr, Args.Count: 1 } boolean ||
-                !ReferenceEquals(resolver.FindSelectContext(entry.Context)?.Node, select) ||
+                !ReferenceEquals(resolver.FindSelectContext(entry), select) ||
                 boolean.Args[0].SubLink is not { SubLinkType: SubLinkType.AnySublink, OperName.Count: 0 } link ||
                 link.Subselect?.SelectStmt is not { } inner || !DirectScope(inner) || inner.TargetList.Count != 1)
-                return;
+                continue;
             int offset = boolean.Location >= 0 ? boolean.Location : link.Location;
             AddColumn(link.Testexpr, relation, "Külső érték", offset);
             AddColumn(inner.TargetList[0].ResTarget?.Val, inner.FromClause[0].RangeVar, "Az allekérdezés értéke", offset);
-        });
+        }
         return observations;
 
         void AddColumn(Node? expression, RangeVar source, string side, int offset)

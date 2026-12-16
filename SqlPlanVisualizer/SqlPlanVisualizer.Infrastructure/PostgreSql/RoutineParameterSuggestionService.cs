@@ -3,7 +3,6 @@ using Google.Protobuf;
 using Npgsql;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -131,7 +130,7 @@ internal sealed class RoutineParameterSuggestionService
         for (int i = 0; i < seeds.Length; i++)
         {
             string? value = string.IsNullOrWhiteSpace(current[i]) ? null : current[i];
-            if (value is null && inputs[i].Defexpr?.AConst is not null) value = ExpressionSql(inputs[i].Defexpr);
+            if (value is null && inputs[i].Defexpr?.AConst is not null) value = inputs[i].Defexpr.Deparse().GetValueOrThrow();
             if (value is not null)
             {
                 // A mintakeresés nem értékeli ki a felhasználó által megadott SQL-kifejezéseket és az alapérték-kifejezéseket.
@@ -174,7 +173,7 @@ internal sealed class RoutineParameterSuggestionService
     {
         var local = new[] { relation };
         var map = new Dictionary<int, Node>();
-        foreach (var (node, _) in RewriteAst.PredicateSlots(scope))
+        foreach (var node in RewriteAst.Predicates(scope))
         {
             var originalPredicate = YearRangeRewriteRule.OriginalYearPredicate(DateCastRangeRewriteRule.OriginalDatePredicate(node));
             if (originalPredicate.AExpr is not { } expression) continue;
@@ -222,8 +221,8 @@ internal sealed class RoutineParameterSuggestionService
                 string typeName = type.Names[^1].String.Sval;
                 if (typeName is not ("int2" or "int4" or "int8" or "numeric" or "float4" or "float8" or "date" or "timestamp" or "timestamptz")) return false;
                 var typed = new Node { TypeCast = new() { Arg = value, TypeName = type } };
-                Node step = typeName is "timestamp" or "timestamptz" ? RewriteAst.Expression("INTERVAL '1 day'") : RewriteAst.Expression("1");
-                value = RewriteAst.Binary(typed, op == "<" ? "+" : "-", step);
+                Node step = typeName is "timestamp" or "timestamptz" ? PgAst.Expression("INTERVAL '1 day'") : PgAst.Const(1).AsNode();
+                value = PgAst.Op(op == "<" ? "+" : "-", typed.Clone(), step.Clone()).AsNode();
             }
             map[index] = value;
             return true;
@@ -234,10 +233,9 @@ internal sealed class RoutineParameterSuggestionService
         Dictionary<int, Node> map, IReadOnlyList<RoutineInputParameter> parameters)
     {
         var local = new[] { relation };
-        var sample = new PostgreSqlQueryParser().Parse("SELECT 1 LIMIT " + SampleRows);
-        var select = sample.Stmts[0].Stmt.SelectStmt;
-        select.FromClause.Add(new Node { RangeVar = relation.Clone() });
-        select.TargetList.Clear();
+        var select = PgAst.Select([], from: relation.Clone());
+        select.LimitCount = PgAst.Const(SampleRows).AsNode();
+        select.LimitOption = LimitOption.Count;
         var indexes = map.Keys.Order().ToArray();
         foreach (int index in indexes)
         {
@@ -247,11 +245,11 @@ internal sealed class RoutineParameterSuggestionService
             select.TargetList.Add(new Node { ResTarget = new() { Val = textValue } });
         }
         // Az egy táblához tartozó egyszerű szűrések megmaradnak. JOIN-t, alkérdést és összesítést nem másolunk a mintába.
-        var filters = Conjuncts(scope.WhereClause).Where(n => SampleExpression(n, relations) &&
+        var filters = RewriteAst.Conjuncts(scope.WhereClause).Where(n => SampleExpression(n, relations) &&
             LocalColumns(n, local)).Select(n => n.Clone()).ToList();
         foreach (var value in map.Values) filters.Add(new Node { NullTest = new() { Arg = value.Clone(), Nulltesttype = NullTestType.IsNotNull } });
-        select.WhereClause = RewriteAst.And(filters);
-        string sql = RoutineSqlPreparation.Deparse(sample);
+        select.WhereClause = filters.Count == 0 ? null : filters.Count == 1 ? filters[0] : PgAst.And(filters.ToArray()).AsNode();
+        string sql = select.Deparse().GetValueOrThrow();
         RoutineSelectSafetyGuard.ValidateSyntax(sql);
         return new(sql, indexes, "Minta: " + (relation.Schemaname.Length > 0 ? relation.Schemaname + "." : "") + relation.Relname);
     }
@@ -305,11 +303,7 @@ internal sealed class RoutineParameterSuggestionService
         // A LIKE escape-elése és az SQL-literál idézése külön lépés. A mintában szereplő %, _ és \ szó szerint értendő.
         foreach (string character in new[] { "\\", "%", "_" })
         {
-            var call = RewriteAst.Expression("pg_catalog.replace(NULL, '', '')").FuncCall;
-            call.Args[0] = value;
-            call.Args[1].AConst.Sval.Sval = character;
-            call.Args[2].AConst.Sval.Sval = "\\" + character;
-            value = new Node { FuncCall = call };
+            value = PgAst.Call(["pg_catalog", "replace"], value, PgAst.Const(character), PgAst.Const("\\" + character)).AsNode();
         }
         return value;
     }
@@ -321,18 +315,17 @@ internal sealed class RoutineParameterSuggestionService
     private static bool LocalColumns(IMessage node, IReadOnlyList<RangeVar> relations)
     {
         bool valid = true;
-        new PostgreSqlAstWalker().Walk(node, 1, entry =>
+        foreach (var entry in (new SelectStmt { WhereClause = node.AsNode() }).Walk())
         {
-            if (entry.Node is not ColumnRef column) return;
+            if (entry.Node is not ColumnRef column) continue;
             var fields = column.Fields.Select(n => n.String?.Sval).ToArray();
             if (fields.Any(f => f is null) || !relations.Any(r => fields.Length == 1 && relations.Count == 1 ||
                 fields.Length == 2 && fields[0] == (r.Alias?.Aliasname ?? r.Relname) ||
                 fields.Length == 3 && r.Alias is null && fields[0] == r.Schemaname && fields[1] == r.Relname)) valid = false;
-        });
+        }
         return valid;
     }
-    private static IEnumerable<Node> Conjuncts(Node? node) => node is null ? [] :
-        node.BoolExpr is { Boolop: BoolExprType.AndExpr } boolean ? boolean.Args.SelectMany(Conjuncts) : [node];
+
 
     private static IEnumerable<string?[]> Combine(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices)
     {
@@ -374,13 +367,7 @@ internal sealed class RoutineParameterSuggestionService
         if (name == "bool" && value is "true" or "false") return value;
         return value.Contains('\\') ? "E'" + value.Replace("\\", "\\\\").Replace("'", "\\'") + "'" : "'" + value.Replace("'", "''") + "'";
     }
-    private static PgSqlParser.TypeName TextType() => new PostgreSqlQueryParser().Parse("SELECT NULL::pg_catalog.text").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.TypeCast.TypeName;
-    private static string ExpressionSql(Node node)
-    {
-        var parsed = new PostgreSqlQueryParser().Parse("SELECT 1");
-        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
-        return RoutineSqlPreparation.Deparse(parsed)[7..].Trim().TrimEnd(';');
-    }
+    private static PgSqlParser.TypeName TextType() => Parser.ParseTypeName("pg_catalog.text").GetValueOrThrow();
     private static async Task Execute(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);

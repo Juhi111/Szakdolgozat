@@ -12,7 +12,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
         private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
-        protected override void CollectNode(TypeCast typeCast, AstVisitContext context, SqlStatementSummary summary)
+        protected override void CollectNode(TypeCast typeCast, NodeVisit context, SqlStatementSummary summary)
         {
             AstClause clause = contextResolver.GetClause(context);
 

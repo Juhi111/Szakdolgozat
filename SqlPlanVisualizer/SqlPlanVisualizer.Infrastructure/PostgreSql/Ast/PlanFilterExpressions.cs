@@ -27,15 +27,15 @@ internal static class PlanFilterExpressions
             if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is not SelectStmt select)
                 return;
             var resolver = new AstContextResolver();
-            new PostgreSqlAstWalker().Walk(parsed.Stmts[0].Stmt, 1, entry =>
+            foreach (var entry in parsed.Stmts[0].Walk())
             {
-                if (resolver.GetClause(entry.Context) != AstClause.Where ||
-                    !ReferenceEquals(resolver.FindSelectContext(entry.Context)?.Node, select))
-                    return;
+                if (resolver.GetClause(entry) != AstClause.Where ||
+                    !ReferenceEquals(resolver.FindSelectContext(entry), select))
+                    continue;
                 var signature = ExpressionFingerprint.Read(entry.Node, relation);
                 if (signature is not null)
                     node.FilterExpressionSignatures.Add(signature);
-            });
+            }
         }
         catch (FormatException)
         {

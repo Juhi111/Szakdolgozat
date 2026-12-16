@@ -12,10 +12,6 @@ public sealed class OrToInRewriteRule : PredicateRewriteRule
     {
         if (!ListPredicatePattern.OrEquals(predicate, out var column, out var values))
             return null;
-        var node = RewriteAst.Expression("x IN (1, 2)");
-        node.AExpr.Lexpr = column.Clone();
-        node.AExpr.Rexpr.List.Items.Clear();
-        node.AExpr.Rexpr.List.Items.Add(values.Select(n => n.Clone()));
-        return node;
+        return PgAst.In(column.Clone(), values.Select(n => n.Clone()).ToArray()).AsNode();
     }
 }

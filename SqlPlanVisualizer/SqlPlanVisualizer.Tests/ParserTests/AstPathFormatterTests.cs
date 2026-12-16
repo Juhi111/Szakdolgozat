@@ -1,29 +1,25 @@
+using PgSqlParser;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using Xunit;
 
-namespace SqlPlanVisualizer.Tests.ParserTests
+namespace SqlPlanVisualizer.Tests.ParserTests;
+
+public class AstPathFormatterTests
 {
-    public class AstPathFormatterTests
+    [Fact]
+    public void Format_ProjectionColumn_ContainsQueryAndTargetContext()
     {
-        [Fact]
-        public void Format_NestedContext_ReturnsPathFromRoot()
-        {
-            var root = new AstVisitContext(1);
-            var child = new AstVisitContext(1, root, "target_list", 0);
-            var grandchild = new AstVisitContext(1, child, "val");
+        var parsed = new PostgreSqlQueryParser().Parse("SELECT a, b FROM orders");
+        var visit = parsed.Stmts[0].Walk().Single(v => v.Node is ColumnRef c && c.Fields[0].String.Sval == "b");
+        Assert.Equal("SelectStmt / TargetList[1] / Val", new AstPathFormatter().Format(visit));
+    }
 
-            var formatter = new AstPathFormatter();
-
-            var result = formatter.Format(grandchild);
-
-            Assert.Equal("target_list[0] / val", result);
-        }
-
-        [Fact]
-        public void Format_RootContext_ReturnsEmptyPath()
-        {
-            var formatter = new AstPathFormatter();
-            Assert.Equal(string.Empty, formatter.Format(new AstVisitContext(1)));
-        }
+    [Fact]
+    public void Format_TargetListItem_ContainsItsIndex()
+    {
+        var parsed = new PostgreSqlQueryParser().Parse("SELECT a, b FROM orders");
+        var visit = parsed.Stmts[0].Walk().Single(v => v.Node is ResTarget && v.Index == 1);
+        Assert.Equal("SelectStmt / TargetList[1]", new AstPathFormatter().Format(visit));
     }
 }

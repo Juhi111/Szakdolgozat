@@ -25,10 +25,10 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
             if (RewriteAst.DirectRelations(select) is null || select.GroupClause.Count == 0 || select.GroupClause.Any(n => !RewriteAst.Column(n)) ||
                 RewriteAst.Contains(select, n => n is SubLink || n is FuncCall f && RewriteAst.Name(f) is not ("count" or "sum" or "min" or "max" or "avg")))
                 continue;
-            var predicates = RewriteAst.Slots(select, having: true);
+            var predicates = RewriteAst.Conjuncts(select.HavingClause);
             for (int i = 0; i < predicates.Count; i++)
             {
-                var e = predicates[i].Node.AExpr;
+                var e = predicates[i].AExpr;
                 if (RewriteAst.Op(e) is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
                     continue;
                 Node? column = null;
@@ -40,11 +40,11 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
                     continue;
                 var clone = parsed.Clone();
                 var query = RewriteAst.QueryScopes(clone)[scopeIndex];
-                var slots = RewriteAst.Slots(query, having: true);
-                var moved = slots[i].Node.Clone();
-                var remaining = slots.Where((_, index) => index != i).Select(s => s.Node.Clone()).ToList();
-                query.HavingClause = remaining.Count == 0 ? null : RewriteAst.And(remaining);
-                query.WhereClause = query.WhereClause is null ? moved : RewriteAst.And(new[] { query.WhereClause, moved });
+                var slots = RewriteAst.Conjuncts(query.HavingClause);
+                var moved = slots[i].Clone();
+                var remaining = slots.Where((_, index) => index != i).Select(s => s.Clone()).ToList();
+                query.HavingClause = remaining.Count == 0 ? null : remaining.Count == 1 ? remaining[0] : PgAst.And(remaining.ToArray()).AsNode();
+                query.WhereClause = query.WhereClause is null ? moved : PgAst.And(query.WhereClause, moved).AsNode();
                 var deparsed = Parser.Deparse(clone);
                 if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
                     continue;

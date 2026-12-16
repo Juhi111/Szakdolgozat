@@ -38,8 +38,30 @@ public sealed class RoutineSqlPreparationTests
     [InlineData("random()")]
     [InlineData("42 LIMIT 1")]
     [InlineData("42::text")]
+    [InlineData("42 AS value")]
+    [InlineData("42, 43")]
+    [InlineData("42 FROM orders")]
+    [InlineData("42 UNION SELECT 43")]
+    [InlineData("42\0")]
     public void ValuesMustBeSingleConstants(string value)
         => Assert.ThrowsAny<Exception>(() => RoutineTestSql.Bind(Prepare(), [value, "'2025-01-01'"]));
+
+    [Fact]
+    public void InvalidUnicodeValueIsRejectedBeforeCallingTheNativeParser()
+        => Assert.Throws<FormatException>(() => RoutineTestSql.Bind(Prepare(), ["42", "'" + (char)0xd800 + "'"]));
+
+    [Theory]
+    [InlineData("integer", true)]
+    [InlineData("pg_catalog.int4", true)]
+    [InlineData("numeric(12,2)", true)]
+    [InlineData("timestamp with time zone", true)]
+    [InlineData("integer[]", false)]
+    [InlineData("public.integer", false)]
+    [InlineData("integer AS value", false)]
+    [InlineData("integer; SELECT 1", false)]
+    [InlineData("integer FROM orders", false)]
+    public void ParameterTypeParsingAcceptsOnlySupportedTypes(string sqlType, bool expected)
+        => Assert.Equal(expected, RoutineSelectPreparation.TryReadType(sqlType, out _));
 
     [Theory]
     [InlineData("CREATE FUNCTION public.demo() RETURNS integer LANGUAGE sql SECURITY DEFINER AS $$ SELECT 1 WHERE 1 IN (1) $$")]

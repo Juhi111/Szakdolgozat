@@ -16,18 +16,16 @@ public class PredicateCorrelationCollector : ISqlAstCollector
         new OptionalParameterFilterCollector(), new CaseInPredicateCollector(), new RowFilterInHavingCollector()
     };
 
-    public void Collect(AstVisitEntry entry, SqlStatementSummary summary)
+    public void Collect(NodeVisit entry, SqlStatementSummary summary)
     {
         var query = summary.TopLevelQuery;
         if (query is null || query.IsSetOperation || !query.HasOnlyDirectRelations || query.Relations.Count != 1 ||
             entry.Node is not (FuncCall or A_Expr or TypeCast or BoolExpr or CaseExpr) ||
-            resolver.GetClause(entry.Context) is not (AstClause.Where or AstClause.Having))
+            resolver.GetClause(entry) is not (AstClause.Where or AstClause.Having))
             return;
 
-        var select = resolver.FindSelectContext(entry.Context);
-        for (var ancestor = select?.Parent; ancestor is not null; ancestor = ancestor.Parent)
-            if (ancestor.Node is SelectStmt)
-                return;
+        var select = resolver.FindSelectContext(entry);
+        if (entry.Ancestors.OfType<SelectStmt>().Skip(1).Any()) return;
         if (select is null)
             return;
 

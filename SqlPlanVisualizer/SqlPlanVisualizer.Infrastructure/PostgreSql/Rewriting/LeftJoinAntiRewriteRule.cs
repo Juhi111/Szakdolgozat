@@ -12,15 +12,15 @@ public sealed class LeftJoinAntiRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     {
         if (s.DistinctClause.Count != 0 || !Join(s, JoinType.JoinLeft, out var join, out var left, out var right, out var lt, out var rt))
             return false;
-        var conditions = RewriteAst.Slots(s);
-        int index = conditions.FindIndex(slot => slot.Node.NullTest is { Nulltesttype: NullTestType.IsNull, Argisrow: false } test &&
+        var conditions = RewriteAst.Conjuncts(s.WhereClause);
+        int index = conditions.FindIndex(slot => slot.NullTest is { Nulltesttype: NullTestType.IsNull, Argisrow: false } test &&
             Column(test.Arg, right, rt, false)?.IsNullable == false);
-        if (index < 0 || conditions.Where((_, i) => i != index).Any(slot => !OnlyLeft(slot.Node, left, lt)))
+        if (index < 0 || conditions.Where((_, i) => i != index).Any(slot => !OnlyLeft(slot, left, lt)))
             return false;
-        var remaining = conditions.Where((_, i) => i != index).Select(slot => slot.Node.Clone()).ToList();
+        var remaining = conditions.Where((_, i) => i != index).Select(slot => slot.Clone()).ToList();
         var notExists = ReplaceJoin(s, left, right, join.Quals, true);
         if (remaining.Count > 0)
-            s.WhereClause = RewriteAst.And(remaining.Append(notExists));
+            s.WhereClause = PgAst.And(remaining.Append(notExists).ToArray()).AsNode();
         return true;
     }
 }

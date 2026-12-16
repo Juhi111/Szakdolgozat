@@ -25,7 +25,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
             expression.Rexpr?.List?.Items is { Count: 2 } bounds &&
             TryBound(bounds[0], legacy, out var first) && TryBound(bounds[1], legacy, out var last))
         {
-            string column = RewriteAst.ColumnSql(betweenColumn);
+            string column = betweenColumn.Deparse().GetValueOrThrow();
             string range = $"{column} >= {first.Lower} AND {column} < {last.Upper}";
             return Finish(predicate, range, first.Guard, last.Guard);
         }
@@ -40,7 +40,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         }
         if (DateColumn(left) is not { } target || !TryBound(right, legacy, out var bound))
             return null;
-        return Finish(predicate, DatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper), bound.Guard);
+        return Finish(predicate, DatePredicate.Range(target.Deparse().GetValueOrThrow(), op, bound.Lower, bound.Upper), bound.Guard);
     }
 
     private static Node? DateColumn(Node? node)
@@ -84,7 +84,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     private static Node Finish(Node original, string range, params string?[] guards)
     {
         var conditions = guards.Where(condition => condition is not null).Distinct().ToArray();
-        return conditions.Length == 0 ? RewriteAst.Expression(range) :
+        return conditions.Length == 0 ? PgAst.Expression(range) :
             DatePredicate.Guard(original, string.Join(" AND ", conditions.Select(condition => "(" + condition + ")")), range);
     }
 }

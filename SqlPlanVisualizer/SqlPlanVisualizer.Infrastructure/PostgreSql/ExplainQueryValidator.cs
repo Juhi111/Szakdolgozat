@@ -1,5 +1,4 @@
 using PgSqlParser;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql
@@ -7,7 +6,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
     public sealed class ExplainQueryValidator
     {
         private readonly PostgreSqlQueryParser _parser = new();
-        private readonly PostgreSqlAstWalker _walker = new();
 
         public void Validate(string sql)
         {
@@ -23,7 +21,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             if (statement.SelectStmt is null)
                 throw new ArgumentException("Jelenleg csak SELECT utasításhoz kérhető végrehajtási terv.", nameof(sql));
 
-            _walker.Walk(statement, 1, entry =>
+            foreach (var entry in result.Walk())
             {
                 if (entry.Node is SelectStmt select)
                 {
@@ -36,7 +34,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
                 if (entry.Node is CommonTableExpr cte && cte.Ctequery?.SelectStmt is null)
                     throw new ArgumentException("A WITH részben csak SELECT lekérdezés szerepelhet.", nameof(sql));
-            });
+            }
         }
     }
 }

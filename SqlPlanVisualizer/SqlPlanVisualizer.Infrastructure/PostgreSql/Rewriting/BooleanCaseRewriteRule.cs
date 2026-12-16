@@ -20,6 +20,6 @@ public sealed class BooleanCaseRewriteRule : PredicateRewriteRule
             c.Args.Count != 1 || c.Args[0].CaseWhen is not { } when || !RewriteAst.Column(when.Expr) ||
             !RewriteAst.Integer(when.Result, out int yes) || yes is not (0 or 1) || !RewriteAst.Integer(c.Defresult, out int no) || no is not (0 or 1) || yes == no)
             return null;
-        return RewriteAst.Expression($"{RewriteAst.ColumnSql(when.Expr)} {(expected == yes ? "IS TRUE" : "IS NOT TRUE")}");
+        return PgAst.Expression($"{when.Expr.Deparse().GetValueOrThrow()} {(expected == yes ? "IS TRUE" : "IS NOT TRUE")}");
     }
 }

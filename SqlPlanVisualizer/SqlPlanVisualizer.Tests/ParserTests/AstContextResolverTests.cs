@@ -18,18 +18,17 @@ namespace SqlPlanVisualizer.Tests.ParserTests
             var parsed = new PostgreSqlQueryParser().Parse(sql);
             var statement = Assert.Single(parsed.Stmts);
 
-            var walker = new PostgreSqlAstWalker();
             var resolver = new AstContextResolver();
 
             var actualClauses = new List<AstClause>();
 
-            walker.Walk(statement.Stmt, 1, entry =>
+            foreach (var entry in statement.Walk())
             {
                 if (entry.Node is FuncCall)
                 {
-                    actualClauses.Add(resolver.GetClause(entry.Context));
+                    actualClauses.Add(resolver.GetClause(entry));
                 }
-            });
+            }
 
             var actualClause = Assert.Single(actualClauses);
 

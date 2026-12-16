@@ -63,18 +63,6 @@ public static class ExperimentalRewriteService
         }
         return candidates;
     }
-    private static string PredicateSql(Node node)
-    {
-        var example = RewriteAst.Parse("SELECT 1 WHERE true");
-        example.Stmts[0].Stmt.SelectStmt.WhereClause = node.Clone();
-        var sql = Parser.Deparse(example).Value;
-        if (string.IsNullOrWhiteSpace(sql))
-            throw new FormatException("Az érintett SQL-rész nem jeleníthető meg.");
-        int position = sql.IndexOf("WHERE ", StringComparison.OrdinalIgnoreCase);
-        if (position < 0)
-            throw new FormatException("Az érintett feltétel nem jeleníthető meg.");
-        return sql[(position + 6)..];
-    }
     public static SqlRewriteSuggestion Create(string originalSql, SqlRewriteSuggestion? automatic, IReadOnlyList<string> choices, string columns = "")
         => CreateCore(originalSql, automatic, choices, columns, null);
     private static SqlRewriteSuggestion CreateCore(string originalSql, SqlRewriteSuggestion? automatic, IReadOnlyList<string> choices, string columns, List<string>? affected)
@@ -101,23 +89,23 @@ public static class ExperimentalRewriteService
             if (choice is "case" or "prefix")
             {
                 foreach (var scope in RewriteAst.QueryScopes(parsed))
-                    foreach (var slot in RewriteAst.PredicateSlots(scope))
+                    foreach (var slot in RewriteAst.Predicates(scope))
                     {
-                        var expr = slot.Node.AExpr;
+                        var expr = slot.AExpr;
                         if (expr is null)
                             continue;
                         if (choice == "case" && expr.Kind is A_Expr_Kind.AexprOp or A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
                             expr.Lexpr?.FuncCall is { } function && RewriteAst.Name(function) is "lower" or "upper" && function.Args.Count == 1 &&
                             RewriteAst.Column(function.Args[0]) && function.Over is null && function.AggFilter is null && !function.AggDistinct && function.AggOrder.Count == 0)
                         {
-                            affected?.Add(PredicateSql(slot.Node));
+                            affected?.Add(slot.Deparse().GetValueOrThrow());
                             expr.Lexpr = function.Args[0].Clone();
                             count++;
                         }
                         if (choice == "prefix" && expr.Kind == A_Expr_Kind.AexprLike && expr.Name.Count == 1 && expr.Name[0].String?.Sval == "~~" &&
                             RewriteAst.Text(expr.Rexpr, out string pattern) && pattern.StartsWith('%') && pattern.TrimStart('%').Length > 0 && !pattern.Contains('\\'))
                         {
-                            affected?.Add(PredicateSql(slot.Node));
+                            affected?.Add(slot.Deparse().GetValueOrThrow());
                             expr.Rexpr.AConst.Sval.Sval = pattern.TrimStart('%');
                             count++;
                         }
@@ -131,7 +119,7 @@ public static class ExperimentalRewriteService
                 if (wildcards.Length == 0)
                     throw new ArgumentException("Ehhez a változathoz a legkülső SELECT-ben kell * vagy tábla.* elemnek lennie.");
                 foreach (var target in wildcards)
-                    affected?.Add("SELECT " + string.Join(".", target.ResTarget.Val.ColumnRef.Fields.Select(f => f.AStar is not null ? "*" : PostgreSqlIdentifier.Quote(f.String.Sval))) + " …");
+                    affected?.Add("SELECT " + string.Join(".", target.ResTarget.Val.ColumnRef.Fields.Select(f => f.AStar is not null ? "*" : PgIdentifier.Quote(f.String.Sval))) + " …");
                 if (string.IsNullOrWhiteSpace(columns))
                     throw new ArgumentException("Add meg, mely oszlopok kerüljenek a * helyére, például: c.id, c.email.");
                 var projection = RewriteAst.Parse("SELECT " + columns);
