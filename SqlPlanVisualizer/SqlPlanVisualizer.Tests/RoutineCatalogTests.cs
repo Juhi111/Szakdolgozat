@@ -61,8 +61,8 @@ public sealed class RoutineCatalogTests
                 string body = function.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
                 var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, "SQL", null,
                     plan.Parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray(), new HashSet<string> { routine.Name });
-                var (sql, bindings) = fragment.PrepareWithParameters(plan.Parameters, routine.Name);
-                string prepared = RoutineSelectPreparation.Bind(sql,
+                var (symbolicSql, bindings) = fragment.PrepareWithParameters(plan.Parameters, routine.Name);
+                string prepared = RoutineSelectPreparation.Bind(symbolicSql,
                     bindings, RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", values)})";
                 Assert.Equal(false, await Scalar($"SELECT EXISTS (({call}) EXCEPT ALL ({prepared}))"));
