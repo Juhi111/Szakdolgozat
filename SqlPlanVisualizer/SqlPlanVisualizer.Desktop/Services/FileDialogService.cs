@@ -1,13 +1,21 @@
 namespace SqlPlanVisualizer.Desktop.Services;
 
+/// <summary>
+/// Fájlkezelési párbeszédablakokat biztosít SQL- és JSON-fájlok megnyitásához, valamint SQL-fájlok mentéséhez.
+/// </summary>
 public class FileDialogService
 {
     public string? SelectSqlSavePath(string defaultFileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
         {
-            Title = "Javasolt SQL mentése", Filter = "SQL-fájlok (*.sql)|*.sql", FileName = defaultFileName,
-            DefaultExt = ".sql", AddExtension = true, CheckPathExists = true, OverwritePrompt = true
+            Title = "Javasolt SQL mentése",
+            Filter = "SQL-fájlok (*.sql)|*.sql",
+            FileName = defaultFileName,
+            DefaultExt = ".sql",
+            AddExtension = true,
+            CheckPathExists = true,
+            OverwritePrompt = true
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }

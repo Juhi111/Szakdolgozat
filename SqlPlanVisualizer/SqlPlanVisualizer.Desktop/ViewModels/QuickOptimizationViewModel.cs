@@ -117,7 +117,6 @@ public partial class QuickOptimizationViewModel : ViewModelBase
 
     public ICommand OptimizeCommand { get; }
 
-
     public string SqlText
     {
         get => _sqlText;

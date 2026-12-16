@@ -37,7 +37,6 @@ public partial class OptimizationPreviewWindow : Window
         {
             var settings = AppSettingsLoader.Load();
             var analysis = AnalysisServiceFactory.Create(settings);
-
             var rewriteService = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
             var explain = new PostgreSqlExplainService();
             var comparison = new SqlRewriteComparisonService(explain, analysis.Sql, analysis.Plans,
