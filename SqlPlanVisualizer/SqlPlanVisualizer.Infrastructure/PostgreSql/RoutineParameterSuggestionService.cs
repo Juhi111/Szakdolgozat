@@ -14,15 +14,13 @@ internal sealed class RoutineParameterSuggestionService
 {
     private const int SampleRows = 3;
     private const int MaxCandidates = 24;
-    private const int MaxSuggestions = 1;
+    private const string DefaultLimitValue = "10";
     private const int SampleTimeoutSeconds = 2;
     private const int SampleLockTimeoutSeconds = 1;
     private const int MaxSources = 12;
     private const int MaxNotices = 3;
     private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(30);
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
-    private sealed record Choice(IReadOnlyDictionary<int, string> Values);
-    private sealed record Candidate(string?[] Arguments);
 
     internal async Task<RoutineTestValueSuggestions> SuggestAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions options, string password, IProgress<string>? progress, CancellationToken token)
@@ -33,14 +31,16 @@ internal sealed class RoutineParameterSuggestionService
         var changes = plan.Changes.Where(change => change.CanTest).ToArray();
         if (changes.Length == 0) return new([], "Nincs önállóan futtatható SELECT, amelyhez tesztértéket kereshetnénk.");
         var seeds = ReadSeeds(plan, currentArguments);
-        var sources = changes.SelectMany(change => FindSources(change, plan.Parameters)).DistinctBy(source => (source.Sql, string.Join(",", source.Parameters))).Take(MaxSources).ToArray();
+        var sources = changes.SelectMany(change => FindSources(change, plan.Parameters))
+            .DistinctBy(source => (source.Sql, string.Join(",", source.Parameters)))
+            .Take(MaxSources).ToArray();
         if (sources.Length == 0 && seeds.Any(value => value is null))
             return new([], "A hiányzó paraméterekhez nem található egyértelmű tábla–oszlop kapcsolat. Adj meg tesztértéket kézzel.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(SearchTimeout);
         var workToken = deadline.Token;
         var notes = new List<string>();
-        var choices = new List<Choice>();
+        var choices = new List<IReadOnlyDictionary<int, string>>();
         try
         {
             await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
@@ -64,7 +64,7 @@ internal sealed class RoutineParameterSuggestionService
                         var values = new Dictionary<int, string>();
                         for (int i = 0; i < source.Parameters.Count; i++)
                             if (!reader.IsDBNull(i)) values[source.Parameters[i]] = Literal(reader.GetString(i), plan.Parameters[source.Parameters[i]].SqlType);
-                        if (values.Count == source.Parameters.Count) choices.Add(new(values));
+                        if (values.Count == source.Parameters.Count) choices.Add(values);
                     }
                 }
                 catch (PostgresException ex) when (ex.SqlState is "57014" or "55P03" or "22003" or "22007" or "22008" or "22P02" or "22012" or "42883" or "42804")
@@ -78,34 +78,35 @@ internal sealed class RoutineParameterSuggestionService
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
-            notes.Add("A mintakeresés 30 másodperces ideje lejárt. Az addig összegyűjtött értékeket megtartottuk.");
+            notes.Add($"A mintakeresés {SearchTimeout.TotalSeconds:0} másodperces ideje lejárt. Az addig összegyűjtött értékeket megtartottuk.");
             return BuildSuggestions(plan, seeds, choices, notes);
         }
     }
 
     private static RoutineTestValueSuggestions BuildSuggestions(RoutineOptimizationPlan plan, string?[] seeds,
-        IReadOnlyList<Choice> choices, IReadOnlyList<string> notes)
+        IReadOnlyList<IReadOnlyDictionary<int, string>> choices, IReadOnlyList<string> notes)
     {
-        var found = new List<RoutineSuggestedTestCase>();
         foreach (var candidate in Combine(seeds, choices))
         {
-            var arguments = candidate.Arguments.Select(value => value!).ToArray();
-            try { RoutineSelectPreparation.ReadValues(plan.Parameters, arguments); }
-            catch (ArgumentException) { continue; }
-            found.Add(new($"Javasolt {found.Count + 1}.", arguments));
-            if (found.Count == MaxSuggestions) break;
+            var arguments = candidate.Select(value => value!).ToArray();
+            try
+            {
+                RoutineSelectPreparation.ReadValues(plan.Parameters, arguments);
+            }
+            catch (ArgumentException)
+            {
+                continue;
+            }
+            return new([new("Javasolt 1.", arguments)], AddNotes("", notes));
         }
-        string message;
-        if (found.Count > 0)
-            message = "";
-        else
-        {
-            string missing = string.Join(", ", plan.Parameters.Where((_, i) => seeds[i] is null &&
-                !choices.Any(choice => choice.Values.ContainsKey(i))).Select(p => p.Name));
-            message = missing.Length > 0 ? $"Nem állt össze teljes teszteset. Add meg kézzel: {missing}, majd kérj új javaslatot."
-                : "A kis adatmintából nem állt össze teljes teszteset. Adj meg néhány kiinduló értéket kézzel.";
-        }
-        return new(found.AsReadOnly(), AddNotes(message, notes));
+
+        string missing = string.Join(", ", plan.Parameters
+            .Where((_, i) => seeds[i] is null && !choices.Any(choice => choice.ContainsKey(i)))
+            .Select(parameter => parameter.Name));
+        string message = missing.Length > 0
+            ? $"Nem állt össze teljes teszteset. Add meg kézzel: {missing}, majd kérj új javaslatot."
+            : "A kis adatmintából nem állt össze teljes teszteset. Adj meg néhány kiinduló értéket kézzel.";
+        return new([], AddNotes(message, notes));
     }
 
     private static string AddNotes(string message, IReadOnlyList<string> notes)
@@ -144,7 +145,7 @@ internal sealed class RoutineParameterSuggestionService
             {
                 if (TryParameter(scope.LimitCount, change.InputBindings, out int limit) &&
                     (seeds[limit] is null || !long.TryParse(seeds[limit], out long count) || count <= 0))
-                    seeds[limit] = "10"; // Az ismert LIMIT kis pozitív próbaértéket kap; szűrési értéket nem találgatunk.
+                    seeds[limit] = DefaultLimitValue; // Az ismert LIMIT kis pozitív próbaértéket kap; szűrési értéket nem találgatunk.
             }
         }
         return seeds;
@@ -161,79 +162,98 @@ internal sealed class RoutineParameterSuggestionService
             foreach (var relation in relations)
             {
                 if (relation.Schemaname.Length == 0 && ctes.Contains(relation.Relname)) continue;
-                var local = new[] { relation };
-                var map = new Dictionary<int, Node>();
-                foreach (var (node, _) in RewriteAst.PredicateSlots(scope))
-                {
-                    var originalPredicate = YearRangeRewriteRule.OriginalYearPredicate(DateCastRangeRewriteRule.OriginalDatePredicate(node));
-                    if (originalPredicate.AExpr is not { } expression) continue;
-                    if (expression.Kind == A_Expr_Kind.AexprBetween && expression.Rexpr?.List is { Items.Count: 2 } bounds)
-                    {
-                        Add(bounds.Items[0], expression.Lexpr, ">=");
-                        Add(bounds.Items[1], expression.Lexpr, "<=");
-                    }
-                    else if (RewriteAst.Op(expression) is "=" or ">=" or "<=" or ">" or "<")
-                    {
-                        string op = RewriteAst.Op(expression);
-                        if (!Add(expression.Rexpr, expression.Lexpr, op))
-                            Add(expression.Lexpr, expression.Rexpr, RewriteAst.ReverseComparison(op));
-                    }
-                    else if (expression.Kind is A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
-                        expression.Name.Count == 1 && expression.Name[0].String?.Sval is "~~" or "~~*")
-                    {
-                        Node? pattern = expression.Rexpr, column = expression.Lexpr;
-                        string? caseFunction = column?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) is "lower" or "upper"
-                            ? RewriteAst.Name(call) : null;
-                        if (TryPatternParameter(pattern, change.InputBindings, caseFunction, out int index) && column is not null &&
-                            SampleExpression(column, relations) && LocalColumns(column, local) &&
-                            RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type) && IsPatternTextType(type))
-                            map.TryAdd(index, EscapeLikeSample(column));
-                    }
-                }
-                if (map.Count == 0) continue;
-                var sample = new PostgreSqlQueryParser().Parse("SELECT 1 LIMIT " + SampleRows);
-                var select = sample.Stmts[0].Stmt.SelectStmt;
-                select.FromClause.Add(new Node { RangeVar = relation.Clone() });
-                select.TargetList.Clear();
-                var indexes = map.Keys.Order().ToArray();
-                foreach (int index in indexes)
-                {
-                    RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type);
-                    var projected = new Node { TypeCast = new() { Arg = map[index].Clone(), TypeName = type } };
-                    select.TargetList.Add(new Node { ResTarget = new() { Val = new Node { TypeCast = new() { Arg = projected, TypeName = TextType() } } } });
-                }
-                // Az egy táblához tartozó egyszerű szűrések megmaradnak. JOIN-t, alkérdést és összesítést nem másolunk a mintába.
-                var filters = Conjuncts(scope.WhereClause).Where(n => SampleExpression(n, relations) &&
-                    LocalColumns(n, local)).Select(n => n.Clone()).ToList();
-                foreach (var value in map.Values) filters.Add(new Node { NullTest = new() { Arg = value.Clone(), Nulltesttype = NullTestType.IsNotNull } });
-                select.WhereClause = RewriteAst.And(filters);
-                string sql = RoutineSqlPreparation.Deparse(sample);
-                RoutineSelectSafetyGuard.ValidateSyntax(sql);
-                yield return new(sql, indexes, "Minta: " + (relation.Schemaname.Length > 0 ? relation.Schemaname + "." : "") + relation.Relname);
-
-                bool Add(Node? parameter, Node? column, string op)
-                {
-                    if (parameter?.FuncCall is { Args.Count: 1 } pFunc && column?.FuncCall is { Args.Count: 1 } cFunc &&
-                        RewriteAst.Name(pFunc) is "lower" or "upper" && RewriteAst.Name(pFunc) == RewriteAst.Name(cFunc))
-                    { parameter = pFunc.Args[0]; column = cFunc.Args[0]; }
-                    if (!TryParameter(parameter, change.InputBindings, out int index) || column is null ||
-                        !SampleExpression(column, relations) || !LocalColumns(column, local) ||
-                        !RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type)) return false;
-                    if (map.ContainsKey(index)) return true;
-                    Node value = column.Clone();
-                    if (op is "<" or ">")
-                    {
-                        string typeName = type.Names[^1].String.Sval;
-                        if (typeName is not ("int2" or "int4" or "int8" or "numeric" or "float4" or "float8" or "date" or "timestamp" or "timestamptz")) return false;
-                        var typed = new Node { TypeCast = new() { Arg = value, TypeName = type } };
-                        Node step = typeName is "timestamp" or "timestamptz" ? RewriteAst.Expression("INTERVAL '1 day'") : RewriteAst.Expression("1");
-                        value = RewriteAst.Binary(typed, op == "<" ? "+" : "-", step);
-                    }
-                    map[index] = value;
-                    return true;
-                }
+                var map = FindParameterExpressions(scope, relations, relation, change.InputBindings, parameters);
+                if (map.Count > 0)
+                    yield return BuildSource(scope, relations, relation, map, parameters);
             }
         }
+    }
+
+    private static Dictionary<int, Node> FindParameterExpressions(SelectStmt scope, IReadOnlyList<RangeVar> relations,
+        RangeVar relation, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<RoutineInputParameter> parameters)
+    {
+        var local = new[] { relation };
+        var map = new Dictionary<int, Node>();
+        foreach (var (node, _) in RewriteAst.PredicateSlots(scope))
+        {
+            var originalPredicate = YearRangeRewriteRule.OriginalYearPredicate(DateCastRangeRewriteRule.OriginalDatePredicate(node));
+            if (originalPredicate.AExpr is not { } expression) continue;
+            if (expression.Kind == A_Expr_Kind.AexprBetween && expression.Rexpr?.List is { Items.Count: 2 } bounds)
+            {
+                AddComparison(bounds.Items[0], expression.Lexpr, ">=");
+                AddComparison(bounds.Items[1], expression.Lexpr, "<=");
+            }
+            else if (RewriteAst.Op(expression) is "=" or ">=" or "<=" or ">" or "<")
+            {
+                string op = RewriteAst.Op(expression);
+                if (!AddComparison(expression.Rexpr, expression.Lexpr, op))
+                    AddComparison(expression.Lexpr, expression.Rexpr, RewriteAst.ReverseComparison(op));
+            }
+            else if (expression.Kind is A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
+                expression.Name.Count == 1 && expression.Name[0].String?.Sval is "~~" or "~~*")
+            {
+                Node? pattern = expression.Rexpr;
+                Node? column = expression.Lexpr;
+                string? caseFunction = column?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) is "lower" or "upper"
+                    ? RewriteAst.Name(call) : null;
+                if (TryPatternParameter(pattern, bindings, caseFunction, out int index) && column is not null &&
+                    SampleExpression(column, relations) && LocalColumns(column, local) &&
+                    RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type) && IsPatternTextType(type))
+                    map.TryAdd(index, EscapeLikeSample(column));
+            }
+        }
+        return map;
+
+        bool AddComparison(Node? parameter, Node? column, string op)
+        {
+            if (parameter?.FuncCall is { Args.Count: 1 } pFunc && column?.FuncCall is { Args.Count: 1 } cFunc &&
+                RewriteAst.Name(pFunc) is "lower" or "upper" && RewriteAst.Name(pFunc) == RewriteAst.Name(cFunc))
+            {
+                parameter = pFunc.Args[0];
+                column = cFunc.Args[0];
+            }
+            if (!TryParameter(parameter, bindings, out int index) || column is null ||
+                !SampleExpression(column, relations) || !LocalColumns(column, local) ||
+                !RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type)) return false;
+            if (map.ContainsKey(index)) return true;
+            Node value = column.Clone();
+            if (op is "<" or ">")
+            {
+                string typeName = type.Names[^1].String.Sval;
+                if (typeName is not ("int2" or "int4" or "int8" or "numeric" or "float4" or "float8" or "date" or "timestamp" or "timestamptz")) return false;
+                var typed = new Node { TypeCast = new() { Arg = value, TypeName = type } };
+                Node step = typeName is "timestamp" or "timestamptz" ? RewriteAst.Expression("INTERVAL '1 day'") : RewriteAst.Expression("1");
+                value = RewriteAst.Binary(typed, op == "<" ? "+" : "-", step);
+            }
+            map[index] = value;
+            return true;
+        }
+    }
+
+    private static Source BuildSource(SelectStmt scope, IReadOnlyList<RangeVar> relations, RangeVar relation,
+        Dictionary<int, Node> map, IReadOnlyList<RoutineInputParameter> parameters)
+    {
+        var local = new[] { relation };
+        var sample = new PostgreSqlQueryParser().Parse("SELECT 1 LIMIT " + SampleRows);
+        var select = sample.Stmts[0].Stmt.SelectStmt;
+        select.FromClause.Add(new Node { RangeVar = relation.Clone() });
+        select.TargetList.Clear();
+        var indexes = map.Keys.Order().ToArray();
+        foreach (int index in indexes)
+        {
+            RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type);
+            var typed = new Node { TypeCast = new() { Arg = map[index].Clone(), TypeName = type } };
+            var textValue = new Node { TypeCast = new() { Arg = typed, TypeName = TextType() } };
+            select.TargetList.Add(new Node { ResTarget = new() { Val = textValue } });
+        }
+        // Az egy táblához tartozó egyszerű szűrések megmaradnak. JOIN-t, alkérdést és összesítést nem másolunk a mintába.
+        var filters = Conjuncts(scope.WhereClause).Where(n => SampleExpression(n, relations) &&
+            LocalColumns(n, local)).Select(n => n.Clone()).ToList();
+        foreach (var value in map.Values) filters.Add(new Node { NullTest = new() { Arg = value.Clone(), Nulltesttype = NullTestType.IsNotNull } });
+        select.WhereClause = RewriteAst.And(filters);
+        string sql = RoutineSqlPreparation.Deparse(sample);
+        RoutineSelectSafetyGuard.ValidateSyntax(sql);
+        return new(sql, indexes, "Minta: " + (relation.Schemaname.Length > 0 ? relation.Schemaname + "." : "") + relation.Relname);
     }
 
     private static bool TryParameter(Node? node, IReadOnlyDictionary<int, int> bindings, out int index)
@@ -258,7 +278,10 @@ internal sealed class RoutineParameterSuggestionService
                 part = cast.Arg;
             }
             if (part?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out int binding))
-            { found = binding; return ++count == 1; }
+            {
+                found = binding;
+                return ++count == 1;
+            }
             // A paraméter kis-/nagybetűs alakját csak az oszlop ugyanilyen átalakításához rendeljük hozzá.
             if (caseFunction is not null && part?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) == caseFunction)
                 return Visit(call.Args[0]);
@@ -311,24 +334,25 @@ internal sealed class RoutineParameterSuggestionService
     private static IEnumerable<Node> Conjuncts(Node? node) => node is null ? [] :
         node.BoolExpr is { Boolop: BoolExprType.AndExpr } boolean ? boolean.Args.SelectMany(Conjuncts) : [node];
 
-    private static IEnumerable<Candidate> Combine(string?[] seeds, IReadOnlyList<Choice> choices)
+    private static IEnumerable<string?[]> Combine(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices)
     {
-        var candidates = new List<Candidate> { new((string?[])seeds.Clone()) };
+        var candidates = new List<string?[]> { (string?[])seeds.Clone() };
         var covered = new HashSet<int>();
-        foreach (var group in choices.GroupBy(c => string.Join(",", c.Values.Keys.Order())).OrderByDescending(g => g.First().Values.Count))
+        foreach (var group in choices.GroupBy(c => string.Join(",", c.Keys.Order())).OrderByDescending(g => g.First().Count))
         {
-            var keys = group.First().Values.Keys.ToArray();
+            var keys = group.First().Keys.ToArray();
             if (keys.All(covered.Contains)) continue;
-            var values = group.DistinctBy(c => string.Join("\0", c.Values.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + kv.Value))).Take(MaxCandidates).ToArray();
-            var next = new List<Candidate>();
+            var values = group.DistinctBy(c => string.Join("\0", c.OrderBy(pair => pair.Key).Select(pair => pair.Key + ":" + pair.Value)))
+                .Take(MaxCandidates).ToArray();
+            var next = new List<string?[]>();
             foreach (var candidate in candidates)
             {
                 foreach (var choice in values)
                 {
-                    if (choice.Values.Any(v => covered.Contains(v.Key) && candidate.Arguments[v.Key] != v.Value)) continue;
-                    var args = (string?[])candidate.Arguments.Clone();
-                    foreach (var value in choice.Values) args[value.Key] = value.Value;
-                    next.Add(new(args));
+                    if (choice.Any(v => covered.Contains(v.Key) && candidate[v.Key] != v.Value)) continue;
+                    var args = (string?[])candidate.Clone();
+                    foreach (var value in choice) args[value.Key] = value.Value;
+                    next.Add(args);
                     if (next.Count >= MaxCandidates) break;
                 }
                 if (next.Count >= MaxCandidates) break;
@@ -339,7 +363,7 @@ internal sealed class RoutineParameterSuggestionService
                 covered.UnionWith(keys);
             }
         }
-        return candidates.Where(c => c.Arguments.All(v => v is not null)).DistinctBy(c => string.Join("\0", c.Arguments)).Take(MaxCandidates);
+        return candidates.Where(c => c.All(v => v is not null)).DistinctBy(c => string.Join("\0", c)).Take(MaxCandidates);
     }
     private static string Literal(string value, string sqlType)
     {
@@ -353,11 +377,13 @@ internal sealed class RoutineParameterSuggestionService
     private static PgSqlParser.TypeName TextType() => new PostgreSqlQueryParser().Parse("SELECT NULL::pg_catalog.text").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.TypeCast.TypeName;
     private static string ExpressionSql(Node node)
     {
-        var parsed = new PostgreSqlQueryParser().Parse("SELECT 1"); parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
+        var parsed = new PostgreSqlQueryParser().Parse("SELECT 1");
+        parsed.Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val = node.Clone();
         return RoutineSqlPreparation.Deparse(parsed)[7..].Trim().TrimEnd(';');
     }
     private static async Task Execute(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
-        await using var command = new NpgsqlCommand(sql, connection, transaction); await command.ExecuteNonQueryAsync(token);
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        await command.ExecuteNonQueryAsync(token);
     }
 }

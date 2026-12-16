@@ -6,7 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis
     /// <summary>Összegyűjti a regisztrált átírások javaslatait. Nem futtat SQL-t.</summary>
     public sealed class SqlRewriteService
     {
-        private const int MaximumCombinedSteps = 256;
+        public const int MaximumCombinedSteps = 256;
         private readonly IReadOnlyList<ISqlRewriteRule> _rules;
 
         public SqlRewriteService(IEnumerable<ISqlRewriteRule> rules)

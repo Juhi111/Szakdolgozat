@@ -19,7 +19,6 @@ public partial class QuickOptimizationViewModel : ViewModelBase
     private readonly SqlRewriteService _rewriteService;
     private readonly ISqlRewritePreparationService? _sqlPreparation;
     private CancellationTokenSource? _analysisCancellation;
-    private IReadOnlyList<SqlRewriteSuggestion> _rewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
     private readonly FileDialogService _fileDialogService;
     private readonly ITextFileReader _textFileReader;
     private readonly DatabaseSession _databaseSession;
@@ -45,16 +44,12 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             RefreshAvailability();
         }
     }
-    public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions
-    {
-        get => _rewriteSuggestions;
-        private set => PublishRewriteSuggestions(value);
-    }
+    public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions { get; private set; } = [];
 
     private void PublishRewriteSuggestions(IReadOnlyList<SqlRewriteSuggestion> suggestions, bool offline = false)
     {
         ResetExperimental();
-        _rewriteSuggestions = suggestions;
+        RewriteSuggestions = suggestions;
         SuggestionCards = suggestions.Select(s => new QuickOptimizationSuggestionViewModel(s, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath, offline)).ToArray();
         OnPropertyChanged(nameof(RewriteSuggestions));
         OnPropertyChanged(nameof(HasRewriteSuggestions));
@@ -99,8 +94,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _sqlPreparation = sqlPreparation;
         _measurementService = measurementService;
         var routineService = routineOptimization ?? new RoutineOptimizationService();
-        RoutineBrowser = new RoutineBrowserViewModel(routineCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession, routineService);
-        RoutineBatch = new RoutineBatchViewModel(routineScanCatalog ?? new PostgreSqlRoutineCatalogService(), databaseSession, routineService);
+        var defaultCatalog = new PostgreSqlRoutineCatalogService();
+        RoutineBrowser = new RoutineBrowserViewModel(routineCatalog ?? defaultCatalog, databaseSession, routineService);
+        RoutineBatch = new RoutineBatchViewModel(routineScanCatalog ?? defaultCatalog, databaseSession, routineService);
         RoutineBatch.PlansRequested = OpenRoutinePlansAsync;
         RoutineBatch.PropertyChanged += (_, e) =>
         {
@@ -117,15 +113,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         InitializeHistory(history ?? new QuickHistoryViewModel());
     }
 
-    public ICommand OpenSqlCommand
-    {
-        get;
-    }
+    public ICommand OpenSqlCommand { get; }
 
-    public ICommand OptimizeCommand
-    {
-        get;
-    }
+    public ICommand OptimizeCommand { get; }
 
 
     public string SqlText
@@ -336,7 +326,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             return;
         _lastAnalyzedVersion = -1;
         _cancelOffline?.Invoke();
-        RewriteSuggestions = Array.Empty<SqlRewriteSuggestion>();
+        PublishRewriteSuggestions([]);
         if (!fromWorkflow) SelectedTabIndex = Screen.Input;
         if (string.IsNullOrWhiteSpace(SqlText))
         {
@@ -362,17 +352,20 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         _isAnalyzing = true;
         RefreshAvailability();
 
+        bool CanPublishAnalysis()
+        {
+            if (workspaceRevision != _workspaceRevision || token.IsCancellationRequested || connectionVersion != _databaseSession.Version)
+                return false;
+            if (version == _sqlVersion) return true;
+            StatusMessage = "Az SQL közben megváltozott. Indítsd újra az elemzést.";
+            return false;
+        }
+
         try
         {
             var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
 
-            if (workspaceRevision != _workspaceRevision || token.IsCancellationRequested || connectionVersion != _databaseSession.Version) return;
-            if (version != _sqlVersion)
-            {
-                StatusMessage =
-                    "Az SQL közben megváltozott. Indítsd újra az elemzést.";
-                return;
-            }
+            if (!CanPublishAnalysis()) return;
 
             if (!analysis.Summary.IsSuccess)
             {
@@ -381,15 +374,11 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 return;
             }
 
-            if (analysis.Summary.Statements.Count == 0)
-            {
-                StatusMessage = "A szöveg nem tartalmaz elemezhető SQL-utasítást.";
-                return;
-            }
-
             if (analysis.Summary.Statements.Count != 1)
             {
-                StatusMessage = "Az elemzés elkészült, de az automatikus átíráshoz most egyetlen SQL-utasítást adj meg.";
+                StatusMessage = analysis.Summary.Statements.Count == 0
+                    ? "A szöveg nem tartalmaz elemezhető SQL-utasítást."
+                    : "Az elemzés elkészült, de az automatikus átíráshoz most egyetlen SQL-utasítást adj meg.";
                 return;
             }
 
@@ -406,14 +395,9 @@ public partial class QuickOptimizationViewModel : ViewModelBase
                 : await _sqlPreparation.SuggestAsync(sql, statement, options, password, token);
             var suggestions = prepared.Suggestions;
 
-            if (workspaceRevision != _workspaceRevision || token.IsCancellationRequested || connectionVersion != _databaseSession.Version) return;
-            if (version != _sqlVersion)
-            {
-                StatusMessage = "Az SQL közben megváltozott. Indítsd újra az elemzést.";
-                return;
-            }
+            if (!CanPublishAnalysis()) return;
 
-            RewriteSuggestions = suggestions;
+            PublishRewriteSuggestions(suggestions);
             ShowSqlAnalysis(analysis, sql, "live");
             RefreshExperimental(analysis, sql);
             _lastAnalyzedVersion = version;
@@ -433,8 +417,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
         }
         catch (Exception ex)
         {
-            SqlPlanVisualizer.Infrastructure.Diagnostics.DiagnosticLog.Default
-                .Write("QuickOptimization.SqlAnalysis", ex);
+            DiagnosticLog.Default.Write("QuickOptimization.SqlAnalysis", ex);
 
             if (workspaceRevision != _workspaceRevision || connectionVersion != _databaseSession.Version) return;
             StatusMessage = version == _sqlVersion

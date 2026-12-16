@@ -151,6 +151,8 @@ public sealed class HistorySnapshotTests
     [Theory]
     [InlineData("samples")]
     [InlineData("nested_findings")]
+    [InlineData("nested_id")]
+    [InlineData("missing_steps")]
     [InlineData("step_samples")]
     [InlineData("plan_children")]
     [InlineData("suggestion_steps")]
@@ -165,6 +167,8 @@ public sealed class HistorySnapshotTests
             var json = JsonNode.Parse(await File.ReadAllTextAsync(path))!;
             if (corruption == "samples") json["Comparison"]!["Samples"] = new JsonArray();
             if (corruption == "nested_findings") json["Comparison"]!["Suggested"]!.AsObject().Remove("PlanFindings");
+            if (corruption == "nested_id") json["Comparison"]!["Suggested"]!.AsObject().Remove("Id");
+            if (corruption == "missing_steps") json["Comparison"]!.AsObject().Remove("Steps");
             if (corruption == "step_samples") json["Comparison"]!["Steps"]![0]!["Samples"] = new JsonArray();
             if (corruption == "plan_children") json["Plan"]!["Root"]!["Children"] = null;
             if (corruption == "suggestion_steps") json["Comparison"]!["Suggestion"]!["AppliedSteps"] = null;

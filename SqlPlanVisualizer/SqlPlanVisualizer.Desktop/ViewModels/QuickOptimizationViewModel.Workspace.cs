@@ -37,7 +37,7 @@ public partial class QuickOptimizationViewModel
         _currentAnalysis = _currentSuggested = null;
         _currentComparison = null; _currentSql = _currentLabel = null;
         _currentIsSqlOnly = false;
-        RewriteSuggestions = [];
+        PublishRewriteSuggestions([]);
     }
 
     public void CancelAll()
@@ -57,7 +57,7 @@ public partial class QuickOptimizationViewModel
         CancelAll();
         _analysisSource = "live";
         SqlText = "";
-        RewriteSuggestions = [];
+        PublishRewriteSuggestions([]);
         RoutineBrowser.Reset(); RoutineBatch.Reset(); Offline.Reset();
         Plans.Clear(); Diagnostics.Clear();
         _currentAnalysis = _currentSuggested = null; _currentComparison = null; _currentSql = _currentLabel = null;

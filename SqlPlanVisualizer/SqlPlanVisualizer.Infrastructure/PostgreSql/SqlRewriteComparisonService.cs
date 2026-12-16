@@ -60,7 +60,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         string password, CancellationToken token)
     {
         static RewriteMetadataCheck Invalid() => new(MetadataCheckStatus.Failed, "Az összevont javaslat lépései nem igazolhatók. Készíts új elemzést.");
-        if (suggestion.AppliedSteps.Count is < 2 or > 256)
+        if (suggestion.AppliedSteps.Count is < 2 or > SqlRewriteService.MaximumCombinedSteps)
             return Invalid();
         string current = suggestion.OriginalSql;
         var checks = new List<RewriteMetadataCheck>();
