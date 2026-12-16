@@ -200,7 +200,7 @@ public sealed class MetadataRewritePreparationTests
     private sealed class ObservingRule(Action beforeRewrite) : ISqlRewriteRule
     {
         public int Calls { get; private set; }
-        public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+        public IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
         {
             beforeRewrite();
             Calls++;

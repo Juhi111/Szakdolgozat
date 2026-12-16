@@ -13,6 +13,7 @@ namespace SqlPlanVisualizer.Core.Interfaces
     {
         // Ismeretlen vagy külső szabály mindkét változatot előállíthatja.
         RewriteOutput Output => RewriteOutput.Both;
-        IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql);
+        // A jelöltek bejárás közben készülhetnek; az első találat után a keresés megállítható.
+        IEnumerable<SqlRewriteSuggestion> Suggest(string sql);
     }
 }

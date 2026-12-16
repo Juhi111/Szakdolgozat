@@ -8,13 +8,16 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
 {
     public override RewriteOutput Output => RewriteOutput.Automatic;
 
-    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        var parsed = ReadInput(sql);
+        return Candidates(sql, ReadInput(sql));
+    }
+
+    private IEnumerable<SqlRewriteSuggestion> Candidates(string sql, ParseResult parsed)
+    {
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
-            return Array.Empty<SqlRewriteSuggestion>();
-        var result = new List<SqlRewriteSuggestion>();
+            yield break;
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
@@ -46,7 +49,7 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
                 if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
                     continue;
                 RewriteAst.Parse(deparsed.Value);
-                result.Add(new SqlRewriteSuggestion
+                yield return new SqlRewriteSuggestion
                 {
                     RuleId = "HAVING_GROUP_KEY_REWRITE",
                     Title = "Csoportosító oszlop szűrése a csoportosítás előtt",
@@ -57,9 +60,8 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
                     Preconditions = "Csak egyszerű, közvetlen oszlopok szerinti GROUP BY és önálló/AND alatti HAVING. " +
                         "ROLLUP/CUBE/GROUPING SETS és összetett OR nem támogatott. Beépített típusokat és tiszta aggregátumokat feltételezünk. " +
                         "Az aggregálás kihagyása nem fedhet el túlcsordulást vagy más hibát. Az eredményazonosságot és a teljesítményt külön ellenőrizd."
-                });
+                };
             }
         }
-        return result;
     }
 }

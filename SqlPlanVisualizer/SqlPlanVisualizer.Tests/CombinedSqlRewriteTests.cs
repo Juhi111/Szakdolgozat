@@ -118,7 +118,7 @@ public class CombinedSqlRewriteTests
     {
         public RewriteOutput Output => output;
         public int Calls { get; private set; }
-        public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+        public IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
         {
             Calls++;
             if (sql != "SELECT 1" || output == RewriteOutput.Both) return [];
@@ -180,7 +180,7 @@ public class CombinedSqlRewriteTests
 
     private sealed class Flip : ISqlRewriteRule
     {
-        public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql) => [new() { RuleId = "flip", Title = "flip", OriginalSql = sql, SuggestedSql = sql == "a" ? "b" : "a", Explanation = "", Preconditions = "" }];
+        public IEnumerable<SqlRewriteSuggestion> Suggest(string sql) => [new() { RuleId = "flip", Title = "flip", OriginalSql = sql, SuggestedSql = sql == "a" ? "b" : "a", Explanation = "", Preconditions = "" }];
     }
     private static DatabaseConnectionOptions Options() => new() { Database = "db", Username = "reader", Schema = "lab" };
     private static CombinedAnalysisResult Original(SqlRewriteSuggestion suggestion) => new(new(new()

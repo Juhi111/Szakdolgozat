@@ -17,13 +17,16 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
 
     public override RewriteOutput Output => RewriteOutput.Automatic;
 
-    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        var parsed = ReadInput(sql);
+        return Candidates(sql, ReadInput(sql));
+    }
+
+    private IEnumerable<SqlRewriteSuggestion> Candidates(string sql, ParseResult parsed)
+    {
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
-            return Array.Empty<SqlRewriteSuggestion>();
-        var suggestions = new List<SqlRewriteSuggestion>();
+            yield break;
         var scopes = RewriteAst.QueryScopes(parsed);
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
@@ -46,7 +49,7 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
                 if (deparsed.Error is not null || string.IsNullOrWhiteSpace(deparsed.Value))
                     continue;
                 RewriteAst.Parse(deparsed.Value);
-                suggestions.Add(new SqlRewriteSuggestion
+                yield return new SqlRewriteSuggestion
                 {
                     MetadataRequirement = requirement,
                     RuleId = RuleId,
@@ -56,9 +59,8 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
                     Explanation = Explanation + " Ez a lépés egy feltételt módosít. Az AST-ből generált SQL formázása változhat, megjegyzései kimaradnak.",
                     Preconditions = Preconditions + " A beépített típusokat és operátorokat feltételezzük. " +
                         "Az alkalmazási feltételek önmagukban nem bizonyítanak eredményegyezést vagy gyorsulást; ezekről a külön ellenőrzés és mérés ad visszajelzést."
-                });
+                };
             }
         }
-        return suggestions;
     }
 }

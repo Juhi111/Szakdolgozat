@@ -48,9 +48,9 @@ namespace SqlPlanVisualizer.Tests
         public void Suggest_MultiplePredicates_ChangesOnlyOnePerCandidateAndKeepsQuotedNames()
         {
             const string sql = "-- Árvíztűrő\r\nSELECT 'a + 1 = 3' AS note FROM orders AS \"Ő\" WHERE \"Ő\".\"Azonosító\" + 1 = 101 AND other - 2 = 98 ORDER BY other LIMIT 5";
-            var suggestions = _rule.Suggest(sql);
+            var suggestions = _rule.Suggest(sql).ToArray();
 
-            Assert.Equal(2, suggestions.Count);
+            Assert.Equal(2, suggestions.Length);
             Assert.Contains("\"Ő\".\"Azonosító\" = 100", suggestions[0].SuggestedSql);
 
             var parser = new PostgreSqlQueryParser();

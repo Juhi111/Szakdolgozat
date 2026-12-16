@@ -9,5 +9,5 @@ public abstract class PostgreSqlRewriteRule : ISqlRewriteRule
     // A gyári szabályok közös bemeneti AST-t olvasnak; módosítás előtt klónozni kell.
     internal Func<string, ParseResult> ReadInput { get; set; } = RewriteAst.Parse;
     public abstract RewriteOutput Output { get; }
-    public abstract IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql);
+    public abstract IEnumerable<SqlRewriteSuggestion> Suggest(string sql);
 }
