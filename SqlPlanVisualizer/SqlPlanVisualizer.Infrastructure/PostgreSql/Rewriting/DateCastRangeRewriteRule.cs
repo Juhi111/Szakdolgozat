@@ -16,7 +16,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     // Csak a szabály korábbi változata által előállított pontos CASE-mintát bontjuk ki.
     // A visszaadott feltételből oldjuk fel az egyetlen forrásoszlopot és keressük a tesztértékeket is.
     internal static Node OriginalDatePredicate(Node predicate)
-        => ParameterizedDatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "date");
+        => DatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "date");
 
     private static Node? BuildRange(Node predicate, bool legacy)
     {
@@ -40,7 +40,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         }
         if (DateColumn(left) is not { } target || !TryBound(right, legacy, out var bound))
             return null;
-        return Finish(predicate, ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper), bound.Guard);
+        return Finish(predicate, DatePredicate.Range(RewriteAst.ColumnSql(target), op, bound.Lower, bound.Upper), bound.Guard);
     }
 
     private static Node? DateColumn(Node? node)
@@ -58,7 +58,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     private static bool TryBound(Node? node, bool legacy, out DateBound bound)
     {
         bound = null!;
-        if (ParameterizedDatePredicate.TryParameter(node, ["date"], out string parameter))
+        if (DatePredicate.TryParameter(node, ["date"], out string parameter))
         {
             if (legacy)
             {
@@ -85,6 +85,6 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     {
         var conditions = guards.Where(condition => condition is not null).Distinct().ToArray();
         return conditions.Length == 0 ? RewriteAst.Expression(range) :
-            ParameterizedDatePredicate.Guard(original, string.Join(" AND ", conditions.Select(condition => "(" + condition + ")")), range);
+            DatePredicate.Guard(original, string.Join(" AND ", conditions.Select(condition => "(" + condition + ")")), range);
     }
 }

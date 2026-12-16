@@ -4,9 +4,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Csak ismert típusú paramétereket kezel: a puszta $1 nem igazol dátum- vagy egésztípust.</summary>
-internal static class ParameterizedDatePredicate
+/// <summary>A dátumos átírások közös tartományképzése és paraméterkezelése.</summary>
+internal static class DatePredicate
 {
+    // Csak ismert típusú paramétereket kezel: a puszta $1 nem igazol dátum- vagy egésztípust.
     public static bool TryParameter(Node? node, string[] allowedTypes, out string sql)
     {
         sql = "";

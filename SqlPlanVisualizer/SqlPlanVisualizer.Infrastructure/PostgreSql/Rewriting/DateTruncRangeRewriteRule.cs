@@ -33,7 +33,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         };
         if (interval is null)
             return null;
-        if (ParameterizedDatePredicate.TryParameter(right, ["date", "timestamp"], out string parameter))
+        if (DatePredicate.TryParameter(right, ["date", "timestamp"], out string parameter))
         {
             bool dateParameter = RewriteAst.Type(right!.TypeCast.TypeName, "date");
             string type = dateParameter ? "DATE" : "TIMESTAMP";
@@ -41,8 +41,8 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             string lower = dateParameter ? $"({safeValue})::pg_catalog.timestamp" : safeValue;
             string alignedBoundary = $"pg_catalog.date_trunc('{part}', {lower})" + (dateParameter ? "::pg_catalog.date" : "");
             string condition = $"{parameter} BETWEEN {type} '0001-01-01' AND {type} '9998-12-31' AND {parameter} = {alignedBoundary}";
-            return ParameterizedDatePredicate.Guard(predicate, condition,
-                ParameterizedDatePredicate.Range(RewriteAst.ColumnSql(f.Args[1]), op, lower, $"({lower} + INTERVAL '{interval}')"));
+            return DatePredicate.Guard(predicate, condition,
+                DatePredicate.Range(RewriteAst.ColumnSql(f.Args[1]), op, lower, $"({lower} + INTERVAL '{interval}')"));
         }
         if (!TryBoundary(right, out var start))
             return null;
@@ -74,15 +74,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         string column = RewriteAst.ColumnSql(f.Args[1]);
         string lo = "TIMESTAMP '" + start.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "'";
         string hi = "TIMESTAMP '" + end.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture) + "'";
-        return RewriteAst.Expression(op switch
-        {
-            "=" => $"{column} >= {lo} AND {column} < {hi}",
-            "<>" => $"{column} < {lo} OR {column} >= {hi}",
-            ">=" => $"{column} >= {lo}",
-            ">" => $"{column} >= {hi}",
-            "<" => $"{column} < {lo}",
-            _ => $"{column} < {hi}"
-        });
+        return RewriteAst.Expression(DatePredicate.Range(column, op, lo, hi));
     }
 
     private static bool TryBoundary(Node? node, out DateTime start)

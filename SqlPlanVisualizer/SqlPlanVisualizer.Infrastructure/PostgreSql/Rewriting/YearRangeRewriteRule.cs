@@ -13,7 +13,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
     protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
 
     internal static Node OriginalYearPredicate(Node predicate)
-        => ParameterizedDatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "int2", "int4");
+        => DatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "int2", "int4");
 
     private static Node? BuildRange(Node predicate, bool legacy)
     {
@@ -33,26 +33,18 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
             !RewriteAst.Column(f.Args[1]))
             return null;
         string column = RewriteAst.ColumnSql(f.Args[1]);
-        if (ParameterizedDatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))
+        if (DatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))
         {
             string yearValue = legacy ? $"greatest(1, least({parameter}, 9998))" : parameter;
             string lower = $"pg_catalog.make_date({yearValue}, 1, 1)";
             string upper = $"pg_catalog.make_date({yearValue} + 1, 1, 1)";
-            string range = ParameterizedDatePredicate.Range(column, op, lower, upper);
-            return legacy ? ParameterizedDatePredicate.Guard(predicate, $"{parameter} BETWEEN 1 AND 9998", range)
+            string range = DatePredicate.Range(column, op, lower, upper);
+            return legacy ? DatePredicate.Guard(predicate, $"{parameter} BETWEEN 1 AND 9998", range)
                 : RewriteAst.Expression(range);
         }
         if (!RewriteAst.Integer(right, out int year) || year < 1 || year > 9998)
             return null;
         string start = year.ToString("D4", CultureInfo.InvariantCulture), end = (year + 1).ToString("D4", CultureInfo.InvariantCulture);
-        return RewriteAst.Expression(op switch
-        {
-            "=" => $"{column} >= DATE '{start}-01-01' AND {column} < DATE '{end}-01-01'",
-            "<>" => $"{column} < DATE '{start}-01-01' OR {column} >= DATE '{end}-01-01'",
-            ">=" => $"{column} >= DATE '{start}-01-01'",
-            ">" => $"{column} >= DATE '{end}-01-01'",
-            "<" => $"{column} < DATE '{start}-01-01'",
-            _ => $"{column} < DATE '{end}-01-01'"
-        });
+        return RewriteAst.Expression(DatePredicate.Range(column, op, $"DATE '{start}-01-01'", $"DATE '{end}-01-01'"));
     }
 }
