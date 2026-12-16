@@ -85,10 +85,9 @@ public sealed class MetadataRewritePreparationTests
         string password = builder.Password ?? "";
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
-        async Task Execute(string sql) { await using var command = new NpgsqlCommand(sql, connection); await command.ExecuteNonQueryAsync(); }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY);
                 INSERT INTO {schema}.customers VALUES (1), (2);
@@ -113,7 +112,7 @@ public sealed class MetadataRewritePreparationTests
             Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(updated, plan.ReplacementDefinition));
             Assert.DoesNotContain("DISTINCT", updated, StringComparison.OrdinalIgnoreCase);
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 
     private static DatabaseConnectionOptions Options() => new() { Database = "test", Username = "reader", Schema = "lab" };

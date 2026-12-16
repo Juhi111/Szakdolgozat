@@ -6,14 +6,16 @@ namespace SqlPlanVisualizer.Core.Models;
 public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRewriteSuggestion Suggestion,
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
 {
-    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeCard> PlanChanges => SqlPlanVisualizer.Core.Visualization.PlanChangeCard.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
+    private const int MaximumHighlightedChanges = 5;
+    private const double HighlightWorkRatio = 0.05;
+    public IReadOnlyList<PlanChangeCard> PlanChanges => PlanChangeCard.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
     public IReadOnlyList<PlanChangeCard> HighlightedPlanChanges => SelectHighlightedChanges(PlanChanges);
     private IReadOnlyList<PlanChangeCard> SelectHighlightedChanges(IReadOnlyList<PlanChangeCard> cards)
     {
         double max = cards.Select(card => card.WorkWeight).DefaultIfEmpty(0).Max();
         var findingKeys = ComparisonOriginalFindings.Concat(PlanFindings).Select(finding => PlanStructureComparison.Key(finding.Node)).ToHashSet(StringComparer.Ordinal);
-        return cards.Where(card => card.IsStructuralChange || max > 0 && card.WorkWeight >= max * 0.05 || findingKeys.Contains(card.Key))
-            .OrderByDescending(card => card.IsStructuralChange).ThenByDescending(card => card.WorkWeight).Take(5).ToArray();
+        return cards.Where(card => card.IsStructuralChange || max > 0 && card.WorkWeight >= max * HighlightWorkRatio || findingKeys.Contains(card.Key))
+            .OrderByDescending(card => card.IsStructuralChange).ThenByDescending(card => card.WorkWeight).Take(MaximumHighlightedChanges).ToArray();
     }
     public IReadOnlyList<PlanChangeCard> AdditionalPlanChanges
     {
@@ -26,10 +28,9 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     }
     public string AdditionalChangesHeader => $"További műveletek ({AdditionalPlanChanges.Count}) — minden adat megtekintése";
     public string DisplayTimingAssessment => Execution is null ? TimingSummary : Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental);
-    public string StepImpactSummary => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Summary(StepMeasurements);
-    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.RewriteImpact> RankedSteps => SqlPlanVisualizer.Core.Visualization.RewriteImpact.Create(StepMeasurements);
-    public string WorkChanges => SqlPlanVisualizer.Core.Visualization.PlanWorkComparison.Describe(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public IReadOnlyList<SqlPlanVisualizer.Core.Visualization.PlanChangeStory> ChangeStories => SqlPlanVisualizer.Core.Visualization.PlanChangeStory.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
+    public string StepImpactSummary => RewriteImpact.Summary(StepMeasurements);
+    public IReadOnlyList<RewriteImpact> RankedSteps => RewriteImpact.Create(StepMeasurements);
+    public IReadOnlyList<PlanChangeStory> ChangeStories => PlanChangeStory.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
     public string ChangeStoriesSummary
     {
         get

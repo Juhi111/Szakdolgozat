@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -6,6 +7,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Desktop.Controls;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Desktop.Views;
@@ -92,14 +94,30 @@ public sealed class SqlKnowledgeViewTests
         Assert.Same(vm.SelectedArticle, list.SelectedItem);
     });
 
-    private static void Layout(FrameworkElement view, double width = 1260, double height = 800)
+    [Fact]
+    public Task RuleClassificationPickersFilterAndExposeOfflineLimits() => OnSta(() =>
     {
-        view.Measure(new Size(width, height));
-        view.Arrange(new Rect(0, 0, width, height));
-        view.UpdateLayout();
-        view.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        view.UpdateLayout();
-    }
+        var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.Rewrites };
+        var view = new SqlKnowledgeView { DataContext = vm };
+        Layout(view);
+        var family = Assert.IsType<ComboBox>(view.FindName("RuleFamilyPicker"));
+        var application = Assert.IsType<ComboBox>(view.FindName("RuleApplicationPicker"));
+        var offline = Assert.IsType<CheckBox>(view.FindName("OfflineRewritesFilter"));
+        var list = Assert.IsType<ListBox>(view.FindName("ArticleList"));
+        family.SelectedItem = RuleCatalog.FamilyName(RuleFamily.Subqueries);
+        application.SelectedItem = RuleCatalog.ApplicationName(RuleApplication.Conditional);
+        Layout(view);
+        Assert.Equal("NOT_IN_EXISTS_REWRITE", Assert.Single(Assert.IsType<SqlKnowledgeArticle>(Assert.Single(list.Items)).RuleIds));
+        Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text.Contains("offline nem készül"));
+        offline.IsChecked = true;
+        Layout(view);
+        Assert.Empty(list.Items);
+        application.SelectedItem = SqlKnowledgeViewModel.AllApplications;
+        Layout(view, 900, 650);
+        Assert.Equal("COUNT_EXISTENCE_REWRITE", Assert.Single(Assert.IsType<SqlKnowledgeArticle>(Assert.Single(list.Items)).RuleIds));
+        SaveSnapshot(view, "knowledge-rule-classification", 900, 650);
+    });
+
     private static void SaveSnapshot(FrameworkElement view, string name, int width = 1260, int height = 800)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
@@ -111,23 +129,5 @@ public sealed class SqlKnowledgeViewTests
         using var output = File.Create(Path.Combine(directory, name + ".png"));
         encoder.Save(output);
     }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i); yield return child;
-            foreach (var descendant in Descendants(child)) yield return descendant;
-        }
-    }
-    private static Task OnSta(Action action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try { action(); completion.SetResult(); }
-            catch (Exception ex) { completion.SetException(ex); }
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
-    }
+    private static void Layout(FrameworkElement view, double width = 1260, double height = 800) => WpfTestHelpers.Layout(view, width, height);
 }

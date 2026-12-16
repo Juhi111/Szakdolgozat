@@ -19,6 +19,15 @@ public class RewriteMetadataTests
     [InlineData("numeric", RewriteTypeRequirement.Integer, MetadataCheckStatus.Failed)]
     [InlineData("varchar", RewriteTypeRequirement.Text, MetadataCheckStatus.Passed)]
     [InlineData("bpchar", RewriteTypeRequirement.Text, MetadataCheckStatus.Failed)]
+    [InlineData("bool", RewriteTypeRequirement.Boolean, MetadataCheckStatus.Passed)]
+    [InlineData("int4", RewriteTypeRequirement.Boolean, MetadataCheckStatus.Failed)]
+    [InlineData("numeric", RewriteTypeRequirement.IntegerOrNumeric, MetadataCheckStatus.Passed)]
+    [InlineData("float8", RewriteTypeRequirement.IntegerOrNumeric, MetadataCheckStatus.Failed)]
+    [InlineData("timestamptz", RewriteTypeRequirement.DateTimestampOrTimestampTz, MetadataCheckStatus.Passed)]
+    [InlineData("interval", RewriteTypeRequirement.DateTimestampOrTimestampTz, MetadataCheckStatus.Failed)]
+    [InlineData("timestamp", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Passed)]
+    [InlineData("timestamptz", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Failed)]
+    [InlineData("date", RewriteTypeRequirement.Timestamp, MetadataCheckStatus.Failed)]
     public void Evaluate_OnlySupportedBuiltinTypesPass(string type, RewriteTypeRequirement requirement, MetadataCheckStatus expected)
     {
         var result = RewriteMetadataEvaluator.Evaluate(requirement, Column(type));
@@ -39,6 +48,9 @@ public class RewriteMetadataTests
         {
             TypeSchema = "custom"
         }).Status);
+        Assert.True(RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, null).BlocksExecution);
+        Assert.Equal(MetadataCheckStatus.Failed, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, Column("timestamp") with { IsDomain = true }).Status);
+        Assert.Equal(MetadataCheckStatus.Failed, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, Column("timestamp") with { TypeSchema = "custom" }).Status);
     }
 
     [Theory]
@@ -66,7 +78,7 @@ public class RewriteMetadataTests
     [InlineData(true)]
     public async Task FailedMetadata_BlocksBothExplainModesBeforeExecution(bool analyze)
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService();
         var service = Service(fake, new FakeMetadata { Value = Column("interval") });
         var suggestion = Suggestion();
         var error = await Assert.ThrowsAsync<RewriteMetadataException>(() => service.CompareAsync(Original(suggestion), suggestion, Options(), "secret", analyze));
@@ -77,7 +89,7 @@ public class RewriteMetadataTests
     [Fact]
     public async Task FreshMetadataIsReadForEachRunAndCapturedInComparison()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService();
         var metadata = new FakeMetadata { Value = Column("date") };
         var service = Service(fake, metadata);
         var suggestion = Suggestion();
@@ -126,7 +138,7 @@ public class RewriteMetadataTests
                 Schema = "lab"
             }
         }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
-    private static SqlRewriteComparisonService Service(FakeExplain explain, FakeMetadata metadata) => new(explain,
+    private static SqlRewriteComparisonService Service(RecordingExplainService explain, FakeMetadata metadata) => new(explain,
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
@@ -148,18 +160,5 @@ public class RewriteMetadataTests
             Calls++;
             return Error is null ? Task.FromResult(Value) : Task.FromException<DatabaseColumnMetadata?>(Error);
         }
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
     }
 }

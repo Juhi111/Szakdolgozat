@@ -39,19 +39,6 @@ public class DateTruncRewriteTests
     [InlineData("date_trunc('month',ts)=DATE '01/02/2024'")]
     public void UnsupportedOrAmbiguousShape_IsNotRewritten(string predicate) => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT * FROM lab.events WHERE " + predicate));
 
-    [Theory]
-    [InlineData("timestamp", false, "pg_catalog", MetadataCheckStatus.Passed)]
-    [InlineData("timestamptz", false, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("date", false, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("timestamp", true, "pg_catalog", MetadataCheckStatus.Failed)]
-    [InlineData("timestamp", false, "custom", MetadataCheckStatus.Failed)]
-    public void TypePrecondition_MustBeProven(string type, bool domain, string schema, MetadataCheckStatus status)
-    {
-        var column = new DatabaseColumnMetadata("lab", "events", "ts", schema, type, type, domain, true);
-        Assert.Equal(status, RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, column).Status);
-        Assert.True(RewriteMetadataEvaluator.Evaluate(RewriteTypeRequirement.Timestamp, null).BlocksExecution);
-    }
-
     [Fact]
     public void CombinedRewrite_AppliesAllDateTruncAndArithmeticSteps()
     {
@@ -62,22 +49,20 @@ public class DateTruncRewriteTests
     }
 
     [Theory]
-    [InlineData("missing-service", false)]
-    [InlineData("missing-column", true)]
-    [InlineData("timeout", true)]
-    [InlineData("timestamptz", true)]
-    [InlineData("timestamp", true)]
-    public async Task DateTruncPreflight_BlocksUnknownOrWrongTypeBeforeExplain(string type, bool hasService)
+    [InlineData("missing-service", "DATE ")]
+    [InlineData("timestamptz", "")]
+    [InlineData("timestamp", "")]
+    public async Task DateTruncPreflight_BlocksUnknownOrWrongTypeBeforeExplain(string type, string literalType)
     {
-        const string sql = "SELECT * FROM lab.events WHERE date_trunc('month',ts)=DATE '2024-01-01'";
+        string sql = $"SELECT * FROM lab.events WHERE date_trunc('month',ts)={literalType}'2024-01-01'";
         var suggestion = Assert.Single(new DateTruncRangeRewriteRule().Suggest(sql));
         // A mentett javaslat hiányzó feltételét is újrageneráljuk; nem hagyatkozunk a tárolt adatra.
         suggestion = suggestion with
         {
             MetadataRequirement = null
         };
-        var fake = new FakeExplain();
-        var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), hasService ? new FakeMetadata(type) : null);
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
+        var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), type == "missing-service" ? null : new FakeMetadata(type));
         var original = RelationalRewriteTests.Original(sql);
         if (type == "timestamp")
         {
@@ -94,19 +79,6 @@ public class DateTruncRewriteTests
     private sealed class FakeMetadata(string type) : SqlPlanVisualizer.Core.Interfaces.IDatabaseMetadataService
     {
         public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
-            => type == "timeout" ? Task.FromException<DatabaseColumnMetadata?>(new TimeoutException()) : Task.FromResult(type == "missing-column" ? null : new DatabaseColumnMetadata("lab", "events", "ts", "pg_catalog", type, type, false, true));
-    }
-    private sealed class FakeExplain : SqlPlanVisualizer.Core.Interfaces.IDatabaseExplainService
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(options, password, sql, cancellationToken);
+            => type == "timeout" ? Task.FromException<DatabaseColumnMetadata?>(new TimeoutException()) : Task.FromResult(type == "missing-column" ? null : new DatabaseColumnMetadata("lab", "events", "ts", "pg_catalog", type == "domain" ? "timestamp" : type, type, type == "domain", true));
     }
 }

@@ -12,14 +12,6 @@ namespace SqlPlanVisualizer.Core.Models
         {
             get; set;
         }
-        public bool GeneralReviewRequested
-        {
-            get; set;
-        }
-        public string? GeneralReviewSchema
-        {
-            get; set;
-        }
         public List<CombinedAnalysisFinding> CombinedFindings { get; } = new();
 
         public CombinedAnalysisResult(

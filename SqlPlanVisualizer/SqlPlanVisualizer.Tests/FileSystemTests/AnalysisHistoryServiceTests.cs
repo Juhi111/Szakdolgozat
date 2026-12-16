@@ -8,10 +8,13 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
     public class AnalysisHistoryServiceTests
     {
         [Theory]
+        [InlineData("FormatVersion")]
+        [InlineData("Id")]
+        [InlineData("CreatedAt")]
         [InlineData("SqlFindings")]
         [InlineData("PlanFindings")]
         [InlineData("CombinedFindings")]
-        public async Task LoadAllAsync_MissingFindingArray_ReportsErrorAndKeepsValidEntry(string field)
+        public async Task LoadAllAsync_MissingRequiredField_ReportsErrorAndKeepsValidEntry(string field)
         {
             string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
             try

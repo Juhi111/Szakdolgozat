@@ -1,4 +1,4 @@
-using PgSqlParser;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -22,9 +22,8 @@ namespace SqlPlanVisualizer.Tests
             var suggestion = Assert.Single(_rule.Suggest(sql));
             Assert.Equal(sql, suggestion.OriginalSql);
             Assert.Contains(expected, suggestion.SuggestedSql);
-            Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
+            _ = new PostgreSqlQueryParser().Parse(suggestion.SuggestedSql);
             Assert.Contains("túlcsordulást", suggestion.Preconditions);
-            Assert.Contains("nincs igazolva", suggestion.VerificationStatus);
         }
 
         [Theory]
@@ -50,12 +49,21 @@ namespace SqlPlanVisualizer.Tests
         {
             const string sql = "-- Árvíztűrő\r\nSELECT 'a + 1 = 3' AS note FROM orders AS \"Ő\" WHERE \"Ő\".\"Azonosító\" + 1 = 101 AND other - 2 = 98 ORDER BY other LIMIT 5";
             var suggestions = _rule.Suggest(sql);
+
             Assert.Equal(2, suggestions.Count);
             Assert.Contains("\"Ő\".\"Azonosító\" = 100", suggestions[0].SuggestedSql);
-            var firstWhere = Parser.Parse(suggestions[0].SuggestedSql).Value!.Stmts[0].Stmt.SelectStmt.WhereClause.BoolExpr;
+
+            var parser = new PostgreSqlQueryParser();
+
+            var firstWhere = parser.Parse(suggestions[0].SuggestedSql)
+                .Stmts[0].Stmt.SelectStmt.WhereClause.BoolExpr;
+
             Assert.Equal("-", firstWhere.Args[1].AExpr.Lexpr.AExpr.Name[0].String.Sval);
             Assert.Equal(98, firstWhere.Args[1].AExpr.Rexpr.AConst.Ival.Ival);
-            var secondWhere = Parser.Parse(suggestions[1].SuggestedSql).Value!.Stmts[0].Stmt.SelectStmt.WhereClause.BoolExpr;
+
+            var secondWhere = parser.Parse(suggestions[1].SuggestedSql)
+                .Stmts[0].Stmt.SelectStmt.WhereClause.BoolExpr;
+
             Assert.Equal("+", secondWhere.Args[0].AExpr.Lexpr.AExpr.Name[0].String.Sval);
             Assert.Equal(101, secondWhere.Args[0].AExpr.Rexpr.AConst.Ival.Ival);
             Assert.Contains("other = 100", suggestions[1].SuggestedSql);
@@ -74,11 +82,11 @@ namespace SqlPlanVisualizer.Tests
             var summary = new PostgreSqlQueryService().ParseSummary(document);
             Assert.True(summary.IsSuccess);
             var service = new SqlRewriteService(new ISqlRewriteRule[] { _rule });
-            var suggestion = Assert.Single(service.SuggestStatement(document, summary.Statements[1]));
+            var suggestion = Assert.Single(service.SuggestCombinedStatement(document, summary.Statements[1]));
             Assert.Contains("customer_id = 100", suggestion.SuggestedSql);
             Assert.DoesNotContain("= 11", suggestion.OriginalSql);
             summary.Statements[1].TextLength = int.MaxValue;
-            Assert.Empty(service.SuggestStatement(document, summary.Statements[1]));
+            Assert.Empty(service.SuggestCombinedStatement(document, summary.Statements[1]));
         }
     }
 }

@@ -4,6 +4,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 public static class ForeignKeyIndexAnalysis
 {
+    private const int RepeatedScanThreshold = 100;
     public static IEnumerable<IndexObservation> Evaluate(DatabaseTableMetadata table, PlanNode root)
     {
         if (table.RelationKind != "r" || table.HasDescendants != false)
@@ -19,11 +20,11 @@ public static class ForeignKeyIndexAnalysis
             }
             if (table.Indexes.Any(Supports))
                 continue;
-            bool repeated = Nodes(root).Any(n => n.NodeType == "Seq Scan" && n.RelationName == table.Table &&
+            bool repeated = root.DescendantsAndSelf().Any(n => n.NodeType == "Seq Scan" && n.RelationName == table.Table &&
                 SqlPlanVisualizer.Core.Analysis.PlanNodePropertyReader.TryReadString(n, "Schema", out var schema) && schema == table.Schema &&
-                n.ActualLoops is double loops && double.IsFinite(loops) && loops >= 100);
-            string columns = string.Join(", ", key.Columns.Select(Quote));
-            string ddl = $"CREATE INDEX ON {Quote(table.Schema)}.{Quote(table.Table)} ({columns});";
+                n.ActualLoops is double loops && double.IsFinite(loops) && loops >= RepeatedScanThreshold);
+            string columns = string.Join(", ", key.Columns.Select(PostgreSqlIdentifier.Quote));
+            string ddl = $"CREATE INDEX ON {PostgreSqlIdentifier.Quote(table.Schema)}.{PostgreSqlIdentifier.Quote(table.Table)} ({columns});";
             yield return new IndexObservation("Általános adatbázis-javaslat: idegen kulcsot támogató index",
                 "Ez a tábla szerkezetére vonatkozó javaslat; a mostani SQL gyorsulását ettől nem igazoltuk. " +
                 $"A(z) {key.Name} idegen kulcs oszlopaihoz ({string.Join(", ", key.Columns)}) nem találtunk érvényes, teljes, alapértelmezett operátorosztályú B-tree indexet megfelelő kezdő kulcsokkal. " +
@@ -37,12 +38,5 @@ public static class ForeignKeyIndexAnalysis
             };
         }
     }
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
-    private static IEnumerable<PlanNode> Nodes(PlanNode node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-            foreach (var item in Nodes(child))
-                yield return item;
-    }
+
 }

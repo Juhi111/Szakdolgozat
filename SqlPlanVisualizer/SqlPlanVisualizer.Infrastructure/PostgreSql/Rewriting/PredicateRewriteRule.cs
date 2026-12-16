@@ -5,32 +5,22 @@ using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 /// <summary>Egy SELECT saját WHERE/ON feltételét cserél egy klónozott AST-ben.</summary>
-public abstract class PredicateRewriteRule : ISqlRewriteRule
+public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
 {
-    protected abstract string RuleId
-    {
-        get;
-    }
-    protected abstract string Title
-    {
-        get;
-    }
-    protected abstract string Explanation
-    {
-        get;
-    }
-    protected abstract string Preconditions
-    {
-        get;
-    }
+    protected abstract string RuleId{get;}
+    protected abstract string Title{get;}
+    protected abstract string Explanation{get;}
+    protected abstract string Preconditions{get;}
     protected abstract Node? Rewrite(Node predicate);
     protected virtual Node PredicateForRewrite(Node predicate) => predicate;
     protected virtual bool IncludeNegatedPredicates => true;
 
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override RewriteOutput Output => RewriteOutput.Automatic;
+
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        var parsed = RewriteAst.Parse(sql);
+        var parsed = ReadInput(sql);
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
             return Array.Empty<SqlRewriteSuggestion>();
         var suggestions = new List<SqlRewriteSuggestion>();

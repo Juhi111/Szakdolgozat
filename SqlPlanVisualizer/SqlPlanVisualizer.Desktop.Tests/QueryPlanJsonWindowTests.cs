@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using SqlPlanVisualizer.Core.Models;
@@ -37,20 +38,4 @@ public sealed class QueryPlanJsonWindowTests
         Assert.Equal(Visibility.Collapsed, toolbar.Visibility);
     });
 
-    private static void Layout(FrameworkElement element)
-    {
-        element.Measure(new Size(1240, 800));
-        element.Arrange(new Rect(0, 0, 1240, 800));
-        element.UpdateLayout();
-        element.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        element.UpdateLayout();
-    }
-    private static Task OnSta(Action action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() => { try { action(); completion.SetResult(); } catch (Exception ex) { completion.SetException(ex); } });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
-    }
 }

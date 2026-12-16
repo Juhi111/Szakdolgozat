@@ -1,4 +1,5 @@
 using Npgsql;
+using PgSqlParser;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -17,16 +18,10 @@ public class BroaderRewriteLiveTests
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         string schema = "wide_" + Guid.NewGuid().ToString("N");
-        async Task Exec(string sql)
-        {
-            await using var cmd = new NpgsqlCommand(sql, connection);
-            await cmd.ExecuteNonQueryAsync();
-        }
         async Task Equal(string original, string rewrite, bool ordered = false)
         {
             rewrite = rewrite.TrimEnd().TrimEnd(';');
-            await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewrite})) UNION ALL (({rewrite}) EXCEPT ALL ({original}))) d", connection);
-            Assert.True((long)(await compare.ExecuteScalarAsync())! == 0, $"Different rows:\n{original}\n{rewrite}");
+            await connection.AssertEquivalentRowsAsync(original, rewrite);
             async Task<(string[] Names, string[] Rows)> Read(string sql)
             {
                 await using var cmd = new NpgsqlCommand(sql, connection);
@@ -45,7 +40,7 @@ public class BroaderRewriteLiveTests
         }
         try
         {
-            await Exec($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY, customer_id bigint NOT NULL, name text);
                 CREATE TABLE {schema}.orders(id bigint PRIMARY KEY, customer_id bigint NOT NULL, name text);
@@ -87,42 +82,55 @@ public class BroaderRewriteLiveTests
                 $"SELECT DISTINCT c.name FROM {schema}.customers c WHERE false"
             ];
             foreach (var sql in queries)
-                await Equal(sql, Assert.Single(distinct.Suggest(sql)).SuggestedSql, ordered: sql.Contains("ORDER BY"));
-
-            var cases = new List<string>
             {
-                $"WITH q AS (SELECT * FROM {schema}.t WHERE x+1=5 OR NOT(x+1=2)) SELECT * FROM q",
-                $"SELECT * FROM {schema}.t WHERE NOT(name LIKE 'A') OR x IN (2)",
-                $"SELECT * FROM {schema}.t WHERE NOT(x IN(NULL))",
-                $"SELECT * FROM {schema}.t WHERE 1=x OR x=2",
-                $"SELECT * FROM {schema}.t WHERE x IN(1,1,2)",
-                $"SELECT * FROM {schema}.t WHERE x+1=5 UNION ALL SELECT * FROM {schema}.t WHERE x IN(2)",
-                $"SELECT c.id FROM {schema}.customers c WHERE (SELECT count(*) FROM {schema}.orders o JOIN {schema}.customers d ON d.id=o.customer_id WHERE d.id=c.id)>0",
-                $"SELECT c.id,count(*) AS n FROM {schema}.customers c JOIN {schema}.orders o ON c.id=o.customer_id GROUP BY c.id HAVING c.id>1 AND count(*)>0",
-                $"SELECT c.name,count(*) AS n FROM {schema}.customers c GROUP BY c.name HAVING c.name='A'",
-                $"SELECT c.id FROM {schema}.customers c WHERE c.id NOT IN(SELECT o.customer_id FROM {schema}.orders o WHERE o.id>1) OR c.id=1 ORDER BY c.id LIMIT 2",
-                $"SELECT id FROM {schema}.customers WHERE id NOT IN(SELECT customer_id FROM {schema}.orders) ORDER BY id",
-                $"SELECT c.id FROM {schema}.customers c LEFT JOIN {schema}.orders o ON c.id=o.customer_id WHERE o.id IS NULL AND c.id>1",
-                $"SELECT DISTINCT c.id FROM {schema}.customers c JOIN {schema}.orders o ON c.id=o.customer_id WHERE c.id>1",
-                $"WITH q AS (SELECT 1) SELECT DISTINCT id FROM {schema}.customers"
+                var suggestion = Assert.Single(distinct.Suggest(sql));
+                Assert.True(suggestion.IsAlternative);
+                Assert.Equal(sql.Contains("DISTINCT *") || sql.Contains("DISTINCT c.*"), suggestion.RequiresRelationalMetadata);
+                Assert.Equal(sql, suggestion.OriginalSql);
+                Assert.Contains("AS MATERIALIZED", suggestion.SuggestedSql);
+                Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
+                Assert.Empty(distinct.Suggest(suggestion.SuggestedSql));
+                await Equal(sql, suggestion.SuggestedSql, ordered: sql.Contains("ORDER BY"));
+            }
+
+            var cases = new List<(string Sql, string Rule)>
+            {
+                ($"WITH q AS (SELECT * FROM {schema}.t WHERE x+1=5 OR NOT(x+1=2)) SELECT * FROM q", "ARITHMETIC_EQUALITY_REWRITE"),
+                ($"SELECT * FROM {schema}.t WHERE NOT(name LIKE 'A') OR x IN (2)", "LIKE_LITERAL_REWRITE"),
+                ($"SELECT * FROM {schema}.t WHERE NOT(x IN(NULL))", "SINGLETON_IN_REWRITE"),
+                ($"SELECT * FROM {schema}.t WHERE 1=x OR x=2", "OR_TO_IN_REWRITE"),
+                ($"SELECT * FROM {schema}.t WHERE x IN(1,1,2)", "DUPLICATE_IN_REWRITE"),
+                ($"SELECT * FROM {schema}.t WHERE x+1=5 UNION ALL SELECT * FROM {schema}.t WHERE x IN(2)", "ARITHMETIC_EQUALITY_REWRITE"),
+                ($"SELECT c.id FROM {schema}.customers c WHERE (SELECT count(*) FROM {schema}.orders o JOIN {schema}.customers d ON d.id=o.customer_id WHERE d.id=c.id)>0", "COUNT_EXISTENCE_REWRITE"),
+                ($"SELECT c.id,count(*) AS n FROM {schema}.customers c JOIN {schema}.orders o ON c.id=o.customer_id GROUP BY c.id HAVING c.id>1 AND count(*)>0", "HAVING_GROUP_KEY_REWRITE"),
+                ($"SELECT c.name,count(*) AS n FROM {schema}.customers c GROUP BY c.name HAVING c.name='A'", "HAVING_GROUP_KEY_REWRITE"),
+                ($"SELECT c.id FROM {schema}.customers c WHERE c.id NOT IN(SELECT o.customer_id FROM {schema}.orders o WHERE o.id>1) OR c.id=1 ORDER BY c.id LIMIT 2", "NOT_IN_EXISTS_REWRITE"),
+                ($"SELECT id FROM {schema}.customers WHERE id NOT IN(SELECT customer_id FROM {schema}.orders) ORDER BY id", "NOT_IN_EXISTS_REWRITE"),
+                ($"SELECT c.id FROM {schema}.customers c LEFT JOIN {schema}.orders o ON c.id=o.customer_id WHERE o.id IS NULL AND c.id>1", "LEFT_JOIN_ANTI_REWRITE"),
+                ($"SELECT DISTINCT c.id FROM {schema}.customers c JOIN {schema}.orders o ON c.id=o.customer_id WHERE c.id>1", "DISTINCT_JOIN_EXISTS_REWRITE"),
+                ($"WITH q AS (SELECT 1) SELECT DISTINCT id FROM {schema}.customers", "REDUNDANT_DISTINCT_REWRITE"),
             };
             foreach (int yes in new[] { 0, 1 })
                 foreach (int expected in new[] { 0, 1 })
-                    cases.Add($"SELECT * FROM {schema}.t WHERE NOT(CASE WHEN flag THEN {yes} ELSE {1 - yes} END={expected})");
+                    cases.Add(($"SELECT * FROM {schema}.t WHERE NOT(CASE WHEN flag THEN {yes} ELSE {1 - yes} END={expected})", "BOOLEAN_CASE_REWRITE"));
             foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
             {
-                cases.Add($"SELECT * FROM {schema}.t WHERE ts::date {op} DATE '2024-01-01'");
-                cases.Add($"SELECT * FROM {schema}.t WHERE extract(year FROM ts) {op} 2024");
+                cases.Add(($"SELECT * FROM {schema}.t WHERE ts::date {op} DATE '2024-01-01'", "DATE_CAST_RANGE_REWRITE"));
+                cases.Add(($"SELECT * FROM {schema}.t WHERE extract(year FROM ts) {op} 2024", "YEAR_RANGE_REWRITE"));
                 foreach (var (part, boundary) in new[] { ("year", "2024-01-01"), ("quarter", "2024-04-01"), ("month", "2024-01-01"), ("week", "2024-01-01"), ("day", "2024-01-01"), ("hour", "2024-01-01 12:00:00"), ("minute", "2024-01-01 12:00:00"), ("second", "2024-01-01 12:00:00") })
-                    cases.Add($"SELECT * FROM {schema}.t WHERE NOT(date_trunc('{part}',ts) {op} TIMESTAMP '{boundary}')");
+                    cases.Add(($"SELECT * FROM {schema}.t WHERE NOT(date_trunc('{part}',ts) {op} TIMESTAMP '{boundary}')", "DATE_TRUNC_RANGE_REWRITE"));
             }
-            foreach (var sql in cases)
+            foreach (var (sql, rule) in cases)
             {
+                var individual = engine.Suggest(sql).First(s => s.RuleId == rule);
+                Assert.Equal(sql, individual.OriginalSql);
+                Assert.Null(Parser.Parse(individual.SuggestedSql).Error);
                 var rewrite = engine.SuggestCombined(sql);
                 Assert.True(rewrite is not null, "Missing rewrite: " + sql);
+                Assert.Null(Parser.Parse(rewrite!.SuggestedSql).Error);
                 await Equal(sql, rewrite!.SuggestedSql, ordered: sql.Contains("ORDER BY"));
             }
         }
-        finally { await Exec($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

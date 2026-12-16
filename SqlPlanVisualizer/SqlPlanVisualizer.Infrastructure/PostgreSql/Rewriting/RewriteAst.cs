@@ -11,6 +11,7 @@ internal static class RewriteAst
     public static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
     public static Node Expression(string sql) => Parse("SELECT 1 WHERE " + sql).Stmts[0].Stmt.SelectStmt.WhereClause;
     public static string Op(A_Expr? expr) => expr?.Kind == A_Expr_Kind.AexprOp && expr.Name.Count == 1 ? expr.Name[0].String?.Sval ?? "" : "";
+    public static string ReverseComparison(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
     public static string Name(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
         function.Funcname.Count == 2 && function.Funcname[0].String?.Sval == "pg_catalog" ? function.Funcname[1].String?.Sval ?? "" : "";
     public static bool Column(Node? node) => node?.ColumnRef is { } column && column.Fields.Count > 0 && column.Fields.All(f => f.String is not null);
@@ -50,7 +51,7 @@ internal static class RewriteAst
         expression.Args.Add(list);
         return new Node { BoolExpr = expression };
     }
-    public static string ColumnSql(Node node) => string.Join(".", node.ColumnRef.Fields.Select(f => "\"" + f.String.Sval.Replace("\"", "\"\"") + "\""));
+    public static string ColumnSql(Node node) => string.Join(".", node.ColumnRef.Fields.Select(f => PostgreSqlIdentifier.Quote(f.String.Sval)));
     public static bool Type(TypeName type, string name) => type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);

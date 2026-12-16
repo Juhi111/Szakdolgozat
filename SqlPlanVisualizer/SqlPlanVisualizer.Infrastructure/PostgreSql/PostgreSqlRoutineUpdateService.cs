@@ -8,6 +8,11 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Egy előnézetben megmutatott rutin cseréje, egyetlen rövid tranzakcióban.</summary>
 public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
 {
+    private const int AdvisoryLockNamespace = 1936747569;
+    private const int StatementTimeoutSeconds = 10;
+    private const int LockTimeoutSeconds = 5;
+    private static readonly TimeSpan RollbackTimeout = TimeSpan.FromSeconds(5);
+
     public async Task ApplyAsync(DatabaseConnectionOptions options, string password, RoutineUpdateRequest request, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -25,21 +30,18 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, token);
         try
         {
-            await Execute("SET LOCAL statement_timeout = '10s'; SET LOCAL lock_timeout = '5s'; SET LOCAL check_function_bodies = on", token);
+            await Execute($"SET LOCAL statement_timeout = '{StatementTimeoutSeconds}s'; SET LOCAL lock_timeout = '{LockTimeoutSeconds}s'; SET LOCAL check_function_bodies = on", token);
             // Az alkalmazás párhuzamos mentéseit sorosítja. Külső DDL nem köteles ezt az advisory lockot használni.
-            await using (var guard = new NpgsqlCommand("SELECT pg_catalog.pg_advisory_xact_lock(1936747569, @oid)", connection, transaction))
+            await using (var guard = new NpgsqlCommand("SELECT pg_catalog.pg_advisory_xact_lock(@namespace, @oid)", connection, transaction))
             {
+                guard.Parameters.AddWithValue("namespace", AdvisoryLockNamespace);
                 guard.Parameters.AddWithValue("oid", unchecked((int)request.Routine.Oid));
                 await guard.ExecuteNonQueryAsync(token);
             }
             string? current = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);
             if (current != request.OriginalDefinition)
                 throw new InvalidOperationException("A rutin az elemzés óta megváltozott vagy megszűnt. Töltsd be újra, majd ismételd meg az elemzést és az ellenőrzést.");
-            await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident(@schema) || ', pg_temp', true)", connection, transaction))
-            {
-                path.Parameters.AddWithValue("schema", snapshot.Schema);
-                await path.ExecuteNonQueryAsync(token);
-            }
+            await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, token);
             await Execute(request.ReplacementDefinition, token);
             string? updated = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);
             if (updated is null || !RoutineOptimizationPlanner.DefinitionsMatch(updated, request.ReplacementDefinition))
@@ -57,7 +59,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
         }
         catch
         {
-            using var rollback = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            using var rollback = new CancellationTokenSource(RollbackTimeout);
             try { await transaction.RollbackAsync(rollback.Token); } catch { /* A kapcsolat megszűnésekor a szerver is lezárja a tranzakciót. */ }
             throw;
         }

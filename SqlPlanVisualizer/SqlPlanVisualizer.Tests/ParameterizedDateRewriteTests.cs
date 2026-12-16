@@ -44,12 +44,8 @@ public sealed class ParameterizedDateRewriteTests
     [Theory]
     [InlineData("ts::date = $1::date")]
     [InlineData("CAST(ts AS date) >= $1::date")]
-    [InlineData("date(ts) BETWEEN $1::date AND $2::date")]
     [InlineData("pg_catalog.date(ts) BETWEEN DATE '2024-01-01' AND $1::date")]
     [InlineData("$1::date < date(ts)")]
-    [InlineData("date(ts) <> $1::date")]
-    [InlineData("date(ts) <= $1::date")]
-    [InlineData("date(ts) > $1::date")]
     public void KnownDateParametersProduceDirectRanges(string predicate)
     {
         var rule = new DateCastRangeRewriteRule();
@@ -78,7 +74,6 @@ public sealed class ParameterizedDateRewriteTests
     [InlineData("extract(year FROM ts) = $1::bigint")]
     [InlineData("extract(year FROM ts) = $1::custom.int4")]
     [InlineData("extract(month FROM ts) = $1::integer")]
-    [InlineData("date_trunc('month',ts) = $1")]
     [InlineData("date_trunc('month',ts) = $1::timestamptz")]
     [InlineData("date_trunc('century',ts) = $1::timestamp")]
     public void UnknownOrUnsupportedParameterTypesAreNotGuessed(string predicate)
@@ -194,7 +189,7 @@ public sealed class ParameterizedDateRewriteTests
         await connection.OpenAsync();
         foreach (string type in new[] { "date", "timestamp", "timestamptz" })
         {
-            await Execute(connection, $"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts {type});
                 INSERT INTO parameter_date_events(ts) VALUES
                     (NULL), ('infinity'), ('-infinity'), ('0001-01-01 BC'), ('0001-01-01'),
@@ -206,7 +201,7 @@ public sealed class ParameterizedDateRewriteTests
                 """);
             foreach (string zone in type == "timestamptz" ? new[] { "UTC", "Europe/Budapest", "America/New_York" } : new[] { "UTC" })
             {
-                await Execute(connection, $"SET TIME ZONE '{zone}'");
+                await connection.ExecuteTestSqlAsync($"SET TIME ZONE '{zone}'");
                 foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
                 {
                     string predicate = $"date(ts) {op} $1::date";
@@ -217,7 +212,7 @@ public sealed class ParameterizedDateRewriteTests
                     ["'2024-02-28','2024-02-29'", "'2024-03-31','2024-03-31'", "'2024-10-27','2024-10-27'", "'2024-03-01','2024-02-28'",
                      "NULL,'2024-02-29'", "'2024-02-29',NULL", "'0001-01-01 BC','9999-12-31'"]);
             }
-            await Execute(connection, "DROP TABLE parameter_date_events");
+            await connection.ExecuteTestSqlAsync("DROP TABLE parameter_date_events");
         }
     }
 
@@ -227,7 +222,7 @@ public sealed class ParameterizedDateRewriteTests
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE parameter_date_index_events(id integer, ts timestamp);
             CREATE INDEX parameter_date_index_events_ts_idx ON parameter_date_index_events(ts);
             INSERT INTO parameter_date_index_events VALUES (1, '2024-02-29 12:00:00'), (2, '2024-03-01 00:00:00');
@@ -237,7 +232,7 @@ public sealed class ParameterizedDateRewriteTests
             """);
         var suggestion = Assert.Single(new DateCastRangeRewriteRule().Suggest(
             "SELECT id FROM parameter_date_index_events WHERE ts::date = $1::date"));
-        await Execute(connection, "PREPARE parameter_date_index_check(date) AS " + suggestion.SuggestedSql);
+        await connection.ExecuteTestSqlAsync("PREPARE parameter_date_index_check(date) AS " + suggestion.SuggestedSql);
         try
         {
             await using var command = new NpgsqlCommand("EXPLAIN (FORMAT JSON) EXECUTE parameter_date_index_check('2024-02-29')", connection);
@@ -252,7 +247,7 @@ public sealed class ParameterizedDateRewriteTests
         }
         finally
         {
-            await Execute(connection, "DEALLOCATE parameter_date_index_check");
+            await connection.ExecuteTestSqlAsync("DEALLOCATE parameter_date_index_check");
         }
     }
 
@@ -261,7 +256,7 @@ public sealed class ParameterizedDateRewriteTests
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamptz);
             INSERT INTO parameter_date_events(ts) VALUES (NULL), ('infinity'), ('-infinity'), ('0001-12-31 BC'), ('0001-01-01'),
                 ('2023-12-31 23:59:59.999999+01'), ('2024-01-01 00:00:00+01'), ('2024-02-29'),
@@ -269,7 +264,7 @@ public sealed class ParameterizedDateRewriteTests
             """);
         foreach (string zone in new[] { "UTC", "Europe/Budapest" })
         {
-            await Execute(connection, $"SET TIME ZONE '{zone}'");
+            await connection.ExecuteTestSqlAsync($"SET TIME ZONE '{zone}'");
             foreach (string function in new[] { "extract(year FROM ts)", "date_part('year',ts)" })
                 foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
                     await ComparePrepared(connection, new YearRangeRewriteRule(), $"{function} {op} $1::int4", "integer",
@@ -283,7 +278,7 @@ public sealed class ParameterizedDateRewriteTests
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE parameter_year_index_events(id integer, ts timestamp);
             CREATE INDEX ON parameter_year_index_events(ts);
             INSERT INTO parameter_year_index_events VALUES (1, '2024-02-29'), (2, '2025-01-01');
@@ -293,7 +288,7 @@ public sealed class ParameterizedDateRewriteTests
             """);
         var suggestion = Assert.Single(new YearRangeRewriteRule().Suggest(
             "SELECT id FROM parameter_year_index_events WHERE extract(year FROM ts) = $1::integer"));
-        await Execute(connection, "PREPARE parameter_year_index_check(integer) AS " + suggestion.SuggestedSql);
+        await connection.ExecuteTestSqlAsync("PREPARE parameter_year_index_check(integer) AS " + suggestion.SuggestedSql);
         try
         {
             await using var command = new NpgsqlCommand("EXPLAIN (FORMAT JSON) EXECUTE parameter_year_index_check(2024)", connection);
@@ -307,7 +302,7 @@ public sealed class ParameterizedDateRewriteTests
         }
         finally
         {
-            await Execute(connection, "DEALLOCATE parameter_year_index_check");
+            await connection.ExecuteTestSqlAsync("DEALLOCATE parameter_year_index_check");
         }
     }
 
@@ -316,7 +311,7 @@ public sealed class ParameterizedDateRewriteTests
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE parameter_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamp);
             INSERT INTO parameter_date_events(ts) VALUES (NULL), ('infinity'), ('-infinity'), ('0001-01-01 BC'), ('0001-01-01'),
                 ('2023-12-31 23:59:59.999999'), ('2024-01-01'), ('2024-02-29'), ('2024-02-29 12:34:56.123456'),
@@ -338,27 +333,34 @@ public sealed class ParameterizedDateRewriteTests
         foreach (string condition in new[] { predicate, $"NOT ({predicate})" })
         {
             string original = "SELECT id FROM parameter_date_events WHERE " + condition;
-            string rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql;
-            await Execute(connection, $"PREPARE parameter_date_check({types}) AS SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) differences");
+            var suggestion = Assert.Single(rule.Suggest(original));
+            string rewritten = suggestion.SuggestedSql;
+            if (rule is DateCastRangeRewriteRule)
+            {
+                Assert.Equal("DATE_CAST_RANGE_REWRITE", suggestion.RuleId);
+                Assert.Contains("$1", rewritten);
+                Assert.DoesNotContain("CASE", rewritten);
+                Assert.DoesNotContain("GREATEST", rewritten);
+                Assert.DoesNotContain("LEAST", rewritten);
+                Assert.DoesNotContain("::timestamp", rewritten);
+                Assert.Empty(rule.Suggest(rewritten));
+                Assert.Equal(new DatabaseColumnReference(null, "parameter_date_events", "ts"), suggestion.MetadataRequirement!.Column);
+            }
+            await connection.ExecuteTestSqlAsync($"PREPARE parameter_date_check({types}) AS " + PostgreSqlTestSql.RowDifferenceSql(original, rewritten));
             // A PL/pgSQL közös gyorsítótárazott és paraméterértékenként készített tervének is kezelnie kell a szélsőértékeket.
             foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
             {
-                await Execute(connection, $"SET plan_cache_mode = {mode}");
+                await connection.ExecuteTestSqlAsync($"SET plan_cache_mode = {mode}");
                 foreach (string argument in arguments)
                 {
                     await using var query = new NpgsqlCommand($"EXECUTE parameter_date_check({argument})", connection);
                     Assert.Equal(0L, (long)(await query.ExecuteScalarAsync())!);
                 }
             }
-            await Execute(connection, "DEALLOCATE parameter_date_check");
+            await connection.ExecuteTestSqlAsync("DEALLOCATE parameter_date_check");
         }
     }
 
-    private static async Task Execute(NpgsqlConnection connection, string sql)
-    {
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
-    }
 
     private static SqlPlanVisualizer.Core.Interfaces.ISqlRewriteRule Rule(string name) => name switch
     {

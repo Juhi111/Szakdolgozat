@@ -117,7 +117,7 @@ public sealed class RoutineCatalogUpdateTests
         public DatabaseConnectionOptions Options => options;
         public string Password => password;
         public string Schema => schema;
-        public async Task Execute(string sql) { await using var command = new NpgsqlCommand(sql, connection); await command.ExecuteNonQueryAsync(); }
+        public Task Execute(string sql) => connection.ExecuteTestSqlAsync(sql);
         public async Task<object?> Rows(string call)
         {
             await using var command = new NpgsqlCommand($"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text FROM {call} AS t", connection);

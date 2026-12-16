@@ -1,4 +1,5 @@
 using PgSqlParser;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
@@ -6,19 +7,11 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>A módosított feltétel oszlopát oldja fel; azonos nevű másik feltételt nem használ helyette.</summary>
 public static class RewriteColumnResolver
 {
-    public static bool RequiresTypeCheck(string ruleId) => ruleId is "DATE_TRUNC_RANGE_REWRITE" or FormattedDateRangeRewriteRule.Id or "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" or "ARITHMETIC_EQUALITY_REWRITE" or "LIKE_LITERAL_REWRITE" or "BOOLEAN_CASE_REWRITE";
+    public static bool RequiresTypeCheck(string ruleId) => RuleCatalog.Classify(ruleId)?.RequiredType is not null;
 
     public static RewriteMetadataRequirement? Resolve(string ruleId, SelectStmt select, Node predicate, ParseResult? document = null)
     {
-        RewriteTypeRequirement? type = ruleId switch
-        {
-            "DATE_TRUNC_RANGE_REWRITE" or FormattedDateRangeRewriteRule.Id => RewriteTypeRequirement.Timestamp,
-            "DATE_CAST_RANGE_REWRITE" or "YEAR_RANGE_REWRITE" => RewriteTypeRequirement.DateTimestampOrTimestampTz,
-            "ARITHMETIC_EQUALITY_REWRITE" => RewriteTypeRequirement.IntegerOrNumeric,
-            "LIKE_LITERAL_REWRITE" => RewriteTypeRequirement.Text,
-            "BOOLEAN_CASE_REWRITE" => RewriteTypeRequirement.Boolean,
-            _ => null
-        };
+        RewriteTypeRequirement? type = RuleCatalog.Classify(ruleId)?.RequiredType;
         if (type is null)
             return null;
         var relations = new List<RangeVar>();

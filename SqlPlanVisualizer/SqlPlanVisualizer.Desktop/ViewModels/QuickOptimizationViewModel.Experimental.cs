@@ -42,14 +42,14 @@ public partial class QuickOptimizationViewModel
                 Title = $"Opcionális változat {number} – " + string.Join(", ", suggestion.ExperimentalChoices.Select(ExperimentalRewriteService.ChoiceTitle))
             };
             // Csak az új kártyát adjuk hozzá; a meglévő mérési eredmények és rutinelőnézetek megmaradnak.
-            _rewriteSuggestions = [.. RewriteSuggestions, suggestion];
+            RewriteSuggestions = [.. RewriteSuggestions, suggestion];
             SuggestionCards = [.. SuggestionCards, new QuickOptimizationSuggestionViewModel(suggestion, MeasureAsync, CancelMeasurement, _fileDialogService.SelectSqlSavePath)];
             OnPropertyChanged(nameof(RewriteSuggestions));
             OnPropertyChanged(nameof(HasRewriteSuggestions));
             OnPropertyChanged(nameof(SuggestionCards));
             RefreshAvailability();
             StatusMessage = "Az opcionális SQL-változat elkészült. Nézd át a változást; a mérést külön indíthatod.";
-            SelectedTabIndex = 3;
+            SelectedTabIndex = Screen.Suggestions;
         }, automatic?.RemainingFindings ?? analysis.Findings);
         Experimental = panel;
         OnPropertyChanged(nameof(Experimental));

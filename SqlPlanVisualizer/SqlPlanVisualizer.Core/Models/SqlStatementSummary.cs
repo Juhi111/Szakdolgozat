@@ -12,13 +12,8 @@ namespace SqlPlanVisualizer.Core.Models
         public List<SemanticObservation> SemanticObservations { get; } = new();
         public List<PredicateSimplificationOccurrence> PredicateSimplifications { get; } = new();
         public List<DateTruncOccurrence> DateTruncOccurrences { get; } = new();
-        public List<CorrelatedScalarOccurrence> CorrelatedScalarOccurrences { get; } = new();
-        public int StatementIndex
-        {
-            get; set;
-        }
+        public List<CorrelatedScalarOccurrence> CorrelatedScalarOccurrences { get; } = new();      
         public string StatementType { get; set; } = string.Empty;
-        public bool HasWildcardProjection => WildcardProjections.Count > 0;
         public List<WildcardProjectionOccurrence> WildcardProjections { get; set; } = new();
         public List<DistinctOccurrence> DistinctOccurrences { get; } = new();
         public List<NullComparisonOccurrence> NullComparisons { get; } = new();
@@ -49,6 +44,10 @@ namespace SqlPlanVisualizer.Core.Models
             get; set;
         }
         public SqlQueryBlockSummary? TopLevelQuery
+        {
+            get; set;
+        }
+        public int StatementIndex
         {
             get; set;
         }

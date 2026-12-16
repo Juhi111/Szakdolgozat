@@ -25,7 +25,7 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
         if (left?.FuncCall is null && right?.FuncCall is not null)
         {
             (left, right) = (right, left);
-            op = DateCastRangeRewriteRule.Reverse(op);
+            op = RewriteAst.ReverseComparison(op);
         }
         if (left?.FuncCall is not { } f || RewriteAst.Name(f) is not ("extract" or "date_part") || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 ||

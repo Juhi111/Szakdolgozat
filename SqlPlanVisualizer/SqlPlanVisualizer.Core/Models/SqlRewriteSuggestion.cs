@@ -83,6 +83,5 @@ namespace SqlPlanVisualizer.Core.Models
         public string UserCheck => SqlRewriteExplanations.Checks(this);
         public bool HasUserCheck => !string.IsNullOrWhiteSpace(UserCheck);
         public bool HasDetailedExplanation => !string.IsNullOrWhiteSpace(Explanation) && !string.Equals(BriefExplanation.Trim(), Explanation.Trim(), StringComparison.Ordinal);
-        public string VerificationStatus => IsExperimental ? "Kísérleti változat: a visszaadott eredmény szándékosan is megváltozhat. Ellenőrzés és mérés szükséges." : "Ellenőrizendő javaslat – az eredményazonosság és a gyorsulás még nincs igazolva.";
     }
 }

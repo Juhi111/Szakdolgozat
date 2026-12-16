@@ -1,16 +1,38 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public sealed class SqlKnowledgeViewModel : ViewModelBase
 {
     private readonly Stack<string> _navigation = new();
-    private string _search = "", _category = "Minden téma";
+    public const string AllFamilies = "Minden szabálycsoport";
+    public const string AllApplications = "Minden alkalmazási mód";
+    private string _search = "", _category = "Minden téma", _ruleFamily = AllFamilies, _ruleApplication = AllApplications;
+    private bool _offlineRewritesOnly;
     private SqlKnowledgeArticle? _selected;
     public ObservableCollection<SqlKnowledgeArticle> Articles { get; } = [];
     public string[] Categories { get; } = ["Minden téma", .. SqlKnowledgeCatalog.Categories];
+    public string[] RuleFamilies { get; } = [AllFamilies, .. Enum.GetValues<SqlPlanVisualizer.Core.Analysis.RuleFamily>().Select(RuleCatalog.FamilyName)];
+    public string[] RuleApplications { get; } = [AllApplications, .. Enum.GetValues<SqlPlanVisualizer.Core.Analysis.RuleApplication>().Select(RuleCatalog.ApplicationName)];
+    public string RuleFamily
+    {
+        get => _ruleFamily;
+        set { if (_ruleFamily == value || !RuleFamilies.Contains(value)) return; _ruleFamily = value; OnPropertyChanged(); Filter(); }
+    }
+    public string RuleApplication
+    {
+        get => _ruleApplication;
+        set { if (_ruleApplication == value || !RuleApplications.Contains(value)) return; _ruleApplication = value; OnPropertyChanged(); Filter(); }
+    }
+    public bool OfflineRewritesOnly
+    {
+        get => _offlineRewritesOnly;
+        set { if (_offlineRewritesOnly == value) return; _offlineRewritesOnly = value; OnPropertyChanged(); Filter(); }
+    }
+
     public string Search { get => _search; set { if (_search == value) return; _search = value; OnPropertyChanged(); Filter(); } }
     public string Category { get => _category; set { if (_category == value) return; _category = value; OnPropertyChanged(); Filter(); } }
     public SqlKnowledgeArticle? SelectedArticle
@@ -38,13 +60,18 @@ public sealed class SqlKnowledgeViewModel : ViewModelBase
     private void SelectWithoutFilter(SqlKnowledgeArticle article)
     {
         _search = ""; _category = "Minden téma";
+        _ruleFamily = AllFamilies; _ruleApplication = AllApplications; _offlineRewritesOnly = false;
         OnPropertyChanged(nameof(Search)); OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(RuleFamily)); OnPropertyChanged(nameof(RuleApplication)); OnPropertyChanged(nameof(OfflineRewritesOnly));
         Filter(); SelectedArticle = article;
     }
     private void Filter()
     {
         var selected = SelectedArticle;
         var matches = SqlKnowledgeCatalog.Search(Search).Where(a => Category == "Minden téma" || a.Category == Category)
+            .Where(a => RuleFamily == AllFamilies && RuleApplication == AllApplications && !OfflineRewritesOnly ||
+                a.RuleClassifications.Any(r => (RuleFamily == AllFamilies || r.FamilyName == RuleFamily) &&
+                    (RuleApplication == AllApplications || r.ApplicationName == RuleApplication) && (!OfflineRewritesOnly || r.CanSuggestOffline)))
             .OrderBy(a => Array.IndexOf(Categories, a.Category))
             .ThenBy(a => a.Title, StringComparer.Create(CultureInfo.GetCultureInfo("hu-HU"), false)).ToArray();
         Articles.Clear();

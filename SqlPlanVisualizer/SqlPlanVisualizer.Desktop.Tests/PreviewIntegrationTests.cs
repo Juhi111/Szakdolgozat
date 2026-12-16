@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Analysis;
@@ -260,14 +261,20 @@ public sealed partial class PreviewIntegrationTests
     {
         private readonly string _directory = Path.Combine(Path.GetTempPath(), "preview-integration", Guid.NewGuid().ToString("N"));
         public DatabaseSession Session { get; } = new();
-        public Workflow Workflow { get; } = new();
-        public Explain Explain { get; } = new();
+        public Workflow Workflow { get; }
+        public Explain Explain { get; }
         public Measurement Measurement { get; } = new();
-        public Reader Reader { get; } = new();
+        public Reader Reader { get; }
         public QuickOptimizationViewModel Vm { get; private set; } = null!;
-        public static async Task<Fixture> CreateAsync(bool autosave = false, ISqlRewritePreparationService? sqlPreparation = null)
+        private Fixture(bool workflowMode)
         {
-            var fixture = new Fixture();
+            Workflow = new(!workflowMode);
+            Explain = new(workflowMode ? WorkflowPlanJson : PlanJson);
+            Reader = new() { Text = workflowMode ? Sql : PlanJson };
+        }
+        public static async Task<Fixture> CreateAsync(bool autosave = false, ISqlRewritePreparationService? sqlPreparation = null, bool workflowMode = false)
+        {
+            var fixture = new Fixture(workflowMode);
             var settings = new UserSettingsService(Path.Combine(fixture._directory, "settings.json"));
             await settings.SaveAsync(new() { HistoryDirectory = Path.Combine(fixture._directory, "history"), SaveAnalysisHistory = autosave, IncludeSourceFiles = true });
             fixture.Session.Set(new() { Database = "test", Username = "tester" }, "test-only-password");
@@ -278,35 +285,41 @@ public sealed partial class PreviewIntegrationTests
             return fixture;
         }
         public async Task<List<LoadedHistoryEntry>> SavedAsync() => (await new AnalysisHistoryService().LoadAllAsync(Path.Combine(_directory, "history"))).Entries;
+        public async Task<Guid[]> SavedIdsAsync() => (await SavedAsync()).Select(e => e.Entry.Id).OrderBy(id => id).ToArray();
         public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
     }
     private sealed class Reader : ITextFileReader
     {
         public string Text = PlanJson;
-        public Task<string> ReadAsync(string path) => Task.FromResult(Text);
+        public TaskCompletionSource<string>? Reply;
+        public Task<string> ReadAsync(string path) => Reply?.Task ?? Task.FromResult(Text);
     }
-    private sealed class Explain : IDatabaseExplainService
+    private sealed class Explain(string defaultJson = PlanJson) : IDatabaseExplainService
     {
         public int EstimatedCalls, ActualCalls;
+        public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<string>? Reply;
         public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { EstimatedCalls++; return Reply?.Task ?? Task.FromResult(PlanJson); }
+        { EstimatedCalls++; Entered.TrySetResult(true); return Reply?.Task ?? Task.FromResult(defaultJson); }
         public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default)
-        { ActualCalls++; return Reply?.Task ?? Task.FromResult(PlanJson); }
+        { ActualCalls++; Entered.TrySetResult(true); return Reply?.Task ?? Task.FromResult(defaultJson); }
     }
-    private sealed class Workflow : IAnalysisWorkflowService
+    private sealed class Workflow(bool includeFindings = true) : IAnalysisWorkflowService
     {
         public int SqlCalls, EnrichmentCalls;
+        public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<SqlDocumentAnalysis>? SqlReply;
         public SqlParseSummary ParseSql(string sql) => new PostgreSqlQueryService().ParseSummary(sql);
         public Task<SqlDocumentAnalysis> AnalyzeSqlAsync(string sql, CancellationToken token = default)
         {
             SqlCalls++;
-            return SqlReply?.Task ?? Task.FromResult(new SqlDocumentAnalysis(ParseSql(sql), [new() { StatementIndex = 1, RuleId = "SELECT_STAR", Title = "SQL próba" }]));
+            Entered.TrySetResult(true);
+            return SqlReply?.Task ?? Task.FromResult(Document(sql));
         }
+        public SqlDocumentAnalysis Document(string sql) => new(ParseSql(sql), includeFindings ? [new() { StatementIndex = 1, RuleId = "SELECT_STAR", Title = "SQL próba" }] : []);
         public Task<IReadOnlyList<PlanAnalysisFinding>> AnalyzePlansAsync(IReadOnlyList<ExecutionPlan> plans, CancellationToken token = default) =>
-            Task.FromResult<IReadOnlyList<PlanAnalysisFinding>>(plans.Select(p => new PlanAnalysisFinding(p.Root.Children.LastOrDefault() ?? p.Root)
-            { PlanIndex = p.PlanIndex, RuleId = "SEQ_SCAN", Title = "Terv próba" }).ToArray());
+            Task.FromResult<IReadOnlyList<PlanAnalysisFinding>>(includeFindings ? plans.Select(p => new PlanAnalysisFinding(p.Root.Children.LastOrDefault() ?? p.Root)
+            { PlanIndex = p.PlanIndex, RuleId = "SEQ_SCAN", Title = "Terv próba" }).ToArray() : []);
         public List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null) => new PostgreSqlPlanService().ParsePlans(json, origin);
         public CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings)
         {
@@ -319,7 +332,9 @@ public sealed partial class PreviewIntegrationTests
         { EnrichmentCalls++; return Task.CompletedTask; }
         public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw new InvalidOperationException("No metadata calls expected.");
     }
-    private sealed class Measurement : IQuickOptimizationMeasurementService
+    private static QueryBenchmark DefaultBenchmark() => new([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]);
+
+    private sealed class Measurement(Func<SqlRewriteSuggestion, SqlRewriteComparison>? comparison = null) : IQuickOptimizationMeasurementService
     {
         public int Calls;
         public SqlRewriteComparison? Last;
@@ -331,25 +346,21 @@ public sealed partial class PreviewIntegrationTests
         {
             Calls++;
             Cancellation = cancellationToken;
-            var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
-            var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
-            var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
-            Last = new(result, suggestion, suggestedPlan, [], [])
-            {
-                Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
-                    new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)
-            };
+            Last = comparison is null ? DefaultComparison(suggestion) : comparison(suggestion);
             Entered.TrySetResult(true);
             return Reply?.Task ?? Task.FromResult(Last);
         }
-    }
-    private static Task ExecuteAsync(ICommand command)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        EventHandler? handler = null;
-        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; completion.TrySetResult(); };
-        command.CanExecuteChanged += handler;
-        command.Execute(null);
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        private static SqlRewriteComparison DefaultComparison(SqlRewriteSuggestion suggestion)
+        {
+            var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
+            var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
+            var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
+            return new(result, suggestion, suggestedPlan, [], [])
+            {
+                Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
+                    DefaultBenchmark(), "", "", DateTimeOffset.UtcNow)
+            };
+        }
+        public void Complete() => Reply!.SetResult(Last!);
     }
 }

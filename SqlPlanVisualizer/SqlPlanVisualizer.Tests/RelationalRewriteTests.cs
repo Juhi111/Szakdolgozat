@@ -46,12 +46,17 @@ public class RelationalRewriteTests
 
     [Theory]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c ORDER BY c.id")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c LIMIT 1")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c OFFSET 1")]
-    [InlineData("SELECT DISTINCT c.id FROM lab.customers c WHERE c.id > 1")]
-    public void Distinct_WithFiltersOrderingAndStar_UsesPrimaryKey(string sql) =>
-        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", Assert.Single(Suggest(sql)).RuleId);
+    [InlineData("SELECT DISTINCT c.id FROM lab.customers c WHERE c.id > 1 ORDER BY c.id LIMIT 1 OFFSET 1")]
+    public void Distinct_WithFiltersOrderingAndStar_UsesPrimaryKey(string sql)
+    {
+        var suggestion = Assert.Single(Suggest(sql));
+        Assert.Equal("REDUNDANT_DISTINCT_REWRITE", suggestion.RuleId);
+        Assert.True(new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql).IsSuccess);
+        Assert.DoesNotContain("DISTINCT", suggestion.SuggestedSql);
+        if (sql.Contains("LIMIT"))
+            foreach (string fragment in new[] { "WHERE c.id > 1", "ORDER BY c.id", "LIMIT 1", "OFFSET 1" })
+                Assert.Contains(fragment, suggestion.SuggestedSql);
+    }
 
     [Theory]
     [InlineData(NotIn, "NOT_IN_EXISTS_REWRITE")]
@@ -161,7 +166,7 @@ public class RelationalRewriteTests
     {
         string sql = change == "deferrable" ? Distinct : NotIn;
         var suggestion = Assert.Single(Suggest(sql));
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
         if (change == "missing")
             metadata.Items.Clear();
@@ -185,7 +190,7 @@ public class RelationalRewriteTests
     [Fact]
     public async Task FreshPreflight_ValidatesAllTablesBeforeExecuting()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         var comparison = await service.CompareAsync(Original(NotIn), Assert.Single(Suggest(NotIn)), Options(), "", false);
@@ -210,7 +215,7 @@ public class RelationalRewriteTests
     [Fact]
     public async Task CancelledPreflight_DoesNotRunExplain()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var tables = new FakeTables { Items = [Table("customers"), Table("orders")] };
         var service = new SqlRewriteComparisonService(fake, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: tables);
         using var cancellation = new CancellationTokenSource();
@@ -232,15 +237,5 @@ public class RelationalRewriteTests
                 throw new TimeoutException();
             return Task.FromResult(Items.SingleOrDefault(i => i.Schema == t.Schema && i.Table == t.Table));
         }
-    }
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls;
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default)
-        {
-            Calls++;
-            return Task.FromResult("[{\"Plan\":{\"Node Type\":\"Result\"}}]");
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions o, string p, string sql, CancellationToken cancellationToken = default) => GetEstimatedPlanAsync(o, p, sql, cancellationToken);
     }
 }

@@ -6,15 +6,18 @@ namespace SqlPlanVisualizer.Tests;
 public class BriefTimingAssessmentTests
 {
     [Theory]
-    [InlineData(200, 100, "rövidebb")]
-    [InlineData(100, 200, "hosszabb")]
-    public void DisplayAssessmentShowsMeasuredDirectionAndKeepsDetailsSeparate(double before, double after, string direction)
+    [InlineData(200, 100, "rövidebb", "csökkent", "kedvezőbbnek")]
+    [InlineData(100, 200, "hosszabb", "nőtt", "eredeti változat megtartása")]
+    public void DisplayAssessmentShowsMeasuredDirectionAndKeepsDetailsSeparate(double before, double after, string direction, string detailedDirection, string recommendation)
     {
         var comparison = Comparison(before, after);
         Assert.Contains(direction, comparison.DisplayTimingAssessment);
         Assert.Contains($"{before:N3} → {after:N3} ms", comparison.DisplayTimingAssessment);
         Assert.DoesNotContain("mérési pár", comparison.DisplayTimingAssessment);
         Assert.Contains("5 mérési pár", comparison.PerformanceAssessment);
+        Assert.Contains(detailedDirection, comparison.PerformanceAssessment);
+        Assert.Contains(recommendation, comparison.PerformanceAssessment);
+        Assert.Contains("%", comparison.PerformanceAssessment);
         Assert.Contains("REPEATABLE READ", comparison.BenchmarkMethod);
     }
 
@@ -33,7 +36,9 @@ public class BriefTimingAssessmentTests
     public void OverlappingMeasurementsDoNotClaimAConfirmedImprovement()
     {
         var benchmark = new QueryBenchmark([new(1, true, 100, 50), new(2, false, 100, 70), new(3, true, 100, 110)]);
-        string message = benchmark.BriefAssessment(new(ResultCheckStatus.MatchingRows, "", 1, 1));
+        var check = new QueryResultCheck(ResultCheckStatus.MatchingRows, "", 1, 1);
+        string message = benchmark.BriefAssessment(check);
+        Assert.Contains("nincs egyértelmű", benchmark.Assess(check));
         Assert.Contains("nincs egyértelmű különbség", message);
         Assert.Contains("újramérni", message);
         Assert.DoesNotContain("rövidebb", message);
@@ -46,7 +51,16 @@ public class BriefTimingAssessmentTests
     [InlineData(double.Epsilon, double.MaxValue, "nem számítható")]
     public void SmallOrUnusableChangesDoNotClaimSpeedup(double before, double after, string expected)
     {
-        string message = Comparison(before, after).DisplayTimingAssessment;
+        var comparison = Comparison(before, after);
+        string message = comparison.DisplayTimingAssessment;
+        if (expected == "közel ugyanannyi")
+        {
+            Assert.Contains("lényegében azonos", comparison.PerformanceAssessment);
+            Assert.DoesNotContain("lassabb", comparison.PerformanceAssessment);
+            Assert.DoesNotContain("gyorsabb", comparison.PerformanceAssessment);
+        }
+        else if (expected == "nincs egyértelmű különbség")
+            Assert.Contains("nincs egyértelmű", comparison.PerformanceAssessment);
         Assert.Contains(expected, message);
         Assert.DoesNotContain("rövidebb", message);
         Assert.DoesNotContain("hosszabb", message);
@@ -61,7 +75,13 @@ public class BriefTimingAssessmentTests
     [InlineData(ResultCheckStatus.MatchingRows, 0, "Mindkét eredmény üres")]
     public void ResultCheckProblemsRemainVisible(ResultCheckStatus status, long rows, string expected)
     {
-        Assert.StartsWith(expected, Comparison(100, 50, new(status, "", rows, rows)).DisplayTimingAssessment);
+        var comparison = Comparison(100, 50, new(status, "", rows, rows));
+        Assert.StartsWith(expected, comparison.DisplayTimingAssessment);
+        if (status == ResultCheckStatus.Different)
+        {
+            Assert.Contains("használata nem javasolt", comparison.PerformanceAssessment);
+            Assert.DoesNotContain("kedvezőbbnek", comparison.PerformanceAssessment);
+        }
     }
 
     [Theory]

@@ -246,38 +246,25 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
-    public async Task QuotedTextFromDataStaysOneLiteralAndCannotBecomeSql()
+    public Task QuotedTextFromDataStaysOneLiteralAndCannotBecomeSql() =>
+        AssertEscapedText(f => $"O'Brien'; DELETE FROM {f.Schema}.orders; --", value => Assert.Contains("O''Brien", value));
+
+    [PostgreSqlMetadataFact]
+    public Task BackslashesAndQuotesFromDataRemainOneTextValue() =>
+        AssertEscapedText(f => $@"C:\work\O'Brien'; DELETE FROM {f.Schema}.orders; --", value => Assert.StartsWith("E'", value));
+
+    private static async Task AssertEscapedText(Func<Fixture, string> name, Action<string> assertLiteral)
     {
         await using var f = await Fixture.Create();
-        string name = $"O'Brien'; DELETE FROM {f.Schema}.orders; --";
-        await f.InsertCustomer(40, name);
+        await f.InsertCustomer(40, name(f));
         await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
         var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND c.id=40 AND o.status IN ('paid','paid')");
-
         var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
-
         Assert.NotEmpty(suggestions.Cases);
-        Assert.All(suggestions.Cases, candidate => Assert.Contains("O''Brien", candidate.Arguments[0]));
+        Assert.All(suggestions.Cases, candidate => assertLiteral(candidate.Arguments[0]));
         await f.AssertCandidatesReturnRows(plan, suggestions);
         Assert.Equal(5L, await f.RowCount());
         Assert.Equal(plan.Source.Definition, await f.Definition());
-    }
-
-    [PostgreSqlMetadataFact]
-    public async Task BackslashesAndQuotesFromDataRemainOneTextValue()
-    {
-        await using var f = await Fixture.Create();
-        string name = @"C:\work\O'Brien\notes";
-        await f.InsertCustomer(40, name);
-        await f.Execute($"INSERT INTO {f.Schema}.orders VALUES (5,40,'2024-06-01',23,'paid')");
-        var plan = await f.Report("p_name text", $"SELECT o.id FROM {f.Schema}.orders o JOIN {f.Schema}.customers c ON c.id=o.customer_id WHERE c.name=p_name AND c.id=40 AND o.status IN ('paid','paid')");
-
-        var suggestions = await f.Service.SuggestTestCasesAsync(plan, ["'missing'"], f.Options, f.Password);
-
-        Assert.NotEmpty(suggestions.Cases);
-        Assert.All(suggestions.Cases, candidate => Assert.StartsWith("E'", candidate.Arguments[0]));
-        await f.AssertCandidatesReturnRows(plan, suggestions);
-        Assert.Equal(5L, await f.RowCount());
     }
 
     [PostgreSqlMetadataFact]
@@ -650,11 +637,7 @@ public sealed class RoutineParameterSuggestionTests
                 });
             }
         }
-        public async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
+        public Task Execute(string sql) => connection.ExecuteTestSqlAsync(sql);
         public async Task<object?> Scalar(string sql)
         {
             await using var command = new NpgsqlCommand(sql, connection);

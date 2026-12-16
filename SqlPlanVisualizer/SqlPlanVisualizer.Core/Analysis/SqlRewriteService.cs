@@ -6,19 +6,13 @@ namespace SqlPlanVisualizer.Core.Analysis
     /// <summary>Összegyűjti a regisztrált átírások javaslatait. Nem futtat SQL-t.</summary>
     public sealed class SqlRewriteService
     {
+        public const int MaximumCombinedSteps = 256;
         private readonly IReadOnlyList<ISqlRewriteRule> _rules;
 
         public SqlRewriteService(IEnumerable<ISqlRewriteRule> rules)
         {
             ArgumentNullException.ThrowIfNull(rules);
             _rules = rules.ToArray();
-        }
-
-        /// <summary>A kiválasztott utasítás szövegét emeli ki az elemzett dokumentumból.</summary>
-        public IReadOnlyList<SqlRewriteSuggestion> SuggestStatement(string document, SqlStatementSummary statement)
-        {
-            var sql = GetStatementSql(document, statement);
-            return sql is null ? [] : Suggest(sql);
         }
 
         /// <summary>Az egymásra építhető átírásokat egy közös változatba gyűjti. Minden lépés az előző eredményét vizsgálja újra.</summary>
@@ -30,7 +24,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             string current = sql;
             while (true)
             {
-                var next = _rules.SelectMany(rule => rule.Suggest(current))
+                var next = _rules.Where(rule => (rule.Output & RewriteOutput.Automatic) != 0).SelectMany(rule => rule.Suggest(current))
                     .FirstOrDefault(s => !s.IsAlternative && s.SuggestedSql != current);
                 if (next is null)
                     break;
@@ -38,7 +32,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                     throw new InvalidOperationException("Érvénytelen átírási lépés; nem készült közös javaslat.");
                 if (!visited.Add(next.SuggestedSql))
                     throw new InvalidOperationException("Az átírások ismétlődő állapothoz vezettek; nem készült közös javaslat.");
-                if (steps.Count == 256)
+                if (steps.Count == MaximumCombinedSteps)
                     throw new InvalidOperationException("Túl sok átírási lépés; bontsd kisebb részekre a lekérdezést.");
                 steps.Add(next);
                 current = next.SuggestedSql;
@@ -67,7 +61,8 @@ namespace SqlPlanVisualizer.Core.Analysis
             var suggestions = new List<SqlRewriteSuggestion>();
             if (combined is not null)
                 suggestions.Add(combined);
-            suggestions.AddRange(Suggest(sql).Where(s => s.IsAlternative));
+            suggestions.AddRange(_rules.Where(rule => (rule.Output & RewriteOutput.Alternative) != 0)
+                .SelectMany(rule => rule.Suggest(sql)).Where(s => s.IsAlternative));
             return suggestions;
         }
 

@@ -1,4 +1,5 @@
 using SqlPlanVisualizer.Core.Knowledge;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using Xunit;
 
@@ -71,5 +72,38 @@ public class SqlKnowledgeViewModelTests
         vm.Search = "";
         vm.Category = SqlKnowledgeCatalog.Basics;
         Assert.All(vm.Articles, a => Assert.Equal(SqlKnowledgeCatalog.Basics, a.Category));
+    }
+
+    [Fact]
+    public void RuleFiltersCombineAndOfflineDoesNotOfferMetadataOnlyOrExperimentalRules()
+    {
+        var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.Rewrites };
+        vm.RuleFamily = RuleCatalog.FamilyName(RuleFamily.Subqueries);
+        vm.RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Conditional);
+        Assert.Equal("NOT_IN_EXISTS_REWRITE", Assert.Single(Assert.Single(vm.Articles).RuleIds));
+        vm.OfflineRewritesOnly = true;
+        Assert.Empty(vm.Articles);
+        vm.RuleApplication = SqlKnowledgeViewModel.AllApplications;
+        Assert.Equal("COUNT_EXISTENCE_REWRITE", Assert.Single(Assert.Single(vm.Articles).RuleIds));
+
+        vm.RuleFamily = SqlKnowledgeViewModel.AllFamilies;
+        Assert.Contains(vm.Articles, a => a.RuleIds.Contains("DATE_CAST_RANGE_REWRITE"));
+        Assert.Contains(vm.Articles, a => a.RuleIds.Contains("DISTINCT_ROW_NUMBER_REWRITE"));
+        Assert.DoesNotContain(vm.Articles, a => a.RuleIds.Contains("EXPERIMENTAL_COLUMNS_REWRITE"));
+        Assert.All(vm.Articles, a => Assert.Contains(a.RuleClassifications, r => r.CanSuggestOffline));
+        Assert.True(vm.OpenRule("NOT_IN_EXISTS_REWRITE"));
+        Assert.False(vm.OfflineRewritesOnly);
+        Assert.Equal(SqlKnowledgeViewModel.AllFamilies, vm.RuleFamily);
+        Assert.Contains("metaadat", vm.SelectedArticle!.RuleOfflineSummary);
+    }
+
+    [Fact]
+    public void DiagnosticGroupFilterKeepsObservationsSeparateFromRewrites()
+    {
+        var vm = new SqlKnowledgeViewModel { RuleFamily = RuleCatalog.FamilyName(RuleFamily.Aggregation),
+            RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Diagnostic) };
+        Assert.NotEmpty(vm.Articles);
+        Assert.All(vm.Articles, a => Assert.Contains(a.RuleClassifications, r => r.Family == RuleFamily.Aggregation && r.Application == RuleApplication.Diagnostic));
+        Assert.DoesNotContain(vm.Articles, a => a.RuleIds.Contains("HAVING_GROUP_KEY_REWRITE"));
     }
 }

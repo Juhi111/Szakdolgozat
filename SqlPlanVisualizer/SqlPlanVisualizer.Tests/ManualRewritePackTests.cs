@@ -51,8 +51,7 @@ public class ManualRewritePackTests
                 {
                     var original = sql.Trim().TrimEnd(';');
                     var suggested = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).SuggestCombined(sql)!.SuggestedSql.Trim().TrimEnd(';');
-                    await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({suggested})) UNION ALL (({suggested}) EXCEPT ALL ({original}))) differences", connection);
-                    Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
+                    await connection.AssertEquivalentRowsAsync(original, suggested);
                 }
             }
         }

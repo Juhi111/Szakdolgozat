@@ -303,8 +303,8 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
     }
     private static PlanCaptureMode DetectMode(ExecutionPlan plan)
     {
-        IEnumerable<PlanNode> Nodes(PlanNode node) { yield return node; foreach (var child in node.Children) foreach (var item in Nodes(child)) yield return item; }
-        var nodes = Nodes(plan.Root).ToArray();
+
+        var nodes = plan.Root.DescendantsAndSelf().ToArray();
         return plan.ExecutionTime is not null || nodes.Any(n => n.ActualRows is not null || n.ActualLoops is not null || n.ActualTotalTime is not null) ? PlanCaptureMode.Actual
             : nodes.Any(n => n.PlanRows is not null || n.TotalCost is not null || n.StartupCost is not null) ? PlanCaptureMode.Estimated : PlanCaptureMode.Unknown;
     }

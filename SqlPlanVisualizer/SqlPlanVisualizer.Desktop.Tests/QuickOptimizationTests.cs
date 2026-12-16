@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -445,12 +446,15 @@ public sealed class QuickOptimizationTests
             var back = (Button)window.FindName("PreviewBackButton");
             Assert.True(back.IsEnabled);
             Assert.Same(vm.BackCommand, back.Command);
+            Assert.Equal("Vissza: Javasolt SQL", vm.BackToolTip);
             back.Command.Execute(null);
             Layout(window);
             Assert.Equal(3, vm.SelectedTabIndex);
             Assert.Same(suggestion, Assert.Single(vm.SuggestionCards));
             Assert.Equal(0, measurement.Calls);
             Assert.Equal(SingletonSql, vm.SqlText);
+            Assert.False(vm.IsRunningWorkflow);
+            Assert.False(vm.IsFetchingPlan);
         }
         finally { window.Close(); }
     });
@@ -748,95 +752,6 @@ public sealed class QuickOptimizationTests
     }
 
     private static IAnalysisWorkflowService CreateWorkflow() => AnalysisServiceFactory.Create(AppSettingsLoader.Load()).Workflow;
-
-    private static Task ExecuteAsync(ICommand command)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        EventHandler? handler = null;
-        handler = (_, _) =>
-        {
-            if (!command.CanExecute(null))
-                return;
-            command.CanExecuteChanged -= handler;
-            completion.TrySetResult();
-        };
-        command.CanExecuteChanged += handler;
-        command.Execute(null);
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
-    }
-
-    private static Task OnStaAsync(Func<Task> action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            var dispatcher = Dispatcher.CurrentDispatcher;
-            SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(dispatcher));
-            dispatcher.BeginInvoke(new Action(async () =>
-            {
-                try { await action(); completion.TrySetResult(); }
-                catch (Exception ex) { completion.TrySetException(ex); }
-                finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
-            }));
-            Dispatcher.Run();
-        }) { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(45));
-    }
-
-    private static void Layout(Window window)
-    {
-        var root = (FrameworkElement)window.Content;
-        root.Measure(new Size(1180, 780));
-        root.Arrange(new Rect(0, 0, 1180, 780));
-        root.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
-    }
-
-    private static double Contrast(Color first, Color second)
-    {
-        static double Channel(byte value) { double n = value / 255.0; return n <= 0.04045 ? n / 12.92 : Math.Pow((n + 0.055) / 1.055, 2.4); }
-        static double Light(Color color) => 0.2126 * Channel(color.R) + 0.7152 * Channel(color.G) + 0.0722 * Channel(color.B);
-        double a = Light(first), b = Light(second);
-        return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
-    }
-
-    private static void SaveSnapshot(Window window, string name)
-    {
-        string? workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
-        if (string.IsNullOrEmpty(workspace)) return;
-        var root = (FrameworkElement)window.Content;
-        var content = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        content.Render(root);
-        var canvas = new DrawingVisual();
-        using (var drawing = canvas.RenderOpen())
-        {
-            var bounds = new Rect(0, 0, root.ActualWidth, root.ActualHeight);
-            drawing.DrawRectangle(window.Background, null, bounds);
-            drawing.DrawImage(content, bounds);
-        }
-        var target = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        target.Render(canvas);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(target));
-        var directory = System.IO.Path.Combine(workspace, "TestResults", "Windows", "preview");
-        System.IO.Directory.CreateDirectory(directory);
-        using var output = System.IO.File.Create(System.IO.Path.Combine(directory, name + ".png"));
-        encoder.Save(output);
-    }
-
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var descendant in Descendants(child))
-                yield return descendant;
-        }
-    }
 
     private sealed class DeferredWorkflow(IAnalysisWorkflowService inner) : IAnalysisWorkflowService
     {

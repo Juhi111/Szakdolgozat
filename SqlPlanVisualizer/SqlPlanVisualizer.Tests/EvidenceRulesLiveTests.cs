@@ -20,14 +20,9 @@ public class EvidenceRulesLiveTests
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
         string schema = "evidence_" + Guid.NewGuid().ToString("N");
-        async Task Execute(string sql)
-        {
-            await using var cmd = new NpgsqlCommand(sql, connection);
-            await cmd.ExecuteNonQueryAsync();
-        }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.customers(id int PRIMARY KEY);
                 CREATE TABLE {schema}.events(id int, customer_id int REFERENCES {schema}.customers(id), ts timestamp);
@@ -40,13 +35,12 @@ public class EvidenceRulesLiveTests
                 """);
             foreach (var zone in new[] { "UTC", "Europe/Budapest", "America/New_York" })
             {
-                await Execute($"SET TIME ZONE '{zone}'");
+                await connection.ExecuteTestSqlAsync($"SET TIME ZONE '{zone}'");
                 foreach (var (part, date) in new[] { ("day", "2024-02-29"), ("month", "2024-02-01"), ("year", "2024-01-01") })
                 {
                     string original = $"SELECT * FROM {schema}.events WHERE date_trunc('{part}',ts)=TIMESTAMP '{date}'";
                     string changed = Assert.Single(new DateTruncRangeRewriteRule().Suggest(original)).SuggestedSql;
-                    await using var equal = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({changed})) UNION ALL (({changed}) EXCEPT ALL ({original}))) d", connection);
-                    Assert.Equal(0L, (long)(await equal.ExecuteScalarAsync())!);
+                    await connection.AssertEquivalentRowsAsync(original, changed);
                 }
             }
             string scalarSql = $"SELECT (SELECT count(*) FROM {schema}.events e WHERE e.customer_id=c.id) FROM {schema}.customers c";
@@ -63,10 +57,10 @@ public class EvidenceRulesLiveTests
             var reader = new PostgreSqlIndexMetadataService();
             var table = (await reader.GetTableAsync(options, builder.Password ?? "", new(schema, "events")))!;
             Assert.Single(ForeignKeyIndexAnalysis.Evaluate(table, plan.Root));
-            await Execute($"CREATE INDEX ON {schema}.events(customer_id, ts)");
+            await connection.ExecuteTestSqlAsync($"CREATE INDEX ON {schema}.events(customer_id, ts)");
             table = (await reader.GetTableAsync(options, builder.Password ?? "", new(schema, "events")))!;
             Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(table, plan.Root));
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

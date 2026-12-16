@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -87,6 +88,7 @@ public sealed class PreviewLayoutTests
             tabs.SelectedItem = window.FindName("DetailsTab");
             Layout(window, 1240, 880);
             var diagnostics = (Button)window.FindName("ShowDiagnosticsButton");
+            Assert.Equal("Diagnosztika", diagnostics.Content);
             Assert.Null(diagnostics.Command);
             diagnostics.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window, 1240, 880);
@@ -130,26 +132,5 @@ public sealed class PreviewLayoutTests
     private static IEnumerable<DependencyObject> Ancestors(DependencyObject child)
     {
         while (VisualTreeHelper.GetParent(child) is { } parent) { yield return parent; child = parent; }
-    }
-    private static void Layout(Window window, double width, double height)
-    {
-        var root = (FrameworkElement)window.Content;
-        root.Measure(new Size(width, height));
-        root.Arrange(new Rect(0, 0, width, height));
-        root.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
-    }
-    private static Task OnSta(Action action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try { action(); completion.SetResult(); }
-            catch (Exception ex) { completion.SetException(ex); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 }

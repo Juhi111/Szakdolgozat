@@ -18,14 +18,9 @@ public partial class RelationalTableResolutionTests
         var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
         await using var connection = new NpgsqlConnection(builder.ConnectionString);
         await connection.OpenAsync();
-        async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, connection);
-            await command.ExecuteNonQueryAsync();
-        }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema}; CREATE SCHEMA {other};
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY, name text);
                 CREATE TABLE {schema}.orders(id bigint PRIMARY KEY, customer_id bigint NOT NULL);
@@ -52,8 +47,7 @@ public partial class RelationalTableResolutionTests
                 var suggestion = Assert.Single(RelationalRewriteTests.Suggest(sql, tables.ToArray()));
                 Assert.Contains(schema + ".customers", suggestion.SuggestedSql);
                 string rewritten = suggestion.SuggestedSql.TrimEnd().TrimEnd(';');
-                await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({sql}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({sql}))) differences", connection);
-                Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
+                await connection.AssertEquivalentRowsAsync(sql, rewritten);
                 var service = new SqlRewriteComparisonService(new UnusedExplain(), new SqlAnalysisService([]), new PlanAnalysisService([]),
                     relationalMetadataService: new PostgreSqlIndexMetadataService());
                 Assert.Equal(MetadataCheckStatus.Passed, (await service.CheckSuggestionMetadataAsync(suggestion, options, builder.Password ?? "")).Status);
@@ -64,6 +58,6 @@ public partial class RelationalTableResolutionTests
             var cte = $"WITH customers AS (SELECT id FROM {other}.orders) SELECT DISTINCT id FROM customers";
             Assert.Empty(RelationalRewriteTests.Suggest(cte, tables.ToArray()));
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE; DROP SCHEMA IF EXISTS {other} CASCADE;"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE; DROP SCHEMA IF EXISTS {other} CASCADE;"); }
     }
 }

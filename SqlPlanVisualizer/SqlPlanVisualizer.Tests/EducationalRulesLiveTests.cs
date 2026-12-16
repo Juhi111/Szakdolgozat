@@ -17,14 +17,9 @@ public class EducationalRulesLiveTests
         await using var connection = new NpgsqlConnection(b.ConnectionString);
         await connection.OpenAsync();
         string schema = "educational_" + Guid.NewGuid().ToString("N");
-        async Task Execute(string sql)
-        {
-            await using var c = new NpgsqlCommand(sql, connection);
-            await c.ExecuteNonQueryAsync();
-        }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE TABLE {schema}.people(id int PRIMARY KEY, name text, ts timestamp);
                 INSERT INTO {schema}.people SELECT i, 'anna-' || i, TIMESTAMP '2024-01-31' + i * INTERVAL '1 second' FROM generate_series(1,12000) i;
@@ -45,11 +40,11 @@ public class EducationalRulesLiveTests
             string? extensionSchema = await ext.ExecuteScalarAsync() as string;
             if (extensionSchema is null)
             {
-                await Execute($"CREATE EXTENSION pg_trgm SCHEMA {schema}");
+                await connection.ExecuteTestSqlAsync($"CREATE EXTENSION pg_trgm SCHEMA {schema}");
                 extensionSchema = schema;
             }
             string quotedExtensionSchema = '"' + extensionSchema.Replace("\"", "\"\"") + '"';
-            await Execute($"CREATE INDEX names_trgm ON {schema}.people USING gin(name {quotedExtensionSchema}.gin_trgm_ops)");
+            await connection.ExecuteTestSqlAsync($"CREATE INDEX names_trgm ON {schema}.people USING gin(name {quotedExtensionSchema}.gin_trgm_ops)");
             table = await reader.GetTableAsync(options, b.Password ?? "", new(schema, "people"));
             Assert.NotNull(table);
             var trigram = Assert.Single(table.Indexes.Where(i => i.Name == "names_trgm"));
@@ -68,6 +63,6 @@ public class EducationalRulesLiveTests
             await using var wholeDay = new NpgsqlCommand($"SELECT count(*) FROM {schema}.people WHERE ts >= '2024-01-01' AND ts < '2024-02-01'", connection);
             Assert.Equal(12000L, await wholeDay.ExecuteScalarAsync());
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

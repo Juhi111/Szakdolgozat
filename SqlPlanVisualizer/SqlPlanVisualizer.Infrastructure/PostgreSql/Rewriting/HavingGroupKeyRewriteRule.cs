@@ -4,12 +4,14 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-public sealed class HavingGroupKeyRewriteRule : ISqlRewriteRule
+public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
 {
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override RewriteOutput Output => RewriteOutput.Automatic;
+
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        var parsed = RewriteAst.Parse(sql);
+        var parsed = ReadInput(sql);
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
             return Array.Empty<SqlRewriteSuggestion>();
         var result = new List<SqlRewriteSuggestion>();

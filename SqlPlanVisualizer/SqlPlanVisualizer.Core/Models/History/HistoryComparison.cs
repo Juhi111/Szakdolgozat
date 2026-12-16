@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Core.Models.History;
@@ -6,15 +7,19 @@ namespace SqlPlanVisualizer.Core.Models.History;
 /// <summary>Menthető összehasonlítás; a méréseket nyers mintákból állítjuk helyre.</summary>
 public sealed class HistoryComparison
 {
+    [JsonRequired]
     public AnalysisHistoryEntry Suggested { get; set; } = new();
     public AnalysisHistoryEntry? MeasuredOriginal { get; set; }
+    [JsonRequired]
     public SqlRewriteSuggestion? Suggestion { get; set; }
     public QueryResultCheck? ResultCheck { get; set; }
+    [JsonRequired]
     public List<BenchmarkSample> Samples { get; set; } = new();
     public DateTimeOffset? MeasuredAt { get; set; }
     public string? Method { get; set; }
     public RewriteMetadataCheck? MetadataCheck { get; set; }
     public string? MetadataDescription { get; set; }
+    [JsonRequired]
     public List<HistoryStepMeasurement> Steps { get; set; } = new();
 }
 

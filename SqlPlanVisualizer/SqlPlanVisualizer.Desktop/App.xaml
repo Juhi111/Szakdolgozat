@@ -1,9 +1,5 @@
-﻿<Application x:Class="SqlPlanVisualizer.Desktop.App"
+<Application x:Class="SqlPlanVisualizer.Desktop.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:local="clr-namespace:SqlPlanVisualizer.Desktop"
-             StartupUri="Views/OptimizationPreview/OptimizationPreviewWindow.xaml">
-    <Application.Resources>
-         
-    </Application.Resources>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"             
+             StartupUri="Views/OptimizationPreview/OptimizationPreviewWindow.xaml">   
 </Application>

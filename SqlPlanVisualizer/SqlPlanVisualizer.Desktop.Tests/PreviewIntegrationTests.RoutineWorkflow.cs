@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Desktop.Services;

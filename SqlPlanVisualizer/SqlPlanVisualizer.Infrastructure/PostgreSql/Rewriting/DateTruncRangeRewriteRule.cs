@@ -19,7 +19,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         if (right?.FuncCall is not null)
         {
             (left, right) = (right, left);
-            op = DateCastRangeRewriteRule.Reverse(op);
+            op = RewriteAst.ReverseComparison(op);
         }
         if (left?.FuncCall is not { } f || RewriteAst.Name(f) != "date_trunc" || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 || f.AggStar || f.AggWithinGroup ||

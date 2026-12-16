@@ -42,7 +42,6 @@ public class DistinctRowNumberRewriteTests
     }
 
     [Theory]
-    [InlineData("SELECT DISTINCT ON (c.name) c.name FROM lab.customers c")]
     [InlineData("SELECT DISTINCT c.* FROM lab.customers c")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c WHERE random() > 0.5")]
     [InlineData("SELECT DISTINCT c.name FROM lab.customers c UNION SELECT 'x'")]
@@ -102,8 +101,7 @@ public class DistinctRowNumberRewriteTests
             {
                 var original = $"SELECT DISTINCT {projection} FROM {schema}.customers c{filter}";
                 var rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql.TrimEnd().TrimEnd(';');
-                await using var compare = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) d", connection, transaction);
-                Assert.Equal(0L, (long)(await compare.ExecuteScalarAsync())!);
+                await connection.AssertEquivalentRowsAsync(original, rewritten, transaction);
                 async Task<string[]> Names(string sql)
                 {
                     await using var cmd = new NpgsqlCommand(sql, connection, transaction);

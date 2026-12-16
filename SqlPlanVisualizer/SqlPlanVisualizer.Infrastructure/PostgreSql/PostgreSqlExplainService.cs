@@ -41,49 +41,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
-            const string setupSql = """
-                SET TRANSACTION READ ONLY;
-                SET LOCAL statement_timeout = '10s';
-                SET LOCAL lock_timeout = '3s';
-                """;
+            await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
 
-            await using (var setupCommand = new NpgsqlCommand(setupSql, connection, transaction))
-            {
-                await setupCommand.ExecuteNonQueryAsync(cancellationToken);
-            }
-
-            const string schemaCheckSql = """
-                SELECT EXISTS (
-                    SELECT 1
-                    FROM pg_catalog.pg_namespace
-                    WHERE nspname = $1
-                      AND pg_catalog.has_schema_privilege(oid, 'USAGE')
-                );
-                """;
-
-            await using (var schemaCommand = new NpgsqlCommand(schemaCheckSql, connection, transaction))
-            {
-                schemaCommand.Parameters.AddWithValue(schema);
-
-                var schemaAvailable = await schemaCommand.ExecuteScalarAsync(cancellationToken);
-
-                if (schemaAvailable is not true)
-                    throw new InvalidOperationException("A megadott séma nem létezik, vagy nincs hozzá használati jogosultság.");
-            }
-
-            const string searchPathSql = """
-                SELECT pg_catalog.set_config(
-                    'search_path',
-                    'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp',
-                    true
-                );
-                """;
-
-            await using (var schemaCommand = new NpgsqlCommand(searchPathSql, connection, transaction))
-            {
-                schemaCommand.Parameters.AddWithValue(schema);
-                await schemaCommand.ExecuteScalarAsync(cancellationToken);
-            }
+            await PostgreSqlSessionSetup.SetSearchPathAsync(schema, connection, transaction, cancellationToken, requireUsage: true);
 
             string explainPrefix = analyze ? "EXPLAIN (ANALYZE, BUFFERS, VERBOSE, SETTINGS, FORMAT JSON)" : "EXPLAIN (VERBOSE, FORMAT JSON)";
 

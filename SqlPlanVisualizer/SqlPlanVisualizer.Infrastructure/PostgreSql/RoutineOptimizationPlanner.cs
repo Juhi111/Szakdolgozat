@@ -98,13 +98,12 @@ public sealed class RoutineOptimizationPlanner
             var unsupportedInput = parameters.FirstOrDefault(parameter => !RoutineSelectPreparation.TryReadType(parameter.SqlType, out _));
             foreach (var fragment in fragments)
             {
-                string symbolic = fragment.WithParameterTypes(parameters, source.Routine.Name);
+                var (symbolic, bindings) = fragment.PrepareWithParameters(parameters, source.Routine.Name);
                 inspectSql?.Invoke(symbolic);
                 var suggestion = _rewrite.SuggestCombined(symbolic);
                 if (suggestion is null) continue;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);
                 edits.Add(fragment.Number, suggestion.SuggestedSql);
-                var bindings = fragment.InputBindings(parameters, source.Routine.Name);
                 var unqualified = fragment.UnqualifiedInputs(bindings);
                 string block = unsupportedInput is not null
                     ? $"A(z) {unsupportedInput.Name} paraméter típusa még nem támogatott az önálló SELECT-méréshez."

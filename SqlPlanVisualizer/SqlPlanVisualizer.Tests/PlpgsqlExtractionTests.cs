@@ -256,11 +256,10 @@ public sealed class PlpgsqlExtractionTests
         Assert.NotEmpty(guarded.UnsupportedReasons);
     }
 
-    [Fact]
+    [PostgreSqlMetadataFact]
     public async Task ReinsertedFunctionAndProcedureCompileAndPreserveResultsInPostgresql()
     {
         string? connectionString = Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION");
-        if (string.IsNullOrWhiteSpace(connectionString)) return;
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
         await using var transaction = await connection.BeginTransactionAsync();

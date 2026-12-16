@@ -102,6 +102,9 @@ public sealed class RoutineEmptyResultTests
         var benchmark = Benchmark(original, suggested);
         var empty = new QueryResultCheck(ResultCheckStatus.MatchingRows, "Egyeznek", 0, 0);
 
+        Assert.Contains("üres eredményt", empty.Description);
+        Assert.DoesNotContain("Egyeznek", empty.Description);
+        Assert.Contains("nem ítélhető meg", benchmark.Assess(empty));
         foreach (string text in new[] { benchmark.BriefAssessment(empty), benchmark.Assess(empty) })
         {
             Assert.Contains("üres", text);

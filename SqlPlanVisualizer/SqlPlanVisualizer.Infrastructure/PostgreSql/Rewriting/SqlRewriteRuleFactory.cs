@@ -1,28 +1,61 @@
+using PgSqlParser;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
+using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Az SQL-átírások egyetlen központi regisztrációs helye.</summary>
+/// <summary>A közös katalógusban rögzített sorrendben hozza létre a tényleges átíró szabályokat.</summary>
 public static class SqlRewriteRuleFactory
 {
-    public static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<SqlPlanVisualizer.Core.Models.Database.DatabaseTableMetadata>? tables = null) => new ISqlRewriteRule[]
+    public static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables = null) =>
+        CreateDefault(tables, RewriteAst.Parse);
+
+    internal static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables, Func<string, ParseResult> parse)
     {
-        new ArithmeticEqualityRewriteRule(),
-        new CountExistenceRewriteRule(),
-        new LikeLiteralRewriteRule(),
-        new BooleanCaseRewriteRule(),
-        new DateCastRangeRewriteRule(),
-        new YearRangeRewriteRule(),
-        new DateTruncRangeRewriteRule(),
-        new FormattedDateRangeRewriteRule(),
-        new HavingGroupKeyRewriteRule(),
-        new OrToInRewriteRule(),
-        new SingletonInRewriteRule(),
-        new DuplicateInRewriteRule(),
-        new NotInExistsRewriteRule(tables),
-        new LeftJoinAntiRewriteRule(tables),
-        new RedundantDistinctRewriteRule(tables),
-        new DistinctJoinExistsRewriteRule(tables),
-        new DistinctRowNumberRewriteRule(tables)
+        var gate = new object();
+        string? lastSql = null;
+        ParseResult? lastParsed = null;
+        ParseResult ReadInput(string sql)
+        {
+            lock (gate)
+            {
+                if (lastParsed is null || lastSql != sql)
+                {
+                    lastParsed = parse(sql);
+                    lastSql = sql;
+                }
+                return lastParsed;
+            }
+        }
+
+        return RuleCatalog.EngineRewrites.Select(entry =>
+        {
+            var rule = Create(entry.RuleId, tables);
+            rule.ReadInput = ReadInput;
+            return rule;
+        }).ToArray();
+    }
+
+    private static PostgreSqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables) => id switch
+    {
+        "ARITHMETIC_EQUALITY_REWRITE" => new ArithmeticEqualityRewriteRule(),
+        "COUNT_EXISTENCE_REWRITE" => new CountExistenceRewriteRule(),
+        "LIKE_LITERAL_REWRITE" => new LikeLiteralRewriteRule(),
+        "BOOLEAN_CASE_REWRITE" => new BooleanCaseRewriteRule(),
+        "DATE_CAST_RANGE_REWRITE" => new DateCastRangeRewriteRule(),
+        "YEAR_RANGE_REWRITE" => new YearRangeRewriteRule(),
+        "DATE_TRUNC_RANGE_REWRITE" => new DateTruncRangeRewriteRule(),
+        FormattedDateRangeRewriteRule.Id => new FormattedDateRangeRewriteRule(),
+        "HAVING_GROUP_KEY_REWRITE" => new HavingGroupKeyRewriteRule(),
+        "OR_TO_IN_REWRITE" => new OrToInRewriteRule(),
+        "SINGLETON_IN_REWRITE" => new SingletonInRewriteRule(),
+        "DUPLICATE_IN_REWRITE" => new DuplicateInRewriteRule(),
+        "NOT_IN_EXISTS_REWRITE" => new NotInExistsRewriteRule(tables),
+        "LEFT_JOIN_ANTI_REWRITE" => new LeftJoinAntiRewriteRule(tables),
+        "REDUNDANT_DISTINCT_REWRITE" => new RedundantDistinctRewriteRule(tables),
+        "DISTINCT_JOIN_EXISTS_REWRITE" => new DistinctJoinExistsRewriteRule(tables),
+        DistinctRowNumberRewriteRule.Id => new DistinctRowNumberRewriteRule(tables),
+        _ => throw new InvalidOperationException($"Nincs regisztrált átíró osztály: {id}")
     };
 }

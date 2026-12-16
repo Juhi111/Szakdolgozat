@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Text;
 using System.Windows.Input;
@@ -28,7 +29,7 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
             name => { requestedName = name; return path; });
         string previousMeasurementStatus = card.MeasurementStatus;
 
-        await ExecuteAsync(card.SaveSqlCommand);
+        await ExecuteAsync(card.SaveSqlCommand, timeoutSeconds: 5);
 
         string expected = SqlDisplayFormatter.Format(sql);
         Assert.Equal(defaultName, requestedName);
@@ -62,7 +63,7 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
     public async Task CancelledDialogDoesNotCreateAFile()
     {
         var card = new QuickOptimizationSuggestionViewModel(Suggestion("SELECT 1"), _ => throw new InvalidOperationException(), () => { }, _ => null);
-        await ExecuteAsync(card.SaveSqlCommand);
+        await ExecuteAsync(card.SaveSqlCommand, timeoutSeconds: 5);
         Assert.Empty(Directory.GetFiles(_directory));
         Assert.Contains("megszakítva", card.SqlSaveStatus);
         Assert.True(card.CanSaveSql);
@@ -99,7 +100,7 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
     {
         var card = new QuickOptimizationSuggestionViewModel(Suggestion("SELECT 1"), _ => throw new InvalidOperationException(), () => { },
             _ => throw new InvalidOperationException("A mentési ablak hibája"));
-        await ExecuteAsync(card.SaveSqlCommand);
+        await ExecuteAsync(card.SaveSqlCommand, timeoutSeconds: 5);
         Assert.Contains("mentési ablakot", card.SqlSaveStatus);
         Assert.True(card.CanSaveSql);
         Assert.Empty(Directory.GetFiles(_directory));
@@ -121,13 +122,5 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
         RuleId = "test", Title = "Javaslat", OriginalSql = "SELECT * FROM orders", SuggestedSql = sql,
         Explanation = "", Preconditions = "", IsExperimental = experimental
     };
-    private static async Task ExecuteAsync(ICommand command)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Changed(object? sender, EventArgs e) { if (command.CanExecute(null)) completion.TrySetResult(); }
-        command.CanExecuteChanged += Changed;
-        try { command.Execute(null); await completion.Task.WaitAsync(TimeSpan.FromSeconds(5)); }
-        finally { command.CanExecuteChanged -= Changed; }
-    }
     public void Dispose() => Directory.Delete(_directory, true);
 }

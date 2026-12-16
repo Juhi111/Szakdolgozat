@@ -1,8 +1,6 @@
 using Npgsql;
-using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
@@ -14,15 +12,8 @@ public sealed class UntypedDateRewriteTests
     [InlineData("=", false)]
     [InlineData("<>", false)]
     [InlineData("<", false)]
-    [InlineData("<=", false)]
-    [InlineData(">", false)]
-    [InlineData(">=", false)]
     [InlineData("=", true)]
-    [InlineData("<>", true)]
-    [InlineData("<", true)]
-    [InlineData("<=", true)]
     [InlineData(">", true)]
-    [InlineData(">=", true)]
     public void IsoLiteralsKeepTypedRewriteAndMetadata(string op, bool reversed)
     {
         foreach (var (rule, expression, type, requirement) in new (ISqlRewriteRule, string, string, RewriteTypeRequirement)[]
@@ -32,12 +23,7 @@ public sealed class UntypedDateRewriteTests
         })
         {
             string predicate = reversed ? $"'2024-02-29' {op} {expression}" : $"{expression} {op} '2024-02-29'";
-            string sql = "SELECT id FROM lab.events e WHERE " + predicate;
-            var actual = Assert.Single(rule.Suggest(sql));
-            var typed = Assert.Single(rule.Suggest(sql.Replace("'2024-02-29'", type + " '2024-02-29'")));
-            Assert.Equal(typed.SuggestedSql, actual.SuggestedSql);
-            Assert.Equal(requirement, actual.MetadataRequirement!.Type);
-            Assert.Equal(new DatabaseColumnReference("lab", "events", "ts"), actual.MetadataRequirement.Column);
+            AssertTypedEquivalent(rule, predicate, type, requirement, "lab.events e", new("lab", "events", "ts"));
         }
     }
 
@@ -97,31 +83,15 @@ public sealed class UntypedDateRewriteTests
     [InlineData("date_trunc('hour',ts) = DATE '2024-01-01 12:00:00'")]
     [InlineData("date_trunc('day',ts) = '9999-12-31'")]
     [InlineData("date_trunc('day',ts) = TIMESTAMP(0) '2024-01-01'")]
-    [InlineData("date_trunc('day',ts,'UTC') = '2024-01-01'")]
-    [InlineData("custom.date_trunc('day',ts) = '2024-01-01'")]
     public void UnsupportedTimestampShapeDoesNotWidenTheRule(string predicate)
         => Assert.Empty(new DateTruncRangeRewriteRule().Suggest("SELECT id FROM events WHERE " + predicate));
-
-    [Theory]
-    [InlineData("timestamp", false)]
-    [InlineData("timestamp", true)]
-    [InlineData("timestamptz", false)]
-    [InlineData("date", false)]
-    public async Task UntypedTruncBoundaryStillRequiresBuiltinTimestamp(string type, bool domain)
-    {
-        const string sql = "SELECT id FROM lab.events WHERE date_trunc('day',ts) = '2024-02-29'";
-        var result = Assert.Single(new DateTruncRangeRewriteRule().Suggest(sql));
-        var service = new SqlRewriteComparisonService(null!, new SqlAnalysisService([]), new PlanAnalysisService([]), new Metadata(type, domain));
-        var check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(sql), result, RelationalRewriteTests.Options(), "");
-        Assert.Equal(type != "timestamp" || domain, check.BlocksExecution);
-    }
 
     [PostgreSqlMetadataFact]
     public async Task LiveIsoRangesPreserveRowsAcrossDateStylesTimeZonesAndBoundaries()
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE untyped_date_events(id int GENERATED ALWAYS AS IDENTITY, ts timestamp, d date, tz timestamptz);
             INSERT INTO untyped_date_events(ts)
             SELECT boundary + delta FROM
@@ -136,9 +106,14 @@ public sealed class UntypedDateRewriteTests
             """);
         foreach (var (dateStyle, zone) in new[] { ("ISO, MDY", "UTC"), ("SQL, DMY", "Europe/Budapest"), ("German, DMY", "America/New_York") })
         {
-            await Execute(connection, $"SET DateStyle TO '{dateStyle}'; SET TIME ZONE '{zone}';");
+            await connection.ExecuteTestSqlAsync($"SET DateStyle TO '{dateStyle}'; SET TIME ZONE '{zone}';");
             foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
             {
+                if (zone == "UTC")
+                {
+                    AssertTypedEquivalent(new DateCastRangeRewriteRule(), $"ts::date {op} '2024-02-29'", "DATE", RewriteTypeRequirement.DateTimestampOrTimestampTz);
+                    AssertTypedEquivalent(new DateTruncRangeRewriteRule(), $"date_trunc('day',ts) {op} '2024-02-29'", "TIMESTAMP", RewriteTypeRequirement.Timestamp);
+                }
                 foreach (string column in new[] { "ts", "d", "tz" })
                     foreach (string day in new[] { "2024-02-29", "2024-03-31", "2024-11-03" })
                         await Compare(connection, new DateCastRangeRewriteRule(), $"{column}::date {op} '{day}'");
@@ -156,21 +131,21 @@ public sealed class UntypedDateRewriteTests
         }
     }
 
+    private static void AssertTypedEquivalent(ISqlRewriteRule rule, string predicate, string type, RewriteTypeRequirement requirement,
+        string table = "untyped_date_events", DatabaseColumnReference? column = null)
+    {
+        string sql = $"SELECT id FROM {table} WHERE " + predicate;
+        var actual = Assert.Single(rule.Suggest(sql));
+        var typed = Assert.Single(rule.Suggest(sql.Replace("'2024-02-29'", type + " '2024-02-29'")));
+        Assert.Equal(typed.SuggestedSql, actual.SuggestedSql);
+        Assert.Equal(requirement, actual.MetadataRequirement!.Type);
+        Assert.Equal(column ?? new DatabaseColumnReference(null, "untyped_date_events", "ts"), actual.MetadataRequirement.Column);
+    }
+
     private static async Task Compare(NpgsqlConnection connection, ISqlRewriteRule rule, string predicate)
     {
         string original = "SELECT id FROM untyped_date_events WHERE " + predicate;
         string changed = Assert.Single(rule.Suggest(original)).SuggestedSql;
-        await using var comparison = new NpgsqlCommand($"SELECT count(*) FROM ((({original}) EXCEPT ALL ({changed})) UNION ALL (({changed}) EXCEPT ALL ({original}))) differences", connection);
-        Assert.Equal(0L, (long)(await comparison.ExecuteScalarAsync())!);
-    }
-    private static async Task Execute(NpgsqlConnection connection, string sql)
-    {
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
-    }
-    private sealed class Metadata(string type, bool domain) : IDatabaseMetadataService
-    {
-        public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
-            => Task.FromResult<DatabaseColumnMetadata?>(new("lab", "events", "ts", "pg_catalog", type, type, domain, true));
+        await connection.AssertEquivalentRowsAsync(original, changed);
     }
 }

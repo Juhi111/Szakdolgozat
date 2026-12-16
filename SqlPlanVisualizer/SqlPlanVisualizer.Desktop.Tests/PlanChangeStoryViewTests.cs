@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -103,15 +104,5 @@ public class PlanChangeStoryViewTests
         Assert.True(thread.Join(TimeSpan.FromSeconds(30)));
         if (error is not null)
             throw error;
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject p)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(p); i++)
-        {
-            var c = VisualTreeHelper.GetChild(p, i);
-            yield return c;
-            foreach (var n in Descendants(c))
-                yield return n;
-        }
     }
 }

@@ -36,8 +36,8 @@ public sealed class RoutineCatalogTests
         async Task<object?> Scalar(string text) { await using var command = new NpgsqlCommand(text, connection); return await command.ExecuteScalarAsync(); }
         try
         {
-            await Execute(sql);
-            await Execute(sql);
+            await connection.ExecuteTestSqlAsync(sql);
+            await connection.ExecuteTestSqlAsync(sql);
             Assert.Equal(100L, await Scalar($"SELECT count(*) FROM {schema}.customers"));
             Assert.Equal(5000L, await Scalar($"SELECT count(*) FROM {schema}.orders"));
             var service = new PostgreSqlRoutineCatalogService();
@@ -61,8 +61,9 @@ public sealed class RoutineCatalogTests
                 string body = function.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
                 var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, "SQL", null,
                     plan.Parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray(), new HashSet<string> { routine.Name });
-                string prepared = RoutineSelectPreparation.Bind(fragment.WithParameterTypes(plan.Parameters, routine.Name),
-                    fragment.InputBindings(plan.Parameters, routine.Name), RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');
+                var (symbolicSql, bindings) = fragment.PrepareWithParameters(plan.Parameters, routine.Name);
+                string prepared = RoutineSelectPreparation.Bind(symbolicSql,
+                    bindings, RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", values)})";
                 Assert.Equal(false, await Scalar($"SELECT EXISTS (({call}) EXCEPT ALL ({prepared}))"));
                 Assert.Equal(false, await Scalar($"SELECT EXISTS (({prepared}) EXCEPT ALL ({call}))"));
@@ -86,8 +87,8 @@ public sealed class RoutineCatalogTests
         }
         finally
         {
-            await Execute("ROLLBACK");
-            await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+            await connection.ExecuteTestSqlAsync("ROLLBACK");
+            await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE");
         }
     }
 
@@ -103,10 +104,9 @@ public sealed class RoutineCatalogTests
         string schema = "routine_test_" + Guid.NewGuid().ToString("N");
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        async Task Execute(string sql) { await using var command = new NpgsqlCommand(sql, connection); await command.ExecuteNonQueryAsync(); }
         try
         {
-            await Execute($"""
+            await connection.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
                 CREATE FUNCTION {schema}.probe(x integer) RETURNS integer LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'must not execute'; END $$;
                 CREATE FUNCTION {schema}.probe(x text) RETURNS text LANGUAGE sql AS $$ SELECT x $$;
@@ -131,9 +131,9 @@ public sealed class RoutineCatalogTests
             }
             var integer = overloads.Single(r => r.Name == "probe" && r.Arguments.Contains("integer"));
             Assert.Null(await service.GetDefinitionAsync(options, password, integer with { Name = "renamed" }));
-            await Execute($"DROP FUNCTION {schema}.probe(integer)");
+            await connection.ExecuteTestSqlAsync($"DROP FUNCTION {schema}.probe(integer)");
             Assert.Null(await service.GetDefinitionAsync(options, password, integer));
         }
-        finally { await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+        finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }
 }

@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -300,21 +301,6 @@ public sealed class PlanControlPresentationTests
     private static Expander RowHelp(PlanGraphView graph) => Assert.Single(Descendants((StackPanel)graph.FindName("Details")).OfType<Expander>().Where(expander => Equals(expander.Header, "Mit jelentenek itt a sorszámok?")));
     private static Button NodeButton(PlanGraphView graph, string type) => ((Canvas)graph.FindName("GraphCanvas")).Children.OfType<Border>()
         .SelectMany(card => ((DockPanel)card.Child).Children.OfType<Button>()).Single(button => button.Content is StackPanel content && content.Children.OfType<TextBlock>().First().Text == type);
-    private static void Layout(FrameworkElement element)
-    {
-        element.Measure(new Size(1240, 800));
-        element.Arrange(new Rect(0, 0, 1240, 800));
-        element.UpdateLayout();
-        element.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
-        element.UpdateLayout();
-    }
-    private static double Contrast(Color a, Color b)
-    {
-        static double Channel(byte c) { double n = c / 255.0; return n <= 0.04045 ? n / 12.92 : Math.Pow((n + 0.055) / 1.055, 2.4); }
-        static double Luminance(Color c) => 0.2126 * Channel(c.R) + 0.7152 * Channel(c.G) + 0.0722 * Channel(c.B);
-        double first = Luminance(a), second = Luminance(b);
-        return (Math.Max(first, second) + 0.05) / (Math.Min(first, second) + 0.05);
-    }
     private static void SaveScreenshot(FrameworkElement element, string filename)
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
@@ -334,26 +320,5 @@ public sealed class PlanControlPresentationTests
         Directory.CreateDirectory(directory);
         using var output = File.Create(Path.Combine(directory, filename));
         encoder.Save(output);
-    }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var next in Descendants(child)) yield return next;
-        }
-    }
-    private static Task OnSta(Action action)
-    {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var thread = new Thread(() =>
-        {
-            try { action(); completion.SetResult(); }
-            catch (Exception ex) { completion.SetException(ex); }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        return completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 }

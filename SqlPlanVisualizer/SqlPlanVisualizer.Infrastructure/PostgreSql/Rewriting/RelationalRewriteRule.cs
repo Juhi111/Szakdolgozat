@@ -1,4 +1,5 @@
 using PgSqlParser;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -7,7 +8,7 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 /// <summary>Kulcs- és NULL-feltételekre épülő átírások közös, szándékosan szűk bizonyítási kerete.</summary>
-public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : ISqlRewriteRule
+public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : PostgreSqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.Distinct().ToArray() ?? Array.Empty<DatabaseTableMetadata>();
     protected abstract string RuleId
@@ -24,16 +25,18 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     }
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
-    public static bool IsRelationalRule(string id) => id is "NOT_IN_EXISTS_REWRITE" or "LEFT_JOIN_ANTI_REWRITE" or "REDUNDANT_DISTINCT_REWRITE" or "DISTINCT_JOIN_EXISTS_REWRITE";
+    public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;
 
-    public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
+    public override RewriteOutput Output => RewriteOutput.Automatic;
+
+    public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         if (_tables.Count == 0)
             return Array.Empty<SqlRewriteSuggestion>();
         ParseResult parsed;
         try
         {
-            parsed = RewriteAst.Parse(sql);
+            parsed = ReadInput(sql).Clone();
         }
         catch (FormatException) { return Array.Empty<SqlRewriteSuggestion>(); }
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
@@ -118,8 +121,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static string Qualifier(RangeVar relation) => relation.Alias?.Aliasname ?? relation.Relname;
     protected static Node QualifiedColumn(RangeVar relation, string column) => RewriteAst.Parse(
-        "SELECT " + Quote(Qualifier(relation)) + "." + Quote(column)).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
-    private static string Quote(string value) => "\"" + value.Replace("\"", "\"\"") + "\"";
+        "SELECT " + PostgreSqlIdentifier.Quote(Qualifier(relation)) + "." + PostgreSqlIdentifier.Quote(column)).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
+
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
         if (!RewriteAst.Column(node))

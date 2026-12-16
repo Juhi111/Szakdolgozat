@@ -37,7 +37,7 @@ public class SqlRewriteComparisonTests
                 Username = "reader"
             }
         }), Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
-    private static SqlRewriteComparisonService Service(FakeExplain fake) => new(fake,
+    private static SqlRewriteComparisonService Service(RecordingExplainService fake) => new(fake,
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()));
 
     [Fact]
@@ -45,7 +45,7 @@ public class SqlRewriteComparisonTests
     {
         var original = Original(PlanCaptureMode.Estimated);
         var execution = new FakeExecution();
-        var explain = new FakeExplain();
+        var explain = new RecordingExplainService("""[{"Plan":{"Node Type":"Index Scan"},"Execution Time":2}]""");
         var service = new SqlRewriteComparisonService(explain, new SqlAnalysisService([]), new PlanAnalysisService([]), executionService: execution);
         var result = await service.CompareAsync(original, Suggestion(), Options(), "secret", true);
         Assert.Same(original, result.Original);
@@ -83,7 +83,7 @@ public class SqlRewriteComparisonTests
     public async Task Compare_CapturesSourceAndKeepsOriginalSeparate(bool analyze)
     {
         var original = Original();
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Index Scan"},"Execution Time":2}]""");
         var result = await Service(fake).CompareAsync(original, Suggestion(), Options(), "secret", analyze);
         Assert.Equal(analyze, fake.Actual);
         Assert.Equal(Suggestion().SuggestedSql, fake.Sql);
@@ -141,7 +141,7 @@ public class SqlRewriteComparisonTests
                 Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
                 break;
         }
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Index Scan"},"Execution Time":2}]""");
         await Assert.ThrowsAsync<InvalidOperationException>(() => Service(fake).CompareAsync(original, suggestion, options, "secret", true));
         Assert.Equal(0, fake.Calls);
     }
@@ -149,7 +149,7 @@ public class SqlRewriteComparisonTests
     [Fact]
     public async Task Compare_CancellationAndMalformedResponse_DoNotReplaceOriginal()
     {
-        var fake = new FakeExplain();
+        var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Index Scan"},"Execution Time":2}]""");
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(fake).CompareAsync(Original(), Suggestion(), Options(), "secret", true, cts.Token));
@@ -161,25 +161,12 @@ public class SqlRewriteComparisonTests
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(-1)]
-    [InlineData(double.NaN)]
-    public void Timing_InvalidValuesNeverProduceSpeedup(double time)
-    {
-        var result = new SqlRewriteComparison(Original(), Suggestion(), new ExecutionPlan(1, new PlanNode())
-        {
-            ExecutionTime = time,
-            Origin = new PlanOrigin { Mode = PlanCaptureMode.Actual }
-        }, Array.Empty<SqlAnalysisFinding>(), Array.Empty<PlanAnalysisFinding>());
-        Assert.Contains("Nincs két pozitív", result.TimingAssessment);
-    }
-
-    [Theory]
     [InlineData(10, "gyorsabb")]
     [InlineData(40, "lassabb")]
     [InlineData(20, "közel azonos")]
     [InlineData(20.001, "közel azonos")]
     [InlineData(0, "Nincs elegendő")]
+    [InlineData(-1, "Nincs elegendő")]
     [InlineData(double.NaN, "Nincs elegendő")]
     [InlineData(double.PositiveInfinity, "Nincs elegendő")]
     public void TimingSummary_DescribesMeasuredDirectionAndInvalidData(double time, string expected)
@@ -190,6 +177,7 @@ public class SqlRewriteComparisonTests
             Origin = new PlanOrigin { Mode = PlanCaptureMode.Actual }
         }, [], []);
         Assert.Contains(expected, result.TimingSummary);
+        if (!double.IsFinite(time) || time <= 0) Assert.Contains("Nincs két pozitív", result.TimingAssessment);
         Assert.DoesNotContain("localhost", result.TimingSummary);
     }
 
@@ -205,30 +193,4 @@ public class SqlRewriteComparisonTests
         Assert.DoesNotContain("gyorsabb", result.TimingSummary);
     }
 
-    private sealed class FakeExplain : IDatabaseExplainService
-    {
-        public int Calls
-        {
-            get; private set;
-        }
-        public bool Actual
-        {
-            get; private set;
-        }
-        public string? Sql
-        {
-            get; private set;
-        }
-        public string Json { get; set; } = "[{\"Plan\":{\"Node Type\":\"Index Scan\"},\"Execution Time\":2}]";
-        private Task<string> Run(string sql, bool actual, CancellationToken token)
-        {
-            token.ThrowIfCancellationRequested();
-            Calls++;
-            Sql = sql;
-            Actual = actual;
-            return Task.FromResult(Json);
-        }
-        public Task<string> GetActualPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => Run(sql, true, cancellationToken);
-        public Task<string> GetEstimatedPlanAsync(DatabaseConnectionOptions options, string password, string sql, CancellationToken cancellationToken = default) => Run(sql, false, cancellationToken);
-    }
 }

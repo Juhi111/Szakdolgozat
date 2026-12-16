@@ -135,7 +135,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             {
                 Routines = results.Take(PostgreSqlRoutineCatalogService.ResultLimit).ToArray();
                 Status = results.Count == 0 ? "Nincs a feltételeknek megfelelő függvény vagy eljárás."
-                    : results.Count > PostgreSqlRoutineCatalogService.ResultLimit ? "Az első 200 találat látható. Szűkítsd a keresést névvel vagy sémával."
+                    : results.Count > PostgreSqlRoutineCatalogService.ResultLimit ? $"Az első {PostgreSqlRoutineCatalogService.ResultLimit} találat látható. Szűkítsd a keresést névvel vagy sémával."
                     : $"{results.Count} találat. Válassz egy elemet a definíció megnyitásához.";
             };
         });
@@ -167,7 +167,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
             Status = result.Plans.Count == 0 ? $"Nincs vizsgálatra előkészíthető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
                 : $"{sources.Count} rutinból {result.Plans.Count} vizsgálatra előkészíthető. Válassz egy elemet a definíció megnyitásához.";
             if (result.Plans.Count > PostgreSqlRoutineCatalogService.ResultLimit)
-                Status += " Az első 200 találat látható. Szűkítsd a keresést sémával vagy névvel.";
+                Status += $" Az első {PostgreSqlRoutineCatalogService.ResultLimit} találat látható. Szűkítsd a keresést sémával vagy névvel.";
             if (result.UnchangedCount > 0) Status += $" {result.UnchangedCount} rutinban nincs alkalmazható átírás.";
             if (result.BlockedCount > 0) Status += $" {result.BlockedCount} rutinnál a módosított SELECT-ek külön futtatása nem támogatott, ezért kihagytuk.";
             if (result.InvalidCount > 0) Status += $" {result.InvalidCount} definíciót nem sikerült feldolgozni.";

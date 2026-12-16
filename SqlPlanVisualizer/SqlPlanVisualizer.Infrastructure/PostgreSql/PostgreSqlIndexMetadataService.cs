@@ -8,6 +8,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Az érintett tábla indexeit és PK/UNIQUE megszorításait olvassa. Nem futtat DDL-t.</summary>
 public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataService
 {
+    internal const int MaximumTables = 64;
+
     public async Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password,
         DatabaseTableReference table, CancellationToken cancellationToken = default)
     {
@@ -22,17 +24,12 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
         var snapshot = options.Copy();
-        var references = tables.Distinct().Take(64).ToArray();
+        var references = tables.Distinct().Take(MaximumTables).ToArray();
         await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
         await using var connection = await source.OpenConnectionAsync(cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
-        await using (var setup = new NpgsqlCommand("SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '10s'; SET LOCAL lock_timeout = '3s';", connection, transaction))
-            await setup.ExecuteNonQueryAsync(cancellationToken);
-        await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)", connection, transaction))
-        {
-            path.Parameters.AddWithValue(snapshot.Schema);
-            await path.ExecuteScalarAsync(cancellationToken);
-        }
+        await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
+        await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
         const string settingsSql = "SELECT jsonb_object_agg(name, current_setting(name, true))::text FROM unnest(ARRAY['server_version','work_mem','hash_mem_multiplier','max_parallel_workers_per_gather','max_parallel_workers','max_worker_processes','effective_cache_size','random_page_cost','seq_page_cost','default_statistics_target','TimeZone','DateStyle','track_counts','track_io_timing']) AS setting(name)";
         await using var settingsCommand = new NpgsqlCommand(settingsSql, connection, transaction);
         var settings = JsonSerializer.Deserialize<Dictionary<string, string?>>((string)(await settingsCommand.ExecuteScalarAsync(cancellationToken))!)!;

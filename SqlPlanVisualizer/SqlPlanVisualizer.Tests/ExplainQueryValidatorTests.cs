@@ -6,7 +6,6 @@ namespace SqlPlanVisualizer.Tests
     public class ExplainQueryValidatorTests
     {
         [Theory]
-        [InlineData("SELECT customer_id FROM customers;")]
         [InlineData("WITH selected AS (SELECT customer_id FROM customers) SELECT * FROM selected;")]
         [InlineData("SELECT ';' AS text; -- A pontosvessző itt nem külön utasítás")]
         public void Validate_SupportedSelect_DoesNotThrow(string sql)

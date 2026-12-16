@@ -46,7 +46,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         var references = await Task.Run(() => queries.SelectMany(RelationalRewriteRule.TableReferences).Distinct().ToArray(), token);
         if (references.Length == 0) return ([], []);
         var notices = new List<string>();
-        if (references.Length > 64) notices.Add("Legfeljebb 64 tábla adatait vizsgáljuk; a többihez nem készül kulcsokra épülő átírás.");
+        if (references.Length > PostgreSqlIndexMetadataService.MaximumTables) notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla adatait vizsgáljuk; a többihez nem készül kulcsokra épülő átírás.");
         try
         {
             IDatabaseIndexMetadataService reader = metadata;
@@ -57,7 +57,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
                 notices.AddRange(snapshot.Errors);
             }
             var resolved = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>();
-            foreach (var reference in references.Take(64))
+            foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))
             {
                 token.ThrowIfCancellationRequested();
                 resolved[reference] = await reader.GetTableAsync(options, password, reference, token);

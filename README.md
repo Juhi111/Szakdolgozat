@@ -118,7 +118,6 @@ A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) h
 | Infrastructure | PostgreSQL, SQL AST és átírások, mérés, rutinok, fájlkezelés és PDF |
 | Desktop | Aktuális WPF-felület, ViewModelek, parancsok és közös vezérlők |
 | Tests | Core- és Infrastructure-tesztek, PostgreSQL-integrációk |
-| ViewModels.Tests | Platformfüggetlen tesztek a tényleges felületi logikához |
 | Desktop.Tests | Windows WPF-nézetek, kötések, navigáció és képernyőképek |
 
 A rutinok közös folyamatát a `RoutineOptimizationService`, a listák előkészítését a `RoutineOptimizationDiscovery` kezeli. Az átíró szabályok regisztrációja a `SqlRewriteRuleFactory`, a felületi elemzőszolgáltatások összeállítása az `AnalysisServiceFactory` feladata. A fájlmentések közös ideiglenesfájl-kezelését az `AtomicFileWriter` végzi.
@@ -129,15 +128,24 @@ A rutinok közös folyamatát a `RoutineOptimizationService`, a listák előkés
 # Core és Infrastructure
 dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj -c Release
 
-# Felületi logika Linuxon vagy Windowson
-dotnet test SqlPlanVisualizer/SqlPlanVisualizer.ViewModels.Tests/SqlPlanVisualizer.ViewModels.Tests.csproj -c Release
-
 # WPF-nézetek Windowson
 dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.Desktop.Tests.csproj -c Release
 ```
 
 A PostgreSQL-integrációkhoz a `SQLPLAN_METADATA_TEST_CONNECTION` környezeti változóban külön, tesztelésre használható adatbázis-kapcsolatot kell megadni. Ez a fejlesztői tesztcsomag feltétele, nem az alkalmazás rutinméréséé. A tesztek saját tesztobjektumokat hoznak létre és törölnek; ne éles adatbázison futtasd őket.
 
-A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon és Windowson is ellenőrzi a projektet. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
+A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon egyszer futtatja a teljes Core/Infrastructure csomagot tesztadatbázissal, Windowson a teljes WPF- és ViewModel-csomagot, valamint a platformfüggő UTF-8/PLpgSQL regressziókat. A felületi logika és a WPF-vezérlők tesztjei ugyanabban a Windows-projektben találhatók. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
 
 [2026. decemberi kódáttekintés és egyszerűsítések](CODE_REVIEW.md)
+
+## Szabálycsoportok
+
+A Core közös `RuleCatalog` katalógusa a szabályazonosítóhoz funkcionális családot (például szűrés, táblakapcsolat, aggregáció, allekérdezés), alkalmazási módot és offline átírási lehetőséget társít. A régi megfigyelési szerződések és a tudástári szakmai magyarázatok változatlanul megmaradnak. A Tudástárban a témakör, szabálycsoport és alkalmazási mód együtt szűrhető, külön választhatók az offline is javasolható átírások. Az átírási lépések részletei megjelenítik a besorolást.
+
+- Az automatikus átírás AST-feltételek mellett készül; nem bizonyított gyorsulás vagy minden bemenetre igazolt eredményazonosság.
+- A feltételes átírás típus- vagy relációs metaadatot igényel. A típusfüggő alak offline feltételes javaslatként elkészülhet, de a kulcsokra/NULL-adatokra épülő négy szabály nem.
+- A külön mérhető alternatíva (DISTINCT → ROW_NUMBER) offline csak az AST-ből feloldható kimenetnél ajánlható; a csillag kibontásához metaadat kell.
+- A felhasználói döntést igénylő kísérleti változatok külön maradnak; offline nem kínáljuk őket. A diagnosztikai találat megfigyelés, nem önálló átírási szabály.
+- Az összevont variáns a tényleges lépések feltételeit örökli.
+
+A `SqlRewriteRuleFactory` a katalógusban rögzített, korábbi sorrendben regisztrálja a 17 meglévő szabályt. A típusellenőrzések és a relációs metaadatot igénylő szabályok listája ugyanebből a katalógusból származik. Sem új átírás, sem új automatikus végrehajtás nem került be.

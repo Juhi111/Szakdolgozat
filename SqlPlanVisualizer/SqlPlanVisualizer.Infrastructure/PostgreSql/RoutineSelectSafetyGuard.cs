@@ -95,7 +95,7 @@ public static class RoutineSelectSafetyGuard
         var functionNames = before.Functions.Concat(after.Functions).ToHashSet(StringComparer.Ordinal);
         foreach (var table in before.Tables.Concat(after.Tables).Distinct())
         {
-            string reference = (table.Schema is null ? "" : Quote(table.Schema) + ".") + Quote(table.Name);
+            string reference = (table.Schema is null ? "" : PostgreSqlIdentifier.Quote(table.Schema) + ".") + PostgreSqlIdentifier.Quote(table.Name);
             await using var find = new NpgsqlCommand("SELECT c.oid, n.nspname, c.relname FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=pg_catalog.to_regclass($1)", connection, transaction);
             find.Parameters.AddWithValue(reference);
             uint oid; string resolved;
@@ -107,7 +107,7 @@ public static class RoutineSelectSafetyGuard
                     throw new InvalidOperationException($"A(z) {reference} tábla ezen a kapcsolaton nem érhető el. A rutin közben létrehozott táblákat nem készítjük el a méréshez.");
                 }
                 oid = reader.GetFieldValue<uint>(0);
-                resolved = Quote(reader.GetString(1)) + "." + Quote(reader.GetString(2));
+                resolved = PostgreSqlIdentifier.Quote(reader.GetString(1)) + "." + PostgreSqlIdentifier.Quote(reader.GetString(2));
             }
             // A tábla azonosítóját és definícióját az összehasonlítások alatt rögzítjük. Felhasználói SQL még nem futott.
             await using (var relationLock = new NpgsqlCommand($"LOCK TABLE ONLY {resolved} IN ACCESS SHARE MODE", connection, transaction))
@@ -162,13 +162,8 @@ public static class RoutineSelectSafetyGuard
         await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
         await connection.OpenAsync(token);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, token);
-        await using (var setup = new NpgsqlCommand("SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '10s'; SET LOCAL lock_timeout = '3s'", connection, transaction))
-            await setup.ExecuteNonQueryAsync(token);
-        await using (var path = new NpgsqlCommand("SELECT pg_catalog.set_config('search_path', 'pg_catalog, ' || pg_catalog.quote_ident($1) || ', pg_temp', true)", connection, transaction))
-        {
-            path.Parameters.AddWithValue(options.Schema);
-            await path.ExecuteScalarAsync(token);
-        }
+        await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, token);
+        await PostgreSqlSessionSetup.SetSearchPathAsync(options.Schema, connection, transaction, token);
         await ValidateEnvironmentAsync(original, suggested, options.Schema, connection, transaction, token, routineInputNames);
         await transaction.RollbackAsync(token);
     }
@@ -183,5 +178,4 @@ public static class RoutineSelectSafetyGuard
             throw new InvalidOperationException($"A(z) {name} név paraméter és a(z) {relation} tábla oszlopa is lehet. A méréshez a rutinban egyértelműsíteni kell a hivatkozást.");
     }
 
-    private static string Quote(string name) => '"' + name.Replace("\"", "\"\"") + '"';
 }

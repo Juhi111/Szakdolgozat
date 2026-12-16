@@ -24,7 +24,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             throw new InvalidOperationException("Ehhez a kapcsolathoz tartozó, adatbázisból lekért terv szükséges. Kérd le újra a tervet.");
         var tables = new List<TableIndexReport>();
         var notices = new List<string>();
-        var references = Nodes(result.Pair.Plan.Root).Where(n => n.RelationName is not null)
+        var references = result.Pair.Plan.Root.DescendantsAndSelf().Where(n => n.RelationName is not null)
             .Select(n => new DatabaseTableReference(Text(n, "Schema"), n.RelationName!)).Distinct().ToList();
         try
         {
@@ -41,9 +41,9 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             reader = loaded;
             notices.AddRange(loaded.Errors);
         }
-        if (references.Count > 64)
-            notices.Add("Legfeljebb 64 tábla metaadatait kérjük le.");
-        foreach (var reference in references.Take(64))
+        if (references.Count > PostgreSqlIndexMetadataService.MaximumTables)
+            notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla metaadatait kérjük le.");
+        foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))
         {
             token.ThrowIfCancellationRequested();
             try
@@ -178,13 +178,6 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             return arg.ColumnRef is { Fields.Count: 1 } c && c.Fields[0].String?.Sval == column;
         }
         catch (FormatException) { return false; }
-    }
-    private static IEnumerable<PlanNode> Nodes(PlanNode node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-            foreach (var item in Nodes(child))
-                yield return item;
     }
     private static string? Text(PlanNode node, string key) => node.AdditionalProperties.TryGetValue(key, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
 }

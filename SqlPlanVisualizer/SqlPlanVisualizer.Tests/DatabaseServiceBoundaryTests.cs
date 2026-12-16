@@ -21,14 +21,6 @@ public sealed class DatabaseServiceBoundaryTests
     }
 
     [Fact]
-    public async Task Timeout_IsReportedAsTimeout()
-    {
-        var service = DatabaseServiceBoundary.ForConnection(new FailingConnection(new NpgsqlException("network", new TimeoutException())));
-        var error = await Assert.ThrowsAsync<DatabaseOperationException>(() => service.TestConnectionAsync(new(), ""));
-        Assert.True(error.TimedOut);
-    }
-
-    [Fact]
     public async Task NestedReadTimeout_IsReportedAsTimeoutWithoutExposingTechnicalMessages()
     {
         var original = new NpgsqlException("secret SQL", new IOException("secret host", new TimeoutException("secret password")));

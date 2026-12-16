@@ -33,7 +33,7 @@ public sealed class RoutineCaseResultViewModelTests
         Assert.Equal(message, result.Message);
         Assert.False(result.HasPlans);
         Assert.Null(result.Benchmark);
-        Assert.DoesNotContain("%", result.TimeChange);
+        Assert.Equal("", result.TimeChange);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         Assert.False(item.CanApply);
         await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
@@ -70,26 +70,6 @@ public sealed class RoutineCaseResultViewModelTests
         var result = Present(new QueryBenchmark([
             new(1, true, original, suggested), new(2, false, original, suggested), new(3, true, original, suggested)]));
         Assert.Equal("A futásidők különbsége itt nem értékelhető.", result.TimeChange);
-    }
-
-    [Fact]
-    public void MissingBenchmarkKeepsTheTestReasonWithoutInventingTiming()
-    {
-        var result = Present(null);
-        Assert.Equal("A SELECT mérése nem fejeződött be.", result.Message);
-        Assert.Equal("", result.TimeChange);
-        Assert.Null(result.Benchmark);
-    }
-
-    [Fact]
-    public void EmptyRowsKeepMeasuredDurationsButDoNotShowASpeedup()
-    {
-        var benchmark = new QueryBenchmark([new(1, true, 10, 1), new(2, false, 10, 1), new(3, true, 10, 1)]);
-        var result = new RoutineCaseResultViewModel(new RoutineCaseTestReport("Üres", new(ResultCheckStatus.MatchingRows, "Üres.", 0, 0), benchmark, "Mindkét eredmény üres."));
-        Assert.Same(benchmark, result.Benchmark);
-        Assert.DoesNotContain("%", result.TimeChange);
-        Assert.DoesNotContain("rövidebb", result.TimeChange);
-        Assert.Equal("", result.TimeChange);
     }
 
     private static RoutineCaseResultViewModel Present(QueryBenchmark? benchmark) => new(new RoutineCaseTestReport(

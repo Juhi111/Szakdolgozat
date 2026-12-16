@@ -1,3 +1,4 @@
+using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -227,15 +228,6 @@ public class PracticeViewTests
         if (error is not null)
             System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
     }
-    private static void Layout(PracticeHost w, double width = 1360, double height = 900)
-    {
-        var root = (FrameworkElement)w.Window.Content;
-        root.Measure(new Size(width, height));
-        root.Arrange(new Rect(0, 0, width, height));
-        root.UpdateLayout();
-        w.Window.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        root.UpdateLayout();
-    }
     private static void Snapshot(PracticeHost w, string name)
     {
         var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
@@ -251,14 +243,5 @@ public class PracticeViewTests
         using var file = File.Create(Path.Combine(dir, name + ".png"));
         encoder.Save(file);
     }
-    private static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            yield return child;
-            foreach (var item in Descendants(child))
-                yield return item;
-        }
-    }
+    private static void Layout(PracticeHost w, double width = 1360, double height = 900) => WpfTestHelpers.Layout(w.Window, width, height);
 }

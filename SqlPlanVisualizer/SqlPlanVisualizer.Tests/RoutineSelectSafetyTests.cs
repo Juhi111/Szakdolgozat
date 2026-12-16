@@ -145,11 +145,7 @@ public sealed class RoutineSelectSafetyTests
             await result.Execute($"CREATE SCHEMA {result.Schema}");
             return result;
         }
-        public async Task Execute(string sql)
-        {
-            await using var command = new NpgsqlCommand(sql, _setup);
-            await command.ExecuteNonQueryAsync();
-        }
+        public Task Execute(string sql) => _setup.ExecuteTestSqlAsync(sql);
         public Task<RewriteExecutionReport> Run(string original, string suggested, IReadOnlyCollection<string>? names = null) => new PostgreSqlRewriteExecutionService(strictRoutineReads: true, routineInputNames: names)
             .RunMeasuredAsync(_options, _password, original, suggested, 3);
         public Task CheckNames(string sql, IReadOnlyCollection<string> names) => RoutineSelectSafetyGuard.ValidateParameterNamesAsync(_options, _password, sql, sql, names);

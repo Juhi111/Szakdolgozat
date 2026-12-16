@@ -131,7 +131,7 @@ public sealed class LegacyDateRangeRewriteTests
         string schema = "legacy_date_" + Guid.NewGuid().ToString("N");
         string table = schema + ".orders";
         string body = "SELECT o.id FROM " + table + " o WHERE " + LegacyComparison("o.ordered_at", "p_day::pg_catalog.date", "=");
-        await Execute(connection, $"CREATE SCHEMA {schema}; CREATE TABLE {table}(id integer, ordered_at timestamp); CREATE FUNCTION {schema}.daily_orders(p_day date) RETURNS SETOF integer LANGUAGE sql STABLE AS $body${body}$body$");
+        await connection.ExecuteTestSqlAsync($"CREATE SCHEMA {schema}; CREATE TABLE {table}(id integer, ordered_at timestamp); CREATE FUNCTION {schema}.daily_orders(p_day date) RETURNS SETOF integer LANGUAGE sql STABLE AS $body${body}$body$");
         await using var command = new NpgsqlCommand($"SELECT pg_get_functiondef('{schema}.daily_orders(date)'::regprocedure)", connection);
         string stored = (string)(await command.ExecuteScalarAsync())!;
         var plan = new RoutineOptimizationPlanner().Prepare(new(new(1, schema, "daily_orders", "f", "p_day date"), stored));
@@ -146,7 +146,7 @@ public sealed class LegacyDateRangeRewriteTests
     {
         await using var connection = new NpgsqlConnection(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION"));
         await connection.OpenAsync();
-        await Execute(connection, """
+        await connection.ExecuteTestSqlAsync("""
             CREATE TEMP TABLE legacy_date_events(id integer GENERATED ALWAYS AS IDENTITY, ts timestamp);
             INSERT INTO legacy_date_events(ts) VALUES (NULL), ('infinity'), ('-infinity'),
                 ('0001-01-01 BC'), ('2024-02-28 23:59:59.999999'), ('2024-02-29'),
@@ -158,17 +158,17 @@ public sealed class LegacyDateRangeRewriteTests
             string predicate = LegacyComparison("ts", "$1::pg_catalog.date", op);
             string original = "SELECT id FROM legacy_date_events WHERE " + (negate ? "NOT (" + predicate + ")" : predicate);
             string rewritten = Assert.Single(new DateCastRangeRewriteRule().Suggest(original)).SuggestedSql;
-            await Execute(connection, $"PREPARE legacy_date_check(date) AS SELECT count(*) FROM ((({original}) EXCEPT ALL ({rewritten})) UNION ALL (({rewritten}) EXCEPT ALL ({original}))) differences");
+            await connection.ExecuteTestSqlAsync($"PREPARE legacy_date_check(date) AS " + PostgreSqlTestSql.RowDifferenceSql(original, rewritten));
             foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
             {
-                await Execute(connection, "SET plan_cache_mode = " + mode);
+                await connection.ExecuteTestSqlAsync("SET plan_cache_mode = " + mode);
                 foreach (string argument in new[] { "NULL", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-01'", "'9999-12-31'" })
                 {
                     await using var comparison = new NpgsqlCommand($"EXECUTE legacy_date_check({argument})", connection);
                     Assert.Equal(0L, (long)(await comparison.ExecuteScalarAsync())!);
                 }
             }
-            await Execute(connection, "DEALLOCATE legacy_date_check");
+            await connection.ExecuteTestSqlAsync("DEALLOCATE legacy_date_check");
         }
     }
 
@@ -189,9 +189,4 @@ public sealed class LegacyDateRangeRewriteTests
     }
     private static string Clamp(string parameter) => $"greatest(DATE '0001-01-01', least({parameter}, DATE '9998-12-31'))";
     private static string Guard(string parameter) => $"{parameter} BETWEEN DATE '0001-01-01' AND DATE '9998-12-31'";
-    private static async Task Execute(NpgsqlConnection connection, string sql)
-    {
-        await using var command = new NpgsqlCommand(sql, connection);
-        await command.ExecuteNonQueryAsync();
-    }
 }

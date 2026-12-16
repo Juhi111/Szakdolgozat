@@ -8,6 +8,11 @@ public sealed record SqlKnowledgeArticle(string Id, string Title, string Categor
     string BeforeSql = "", string AfterSql = "", string[]? Rules = null, string? DetailedArticleId = null)
 {
     public IReadOnlyList<string> RuleIds { get; } = Array.AsReadOnly(Rules ?? []);
+    public IEnumerable<RuleClassification> RuleClassifications => RuleIds.Select(RuleCatalog.Classify).OfType<RuleClassification>();
+    public string RuleClassificationSummary => string.Join(" · ", RuleClassifications.Select(r => $"{r.FamilyName} / {r.ApplicationName}").Distinct());
+    public string RuleOfflineSummary => string.Join("\n", RuleClassifications.Select(r => r.OfflineDescription).Distinct());
+    public bool HasRuleClassification => RuleClassifications.Any();
+
     public IReadOnlyList<KnowledgeSection> Sections { get; init; } = [];
 }
 
@@ -29,7 +34,7 @@ public static class SqlKnowledgeCatalog
         if (words.Length == 0) return Articles;
         return Articles.Where(a =>
         {
-            string searchable = Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)} {string.Join(" ", a.Sections.Select(section => section.Title + " " + section.Text))}");
+            string searchable = Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)} {a.RuleClassificationSummary} {string.Join(" ", a.Sections.Select(section => section.Title + " " + section.Text))}");
             return words.All(word => searchable.Contains(word, StringComparison.Ordinal));
         });
     }

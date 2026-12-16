@@ -83,8 +83,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
             if (report.ResultCheck.BothEmpty)
                 return "Üres eredményekből nem értékeljük a gyorsulást. Próbálj találatot adó értékeket.";
             var benchmark = report.Benchmark;
-            double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
-            if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
+            if (!benchmark.TryGetChangePercent(out double change))
                 return "A mért futásidők változása nem értékelhető.";
             return Math.Round(Math.Abs(change), 1) == 0 ? "A két változat mért futásideje közel azonos."
                 : $"A javasolt változat futási ideje ebben a mérésben {Math.Abs(change):N1}%-kal {(change < 0 ? "csökkent" : "nőtt")}.";
@@ -99,8 +98,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
             if (report.ResultCheck.BothEmpty)
                 return "Üres eredmény";
             var benchmark = report.Benchmark;
-            double change = (benchmark.SuggestedMedian / benchmark.OriginalMedian - 1) * 100;
-            if (benchmark.OriginalMedian <= 0 || benchmark.SuggestedMedian <= 0 || !double.IsFinite(change))
+            if (!benchmark.TryGetChangePercent(out double change))
                 return "Nem értékelhető";
             return Math.Round(Math.Abs(change), 1) == 0 ? "Közel azonos"
                 : $"{Math.Abs(change):N1}%-kal {(change < 0 ? "rövidebb" : "hosszabb")}";

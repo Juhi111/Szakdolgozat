@@ -32,6 +32,6 @@ public partial class QuickOptimizationViewModel
 
     private void ClearOfflineSuggestions()
     {
-        if (SuggestionCards.Any(card => card.IsOffline)) RewriteSuggestions = [];
+        if (SuggestionCards.Any(card => card.IsOffline)) PublishRewriteSuggestions([]);
     }
 }

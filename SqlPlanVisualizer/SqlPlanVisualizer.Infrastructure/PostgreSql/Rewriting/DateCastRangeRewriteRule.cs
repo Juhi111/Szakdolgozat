@@ -9,7 +9,6 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     protected override string Title => "Dátumra alakítás helyett napi időintervallum";
     protected override string Explanation => "A dátumra alakított oszlop összehasonlítását közvetlen időhatárokkal fejeztük ki. Az oszlopon így nincs cast, ami segítheti egy megfelelő index használatát.";
     protected override string Preconditions => "Beépített date, timestamp vagy timestamptz oszlophoz, DATE literállal, 'YYYY-MM-DD' alakú dátummal vagy ismert date paraméterrel használható, BETWEEN esetén is. Véges dátumot adj meg, amelyhez a következő nap is létezik; az infinity értékek nem támogatottak. Időzónás oszlopnál azonos időzónával hasonlítsd össze a változatokat; a napkezdetet érintő óraátállítás külön ellenőrzést igényel.";
-    internal static string Reverse(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
 
     protected override Node PredicateForRewrite(Node predicate) => OriginalDatePredicate(predicate);
     protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
@@ -37,7 +36,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         if (DateColumn(left) is null && DateColumn(right) is not null)
         {
             (left, right) = (right, left);
-            op = Reverse(op);
+            op = RewriteAst.ReverseComparison(op);
         }
         if (DateColumn(left) is not { } target || !TryBound(right, legacy, out var bound))
             return null;

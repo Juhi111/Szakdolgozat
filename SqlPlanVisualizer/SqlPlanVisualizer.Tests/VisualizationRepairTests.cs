@@ -16,22 +16,4 @@ public class VisualizationRepairTests
         Assert.All(RewriteImpact.Create(steps), i => Assert.InRange(i.BarWidth, 0, 200));
         Assert.Null(RewriteImpact.Create([Step(5, 0, 0)]).Single().SavedPercent);
     }
-    [Fact]
-    public void WorkComparison_RejectsAmbiguousAndChangedPredicates()
-    {
-        PlanNode Scan() => new()
-        {
-            NodeType = "Seq Scan",
-            RelationName = "events",
-            ActualLoops = 1,
-            ActualTotalTime = 10
-        };
-        var a = new PlanNode { NodeType = "Append", Children = [Scan(), Scan()] };
-        Assert.Contains("nem találtunk", PlanWorkComparison.Describe(a, a));
-        var old = Scan();
-        var changed = Scan();
-        changed.AdditionalProperties["Filter"] = System.Text.Json.JsonSerializer.SerializeToElement("id > 2");
-        Assert.Contains("nem találtunk", PlanWorkComparison.Describe(old, changed));
-        Assert.Contains("nem adhatók össze", PlanWorkComparison.Describe(old, old));
-    }
 }

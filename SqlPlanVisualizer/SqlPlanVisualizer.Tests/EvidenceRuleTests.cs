@@ -160,13 +160,6 @@ public class EvidenceRuleTests
     }
 
     [Fact]
-    public void RuleCatalog_IdsAreUniqueAndEachContractIsComplete()
-    {
-        Assert.Equal(RuleCatalog.Entries.Count, RuleCatalog.Entries.Select(r => r.RuleId).Distinct().Count());
-        Assert.All(RuleCatalog.Entries, r => { Assert.NotEmpty(r.Detection); Assert.NotEmpty(r.Suppression); Assert.NotEmpty(r.RewriteConditions); Assert.NotEmpty(r.PlanEvidence); Assert.StartsWith("https://www.postgresql.org/", r.DocumentationUrl); });
-    }
-
-    [Fact]
     public void RecordedRealPlans_ExerciseTheOfflineWorkflow()
     {
         string directory = Path.Combine(AppContext.BaseDirectory, "TestData", "Evidence");

@@ -27,14 +27,13 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
             }
             foreach (var column in table.Columns)
             {
-                var parsed = RewriteAst.Parse($"SELECT {Quote(Qualifier(relation))}.{Quote(column.Name)}");
+                var parsed = RewriteAst.Parse($"SELECT {PostgreSqlIdentifier.Quote(Qualifier(relation))}.{PostgreSqlIdentifier.Quote(column.Name)}");
                 projection.TargetList.Add(parsed.Stmts[0].Stmt.SelectStmt.TargetList[0]);
             }
         }
         return UniqueProjection(projection, relation, table);
     }
 
-    private static string Quote(string text) => "\"" + text.Replace("\"", "\"\"") + "\"";
 
     protected override bool Rewrite(SelectStmt s)
     {
