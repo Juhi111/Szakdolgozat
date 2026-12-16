@@ -78,7 +78,10 @@ public sealed class RoutineRewritePlanTests
         Assert.True(plan.CanTest, plan.TestBlockReason);
         Assert.Equal(new[] { "DATE_CAST_RANGE_REWRITE", "SINGLETON_IN_REWRITE" }, Assert.Single(plan.Changes).Suggestion.AppliedSteps.Select(s => s.RuleId).Order());
         Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", plan.ReplacementDefinition);
-        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", plan.ReplacementDefinition);
+        var body = Parser.Parse(plan.ReplacementDefinition).GetValueOrThrow().Stmts[0].Stmt.CreateFunctionStmt.Options
+            .Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
+        var upper = PgSqlParser.Ast.Expression("o.ordered_at < (p_day::pg_catalog.date + 1)").AExpr;
+        Assert.Contains(Parser.Parse(body).GetValueOrThrow().Descendants<A_Expr>(), e => e.EqualsIgnoringLocations(upper));
         Assert.DoesNotContain("2024-06-15", plan.ReplacementDefinition);
         Assert.Contains("'2024-06-15'::date", RoutineTestSql.Bind(plan, ["'2024-06-15'"], suggested: true));
         Assert.Contains("'2025-02-28'::date", RoutineTestSql.Bind(plan, ["'2025-02-28'"], suggested: true));

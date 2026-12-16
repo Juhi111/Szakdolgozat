@@ -1,7 +1,8 @@
 # PgSqlParser 2.1.0 – elkülönített migrációs próba
 
 Ez a projekt nem része az alkalmazás solutionjének és nem hivatkozik az Infrastructure projektre.
-Az alkalmazás továbbra is az 1.0.0 csomagot használja. A két natív parserverziót külön folyamatban vizsgáljuk.
+A próba az alkalmazás 1.0.0-s parsere mellett készült, külön folyamatban.
+A `feature/parser-2-migration` ágon az alkalmazás parser- és scanner-adapterei már a 2.1.0-s csomagot használják.
 
 ## Futtatás
 
@@ -69,3 +70,16 @@ A NuGet-csomag forráscommitja: `3a12a99401471f1b7feb6ac6c2007a9e8e065110`.
 - [PL/pgSQL API](https://mysticmind.github.io/pgsqlparser-dotnet/guide/plpgsql)
 - [2.0/2.1 változások és 1.x migráció](https://mysticmind.github.io/pgsqlparser-dotnet/guide/whats-new)
 - [Forráskód és MIT licenc](https://github.com/mysticmind/pgsqlparser-dotnet/tree/3a12a99401471f1b7feb6ac6c2007a9e8e065110)
+
+## Adaptermigráció állapota
+
+A külön migrációs ágon kikerült a saját P/Invoke és a `Utf8PostgreSqlParser`.
+A scanner UTF-16 pozícióit közvetlenül használjuk, az AST UTF-8 bájtpozícióinak átalakítása megmarad.
+Megmarad a hibás Unicode/NUL bemenet elutasítása és az alkalmazás FormatException hibaszerződése.
+A PostgreSQL 18 `ReturningClause` mezőjére átvezetett kizárás továbbra sem engedi az INSERT RETURNING forrását önálló SELECT-ként kiemelni.
+Az idézőjelezési javítás továbbra is szükséges, és az alkalmazás használja.
+
+Linuxos alkalmazástesztek: 1111 sikeres, 0 hibás, 84 adatbázisos teszt környezethiány miatt kihagyva.
+A friss Unicode/scanner és PL/pgSQL regresszióteszteket a meglévő Windows CI szűrője is tartalmazza.
+
+A Desktop és Desktop.Tests Windows-célú keresztfordítása Linuxon sikeres (0 figyelmeztetés, 0 hiba). Ez nem Windows alatti tesztfuttatás; a tényleges Windows CI és az élő adatbázisos ellenőrzés még hátravan.

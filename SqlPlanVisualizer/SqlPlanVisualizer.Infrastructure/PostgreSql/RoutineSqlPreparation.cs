@@ -11,7 +11,7 @@ internal static class RoutineSqlPreparation
         bool routine = parsed.Stmts.Any(statement => statement.Stmt.CreateFunctionStmt is not null);
         if (routine)
         {
-            // A pgsqlparser 1.0.0 a rutinparaméterek nevét idézőjelezés nélkül írja ki.
+            // A pgsqlparser 1.0.0 és 2.1.0 a rutinparaméterek nevét idézőjelezés nélkül írja ki.
             // Csak a generálás másolatán javítjuk; a bemeneti AST nevei változatlanok maradnak.
             parsed = parsed.Clone();
             foreach (var statement in parsed.Stmts)

@@ -245,7 +245,7 @@ public sealed class PlpgsqlRoutineDocument
                 var parsed = new PostgreSqlQueryParser().Parse(sql);
                 if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
                 var stmt = parsed.Stmts[0].Stmt;
-                if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningList.Count == 0 && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
+                if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningClause is null && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
                 {
                     var sqlTokens = PlpgsqlNativeParser.Scan(sql);
                     int depth = 0;

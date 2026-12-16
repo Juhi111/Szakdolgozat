@@ -1,3 +1,4 @@
+using PgSqlParser;
 using System.Text.Json;
 using Npgsql;
 using SqlPlanVisualizer.Core.Analysis;
@@ -171,7 +172,8 @@ public sealed class ParameterizedDateRewriteTests
         var plan = new RoutineOptimizationPlanner().Prepare(new(new(3, "szakdoga_lab", "spv_demo_daily_orders", "f", "p_day date"), definition));
         var change = Assert.Single(plan.Changes);
         Assert.Contains("o.ordered_at >= p_day::pg_catalog.date", change.SuggestedSql);
-        Assert.Contains("o.ordered_at < (p_day::pg_catalog.date + 1)", change.SuggestedSql);
+        var upper = PgSqlParser.Ast.Expression("o.ordered_at < (p_day::pg_catalog.date + 1)").AExpr;
+        Assert.Contains(Parser.Parse(change.SuggestedSql).GetValueOrThrow().Descendants<A_Expr>(), e => e.EqualsIgnoringLocations(upper));
         Assert.Contains("o.status = 'paid'", change.SuggestedSql);
         Assert.Contains("o.amount >= 100", change.SuggestedSql);
         Assert.Contains("ORDER BY o.ordered_at, o.id", change.SuggestedSql);

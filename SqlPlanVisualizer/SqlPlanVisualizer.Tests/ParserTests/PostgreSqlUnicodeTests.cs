@@ -11,6 +11,22 @@ namespace SqlPlanVisualizer.Tests.ParserTests;
 
 public sealed class PostgreSqlUnicodeTests
 {
+    [Fact]
+    public void ScannerReturnsCharacterOffsetsAndLinesAfterUnicodeAndMultilineTokens()
+    {
+        const string sql = "-- ő😀\n/* első\nmásodik */ SELECT 'ű\nő', \"Ő\";\nSELECT 2";
+        var tokens = PlpgsqlNativeParser.Scan(sql);
+        Assert.DoesNotContain(tokens, token => token.Text.StartsWith("--") || token.Text.StartsWith("/*"));
+        Assert.All(tokens, token =>
+        {
+            Assert.Equal(token.Text, sql[token.Start..token.End]);
+            Assert.Equal(1 + sql.AsSpan(0, token.Start).Count('\n'), token.Line);
+        });
+        Assert.Equal(new[] { 3, 5 }, tokens.Where(token => token.Text == "SELECT").Select(token => token.Line));
+        var name = Assert.Single(tokens.Where(token => token.Text == "\"Ő\""));
+        Assert.Equal(sql.IndexOf("\"Ő\"", StringComparison.Ordinal), name.Start);
+    }
+
     private const string UnionSql = """
         -- Két időszak UNION ALL-lal
         -- Vizsgálandó részek: Mindkét ágban dátumtartomány, aritmetika és IN-egyszerűsítés, az UNION ALL megmarad.
@@ -65,8 +81,11 @@ public sealed class PostgreSqlUnicodeTests
         string sql = first + ";" + second + ";" + third + ";";
         var summary = new PostgreSqlQueryService().ParseSummary(sql);
         Assert.True(summary.IsSuccess, summary.ErrorMessage); Assert.Equal(3, summary.Statements.Count);
-        Assert.Equal(first, Slice(0)); Assert.Equal(second, Slice(1)); Assert.Equal(third, Slice(2));
-        Assert.Equal(first.Length + 1, summary.Statements[1].TextStart);
+        // A 2.x utasítástartomány az első SQL-tokenen kezdődik, a bevezető komment nélkül.
+        Assert.Equal(first[first.IndexOf("SELECT", StringComparison.Ordinal)..], Slice(0));
+        Assert.Equal(second[second.IndexOf("SELECT", StringComparison.Ordinal)..], Slice(1));
+        Assert.Equal(third.TrimStart(), Slice(2));
+        Assert.Equal(sql.IndexOf("SELECT id", StringComparison.Ordinal), summary.Statements[1].TextStart);
         var rewrite = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
         var suggestion = Assert.Single(rewrite.SuggestCombinedStatement(sql, summary.Statements[1]));
         Assert.Contains("február🙂", suggestion.OriginalSql); Assert.Contains("február🙂", suggestion.SuggestedSql);

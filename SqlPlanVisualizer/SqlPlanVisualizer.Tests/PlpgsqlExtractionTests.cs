@@ -12,6 +12,14 @@ public sealed class PlpgsqlExtractionTests
     private static SqlRewriteService Rewriter() => new(SqlRewriteRuleFactory.CreateDefault());
 
     [Fact]
+    public void InsertReturningIsNotExtractedAsAnIndependentInsertSource()
+    {
+        var document = PlpgsqlRoutineDocument.Parse("CREATE PROCEDURE public.probe() LANGUAGE plpgsql AS $$DECLARE n integer; BEGIN INSERT INTO target_table(id) SELECT id FROM orders WHERE id IN (1,1) RETURNING id INTO n; END;$$;");
+        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == "InsertSelect");
+        Assert.Equal(document.Definition, document.BuildReplacement(new Dictionary<int, string>()));
+    }
+
+    [Fact]
     public void NativeGrammarFindsStaticQueriesInsideDeclarationsBranchesAndLoops()
     {
         string definition = Function("""
