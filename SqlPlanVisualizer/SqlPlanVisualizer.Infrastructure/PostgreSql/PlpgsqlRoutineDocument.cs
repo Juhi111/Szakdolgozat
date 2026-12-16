@@ -124,9 +124,9 @@ public sealed class PlpgsqlSelectFragment
         return RoutineSqlPreparation.Deparse(parsed);
     }
 
-    internal string ReplacementText(string rewrittenSql)
+    internal string ReplacementText(string restoredSql)
     {
-        string sql = RestoreBindings(rewrittenSql).Trim().TrimEnd(';');
+        string sql = restoredSql.Trim().TrimEnd(';');
         if (Context == "Perform")
         {
             var tokens = PlpgsqlNativeParser.Scan(sql);
@@ -374,15 +374,21 @@ public sealed class PlpgsqlRoutineDocument
     }
 
     public string BuildReplacement(IReadOnlyDictionary<int, string> rewrittenSelects)
+        => BuildRestoredReplacement(rewrittenSelects.ToDictionary(change => change.Key, change =>
+            (Selects.FirstOrDefault(fragment => fragment.Number == change.Key)
+                ?? throw new ArgumentException("Ismeretlen SELECT szerepel a módosításban.")).RestoreBindings(change.Value)));
+
+    // A planner már visszaállította a változóhivatkozásokat; ugyanazt az SQL-t illesztjük be, amelyet megjelenít.
+    internal string BuildRestoredReplacement(IReadOnlyDictionary<int, string> restoredSelects)
     {
-        if (rewrittenSelects.Keys.Any(number => Selects.All(s => s.Number != number)))
+        if (restoredSelects.Keys.Any(number => Selects.All(s => s.Number != number)))
             throw new ArgumentException("Ismeretlen SELECT szerepel a módosításban.");
         string changed = Body;
-        foreach (var fragment in Selects.Where(f => rewrittenSelects.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
+        foreach (var fragment in Selects.Where(f => restoredSelects.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
         {
             if (changed.Substring(fragment.Start, fragment.Length) != fragment.OriginalText)
                 throw new InvalidOperationException("A SELECT forrása megváltozott; készíts új elemzést.");
-            string replacement = fragment.ReplacementText(rewrittenSelects[fragment.Number]);
+            string replacement = fragment.ReplacementText(restoredSelects[fragment.Number]);
             if (replacement.Contains(_delimiter, StringComparison.Ordinal))
                 throw new InvalidOperationException("Az átírt SQL ütközik a rutintörzs idézőjelével.");
             changed = changed.Remove(fragment.Start, fragment.Length).Insert(fragment.Start, replacement);

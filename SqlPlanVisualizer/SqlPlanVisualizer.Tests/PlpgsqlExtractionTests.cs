@@ -163,6 +163,23 @@ public sealed class PlpgsqlExtractionTests
     }
 
     [Fact]
+    public void ReinsertionRejectsUnknownFragmentsAndBodyDelimiterCollisions()
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN RETURN QUERY SELECT id FROM orders WHERE id = p_id; END;"));
+        Assert.Throws<ArgumentException>(() => document.BuildReplacement(new Dictionary<int, string> { [2] = "SELECT id FROM orders" }));
+        Assert.Throws<InvalidOperationException>(() => document.BuildReplacement(new Dictionary<int, string> { [1] = "SELECT '$body$' FROM orders" }));
+    }
+
+    [Theory]
+    [InlineData("DELETE FROM orders")]
+    [InlineData("SELECT 1; SELECT 2")]
+    public void ReinsertionRequiresASingleSelect(string replacement)
+    {
+        var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN RETURN QUERY SELECT id FROM orders WHERE id = p_id; END;"));
+        Assert.Throws<ArgumentException>(() => document.BuildReplacement(new Dictionary<int, string> { [1] = replacement }));
+    }
+
+    [Fact]
     public void ScalarSubqueriesInDeclarationsAssignmentsConditionsAndReturnsAreExtracted()
     {
         string definition = """

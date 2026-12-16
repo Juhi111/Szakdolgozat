@@ -1,6 +1,7 @@
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
@@ -115,4 +116,61 @@ public sealed class RoutineRewritePlanTests
         Assert.Contains("p_day", plan.ReplacementDefinition);
         RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
     }
+
+    [Theory]
+    [InlineData("sql")]
+    [InlineData("plpgsql")]
+    public void DisplayedAndReinsertedSqlKeepTheSameNamedAndPositionalParameters(string language)
+    {
+        string parameter = language == "sql" ? "p_id" : "\"Wanted Id\"";
+        string query = $"""
+            SELECT o.id FROM lab.orders o
+            WHERE o."Customer Id" = demo.{parameter}
+              AND (o.parent_id = demo.{parameter} OR o.owner_id = $1)
+              AND o.id IN (42, 42, 7)
+            """;
+        string body = language == "sql" ? query : $"BEGIN RETURN QUERY {query}; END;";
+        var plan = Prepare($"CREATE FUNCTION lab.demo({parameter} integer) RETURNS SETOF integer LANGUAGE {language} AS $body${body}$body$;");
+        var change = Assert.Single(plan.Changes);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        string reinserted;
+        if (language == "plpgsql")
+            reinserted = Assert.Single(PlpgsqlRoutineDocument.Parse(plan.ReplacementDefinition).Selects).Sql;
+        else
+        {
+            var function = new PostgreSqlQueryParser().Parse(plan.ReplacementDefinition).Stmts[0].Stmt.CreateFunctionStmt;
+            reinserted = function.Options.Single(o => o.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
+        }
+        Assert.Equal(Normalize(change.SuggestedSql), Normalize(reinserted));
+        Assert.Contains($"demo.{parameter}", reinserted);
+        Assert.Contains("o.\"Customer Id\"", reinserted);
+        Assert.Contains("$1", reinserted);
+        Assert.Contains("IN (42, 7)", reinserted);
+        Assert.DoesNotContain("$100000", plan.ReplacementDefinition);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
+
+    [Fact]
+    public void ReinsertedIntoAndPerformKeepDisplayedSqlAndProceduralWrappers()
+    {
+        const string definition = """
+            CREATE PROCEDURE lab.demo(IN p_id integer) LANGUAGE plpgsql AS $$
+            DECLARE n bigint;
+            BEGIN
+              SELECT count(*) INTO STRICT n FROM lab.orders o WHERE o.customer_id = p_id AND o.id IN (42, 42, 7);
+              PERFORM 1 FROM lab.orders o WHERE o.customer_id = p_id AND o.id IN (8, 8);
+            END; $$;
+            """;
+        var plan = Prepare(definition, Routine with { Kind = "p" });
+        Assert.Equal(2, plan.Changes.Count);
+        var fragments = PlpgsqlRoutineDocument.Parse(plan.ReplacementDefinition).Selects;
+        Assert.Equal(new[] { "SelectInto", "Perform" }, fragments.Select(f => f.Context));
+        Assert.Equal("INTO STRICT n", fragments[0].IntoClause);
+        foreach (var change in plan.Changes)
+            Assert.Equal(Normalize(change.SuggestedSql), Normalize(fragments.Single(f => f.Number == change.Number).Sql));
+        Assert.DoesNotContain("$100000", plan.ReplacementDefinition);
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
+    }
+
+    private static string Normalize(string sql) => Parser.Deparse(new PostgreSqlQueryParser().Parse(sql)).Value!;
 }

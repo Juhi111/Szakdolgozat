@@ -49,7 +49,7 @@ public sealed class RoutineOptimizationPlanner
                 fragments = document.Selects;
                 notices.AddRange(document.UnsupportedReasons);
                 context = RoutineSelectContext.FromPlpgsql(document, parameters);
-                replace = document.BuildReplacement;
+                replace = document.BuildRestoredReplacement;
             }
             else
             {
@@ -89,7 +89,7 @@ public sealed class RoutineOptimizationPlanner
                 {
                     string rewritten = body;
                     foreach (var fragment in queries.Where(f => changes.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
-                        rewritten = rewritten[..fragment.Start] + fragment.RestoreBindings(changes[fragment.Number]).Trim().TrimEnd(';') + rewritten[(fragment.Start + fragment.Length)..];
+                        rewritten = rewritten[..fragment.Start] + changes[fragment.Number].Trim().TrimEnd(';') + rewritten[(fragment.Start + fragment.Length)..];
                     _ = new PostgreSqlQueryParser().Parse(rewritten);
                     var result = parsed.Clone();
                     result.Stmts[0].Stmt.CreateFunctionStmt.Replace = true;
@@ -132,7 +132,7 @@ public sealed class RoutineOptimizationPlanner
                 if (suggestion is null) continue;
                 var fragment = query.Fragment;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);
-                edits.Add(fragment.Number, suggestion.SuggestedSql);
+                edits.Add(fragment.Number, sql);
                 var unqualified = fragment.UnqualifiedInputs(query.Bindings);
                 string block = unsupportedInput is not null
                     ? $"A(z) {unsupportedInput.Name} paraméter típusa még nem támogatott az önálló SELECT-méréshez."
