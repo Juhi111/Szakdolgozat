@@ -20,7 +20,7 @@ A korpusz a `PlpgsqlExtractionTests` eseteit adaptálja és határesetekkel bőv
 
 ## Mért eredmény
 
-Linux x64, .NET SDK 8.0.428, Release, az alább rögzített upstream verziókkal:
+Linux x64, .NET SDK 8.0.428, Release, az alább rögzített upstream verziókkal. A [Linux/Windows CI](https://github.com/Juhi111/Szakdolgozat/actions/runs/50158971439) mindkét platformon sikeresen reprodukálta az eredményt; a [teljes alkalmazás CI-je](https://github.com/Juhi111/Szakdolgozat/actions/runs/50158971361) is sikeres:
 
 | Mérőszám | Jelenlegi megoldás | Tree-sitter próba |
 |---|---:|---:|
@@ -50,7 +50,7 @@ Fizikai sorok, üres sorokkal és megjegyzésekkel együtt:
 | Jelenlegi `Locate` metódus | 77 | A kiváltás célpontja; az INTO-rész azonosítását is végzi |
 | Kísérleti `SelectLocator.cs` | 88 | CST-bejárás, kontextus, belső SELECT-ek, tiltások |
 | Kísérleti `NativeTree.cs` | 60 | C API, natív erőforrások, UTF-8 → UTF-16 |
-| Kísérleti `build_native.py` | 50 | Rögzített források letöltése, Linux/Windows natív fordítás |
+| Kísérleti `build_native.py` | 51 | Rögzített források letöltése, Linux/Windows natív fordítás |
 
 A két új C# fájl együtt 148 sor; ehhez jön a fordítás és a platformonkénti CI. A futtató és a tesztadatok külön mérési infrastruktúrát jelentenek. A sorok nem teljesen azonos felelősségűek: a próba más meglévő részfeladatokat is ismétel, ugyanakkor **nem szolgáltatja az INTO célrészét**, és nem készíti elő a változóhelyettesítést. Ezért a `148 − 77` sem tekinthető egy kész migráció nettó változásának.
 

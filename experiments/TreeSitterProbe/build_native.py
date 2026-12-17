@@ -23,7 +23,8 @@ for name, (url, commit) in PINS.items():
         subprocess.run(['git', 'init', str(checkout)], check=True)
         subprocess.run(['git', '-C', str(checkout), 'remote', 'add', 'origin', url], check=True)
         subprocess.run(['git', '-C', str(checkout), 'fetch', '--depth=1', 'origin', commit], check=True)
-        subprocess.run(['git', '-C', str(checkout), '-c', 'advice.detachedHead=false', 'checkout', commit], check=True)
+        subprocess.run(['git', '-C', str(checkout), '-c', 'advice.detachedHead=false', 'checkout', commit], check=True,
+                       env={**os.environ, 'GIT_LFS_SKIP_SMUDGE': '1'})
     actual = subprocess.check_output(['git', '-C', str(checkout), 'rev-parse', 'HEAD'], text=True).strip()
     dirty = subprocess.check_output(['git', '-C', str(checkout), 'status', '--porcelain'], text=True).strip()
     if actual != commit or dirty:
