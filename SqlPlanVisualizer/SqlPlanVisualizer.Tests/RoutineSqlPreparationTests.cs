@@ -33,7 +33,6 @@ public sealed class RoutineSqlPreparationTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("42; DELETE FROM public.orders")]
     [InlineData("(SELECT 42)")]
     [InlineData("random()")]
     [InlineData("42 LIMIT 1")]
@@ -45,6 +44,15 @@ public sealed class RoutineSqlPreparationTests
     [InlineData("42\0")]
     public void ValuesMustBeSingleConstants(string value)
         => Assert.ThrowsAny<Exception>(() => RoutineTestSql.Bind(Prepare(), [value, "'2025-01-01'"]));
+
+    [Fact]
+    public async Task MultipleStatementsAreRejectedBeforeOpeningTheDatabaseConnection()
+    {
+        var service = new RoutineOptimizationService();
+        await Assert.ThrowsAsync<FormatException>(() => service.TestAsync(Prepare(),
+            [new("Invalid input", ["42; DELETE FROM public.orders", "'2025-01-01'"])], 5,
+            new() { Host = "unavailable.invalid", Database = "unused", Username = "unused" }, ""));
+    }
 
     [Fact]
     public void InvalidUnicodeValueIsRejectedBeforeCallingTheNativeParser()

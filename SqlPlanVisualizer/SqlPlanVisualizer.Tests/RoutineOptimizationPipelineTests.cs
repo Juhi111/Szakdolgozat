@@ -618,7 +618,7 @@ public sealed class RoutineOptimizationPipelineTests
         await using var f = await PipelineFixture.Create();
         var service = new RoutineOptimizationService();
         var plan = service.Prepare(new(f.Routine, f.OriginalDefinition));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.TestAsync(plan,
+        await Assert.ThrowsAsync<FormatException>(() => service.TestAsync(plan,
             [new("Invalid input", [$"1; DELETE FROM {f.Schema}.orders", "true"])], 5, f.Options, f.Password));
         Assert.Equal(f.Baseline, await f.Rows());
         Assert.Equal(f.OriginalDefinition, await f.Definition());
