@@ -15,7 +15,7 @@ public sealed class RoutineDefinitionFormattingTests
         Assert.Contains("\nRETURNS TABLE (\n", NormalizeLines(formatted));
         Assert.Contains("\nLANGUAGE sql", NormalizeLines(formatted));
         Assert.Contains("\nSTABLE", NormalizeLines(formatted));
-        Assert.Contains("\nSELECT o.id,\n", NormalizeLines(formatted));
+        Assert.Contains("\nSELECT o.id,", NormalizeLines(formatted));
         Assert.Contains("\nFROM lab.orders", NormalizeLines(formatted));
         Assert.Contains("\nWHERE", NormalizeLines(formatted));
         Assert.Contains("\n    AND", NormalizeLines(formatted));
@@ -33,6 +33,34 @@ public sealed class RoutineDefinitionFormattingTests
         Assert.NotEqual(definition, formatted);
         AssertSqlRoutineEquivalent(definition, formatted);
         Assert.Equal(formatted, SqlDisplayFormatter.FormatRoutineDefinition(formatted));
+    }
+
+    [Fact]
+    public void SqlRoutineKeepsCommentsInsideItsFormattedBody()
+    {
+        const string definition = "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$-- fejléc 😀\nSELECT id FROM orders /* tábla */ WHERE id = 1; -- vége\n$$";
+        string formatted = SqlDisplayFormatter.FormatRoutineDefinition(definition);
+        Assert.NotEqual(definition, formatted);
+        Assert.Contains("fejléc 😀", formatted);
+        Assert.Contains("tábla", formatted);
+        Assert.Contains("vége", formatted);
+        AssertSqlRoutineEquivalent(definition, formatted);
+        Assert.Equal(formatted, SqlDisplayFormatter.FormatRoutineDefinition(formatted));
+    }
+
+    [Theory]
+    [InlineData("sql", "SELECT \"Név 😀\" || \"a\"\"b\"")]
+    [InlineData("plpgsql", "BEGIN RETURN \"Név 😀\" || \"a\"\"b\"; END;")]
+    public void GeneralFormatterRoutesQuotedRoutineParametersThroughTheHeaderFix(string language, string body)
+    {
+        string definition = $"CREATE FUNCTION lab.demo(\"Név 😀\" text, \"a\"\"b\" text) RETURNS text LANGUAGE {language} AS $body${body}$body$";
+        string formatted = SqlDisplayFormatter.Format(definition);
+        Assert.NotEqual(definition, formatted);
+        Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(definition), formatted);
+        var before = Parse(definition).Stmts.Single().Stmt.CreateFunctionStmt.Parameters;
+        var after = Parse(formatted).Stmts.Single().Stmt.CreateFunctionStmt.Parameters;
+        Assert.Equal(before.Count, after.Count);
+        Assert.All(before.Zip(after), pair => Assert.True(pair.First.EqualsIgnoringLocations(pair.Second)));
     }
 
     [Fact]

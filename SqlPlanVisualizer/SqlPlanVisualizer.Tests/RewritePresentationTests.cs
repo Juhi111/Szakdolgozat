@@ -24,6 +24,32 @@ public class RewritePresentationTests
     [Fact]
     public void Format_InvalidInputIsReturnedUnchanged() => Assert.Equal("SELECT FROM", SqlDisplayFormatter.Format("SELECT FROM"));
 
+    [Theory]
+    [InlineData("-- Kezdő megjegyzés 😀\nSELECT o.id, 'WHERE -- szöveg' FROM orders o /* belső */ WHERE o.id BETWEEN 1 AND 3; -- záró", "Kezdő megjegyzés 😀", "belső", "záró")]
+    [InlineData("SELECT 1; -- második lekérdezés\nSELECT $$pontos; érték\r\n😀$$ AS text; /* vége */", "második lekérdezés", "vége")]
+    [InlineData("/* csak megjegyzés 😀 */", "csak megjegyzés 😀")]
+    public void FormatPreservesCommentsAndLiteralValues(string sql, params string[] comments)
+    {
+        string formatted = SqlDisplayFormatter.Format(sql);
+        Assert.True(Parser.Parse(sql).GetValueOrThrow().EqualsIgnoringLocations(Parser.Parse(formatted).GetValueOrThrow()));
+        Assert.All(comments, comment => Assert.Contains(comment, formatted));
+        Assert.Equal(formatted, SqlDisplayFormatter.Format(formatted));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  \r\n")]
+    [InlineData("SELECT 'nyitott")]
+    [InlineData("SELECT 1\0; DELETE FROM orders")]
+    public void FormatUnusableInputRemainsUnchanged(string sql) => Assert.Equal(sql, SqlDisplayFormatter.Format(sql));
+
+    [Fact]
+    public void FormatInvalidUnicodeRemainsUnchanged()
+    {
+        string sql = "SELECT '" + (char)0xd800 + "'";
+        Assert.Equal(sql, SqlDisplayFormatter.Format(sql));
+    }
+
     [Fact]
     public void DifferenceWarning_ExplainsNonDeterministicQueries()
     {

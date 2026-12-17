@@ -104,3 +104,16 @@ A külön PL/pgSQL JSON-feldolgozás és a forráspozíciós visszaillesztés ne
 Ellenőrzés az AST-migráció után: **1123 sikeres, 0 hibás, 84 kihagyott teszt** (élő PostgreSQL hiányában).
 A Desktop és Desktop.Tests Windows-célú keresztfordítása is sikeres: 0 figyelmeztetés, 0 hiba.
 A Windows alatti futtatás eredménye csak az ág feltöltése után, a CI-ből állapítható meg.
+
+## SQL-formázás migrációja
+
+A megjelenítési SQL-formázás a parser `Deparse` műveletét használja `PrettyPrint = true` beállítással.
+Kikerült a saját reguláris kifejezéses tokenizáló és a SELECT-ek kézi sortördelése.
+A formázott SQL-t újraparszoljuk és `EqualsIgnoringLocations` segítségével ellenőrizzük.
+A megjegyzések szövegét megőrizzük; a 2.1-es `Format` ismételt hívásakor növekvő záró megjegyzéstávolságot
+rögzített megjegyzéstérközzel kerüljük el. A csak megjegyzést tartalmazó bemenet változatlan marad.
+
+A rutinfejléc idézőjelezési javítása és a PL/pgSQL-fragmentumok tokenőrző megjelenítése megmarad:
+a csomag nem ad teljes PL/pgSQL-formázót. A végrehajtott SQL-t a megjelenítési formázó nem módosítja.
+
+Forrás: [Deparse és formázás](https://mysticmind.github.io/pgsqlparser-dotnet/guide/deparse-format).

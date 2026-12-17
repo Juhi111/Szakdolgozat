@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.RegularExpressions;
 using PgSqlParser;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -8,60 +7,26 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Csak megjelenítési formázás; a végrehajtott SQL és a forrásazonosítók változatlanok.</summary>
 public static class SqlDisplayFormatter
 {
-    private static readonly Regex Tokens = new("(?<dq>\\$(?:[A-Za-z_][A-Za-z0-9_]*)?\\$)[\\s\\S]*?\\k<dq>|'(?:''|\\\\.|[^'])*'|\"(?:\"\"|[^\"])*\"|[A-Za-z_][A-Za-z0-9_$]*|[^\\s]", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
     public static string Format(string sql)
     {
-        if (string.IsNullOrWhiteSpace(sql))
-            return sql;
+        if (string.IsNullOrWhiteSpace(sql)) return sql;
         try
         {
-            string canonical = Canonical(sql);
-            var tokens = Tokens.Matches(canonical).Cast<Match>().ToArray();
-            var output = new StringBuilder();
-            var queries = new HashSet<int>();
-            var between = new HashSet<int>();
-            int depth = 0, end = 0;
-            for (int i = 0; i < tokens.Length; i++)
-            {
-                var token = tokens[i];
-                string word = token.Value.ToUpperInvariant();
-                string previous = i > 0 ? tokens[i - 1].Value.ToUpperInvariant() : "";
-                bool closeQuery = word == ")" && queries.Contains(depth);
-                if (word == ")")
-                {
-                    queries.Remove(depth);
-                    between.Remove(depth);
-                    depth = Math.Max(0, depth - 1);
-                }
-                if (word == "SELECT")
-                    queries.Add(depth);
-                bool clause = queries.Contains(depth) && word is "FROM" or "WHERE" or "HAVING" or "LIMIT" or "OFFSET" or "UNION" or "INTERSECT" or "EXCEPT" or "GROUP" or "ORDER" or "LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "ON" or "WHEN" or "ELSE";
-                if (word == "JOIN" && previous is not ("LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "OUTER"))
-                    clause = queries.Contains(depth);
-                bool condition = word is "AND" or "OR";
-                if (word == "BETWEEN")
-                    between.Add(depth);
-                if (word == "AND" && between.Remove(depth))
-                    condition = false;
-                bool newLine = i > 0 && (word == "SELECT" || clause || condition || closeQuery || (previous == "," && queries.Contains(depth)));
-                if (newLine)
-                {
-                    output.AppendLine();
-                    int indent = depth + (condition || previous == "," ? 1 : 0);
-                    output.Append(' ', Math.Min(indent, 24) * 4);
-                }
-                else if (i > 0)
-                    output.Append(canonical.AsSpan(end, token.Index - end));
-                output.Append(token.Value);
-                end = token.Index + token.Length;
-                if (word == "(")
-                    depth++;
-            }
-            string formatted = output.ToString();
-            // Hibás tokenizálás vagy szóköz-módosítás esetén az eredeti szöveg marad.
-            return Canonical(formatted) == canonical ? formatted : sql;
+            var parser = new PostgreSqlQueryParser();
+            var original = parser.Parse(sql);
+            // A rutinfejléc idézőjelezési javítása és a PL/pgSQL-törzs kezelése a rutinformázó feladata.
+            if (original.Stmts.Any(statement => statement.Stmt.CreateFunctionStmt is not null))
+                return FormatRoutineDefinition(sql);
+            if (original.Stmts.Count == 0) return sql;
+            // A 2.1-es Format minden újrahíváskor üres sort adhat a záró megjegyzés elé.
+            // A megjegyzések térközét rögzítjük, a szövegük változatlan.
+            var comments = PostgreSqlQueryParser.Read(() => Parser.DeparseComments(sql))
+                .Select(comment => comment with { NewlinesBeforeComment = 1, NewlinesAfterComment = 1 }).ToArray();
+            string formatted = PostgreSqlQueryParser.Read(() => Parser.Deparse(original,
+                new DeparseOptions { PrettyPrint = true, Comments = comments })).Trim();
+            return original.EqualsIgnoringLocations(parser.Parse(formatted)) ? formatted : sql;
         }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException or RegexMatchTimeoutException) { return sql; }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return sql; }
     }
 
     /// <summary>A teljes definíció olvasható előnézete; a mentéshez továbbra is az eredeti szöveget használjuk.</summary>
@@ -87,15 +52,15 @@ public static class SqlDisplayFormatter
             string literal = delimiter + (language == "sql" ? Environment.NewLine + displayBody + Environment.NewLine : displayBody) + delimiter;
 
             string canonical = Canonical(definition);
-            var tokens = Tokens.Matches(canonical).Cast<Match>().ToArray();
+            var tokens = PlpgsqlNativeParser.Scan(canonical);
             var output = new StringBuilder();
             int depth = 0, end = 0;
             bool multilineList = false, expectBody = false;
-            for (int i = 0; i < tokens.Length; i++)
+            for (int i = 0; i < tokens.Count; i++)
             {
                 var token = tokens[i];
-                string word = token.Value.ToUpperInvariant();
-                string previous = i > 0 ? tokens[i - 1].Value.ToUpperInvariant() : "";
+                string word = token.Text.ToUpperInvariant();
+                string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
                 if (expectBody)
                 {
                     output.Append(' ').Append(literal);
@@ -110,15 +75,15 @@ public static class SqlDisplayFormatter
                         output.AppendLine();
                         if (listLine && word != ")") output.Append("    ");
                     }
-                    else if (i > 0) output.Append(canonical.AsSpan(end, token.Index - end));
-                    output.Append(token.Value);
+                    else if (i > 0) output.Append(canonical.AsSpan(end, token.Start - end));
+                    output.Append(token.Text);
                     if (word == "(" && depth++ == 0)
                     {
                         int nested = 1;
                         multilineList = false;
-                        for (int j = i + 1; j < tokens.Length && nested > 0; j++)
+                        for (int j = i + 1; j < tokens.Count && nested > 0; j++)
                         {
-                            string next = tokens[j].Value;
+                            string next = tokens[j].Text;
                             if (next == "(") nested++;
                             else if (next == ")") nested--;
                             else if (next == "," && nested == 1) multilineList = true;
@@ -127,7 +92,7 @@ public static class SqlDisplayFormatter
                     else if (word == ")") { depth--; if (depth == 0) multilineList = false; }
                     if (depth == 0 && word == "AS") expectBody = true;
                 }
-                end = token.Index + token.Length;
+                end = token.End;
             }
             string formatted = output.ToString();
             var verification = new PostgreSqlQueryParser().Parse(formatted);
@@ -139,7 +104,7 @@ public static class SqlDisplayFormatter
             displayBodyNode.Sval = body;
             return RoutineSqlPreparation.Deparse(verification) == canonical ? formatted : definition;
         }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException or RegexMatchTimeoutException) { return definition; }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return definition; }
     }
 
     private static string FormatPlpgsqlBody(string definition, string body)
