@@ -1,4 +1,5 @@
 using PgSqlParser;
+using PgSqlParser.Utils;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -58,6 +59,7 @@ public sealed class RoutineOptimizationPlanner
                     throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
                 string body = bodyNode.Items[0].String.Sval;
                 var statements = new PostgreSqlQueryParser().Parse(body);
+                var offsets = new Utf8OffsetMapper(body);
                 context = RoutineSelectContext.FromSql(statements);
                 var tokens = PlpgsqlNativeParser.Scan(body);
                 var queries = new List<PlpgsqlSelectFragment>();
@@ -69,8 +71,8 @@ public sealed class RoutineOptimizationPlanner
                         notices.Add("A SQL-nyelvű rutin nem SELECT utasítása változatlan maradt.");
                         continue;
                     }
-                    if (!PostgreSqlSourceOffsets.TryGetStatementRange(body, statement.StmtLocation, statement.StmtLen, out int start, out int length))
-                        throw new InvalidOperationException("A SELECT pontos helye nem határozható meg.");
+                    int start = offsets.ToCharOffset(statement.StmtLocation);
+                    int length = statement.GetText(body, offsets).Length;
                     var rangeTokens = tokens.Where(t => t.Start >= start && t.End <= start + length && t.Text != ";").ToArray();
                     if (rangeTokens.Length == 0) continue;
                     start = rangeTokens[0].Start;

@@ -1,4 +1,5 @@
 using PgSqlParser;
+using PgSqlParser.Utils;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -48,6 +49,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                     };
                 }
 
+                var offsets = new Utf8OffsetMapper(sql);
                 int statementIndex = 1;
 
                 foreach (var res in result.Stmts)
@@ -57,7 +59,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                         StatementIndex = statementIndex
                     };
 
-                    SetStatementTextRange(sql, res.StmtLocation, res.StmtLen, statementSummary);
+                    statementSummary.TextStart = offsets.ToCharOffset(res.StmtLocation);
+                    statementSummary.TextLength = res.GetText(sql, offsets).Length;
 
                     var selectStatement = res.Stmt.SelectStmt;
                     if (selectStatement != null)
@@ -89,16 +92,5 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             }
         }
 
-        /// <summary>
-        /// A parser UTF-8 bájtpozícióit
-        /// a megjelenített szöveg UTF-16 pozícióira alakítja.
-        /// </summary>
-        private static void SetStatementTextRange(
-            string sql, int byteStart, int byteLength, SqlStatementSummary statement)
-        {
-            if (!PostgreSqlSourceOffsets.TryGetStatementRange(sql, byteStart, byteLength, out int start, out int length)) return;
-            statement.TextStart = start;
-            statement.TextLength = length;
-        }
     }
 }

@@ -1,6 +1,7 @@
 using Google.Protobuf;
 using System.Text;
 using PgSqlParser;
+using PgSqlParser.Utils;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -352,6 +353,7 @@ public sealed class PlpgsqlRoutineDocument
     private static Span Locate(string body, IReadOnlyList<PlpgsqlNativeParser.Token> tokens, Candidate candidate, IReadOnlyList<(int Start, int End)> occupied)
     {
         byte[] source = Encoding.UTF8.GetBytes(body), query = Encoding.UTF8.GetBytes(candidate.Sql);
+        var offsets = new Utf8OffsetMapper(body);
         string first = PlpgsqlNativeParser.Scan(candidate.Sql).FirstOrDefault()?.Text ?? "";
         var matches = new List<Span>();
         for (int i = 0; i < tokens.Count; i++)
@@ -363,7 +365,7 @@ public sealed class PlpgsqlRoutineDocument
             if (candidate.Context == "ReturnQuery" && (i < 2 || !tokens[i - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) || !tokens[i - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) || tokens[i - 2].Line != candidate.Line)) continue;
             if (candidate.Context == "ForQuery" && (i < 1 || !tokens[i - 1].Text.Equals("IN", StringComparison.OrdinalIgnoreCase) ||
                 !tokens.Take(i).Any(t => t.Line == candidate.Line && t.Text.Equals("FOR", StringComparison.OrdinalIgnoreCase)))) continue;
-            int sourceStart = Encoding.UTF8.GetByteCount(body.AsSpan(0, token.Start));
+            int sourceStart = offsets.ToByteOffset(token.Start);
             int byteLength = query.Length + (perform ? 1 : 0);
             if (sourceStart + byteLength > source.Length) continue;
             byte[] actual = source.AsSpan(sourceStart, byteLength).ToArray();
@@ -382,7 +384,7 @@ public sealed class PlpgsqlRoutineDocument
                 lastDifference = j;
             }
             if (!valid) continue;
-            int end = token.Start + Encoding.UTF8.GetCharCount(source.AsSpan(sourceStart, byteLength));
+            int end = offsets.ToCharOffset(sourceStart + byteLength);
             string? into = null;
             if (candidate.Into)
             {

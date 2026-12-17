@@ -1,3 +1,5 @@
+using PgSqlParser;
+using PgSqlParser.Utils;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -50,6 +52,7 @@ public static class RoutineDefinitionHighlight
         if (language != "sql") return [];
 
         var statements = new PostgreSqlQueryParser().Parse(body).Stmts;
+        var offsets = new Utf8OffsetMapper(body);
         // Sok utasításnál a teljes definíció megmarad, de nem terheljük a felületet a tartományok összevetésével.
         if (statements.Count > 128) return [];
         var tokens = PlpgsqlNativeParser.Scan(body);
@@ -57,8 +60,8 @@ public static class RoutineDefinitionHighlight
         foreach (var statement in statements)
         {
             if (statement.Stmt.SelectStmt is null) continue;
-            if (!PostgreSqlSourceOffsets.TryGetStatementRange(body, statement.StmtLocation, statement.StmtLen, out int start, out int length))
-                throw new FormatException("A SELECT helye nem határozható meg.");
+            int start = offsets.ToCharOffset(statement.StmtLocation);
+            int length = statement.GetText(body, offsets).Length;
             var queryTokens = tokens.Where(token => token.Start >= start && token.End <= start + length && token.Text != ";").ToArray();
             if (queryTokens.Length == 0) continue;
             start = queryTokens[0].Start;

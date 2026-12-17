@@ -155,3 +155,20 @@ Ellenőrzés: **1148 sikeres, 0 hibás, 84 kihagyott teszt**; az adatbázisos es
 A PL/pgSQL-migráció az éles kódból nettó 50 sort töröl; a regressziótesztek és ez a leírás ezen felül szerepelnek.
 A Desktop és Desktop.Tests Windows-célú keresztfordítása sikeres, 0 figyelmeztetéssel és 0 hibával.
 Ez Linuxon végzett fordítás; tényleges Windows-futtatás és Windows CI ezen a változaton még nem történt.
+
+## Forráspozíciók migrációja
+
+A saját `PostgreSqlSourceOffsets` osztály és a `SetStatementTextRange` segédmetódus megszűnt.
+Az SQL-elemzés, a SQL-nyelvű rutinok kiemelése és a módosított SELECT-ek megjelenítése a csomag
+`Utf8OffsetMapper` és `RawStmt.GetText` API-ját használja. A PL/pgSQL-forrásszakaszok azonosításakor
+is a mapper végzi a bájtpozíció és a C#-karakterpozíció közötti átváltást.
+
+A bemeneti NUL- és Unicode-ellenőrzés továbbra is a parseradapterben marad: a mapper önmagában
+nem helyettesíti a hibás UTF-16 bemenet elutasítását. A pontos PL/pgSQL-forrásszakasz keresése,
+a `SELECT INTO` kezelése és a visszaillesztés változatlan feladat. A nulla hosszúsággal jelölt utolsó
+SQL-utasítást a csomag `GetText` művelete kezeli, saját végpozíció-számítás nélkül.
+A regressziók ékezetes és emoji karaktereket, több utasítást, záró pontosvesszős és anélküli SQL-t,
+valamint az érvénytelen karakterhatárok elutasítását ellenőrzik.
+
+Forrás: [Utf8OffsetMapper.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/Utils/Utf8OffsetMapper.cs),
+[ParseTreeExtensions.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/ParseTreeExtensions.cs).

@@ -1,3 +1,4 @@
+using PgSqlParser.Utils;
 using System.Text;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Analysis;
@@ -72,13 +73,15 @@ public sealed class PostgreSqlUnicodeTests
         Assert.Equal(value, actual.Name); Assert.Equal(value, actual.Val.AConst.Sval.Sval);
     }
 
-    [Fact]
-    public void StatementRangesAreUtf16AndSelectOnlyTheRequestedUnicodeStatement()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StatementRangesAreUtf16AndSelectOnlyTheRequestedUnicodeStatement(bool finalSemicolon)
     {
         const string first = "-- Árvíz🙂\nSELECT 'első🌍' AS \"érték\"";
         const string second = "\n-- Második őű𐐷\nSELECT id, 'február🙂' AS period FROM orders WHERE status IN ('fizetett', 'fizetett')";
         const string third = "\nSELECT 'harmadik'";
-        string sql = first + ";" + second + ";" + third + ";";
+        string sql = first + ";" + second + ";" + third + (finalSemicolon ? ";" : "");
         var summary = new PostgreSqlQueryService().ParseSummary(sql);
         Assert.True(summary.IsSuccess, summary.ErrorMessage); Assert.Equal(3, summary.Statements.Count);
         // A 2.x utasítástartomány az első SQL-tokenen kezdődik, a bevezető komment nélkül.
@@ -141,7 +144,7 @@ public sealed class PostgreSqlUnicodeTests
         var occurrence = Assert.Single(Assert.Single(summary.Statements).LikeOccurrences);
         int characterOffset = sql.IndexOf("LIKE", StringComparison.Ordinal);
         Assert.Equal(Encoding.UTF8.GetByteCount(sql.AsSpan(0, characterOffset)), occurrence.SourceOffset);
-        Assert.True(PostgreSqlSourceOffsets.TryGetCharacterOffset(sql, occurrence.SourceOffset!.Value, out int converted));
+        Assert.True(new Utf8OffsetMapper(sql).TryToCharOffset(occurrence.SourceOffset!.Value, out int converted));
         Assert.Equal(characterOffset, converted);
         Assert.Equal("LIKE", sql.Substring(converted, 4));
     }
@@ -153,7 +156,7 @@ public sealed class PostgreSqlUnicodeTests
     [InlineData(7, 4)]
     public void OffsetConversionHandlesSupplementaryUnicode(int bytes, int characters)
     {
-        Assert.True(PostgreSqlSourceOffsets.TryGetCharacterOffset("é🙂x", bytes, out int actual));
+        Assert.True(new Utf8OffsetMapper("é🙂x").TryToCharOffset(bytes, out int actual));
         Assert.Equal(characters, actual);
     }
 
@@ -163,5 +166,5 @@ public sealed class PostgreSqlUnicodeTests
     [InlineData(3)]
     [InlineData(8)]
     public void InvalidOrMidCharacterOffsetsAreNotUsedForNavigation(int bytes) =>
-        Assert.False(PostgreSqlSourceOffsets.TryGetCharacterOffset("é🙂x", bytes, out _));
+        Assert.False(new Utf8OffsetMapper("é🙂x").TryToCharOffset(bytes, out _));
 }
