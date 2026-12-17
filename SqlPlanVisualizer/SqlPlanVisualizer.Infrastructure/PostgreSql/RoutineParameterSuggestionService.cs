@@ -153,14 +153,14 @@ internal sealed class RoutineParameterSuggestionService
     private static IEnumerable<Source> FindSources(RoutineSqlChange change, IReadOnlyList<RoutineInputParameter> parameters)
     {
         var parsed = new PostgreSqlQueryParser().Parse(change.Suggestion.OriginalSql);
-        var ctes = RewriteAst.CteNames(parsed);
+        var ctes = SqlTableReferences.CteRelations(parsed);
         foreach (var scope in RewriteAst.QueryScopes(parsed))
         {
             var relations = RewriteAst.DirectRelations(scope);
             if (relations is null) continue;
             foreach (var relation in relations)
             {
-                if (relation.Schemaname.Length == 0 && ctes.Contains(relation.Relname)) continue;
+                if (ctes.Contains(relation)) continue;
                 var map = FindParameterExpressions(scope, relations, relation, change.InputBindings, parameters);
                 if (map.Count > 0)
                     yield return BuildSource(scope, relations, relation, map, parameters);

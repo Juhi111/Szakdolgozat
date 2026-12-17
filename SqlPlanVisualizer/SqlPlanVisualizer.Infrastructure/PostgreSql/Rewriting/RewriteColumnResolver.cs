@@ -58,9 +58,8 @@ public static class RewriteColumnResolver
             return null;
         var relation = matches[0];
         // A CTE nem fizikai tábla, akkor sem, ha létezik azonos nevű tábla.
-        // A szomszédos lekérdezési szinteknél is óvatosak vagyunk; a megadott sémanév egyértelmű marad.
         if (string.IsNullOrEmpty(relation.Schemaname) && document is not null &&
-            RewriteAst.CteNames(document).Contains(relation.Relname))
+            SqlTableReferences.CteRelations(document).Contains(relation))
             return null;
         string? schema = string.IsNullOrEmpty(relation.Schemaname) ? null : relation.Schemaname;
         return new(new(schema, relation.Relname, parts[^1]), type.Value);

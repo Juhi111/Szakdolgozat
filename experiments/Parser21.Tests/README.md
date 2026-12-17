@@ -193,4 +193,41 @@ A Windows-célú Desktop és Desktop.Tests fordítása sikeres; ez önmagában n
 
 Forrás: [QueryShape.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/QueryShape.cs).
 A PgSqlParser 2.1 MIT-licencű csomag API-ját hívjuk, a forrását nem másoljuk át.
-A `GetReferences()`-re történő átvezetés külön, később eldöntendő feladat; ez a módosítás nem érinti.
+A `GetReferences()` táblahivatkozásainak következő migrációs lépését az alábbi fejezet írja le.
+
+
+## Táblahivatkozások és CTE-láthatóság
+
+A metaadat-lekérés és a relációs átírások sémafeloldása a `GetReferences().Tables` eredményét használja.
+Kikerült a kézi `RangeVar`-gyűjtő ciklus és a teljes dokumentum neveit egyetlen halmazba összemosó
+`RewriteAst.CteNames()` segéd. Az eredeti AST-csomópontok, aliasok, utasításindexek és olvasási/írási
+szerepek a parserből érkeznek; a katalógussal minősített hivatkozások korábbi kizárása megmarad.
+A `FOR UPDATE OF alias` zárolási hivatkozás nem kerül tévesen új adatbázistáblaként a metaadat-kérésbe.
+
+A PgSqlParser 2.1 `IsCte` jelzése önmagában nem követi a nem rekurzív WITH-elemek láthatósági sorrendjét.
+Ezért a közös `SqlTableReferences` adapter pontosítja ezt az egy tulajdonságot:
+
+- A nem rekurzív CTE törzse csak a korábban felsorolt testvér-CTE-ket és a látható külső CTE-ket látja.
+- `WITH RECURSIVE` esetén az adott WITH-lista nevei előre is láthatók; a rekurzió megengedettségét
+  továbbra is a PostgreSQL ellenőrzi, ez az adapter nem teljes szemantikai validátor.
+- A CTE-nevek nem szivárognak át szomszédos lekérdezési ágakba vagy másik SQL-utasításba.
+- A sémával minősített táblahivatkozás nem CTE. A nevek összevetése kis-/nagybetűhelyes.
+
+Az adapter eredményét a tesztérték-források keresése, a típusellenőrzés és a DISTINCT csillagkibontása
+is használja, AST-csomópont-azonosság alapján. A közös bemeneti fát nem módosítjuk: a csillagkibontás
+előtt a dokumentumot klónozzuk, így a CTE-azonosítás és az átírás ugyanahhoz a fához tartozik.
+
+A parser `Columns[].Table` hozzárendelésére nem tértünk át. A teljes oszlopminősítés, a helyi
+lekérdezési szint ellenőrzése, a paraméterkötés, valamint a JOIN-, kulcs-, típus- és NULL-feltételek
+alkalmazásspecifikus ellenőrzése megmarad. A változtatás nem próbál CTE-kimenetet fizikai oszlopig visszafejteni.
+
+A regressziók önmagával azonos nevű, előre/hátra hivatkozó, rekurzív, beágyazott és árnyékoló CTE-ket,
+Unicode-azonosítókat, több utasítást, író CTE-t és zárolási aliast fednek le. Az adatbázisos tesztek a
+CTE-törzs valódi táblájának átírását, eredményegyezését, search_path-újraellenőrzését és a rutinból
+vett tesztérték-mintát is vizsgálják, a rutin meghívása nélkül.
+
+Forrás: [QueryReferences.cs – PgSqlParser 2.1](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/QueryReferences.cs),
+[PostgreSQL 16 – WITH](https://www.postgresql.org/docs/16/queries-with.html).
+A csomag API-ját hívjuk; a láthatósági korrekció saját alkalmazási kód, nem a csomag forrásának másolata.
+
+Helyi ellenőrzés: **1200 sikeres, 0 hibás, 85 kihagyott teszt**; az élő adatbázisos eseteket a CI futtatja.

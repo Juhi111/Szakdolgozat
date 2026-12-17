@@ -29,8 +29,9 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         bool metadata = original.TargetList.Any(t => t.ResTarget?.Val?.ColumnRef?.Fields.LastOrDefault()?.AStar is not null);
         if (metadata)
         {
-            original = original.Clone();
-            if (!DistinctStarExpansion.Expand(original, _tables, RewriteAst.CteNames(parsed)))
+            parsed = parsed.Clone();
+            original = parsed.Stmts[0].Stmt.SelectStmt;
+            if (!DistinctStarExpansion.Expand(original, _tables, SqlTableReferences.CteRelations(parsed)))
                 return [];
         }
         var names = SqlOutputColumns.Read(original).Select(column => column.Name).ToArray();

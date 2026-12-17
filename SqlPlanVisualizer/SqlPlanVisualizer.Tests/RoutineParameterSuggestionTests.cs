@@ -35,6 +35,18 @@ public sealed class RoutineParameterSuggestionTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task NonRecursiveCteSamplesTheSameNamedPhysicalTable()
+    {
+        await using var f = await Fixture.Create();
+        var plan = await f.Report("p_customer integer", "WITH orders AS (SELECT o.id FROM orders o WHERE o.customer_id=p_customer AND o.status IN ('paid','paid')) SELECT id FROM orders");
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        var suggestions = await f.Service.SuggestTestCasesAsync(plan, [""], f.Options, f.Password);
+        Assert.Single(suggestions.Cases);
+        await f.AssertCandidatesReturnRows(plan, suggestions);
+        Assert.Equal(plan.Source.Definition, await f.Definition());
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task DateRangeUsesDatesPresentInTheTable()
     {
         await using var f = await Fixture.Create();

@@ -51,9 +51,6 @@ internal static class RewriteAst
         return scopes;
     }
 
-    public static HashSet<string> CteNames(ParseResult parsed) => parsed.Descendants<CommonTableExpr>()
-        .Select(cte => cte.Ctename).ToHashSet(StringComparer.Ordinal);
-
     public static List<RangeVar>? DirectRelations(SelectStmt select)
     {
         var relations = new List<RangeVar>();

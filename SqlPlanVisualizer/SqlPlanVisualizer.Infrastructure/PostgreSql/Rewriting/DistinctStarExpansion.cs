@@ -6,7 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>A csillagokat csak a teljes, sorrendezett katalógusbeli oszloplistából bontja ki, részleges jogosultsági listából nem.</summary>
 internal static class DistinctStarExpansion
 {
-    public static bool Expand(SelectStmt query, IReadOnlyList<DatabaseTableMetadata> tables, HashSet<string> ctes)
+    public static bool Expand(SelectStmt query, IReadOnlyList<DatabaseTableMetadata> tables, IReadOnlySet<RangeVar> ctes)
     {
         var relations = RewriteAst.DirectRelations(query);
         if (relations is null)
@@ -30,7 +30,7 @@ internal static class DistinctStarExpansion
             foreach (var relation in selected)
             {
                 if (!string.IsNullOrEmpty(relation.Catalogname) ||
-                    string.IsNullOrEmpty(relation.Schemaname) && ctes.Contains(relation.Relname))
+                    ctes.Contains(relation))
                     return false;
                 var matches = tables.Where(t => t.Table == relation.Relname &&
                     (string.IsNullOrEmpty(relation.Schemaname) || t.Schema == relation.Schemaname)).ToArray();

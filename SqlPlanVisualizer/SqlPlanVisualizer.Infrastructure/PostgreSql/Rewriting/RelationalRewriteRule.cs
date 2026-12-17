@@ -75,11 +75,11 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     private void ResolveTableNames(ParseResult parsed)
     {
-        var ctes = RewriteAst.CteNames(parsed);
-        foreach (var entry in parsed.Walk())
+        foreach (var table in SqlTableReferences.Read(parsed))
         {
-            if (entry.Node is not RangeVar relation || !string.IsNullOrEmpty(relation.Schemaname) ||
-                !string.IsNullOrEmpty(relation.Catalogname) || ctes.Contains(relation.Relname))
+            var relation = table.Node;
+            if (table.IsCte || !string.IsNullOrEmpty(relation.Schemaname) ||
+                !string.IsNullOrEmpty(relation.Catalogname))
                 continue;
             var reference = new DatabaseTableReference(null, relation.Relname);
             var matches = _tables.Where(t => t.ResolvedReferences.Contains(reference)).ToArray();
@@ -89,20 +89,10 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         }
     }
 
-    public static IReadOnlyList<DatabaseTableReference> TableReferences(string sql)
-    {
-        var parsed = RewriteAst.Parse(sql);
-        var references = new HashSet<DatabaseTableReference>();
-        var ctes = RewriteAst.CteNames(parsed);
-        // A sémával megadott név nem hivatkozhat CTE-re, és nem függ a search_path feloldásától.
-        foreach (var entry in parsed.Walk())
-        {
-            if (entry.Node is RangeVar relation && string.IsNullOrEmpty(relation.Catalogname) &&
-                (!string.IsNullOrEmpty(relation.Schemaname) || !ctes.Contains(relation.Relname)))
-                references.Add(new(string.IsNullOrEmpty(relation.Schemaname) ? null : relation.Schemaname, relation.Relname));
-        }
-        return references.ToArray();
-    }
+    public static IReadOnlyList<DatabaseTableReference> TableReferences(string sql) =>
+        SqlTableReferences.Read(RewriteAst.Parse(sql))
+            .Where(table => !table.IsCte && string.IsNullOrEmpty(table.Node.Catalogname))
+            .Select(table => new DatabaseTableReference(table.Schema, table.Name)).Distinct().ToArray();
 
     protected static bool Simple(SelectStmt s) => s.Op == SetOperation.SetopNone && s.IntoClause is null &&
         s.LockingClause.Count == 0 && s.GroupClause.Count == 0 && s.HavingClause is null && s.WindowClause.Count == 0 &&

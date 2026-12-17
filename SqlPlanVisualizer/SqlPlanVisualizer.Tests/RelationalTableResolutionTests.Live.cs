@@ -41,7 +41,10 @@ public partial class RelationalTableResolutionTests
             Assert.Same(tables[0], tables[2]);
             string[] cases = [RelationalRewriteTests.NotIn.Replace("lab.", ""), RelationalRewriteTests.Anti.Replace("lab.", ""),
                 RelationalRewriteTests.Distinct.Replace("lab.", ""), RelationalRewriteTests.Join.Replace("lab.", ""),
-                $"SELECT DISTINCT c.id FROM customers c JOIN {other}.orders o ON o.customer_id=c.id"];
+                $"SELECT DISTINCT c.id FROM customers c JOIN {other}.orders o ON o.customer_id=c.id",
+                "WITH customers AS (SELECT DISTINCT c.id FROM customers c) SELECT * FROM customers",
+                "WITH first AS (SELECT DISTINCT c.id FROM customers c), customers AS (SELECT id FROM first) SELECT * FROM customers",
+                "SELECT DISTINCT c.id FROM customers c WHERE EXISTS (WITH customers AS (SELECT 1) SELECT * FROM customers)"];
             foreach (string sql in cases)
             {
                 var suggestion = Assert.Single(RelationalRewriteTests.Suggest(sql, tables.ToArray()));
