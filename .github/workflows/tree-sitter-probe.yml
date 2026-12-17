@@ -1,0 +1,57 @@
+name: Tree-sitter SELECT span experiment
+
+on:
+  push:
+    branches: ['experiment/tree-sitter-select-spans']
+    paths: ['experiments/TreeSitterProbe/**', '.github/workflows/tree-sitter-probe.yml', 'SqlPlanVisualizer/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '8.0.x'
+      - name: Select .NET 8 SDK
+        run: dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature --force
+      - name: Build native probe (Linux)
+        if: runner.os == 'Linux'
+        run: python3 experiments/TreeSitterProbe/build_native.py
+      - name: Build native probe (Windows x64)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$installation) { throw 'MSVC x64 tools not found' }
+          $vcvars = Join-Path $installation 'VC\Auxiliary\Build\vcvars64.bat'
+          cmd /c "`"$vcvars`" && python experiments/TreeSitterProbe/build_native.py"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build managed probe
+        run: dotnet build experiments/TreeSitterProbe -c Release -m:1
+      - name: Compare SELECT positions (Linux)
+        if: runner.os == 'Linux'
+        run: dotnet experiments/TreeSitterProbe/bin/Release/net8.0/TreeSitterProbe.dll experiments/TreeSitterProbe/.native/libtree_sitter_probe.so experiments/TreeSitterProbe/corpus.json experiments/TreeSitterProbe/results.local.json
+      - name: Compare SELECT positions (Windows)
+        if: runner.os == 'Windows'
+        run: dotnet experiments/TreeSitterProbe/bin/Release/net8.0/TreeSitterProbe.dll experiments/TreeSitterProbe/.native/tree_sitter_probe.dll experiments/TreeSitterProbe/corpus.json experiments/TreeSitterProbe/results.local.json
+      - name: Save coverage report (green does not mean every case is supported)
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: tree-sitter-probe-${{ matrix.os }}
+          path: experiments/TreeSitterProbe/results.local.json
+          if-no-files-found: warn
+          retention-days: 14

@@ -1,0 +1,258 @@
+[
+  {
+    "name": "return-query",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY «q»SELECT o.id FROM orders o WHERE o.id IN (1,1)«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "repeat-query-same-line",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY «q»SELECT 1«/q»; RETURN QUERY «q»SELECT 1«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "branches-loops",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "DECLARE v_limit integer := p_id; n integer; r record;\nBEGIN IF p_id > 0 THEN\nRETURN QUERY «q»SELECT o.id FROM orders o WHERE o.customer_id = v_limit«/q»;\nELSE «q»SELECT count(*) INTO STRICT n FROM orders«/q»;\nFOR r IN «q»SELECT o.id FROM orders o WHERE o.id IN (2,2)«/q» LOOP n := n + 1; END LOOP;\nEND IF; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "unicode-comments-literal",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "-- őrizzük 🙂 SELECT id FROM orders;\nDECLARE szöveg text := $fake$RETURN QUERY SELECT id FROM orders; 'árvíz'$fake$;\nBEGIN /* ő; /* nested SELECT */ */\nRETURN QUERY «q»WITH source AS (SELECT id FROM orders WHERE status = 'ő; SELECT')\nSELECT id FROM source WHERE id IN (1,1)«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": false
+  },
+  {
+    "name": "into-comments-perform",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN\n«q»SELECT /* ő */ count(*) INTO /* cél */ STRICT n FROM orders WHERE id IN (1,1)«/q»;\n«q»PERFORM 1 FROM orders WHERE id IN (2,2)«/q»; RETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "into-position-1",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN «q»SELECT count(*) FROM orders WHERE id IN (1,1) INTO STRICT n«/q»; RETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "into-position-2",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN «q»SELECT count(*) INTO n FROM orders WHERE id IN (1,1)«/q»; RETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "into-position-3",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN «q»SELECT INTO n count(*) FROM orders WHERE id IN (1,1)«/q»; RETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "dynamic-and-static",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN EXECUTE 'SELECT 1'; RETURN QUERY «q»SELECT 1«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "insert-select",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN INSERT INTO archive(id) «q»SELECT id FROM orders WHERE id IN (1,1)«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "insert-select-cte",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN INSERT INTO archive(id) «q»WITH s AS (SELECT id FROM orders) SELECT id FROM s«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "insert-returning",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN INSERT INTO archive(id) SELECT id FROM orders RETURNING id INTO n; RETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "scalar-expressions",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer := («q»SELECT count(*) FROM orders WHERE id IN (1,1)«/q»);\nBEGIN n := («q»SELECT count(*) FROM orders WHERE id IN (2,2)«/q»);\nIF («q»SELECT count(*) FROM orders WHERE id IN (3,3)«/q») > p_id THEN\nRETURN («q»WITH s AS (SELECT id FROM orders) SELECT count(*) FROM s«/q»); END IF;\nRETURN n; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "write-subqueries",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN\nUPDATE orders SET status='x' WHERE id IN («q»SELECT id FROM archived«/q»);\nDELETE FROM orders WHERE id NOT IN («q»SELECT id FROM archived«/q»);\nINSERT INTO archive(id) VALUES ((«q»SELECT id FROM orders LIMIT 1«/q»));\nRAISE NOTICE '(SELECT id FROM orders)'; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "repeat-scalar-same-line",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n integer; BEGIN n := («q»SELECT 1«/q»); n := («q»SELECT 1«/q»); RETURN n; END;",
+    "expectedBaselineExact": false,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "dynamic-builder-policy",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "scalar",
+    "body": "DECLARE n text := (SELECT 'SELECT 1'); BEGIN EXECUTE (SELECT 'SELECT 1'); RETURN 1; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "return-query-execute",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY EXECUTE (SELECT 'SELECT 1'); END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "variable-conflict-policy",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "#variable_conflict use_column\nBEGIN RETURN QUERY SELECT id FROM orders; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "commented-directive",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "-- #variable_conflict use_column\nBEGIN RETURN QUERY «q»SELECT id FROM orders«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "directive-in-literal",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "DECLARE n text := '#variable_conflict use_column'; BEGIN RETURN QUERY «q»SELECT 1«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "unicode-crlf",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "-- 🙂 árvíztűrő\r\nBEGIN\r\nRETURN QUERY «q»SELECT \"érték\" FROM \"tábla\"«/q»;\r\nEND;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "quoted-variable",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "DECLARE \"érték🙂\" integer := 1; BEGIN RETURN QUERY «q»SELECT \"érték🙂\"«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": false
+  },
+  {
+    "name": "quoted-label",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "<<\"belső blokk\">> BEGIN RETURN QUERY «q»SELECT 1«/q»; END \"belső blokk\";",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": false
+  },
+  {
+    "name": "case-in-select",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY «q»SELECT CASE WHEN p_id > 0 THEN 1 ELSE 2 END«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "case-in-condition",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN IF (CASE WHEN p_id > 0 THEN true ELSE false END) THEN RETURN QUERY «q»SELECT 1«/q»; END IF; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "nested-select-outermost",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY «q»SELECT id FROM (SELECT id FROM orders) s WHERE id IN (SELECT id FROM archived)«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "trailing-comment",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN RETURN QUERY «q»SELECT 1«/q» /* trailing SELECT 2 */; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "fake-query-before-real",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "DECLARE n text := 'SELECT id FROM orders'; BEGIN /* SELECT id FROM orders */ RETURN QUERY «q»SELECT id FROM orders«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "for-dynamic",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "DECLARE r record; BEGIN FOR r IN EXECUTE 'SELECT 1' LOOP NULL; END LOOP; RETURN QUERY «q»SELECT 1«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "exception-block",
+    "source": "PlpgsqlExtractionTests / boundary extension",
+    "kind": "setof",
+    "body": "BEGIN BEGIN RETURN QUERY «q»SELECT id FROM orders«/q»; EXCEPTION WHEN OTHERS THEN RETURN QUERY «q»SELECT 0«/q»; END; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  },
+  {
+    "name": "nested-block-comments",
+    "source": "boundary extension: nested comments alone",
+    "kind": "setof",
+    "body": "BEGIN /* outer /* inner */ still comment */ RETURN QUERY «q»SELECT 1«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": false
+  },
+  {
+    "name": "procedure",
+    "source": "PlpgsqlExtractionTests / procedure wrapper",
+    "kind": "procedure",
+    "body": "DECLARE n integer; BEGIN «q»SELECT count(*) INTO n FROM orders«/q»; «q»PERFORM 1 FROM orders«/q»; END;",
+    "expectedBaselineExact": true,
+    "expectedTreeExact": true
+  }
+]
