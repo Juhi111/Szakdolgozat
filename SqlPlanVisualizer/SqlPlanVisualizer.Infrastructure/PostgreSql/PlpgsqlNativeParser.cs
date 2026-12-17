@@ -1,4 +1,3 @@
-using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
@@ -9,10 +8,13 @@ internal static class PlpgsqlNativeParser
 {
     internal sealed record Token(int Start, int End, string Text, int Line);
 
-    internal static JsonDocument Parse(string definition)
+    internal static PlpgsqlFunction Parse(string definition)
     {
         PostgreSqlQueryParser.ValidateInput(definition);
-        return JsonDocument.Parse(PostgreSqlQueryParser.Read(() => Parser.ParsePlpgsql(definition)));
+        var functions = PostgreSqlQueryParser.Read(() => Parser.ParsePlpgsqlFunctions(definition));
+        if (functions.Count != 1 || functions[0].Body is null)
+            throw new FormatException("A PL/pgSQL parser nem adott egyetlen rutint.");
+        return functions[0];
     }
 
     internal static IReadOnlyList<Token> Scan(string sql)

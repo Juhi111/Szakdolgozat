@@ -48,7 +48,7 @@ public sealed class RoutineOptimizationPlanner
                 var document = PlpgsqlRoutineDocument.Parse(source.Definition);
                 fragments = document.Selects;
                 notices.AddRange(document.UnsupportedReasons);
-                context = RoutineSelectContext.FromPlpgsql(document, parameters);
+                context = RoutineSelectContext.FromPlpgsql(document);
                 replace = document.BuildRestoredReplacement;
             }
             else

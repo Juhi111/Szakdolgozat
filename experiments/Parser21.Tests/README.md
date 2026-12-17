@@ -117,3 +117,41 @@ A rutinfejléc idézőjelezési javítása és a PL/pgSQL-fragmentumok tokenőrz
 a csomag nem ad teljes PL/pgSQL-formázót. A végrehajtott SQL-t a megjelenítési formázó nem módosítja.
 
 Forrás: [Deparse és formázás](https://mysticmind.github.io/pgsqlparser-dotnet/guide/deparse-format).
+
+## PL/pgSQL-feldolgozás migrációja
+
+A rutin feldolgozása immár a `Parser.ParsePlpgsqlFunctions()` modelljére épül.
+A dokumentum és a mérhetőségi ellenőrzés ugyanazt a `PlpgsqlFunction` objektumot használja;
+a kifejezések SQL-fáját a csomag `ParseQueries()` művelete állítja elő a megfelelő parsermódban.
+
+| Kiváltott saját kód | Helyette |
+| --- | --- |
+| Két általános `JsonElement`-bejáró | `PlpgsqlNode.Children`, `Descendants()`, `PlpgsqlFunction.Statements()` |
+| `NativeTreeJson` tárolás és újabb `JsonDocument.Parse` | Közös `PlpgsqlFunction` objektum |
+| Saját `PlpgsqlExpression` és utasításnév-lista | `PlpgsqlQuery` és `Statements()` |
+| Datumok JSON-burkolóinak kézi bontása | `Datums`, `GetString`, a típuscsomópont gyermekei |
+| `:=` / `=` szöveges keresése és az értékadás két felének SELECT-be csomagolása | A parser `PLAssignStmt` csomópontja és annak SQL-fája |
+| SQL-rutin környezetvizsgálatának deparse/parse köre | A már meglévő `ParseResult` közvetlen vizsgálata |
+
+A csomag nem ad minden PL/pgSQL-mezőhöz típusos tulajdonságot. Az `into`, `parseMode`, `varno`,
+a diagnosztikai cél és a sorváltozók célmezői ezért továbbra is közvetlen, mezőspecifikus olvasást igényelnek.
+Nincs saját általános JSON-rekurzió. Egy rövid, csomópontokra épülő bejárás örökíti a forrássort
+azokra a kifejezésekre, amelyekhez a natív fa nem ad külön sorpozíciót.
+
+A nulla sorszámú `FOREACH`-cél azonosítóját a natív szerializáló elhagyja; ezt is módosított változóként kezeljük.
+Ha a csomag ismeretlen datumot kihagy, az eltolódó indexeket nem használjuk paraméterazonosításra,
+hanem kihagyjuk az önálló mérést. A dinamikus SQL, a helyi változók, a táblamódosítások és az ismeretlen
+mellékhatású függvények ellenőrzése megmarad. A forrásszakasz-azonosítás és visszaillesztés továbbra is saját feladat.
+
+A regressziótesztek kiterjednek a minősített és Unicode-nevű értékadásokra, a `SELECT INTO`, `FOR`, `FOREACH`
+és `GET DIAGNOSTICS` céljaira, a tömbindexben csak olvasott paraméterre, valamint a deklarációkban és
+értékadásokban rejlő függvényhívásokra. A meglévő rutin- és visszaillesztési tesztek megmaradtak.
+
+Forrás: [PL/pgSQL API](https://mysticmind.github.io/pgsqlparser-dotnet/guide/plpgsql),
+[PlpgsqlTree.cs – a használt csomag forrása](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/PlpgsqlTree.cs).
+A csomag API-ját használjuk; saját másolat nem került a projektbe.
+
+Ellenőrzés: **1148 sikeres, 0 hibás, 84 kihagyott teszt**; az adatbázisos esetekhez nincs helyi PostgreSQL.
+A PL/pgSQL-migráció az éles kódból nettó 50 sort töröl; a regressziótesztek és ez a leírás ezen felül szerepelnek.
+A Desktop és Desktop.Tests Windows-célú keresztfordítása sikeres, 0 figyelmeztetéssel és 0 hibával.
+Ez Linuxon végzett fordítás; tényleges Windows-futtatás és Windows CI ezen a változaton még nem történt.

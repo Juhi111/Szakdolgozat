@@ -1,4 +1,3 @@
-using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -12,89 +11,74 @@ internal sealed class RoutineSelectContext
     private readonly HashSet<string> _writtenRelations = new(StringComparer.Ordinal);
     private string _unknownState = "";
 
-    internal static RoutineSelectContext FromPlpgsql(PlpgsqlRoutineDocument document, IReadOnlyList<RoutineInputParameter> parameters)
+    internal static RoutineSelectContext FromPlpgsql(PlpgsqlRoutineDocument document)
     {
         var result = new RoutineSelectContext();
         foreach (var group in document.Variables.GroupBy(v => v.Name).Where(g => g.Count() > 1))
             result._changedParameters.Add(group.Key);
-        using var native = JsonDocument.Parse(document.NativeTreeJson);
-        var function = native.RootElement[0].GetProperty("PLpgSQL_function");
-        var names = new List<string>();
-        if (function.TryGetProperty("datums", out var datums))
-            foreach (var datum in datums.EnumerateArray())
-                names.Add(datum.EnumerateObject().Select(p => p.Value.TryGetProperty("refname", out var name) ? name.GetString() ?? "" : "").FirstOrDefault() ?? "");
-        foreach (var property in function.EnumerateObject().Where(p => p.Name != "datums")) Visit(property.Value);
-        foreach (var expression in document.Expressions)
-        {
-            if (expression.Context.Contains("dyn", StringComparison.Ordinal)) continue;
-            if (expression.Context == "PLpgSQL_stmt_assign")
+        var function = document.Function;
+        // A parser kihagyhat ismeretlen datumokat (például triggeradatokat); ilyenkor az indexeket nem szabad eltolni.
+        if (function.Root.Json.TryGetProperty("datums", out var datums) && datums.GetArrayLength() != function.Datums.Count)
+            result._unknownState = "A rutin egyes változóinak azonosítója nem oldható fel; a SELECT önálló mérése kimarad.";
+        else if (function.Body is { } body)
+            foreach (var node in body.Descendants().Prepend(body))
             {
-                var tokens = PlpgsqlNativeParser.Scan(expression.Sql);
-                int assignment = tokens.ToList().FindIndex(t => t.Text is ":=" or "=");
-                if (assignment > 0)
-                {
-                    // A libpg_query elhagyja a nulla értékű varno mezőt; ilyenkor az elemző által azonosított értékadási célt használjuk.
-                    string targetSql = "SELECT " + expression.Sql[..tokens[assignment].Start];
-                    try
-                    {
-                        var target = new PostgreSqlQueryParser().Parse(targetSql).Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val.ColumnRef;
-                        if (target is not null)
-                            foreach (var part in target.Fields.Where(p => p.String is not null)) result._changedParameters.Add(part.String.Sval);
-                    }
-                    catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
-                    { result._unknownState = "A rutin egyik változóértékadásának célja nem állapítható meg; a SELECT önálló mérése kimarad."; }
-                    result.ReadStatement("SELECT " + expression.Sql[tokens[assignment].End..], false);
-                    continue;
-                }
+                if (node.Json.TryGetProperty("varno", out var number)) AddDatum(number.GetInt32());
+                // A nulla sorszámot a libpg_query nem írja ki; a FOREACH ekkor is az első datumot módosítja.
+                else if (node.Kind == "PLpgSQL_stmt_foreach_a") AddDatum(0);
+                if (node.GetString("refname") is { } refname) result._changedParameters.Add(refname);
+                // A SELECT INTO és FOR céljait a PLpgSQL_row fields tömbje nevezi meg.
+                if (node.Kind == "PLpgSQL_row" && node.Json.TryGetProperty("fields", out var fields))
+                    foreach (var field in fields.EnumerateArray())
+                        if (field.TryGetProperty("name", out var name)) result._changedParameters.Add(name.GetString()!);
+                if (node.Kind == "PLpgSQL_diag_item")
+                    AddDatum(node.Json.TryGetProperty("target", out var target) ? target.GetInt32() : 0);
             }
-            string sql = expression.ParseMode == 0 ? expression.Sql : "SELECT " + expression.Sql;
-            result.ReadStatement(sql, expression.ParseMode == 0);
+        foreach (var query in document.Queries)
+        {
+            if (query.Tree is null)
+            {
+                result._unknownState = "A rutin egyik SQL-részének adatfüggősége nem állapítható meg. A függő SELECT önálló mérése kimarad.";
+                continue;
+            }
+            foreach (var assignment in query.Tree.Descendants<PLAssignStmt>())
+            {
+                // Minősített cél esetén a blokknév után áll a változónév; az indexkifejezés nem célváltozó.
+                result._changedParameters.Add(assignment.Name);
+                foreach (var part in assignment.Indirection.Take(Math.Max(0, assignment.Nnames - 1)).Where(part => part.String is not null))
+                    result._changedParameters.Add(part.String.Sval);
+            }
+            bool statement = !query.Node.Json.TryGetProperty("parseMode", out var mode) || mode.GetInt32() == 0;
+            result.ReadStatement(query.Tree, statement);
         }
-        if (document.Statements.Any(s => s.Contains("dyn", StringComparison.Ordinal)))
-            result._unknownState = "A rutin dinamikus SQL-t használ, amelynek előkészített adatai és mellékhatásai nem ismertek. Ezt a SELECT-et önállóan nem mérjük.";
+        foreach (var statement in function.Statements())
+        {
+            if (statement.Kind is "PLpgSQL_stmt_call" or "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback")
+                result._unknownState = "A SELECT a rutin közben előálló adatállapottól függhet; ezt a részt nem futtatjuk önállóan.";
+            if (statement.Kind is "PLpgSQL_stmt_dynexecute" or "PLpgSQL_stmt_dynfors" ||
+                statement.Kind == "PLpgSQL_stmt_return_query" && statement.Json.TryGetProperty("dynquery", out _))
+                result._unknownState = "A rutin dinamikus SQL-t használ, amelynek előkészített adatai és mellékhatásai nem ismertek. Ezt a SELECT-et önállóan nem mérjük.";
+        }
         return result;
 
-        void Visit(JsonElement element)
+        void AddDatum(int index)
         {
-            if (element.ValueKind == JsonValueKind.Array) { foreach (var child in element.EnumerateArray()) Visit(child); return; }
-            if (element.ValueKind != JsonValueKind.Object) return;
-            foreach (var property in element.EnumerateObject())
-            {
-                if (property.Name == "varno" && property.Value.TryGetInt32(out int id) && id >= 0 && id < names.Count)
-                    result._changedParameters.Add(names[id]);
-                // A FOR/FOREACH és SELECT INTO céljai datum objektumként is megjelenhetnek a szerializált fában.
-                if (property.Name == "refname" && property.Value.ValueKind == JsonValueKind.String)
-                    result._changedParameters.Add(property.Value.GetString()!);
-                if (property.Name == "name" && property.Value.ValueKind == JsonValueKind.String)
-                    result._changedParameters.Add(property.Value.GetString()!);
-                if (property.Name == "PLpgSQL_diag_item")
-                {
-                    int target = property.Value.TryGetProperty("target", out var number) ? number.GetInt32() : 0;
-                    if (target >= 0 && target < names.Count) result._changedParameters.Add(names[target]);
-                }
-                if (property.Name is "PLpgSQL_stmt_call" or "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback")
-                    result._unknownState = "A SELECT a rutin közben előálló adatállapottól függhet; ezt a részt nem futtatjuk önállóan.";
-                Visit(property.Value);
-            }
+            if (index >= 0 && index < function.Datums.Count && function.Datums[index].GetString("refname") is { } name)
+                result._changedParameters.Add(name);
         }
     }
 
     internal static RoutineSelectContext FromSql(ParseResult statements)
     {
         var result = new RoutineSelectContext();
-        foreach (var statement in statements.Stmts)
-        {
-            var parsed = new ParseResult(); parsed.Stmts.Add(statement.Clone());
-            result.ReadStatement(RoutineSqlPreparation.Deparse(parsed), true);
-        }
+        result.ReadStatement(statements, true);
         return result;
     }
 
-    private void ReadStatement(string sql, bool statement)
+    private void ReadStatement(ParseResult parsed, bool statement)
     {
         try
         {
-            var parsed = new PostgreSqlQueryParser().Parse(sql);
             foreach (var entry in parsed.Walk())
             {
                 RangeVar? target = entry.Node switch

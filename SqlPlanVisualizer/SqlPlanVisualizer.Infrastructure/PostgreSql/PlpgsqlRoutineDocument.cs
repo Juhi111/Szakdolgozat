@@ -1,6 +1,5 @@
 using Google.Protobuf;
 using System.Text;
-using System.Text.Json;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
@@ -8,7 +7,6 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 public sealed record PlpgsqlVariable(string Name, string TypeName);
-public sealed record PlpgsqlExpression(string Sql, int ParseMode, string Context);
 
 /// <summary>Statikus SQL-utasítás a PL/pgSQL-törzsön belüli, ellenőrzött forráspozíciójával együtt.</summary>
 public sealed class PlpgsqlSelectFragment
@@ -140,28 +138,26 @@ public sealed class PlpgsqlRoutineDocument
 {
     private readonly int _bodyStart;
     private readonly string _delimiter;
-    private PlpgsqlRoutineDocument(string definition, string body, int bodyStart, string delimiter, string tree,
-        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlyList<string> statements, IReadOnlyList<PlpgsqlExpression> expressions,
+    private PlpgsqlRoutineDocument(string definition, string body, int bodyStart, string delimiter, PlpgsqlFunction function,
+        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlyList<PlpgsqlQuery> queries,
         IReadOnlyList<PlpgsqlSelectFragment> selects, IReadOnlyList<string> unsupported, IReadOnlyList<string> contextWarnings)
     {
         Definition = definition;
         Body = body;
         _bodyStart = bodyStart;
         _delimiter = delimiter;
-        NativeTreeJson = tree;
+        Function = function;
         Variables = variables;
-        Statements = statements;
-        Expressions = expressions;
+        Queries = queries;
         Selects = selects;
         UnsupportedReasons = unsupported;
         ContextWarnings = contextWarnings;
     }
     public string Definition { get; }
     public string Body { get; }
-    public string NativeTreeJson { get; }
+    internal PlpgsqlFunction Function { get; }
     public IReadOnlyList<PlpgsqlVariable> Variables { get; }
-    public IReadOnlyList<string> Statements { get; }
-    public IReadOnlyList<PlpgsqlExpression> Expressions { get; }
+    internal IReadOnlyList<PlpgsqlQuery> Queries { get; }
     public IReadOnlyList<PlpgsqlSelectFragment> Selects { get; }
     public IReadOnlyList<string> UnsupportedReasons { get; }
     public IReadOnlyList<string> ContextWarnings { get; }
@@ -183,28 +179,18 @@ public sealed class PlpgsqlRoutineDocument
         if (bodyTokens.Length != 1 || !TryDollarBody(bodyTokens[0].Text, out var delimiter, out _))
             throw new InvalidOperationException("A pontos visszaillesztéshez dolláridézetes rutintörzs szükséges. Töltsd be a rutin adatbázisból lekért definícióját.");
         int bodyStart = bodyTokens[0].Start + delimiter.Length;
-        using var native = PlpgsqlNativeParser.Parse(definition);
-        if (native.RootElement.GetArrayLength() != 1 || !native.RootElement[0].TryGetProperty("PLpgSQL_function", out var tree))
-            throw new FormatException("A PL/pgSQL parser nem adott egyetlen rutint.");
-        var variables = new List<PlpgsqlVariable>();
-        if (tree.TryGetProperty("datums", out var datums))
-            foreach (var datum in datums.EnumerateArray())
-                foreach (var node in datum.EnumerateObject())
-                    if (node.Value.TryGetProperty("refname", out var name) && name.GetString() is { } variable && !variable.StartsWith('('))
-                    {
-                        string type = node.Value.TryGetProperty("datatype", out var datatype) && datatype.TryGetProperty("PLpgSQL_type", out var typeNode) && typeNode.TryGetProperty("typname", out var typname)
-                            ? typname.GetString() ?? "" : "record";
-                        variables.Add(new(variable, type.Trim()));
-                    }
-        var statements = new List<string>();
-        var expressions = new List<PlpgsqlExpression>();
+        var native = PlpgsqlNativeParser.Parse(definition);
+        var variables = native.Datums.Where(datum => datum.GetString("refname") is { } name && !name.StartsWith('('))
+            .Select(datum => new PlpgsqlVariable(datum.GetString("refname")!,
+                (datum.Children.FirstOrDefault(child => child.Kind == "PLpgSQL_type")?.GetString("typname") ?? "record").Trim())).ToArray();
+        var queries = native.ParseQueries();
         var candidates = new List<Candidate>();
         var expressionCandidates = new List<Candidate>();
         var qualifiers = new HashSet<string>(StringComparer.Ordinal) { function.Funcname.Last().String.Sval };
         var unsupported = new List<string>();
         var contextWarnings = new List<string>();
         bool hasDynamicSql = false;
-        Visit(tree, "routine");
+        Visit(native.Root, 0);
         if (hasDynamicSql) expressionCandidates.Clear();
         var tokens = PlpgsqlNativeParser.Scan(body);
         if (HasVariableConflictDirective(tokens))
@@ -291,62 +277,40 @@ public sealed class PlpgsqlRoutineDocument
         fragments = fragments.OrderBy(f => f.Start).ToList();
         for (int i = 0; i < fragments.Count; i++)
             fragments[i].Number = i + 1;
-        return new(definition, body, bodyStart, delimiter, native.RootElement.GetRawText(), variables, statements, expressions, fragments, unsupported, contextWarnings.Distinct().ToArray());
+        return new(definition, body, bodyStart, delimiter, native, variables, queries, fragments, unsupported, contextWarnings.Distinct().ToArray());
 
-        void Visit(JsonElement element, string context, int contextLine = 0, bool dynamicExpression = false)
+        // A JSON-szerkezetet a parser bontja fel; itt csak a visszaillesztéshez szükséges sor és utasításkörnyezet öröklődik.
+        void Visit(PlpgsqlNode node, int contextLine)
         {
-            if (element.ValueKind == JsonValueKind.Array)
+            int line = node.LineNo ?? contextLine;
+            if (node.GetString("label") is { } label) qualifiers.Add(label);
+            (string? field, string kind) = node.Kind switch
             {
-                foreach (var item in element.EnumerateArray())
-                    Visit(item, context, contextLine, dynamicExpression);
-                return;
-            }
-            if (element.ValueKind != JsonValueKind.Object) return;
-            foreach (var property in element.EnumerateObject())
+                "PLpgSQL_stmt_return_query" => ("query", "ReturnQuery"),
+                "PLpgSQL_stmt_execsql" => ("sqlstmt", "Sql"),
+                "PLpgSQL_stmt_fors" => ("query", "ForQuery"),
+                "PLpgSQL_stmt_perform" => ("expr", "Perform"),
+                _ => (null, "")
+            };
+            if (field is not null && node.Json.TryGetProperty(field, out var expression))
             {
-                string next = context;
-                int nextLine = contextLine;
-                bool nextDynamic = dynamicExpression || property.Name == "dynquery";
-                if (property.Name == "PLpgSQL_var" && property.Value.TryGetProperty("lineno", out var declarationLine))
-                    nextLine = declarationLine.GetInt32();
-                if (property.Name.StartsWith("PLpgSQL_stmt_", StringComparison.Ordinal))
-                {
-                    next = property.Name;
-                    statements.Add(next);
-                    var statement = property.Value;
-                    int line = statement.TryGetProperty("lineno", out var n) ? n.GetInt32() : 0;
-                    nextLine = line;
-                    if (statement.TryGetProperty("label", out var label) && label.GetString() is { } labelName) qualifiers.Add(labelName);
-                    (string? field, string kind) = next switch
-                    {
-                        "PLpgSQL_stmt_return_query" => ("query", "ReturnQuery"),
-                        "PLpgSQL_stmt_execsql" => ("sqlstmt", "Sql"),
-                        "PLpgSQL_stmt_fors" => ("query", "ForQuery"),
-                        "PLpgSQL_stmt_perform" => ("expr", "Perform"),
-                        _ => (null, "")
-                    };
-                    if (field is not null && statement.TryGetProperty(field, out var expression) && expression.TryGetProperty("PLpgSQL_expr", out var expr) && expr.TryGetProperty("query", out var query))
-                    {
-                        bool hasInto = statement.TryGetProperty("into", out var into) && into.GetBoolean();
-                        candidates.Add(new(query.GetString()!, hasInto ? "SelectInto" : kind, line, hasInto));
-                    }
-                    if (next is "PLpgSQL_stmt_dynexecute" or "PLpgSQL_stmt_dynfors" || next == "PLpgSQL_stmt_return_query" && statement.TryGetProperty("dynquery", out _))
-                    {
-                        hasDynamicSql = true;
-                        unsupported.Add($"{line}. sor: a dinamikusan összeállított SQL kimarad az átírásból.");
-                        contextWarnings.Add("A dinamikus SQL futás közben hozhat létre a SELECT-ekhez szükséges adatállapotot.");
-                    }
-                    if (next is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback") contextWarnings.Add("A saját tranzakciókezelés hatása az önálló SELECT-mérésből hiányzik.");
-                }
-                if (property.Name == "PLpgSQL_expr" && property.Value.TryGetProperty("query", out var text))
-                {
-                    int parseMode = property.Value.TryGetProperty("parseMode", out var mode) ? mode.GetInt32() : 0;
-                    expressions.Add(new(text.GetString()!, parseMode, context));
-                    if (parseMode != 0 && contextLine > 0 && !dynamicExpression && !context.Contains("dyn", StringComparison.Ordinal))
-                        expressionCandidates.Add(new(text.GetString()!, "Expression", contextLine, false));
-                }
-                Visit(property.Value, next, nextLine, nextDynamic);
+                var query = node.Children.First(child => child.Kind == "PLpgSQL_expr" &&
+                    child.Json.Equals(expression.GetProperty("PLpgSQL_expr")));
+                bool into = node.Json.TryGetProperty("into", out var value) && value.GetBoolean();
+                candidates.Add(new(query.GetString("query")!, into ? "SelectInto" : kind, line, into));
             }
+            if (node.Kind is "PLpgSQL_stmt_dynexecute" or "PLpgSQL_stmt_dynfors" ||
+                node.Kind == "PLpgSQL_stmt_return_query" && node.Json.TryGetProperty("dynquery", out _))
+            {
+                hasDynamicSql = true;
+                unsupported.Add($"{line}. sor: a dinamikusan összeállított SQL kimarad az átírásból.");
+                contextWarnings.Add("A dinamikus SQL futás közben hozhat létre a SELECT-ekhez szükséges adatállapotot.");
+            }
+            if (node.Kind is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback")
+                contextWarnings.Add("A saját tranzakciókezelés hatása az önálló SELECT-mérésből hiányzik.");
+            if (node.Kind == "PLpgSQL_expr" && node.Json.TryGetProperty("parseMode", out var mode) && mode.GetInt32() != 0 && line > 0)
+                expressionCandidates.Add(new(node.GetString("query")!, "Expression", line, false));
+            foreach (var child in node.Children) Visit(child, line);
         }
     }
 
@@ -379,7 +343,7 @@ public sealed class PlpgsqlRoutineDocument
             changed = changed.Remove(fragment.Start, fragment.Length).Insert(fragment.Start, replacement);
         }
         string definition = Definition.Remove(_bodyStart, Body.Length).Insert(_bodyStart, changed);
-        using var parsed = PlpgsqlNativeParser.Parse(definition);
+        _ = PlpgsqlNativeParser.Parse(definition);
         return definition;
     }
 

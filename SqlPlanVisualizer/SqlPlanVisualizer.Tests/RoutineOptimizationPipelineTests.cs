@@ -217,6 +217,9 @@ public sealed class RoutineOptimizationPipelineTests
 
     [Theory]
     [InlineData("p_customer := p_customer + 1;")]
+    [InlineData("p_customer = p_customer + 1;")]
+    [InlineData("FOREACH p_customer IN ARRAY ARRAY[1, 2] LOOP NULL; END LOOP;")]
+    [InlineData("FOR p_customer IN SELECT 1 LOOP NULL; END LOOP;")]
     [InlineData("SELECT 2 INTO p_customer;")]
     [InlineData("GET DIAGNOSTICS p_customer = ROW_COUNT;")]
     [InlineData("FOR p_customer IN 1..3 LOOP NULL; END LOOP;")]
@@ -232,6 +235,7 @@ public sealed class RoutineOptimizationPipelineTests
             $body$;
             """);
 
+        Assert.True(plan.HasChanges, string.Join(" ", plan.Notices));
         var change = Assert.Single(plan.Changes);
         Assert.False(change.CanTest);
         Assert.False(plan.CanTest);

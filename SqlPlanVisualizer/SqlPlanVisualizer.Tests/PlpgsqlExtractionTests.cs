@@ -41,7 +41,7 @@ public sealed class PlpgsqlExtractionTests
         Assert.Empty(document.ContextWarnings);
         Assert.Equal(["ReturnQuery", "SelectInto", "ForQuery"], document.Selects.Select(s => s.Context));
         Assert.Contains(document.Variables, v => v.Name == "v_limit");
-        Assert.Contains(document.Expressions, e => e.Context == "PLpgSQL_stmt_if" && e.ParseMode == 2);
+        Assert.Contains(document.Queries, query => query.Sql == "p_id > 0" && query.Tree is not null);
         Assert.Equal("INTO STRICT n", document.Selects[1].IntoClause);
         Assert.DoesNotContain("v_limit", document.Selects[0].RewriteSql);
         Assert.Contains("$1000000", document.Selects[0].RewriteSql);
