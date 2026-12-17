@@ -35,7 +35,7 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
         Assert.Equal(defaultName, requestedName);
         Assert.Equal(expected, await File.ReadAllTextAsync(path));
         Assert.Equal(new UTF8Encoding(false).GetBytes(expected), await File.ReadAllBytesAsync(path));
-        Assert.Contains(Environment.NewLine, expected);
+        Assert.Contains("\n", expected);
         Assert.Contains("$1", expected);
         Assert.Same(suggestion, card.Suggestion);
         Assert.Equal(previousMeasurementStatus, card.MeasurementStatus);
