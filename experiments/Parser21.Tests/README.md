@@ -172,3 +172,25 @@ valamint az érvénytelen karakterhatárok elutasítását ellenőrzik.
 
 Forrás: [Utf8OffsetMapper.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/Utils/Utf8OffsetMapper.cs),
 [ParseTreeExtensions.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/ParseTreeExtensions.cs).
+
+## Kimeneti oszlopnevek migrációja
+
+A `RoutineSelectPreparation` és a `DistinctRowNumberRewriteRule` két saját `OutputName` algoritmusa
+megszűnt. A neveket a parser `SelectStmt.GetOutputColumns()` művelete határozza meg, beleértve a cast,
+CASE, skalár alkérdezés, VALUES és halmazművelet kimenetét. Így ezeket a PostgreSQL-elnevezési szabályokat
+nem tartjuk fenn még egyszer az alkalmazásban.
+
+A közös `SqlOutputColumns` adapter csak az alkalmazás szerververzió-védelmét tartalmazza: az alias nélküli
+EXTRACT örökölt kimeneti neve régebbi szerveren eltérhet a helyi parserétől, ezért ilyen névre nem építünk
+átírást vagy paraméterkötést. Explicit alias és egy ténylegesen `extract` nevű oszlop használható.
+A feloldatlan csillagkimenet a rutin paraméterkötésében továbbra sem tekinthető ismert oszloplistának;
+az átíró szabály saját metaadat-alapú csillagkibontása megmarad.
+
+A tesztek a kimeneti neveket és a paraméter/oszlop ütközéseket ellenőrzik. Az adatbázisos DISTINCT-teszt
+casttal, CASE-szel és skalár alkérdezéssel is összeveti a sorokat, oszlopneveket és típusokat.
+A teljes helyi tesztkör: **1174 sikeres, 0 hibás, 84 kihagyott teszt**; utóbbiak élő PostgreSQL-t igényelnek.
+A Windows-célú Desktop és Desktop.Tests fordítása sikeres; ez önmagában nem Windowsos tesztfuttatás.
+
+Forrás: [QueryShape.cs](https://github.com/mysticmind/pgsqlparser-dotnet/blob/3a12a99401471f1b7feb6ac6c2007a9e8e065110/src/PgSqlParser/QueryShape.cs).
+A PgSqlParser 2.1 MIT-licencű csomag API-ját hívjuk, a forrását nem másoljuk át.
+A `GetReferences()`-re történő átvezetés külön, később eldöntendő feladat; ez a módosítás nem érinti.

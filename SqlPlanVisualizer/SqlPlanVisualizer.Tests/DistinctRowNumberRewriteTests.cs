@@ -1,4 +1,5 @@
 using Npgsql;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -53,16 +54,27 @@ public class DistinctRowNumberRewriteTests
     [Theory]
     [InlineData("SELECT DISTINCT EXTRACT(year FROM created_at) FROM lab.events")]
     [InlineData("SELECT DISTINCT id, EXTRACT(month FROM created_at) FROM lab.events")]
+    [InlineData("SELECT DISTINCT EXTRACT(year FROM created_at)::int FROM lab.events")]
+    [InlineData("SELECT DISTINCT (SELECT EXTRACT(year FROM created_at)) FROM lab.events")]
+    [InlineData("SELECT DISTINCT CASE WHEN true THEN 1 ELSE EXTRACT(year FROM created_at) END FROM lab.events")]
     public void VersionDependentExtractNameNeedsExplicitAlias(string sql) => Assert.Empty(Rule().Suggest(sql));
 
     [Theory]
     [InlineData("EXTRACT(year FROM created_at) AS year_value", "year_value")]
-    [InlineData("EXTRACT(year FROM created_at) AS \"Year value\"", "\"Year value\"")]
+    [InlineData("EXTRACT(year FROM created_at) AS \"Year value\"", "Year value")]
     [InlineData("date_part('year', created_at)", "date_part")]
-    public void ExplicitExtractAliasAndStableFunctionNamesArePreserved(string projection, string name)
+    [InlineData("EXTRACT(year FROM created_at) AS extract", "extract")]
+    [InlineData("events.extract", "extract")]
+    [InlineData("created_at::text", "created_at")]
+    [InlineData("'x'::text", "text")]
+    [InlineData("CASE WHEN true THEN 1 ELSE 2 END", "case")]
+    [InlineData("coalesce(NULL, 1)", "coalesce")]
+    [InlineData("(SELECT 1 AS answer)", "answer")]
+    public void StableOutputColumnNamesArePreserved(string projection, string name)
     {
         var result = Assert.Single(Rule().Suggest("SELECT DISTINCT " + projection + " FROM lab.events"));
-        Assert.Contains("AS " + name, result.SuggestedSql);
+        var output = new PostgreSqlQueryParser().Parse(result.SuggestedSql).Stmts[0].Stmt.SelectStmt;
+        Assert.Equal(name, Assert.Single(output.TargetList).ResTarget.Name);
     }
 
     [Fact]
@@ -96,19 +108,21 @@ public class DistinctRowNumberRewriteTests
             await setup.ExecuteNonQueryAsync();
         var table = RelationalRewriteTests.Table("customers", schema: schema);
         var rule = new DistinctRowNumberRewriteRule();
-        foreach (var projection in new[] { "c.name, c.customer_id", "c.name AS rn, c.customer_id AS rn", "c.name AS \"A B\", c.name AS \"__spv_rn\"", "c.name AS \"a\"\"b\"" })
+        foreach (var projection in new[] { "c.name, c.customer_id", "c.name AS rn, c.customer_id AS rn", "c.name AS \"A B\", c.name AS \"__spv_rn\"", "c.name AS \"a\"\"b\"",
+            "c.customer_id::text, 'x'::text", "CASE WHEN c.name IS NULL THEN 'empty' ELSE c.name END",
+            "coalesce(c.name, 'empty'), (SELECT c.customer_id AS answer)" })
             foreach (var filter in new[] { "", " WHERE c.customer_id > 0", " WHERE false" })
             {
                 var original = $"SELECT DISTINCT {projection} FROM {schema}.customers c{filter}";
                 var rewritten = Assert.Single(rule.Suggest(original)).SuggestedSql.TrimEnd().TrimEnd(';');
                 await connection.AssertEquivalentRowsAsync(original, rewritten, transaction);
-                async Task<string[]> Names(string sql)
+                async Task<(string Name, string Type)[]> Columns(string sql)
                 {
                     await using var cmd = new NpgsqlCommand(sql, connection, transaction);
                     await using var reader = await cmd.ExecuteReaderAsync();
-                    return Enumerable.Range(0, reader.FieldCount).Select(reader.GetName).ToArray();
+                    return Enumerable.Range(0, reader.FieldCount).Select(i => (reader.GetName(i), reader.GetDataTypeName(i))).ToArray();
                 }
-                Assert.Equal(await Names(original), await Names(rewritten));
+                Assert.Equal(await Columns(original), await Columns(rewritten));
             }
         await transaction.RollbackAsync();
     }

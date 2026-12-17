@@ -23,20 +23,10 @@ internal static class RoutineSelectPreparation
             };
             if (entry.Node is CommonTableExpr c && c.Aliascolnames.Any(n => names.Contains(n.String?.Sval))) conflict = true;
             if (select is null) continue;
-            foreach (var target in select.TargetList)
-            {
-                var res = target.ResTarget;
-                string? output = res.Name.Length > 0 ? res.Name : OutputName(res.Val);
-                if (output is not null && names.Contains(output)) conflict = true;
-                if (output is null && names.Count > 0 && res.Val.ColumnRef is not { } column)
-                    conflict = true; // A fel nem oldott származtatott kimeneti név elfedhet egy paramétert.
-            }
+            if (names.Count > 0 && SqlOutputColumns.Read(select).Any(column =>
+                column.IsStar || column.Name is null || names.Contains(column.Name))) conflict = true;
         }
         return conflict ? "Egy paraméterhivatkozás oszlopnévvel vagy táblanévvel is összekeverhető. Használj egyértelmű paraméterhivatkozást és eltérő táblanevet vagy aliast." : "";
-
-        static string? OutputName(Node node) => node.TypeCast is { } cast ? OutputName(cast.Arg) :
-            node.ColumnRef?.Fields.LastOrDefault()?.String?.Sval ?? node.FuncCall?.Funcname.LastOrDefault()?.String?.Sval ??
-            (node.AConst is not null ? "?column?" : node.CoalesceExpr is not null ? "coalesce" : null);
     }
 
     internal static bool TryReadType(string sqlType, out PgSqlParser.TypeName type)

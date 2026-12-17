@@ -33,8 +33,8 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
             if (!DistinctStarExpansion.Expand(original, _tables, RewriteAst.CteNames(parsed)))
                 return [];
         }
-        var names = original.TargetList.Select(t => OutputName(t.ResTarget)).ToArray();
-        if (names.Length == 0 || names.Any(n => n is null))
+        var names = SqlOutputColumns.Read(original).Select(column => column.Name).ToArray();
+        if (names.Length == 0 || names.Length != original.TargetList.Count || names.Any(n => n is null))
             return [];
         // A csillag kibontásához a megfelelő lekérdezési szint teljes kimeneti metaadata kell, nem csak az elérhető oszlopok.
         if (original.TargetList.Any(t => t.ResTarget is null ||
@@ -91,7 +91,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
                 "Az eredeti rendezés, LIMIT/OFFSET vagy FETCH csak ezután érvényesül. Nem legfrissebb vagy legjobb sort választunk. " +
                 "A materializálás, WindowAgg és rendezés többletmunkát is okozhat: a gyorsulást a mérés döntse el.",
             Preconditions = "PostgreSQL 12 vagy újabb szükséges a MATERIALIZED CTE-hez. A kimeneti kifejezéseket explicit felsorolásban várjuk; " +
-                "EXTRACT és összetett, nem egyértelmű nevű kifejezés esetén adj AS oszlopnevet. DISTINCT ON, fel nem oldható csillagkimenet, zárolás, adatot módosító CTE és ismeretlen vagy változó eredményű függvény nem támogatott. " +
+                "Verziófüggő implicit oszlopnév esetén (például EXTRACT) adj AS oszlopnevet. DISTINCT ON, fel nem oldható csillagkimenet, zárolás, adatot módosító CTE és ismeretlen vagy változó eredményű függvény nem támogatott. " +
                 "Teljes rendezés nélkül a LIMIT/OFFSET által kiválasztott sorok és az azonos rendezési kulcsú sorok sorrendje eltérhet. " +
                 "A beépített függvények szokásos jelentését feltételezzük. Az eredményazonosságot és a futásidőt külön ellenőrizd."
         }];
@@ -110,31 +110,6 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         "date_trunc" or "date_part" or "extract" or "to_char" or "make_date" or
         "row_number" or "rank" or "dense_rank" or "lag" or "lead" or "first_value" or "last_value" or "ntile" or
         "generate_series" or "unnest";
-
-    private static string? OutputName(ResTarget? target)
-    {
-        if (target is null)
-            return null;
-        if (!string.IsNullOrEmpty(target.Name))
-            return target.Name;
-        var value = target.Val;
-        if (RewriteAst.Column(value))
-            return value.ColumnRef.Fields.Last().String.Sval;
-        if (value?.FuncCall is { } function)
-        {
-            string? name = function.Funcname.LastOrDefault()?.String?.Sval;
-            // Az EXTRACT alapértelmezett oszlopneve szerververziótól függ. A helyi parser nem a szerver verzióját használja.
-            return name == "extract" ? null : name;
-        }
-        if (value?.AExpr?.Kind == A_Expr_Kind.AexprNullif)
-            return "nullif";
-        if (value?.AConst is not null || value?.AExpr is not null || value?.BoolExpr is not null)
-            return "?column?";
-        if (value?.CoalesceExpr is not null)
-            return "coalesce";
-        // A castok, CASE-ek, allekérdezések és összetett mezők implicit elnevezése PostgreSQL-specifikus.
-        return null;
-    }
 
     private static int SortIndex(Node expression, SelectStmt original, string?[] names)
     {

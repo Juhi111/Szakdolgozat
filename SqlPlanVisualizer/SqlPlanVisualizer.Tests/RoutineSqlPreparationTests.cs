@@ -14,6 +14,28 @@ public sealed class RoutineSqlPreparationTests
     private static RoutineOptimizationPlan Prepare(string definition = Definition, string kind = "f")
         => new RoutineOptimizationPlanner().Prepare(new(new(1, "public", "demo", kind, ""), definition));
 
+    [Theory]
+    [InlineData("SELECT 'x'::text", "text", true)]
+    [InlineData("SELECT 'x'::text", "p_value", false)]
+    [InlineData("SELECT CASE WHEN true THEN 1 ELSE 2 END", "case", true)]
+    [InlineData("SELECT coalesce(NULL, 1)", "coalesce", true)]
+    [InlineData("SELECT (SELECT 1 AS answer)", "answer", true)]
+    [InlineData("SELECT 1 AS first_name UNION SELECT 2 AS second_name", "first_name", true)]
+    [InlineData("SELECT 1 AS first_name UNION SELECT 2 AS second_name", "second_name", false)]
+    [InlineData("VALUES (1), (2)", "column1", true)]
+    [InlineData("VALUES (1), (2)", "p_value", false)]
+    [InlineData("SELECT * FROM orders", "p_value", true)]
+    [InlineData("SELECT EXTRACT(year FROM created_at)", "date_part", true)]
+    [InlineData("SELECT EXTRACT(year FROM created_at)::int", "date_part", true)]
+    [InlineData("SELECT EXTRACT(year FROM created_at) AS extract", "date_part", false)]
+    [InlineData("SELECT extract FROM orders", "extract", true)]
+    [InlineData("SELECT extract FROM orders", "date_part", false)]
+    public void DerivedColumnNamesProtectParameterBinding(string projection, string parameter, bool conflict)
+    {
+        string reason = RoutineSelectPreparation.ProjectionConflictReason($"SELECT 1 FROM ({projection}) q", [parameter]);
+        Assert.Equal(conflict, reason.Length > 0);
+    }
+
     [Fact]
     public void TypedParametersReplaceOnlyAstReferences()
     {
