@@ -32,7 +32,6 @@ public sealed class RoutineCatalogTests
             .Replace("spv_routine_demo", schema);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        async Task Execute(string text) { await using var command = new NpgsqlCommand(text, connection); await command.ExecuteNonQueryAsync(); }
         async Task<object?> Scalar(string text) { await using var command = new NpgsqlCommand(text, connection); return await command.ExecuteScalarAsync(); }
         try
         {
@@ -59,7 +58,7 @@ public sealed class RoutineCatalogTests
                 // Az át nem írandó mintarutinokat is az aktív SELECT-kötővel ellenőrizzük.
                 var function = Parser.Parse(definition!).Value!.Stmts[0].Stmt.CreateFunctionStmt;
                 string body = function.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
-                var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, "SQL", null,
+                var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, RoutineQueryContext.Sql, null,
                     plan.Parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray(), new HashSet<string> { routine.Name });
                 var (symbolicSql, bindings) = fragment.PrepareWithParameters(plan.Parameters, routine.Name);
                 string prepared = RoutineSelectPreparation.Bind(symbolicSql,

@@ -48,6 +48,17 @@ public sealed class RoutineRewritePlanTests
     }
 
     [Fact]
+    public void StructuralPreparationIsReusedOnlyForTheSameImmutableSource()
+    {
+        var planner = new RoutineOptimizationPlanner();
+        var source = new SqlPlanVisualizer.Core.Interfaces.RoutineSource(
+            new SqlPlanVisualizer.Core.Models.Database.DatabaseRoutine(1, "public", "sample", "f", ""),
+            "CREATE FUNCTION public.sample() RETURNS integer LANGUAGE sql AS $$SELECT 1$$");
+        Assert.Same(planner.Extract(source), planner.Extract(source));
+        Assert.NotSame(planner.Extract(source), planner.Extract(source with { Definition = source.Definition.Replace("SELECT 1", "SELECT 2") }));
+    }
+
+    [Fact]
     public void ReplacementPreservesParametersDefaultsAndAttributesWithoutRestoringConstantsByText()
     {
         var plan = Prepare();
@@ -167,7 +178,7 @@ public sealed class RoutineRewritePlanTests
         var plan = Prepare(definition, Routine with { Kind = "p" });
         Assert.Equal(2, plan.Changes.Count);
         var fragments = PlpgsqlRoutineDocument.Parse(plan.ReplacementDefinition).Selects;
-        Assert.Equal(new[] { "SelectInto", "Perform" }, fragments.Select(f => f.Context));
+        Assert.Equal(new[] { RoutineQueryContext.SelectInto, RoutineQueryContext.Perform }, fragments.Select(f => f.Context));
         Assert.Equal("INTO STRICT n", fragments[0].IntoClause);
         foreach (var change in plan.Changes)
             Assert.Equal(Normalize(change.SuggestedSql), Normalize(fragments.Single(f => f.Number == change.Number).Sql));

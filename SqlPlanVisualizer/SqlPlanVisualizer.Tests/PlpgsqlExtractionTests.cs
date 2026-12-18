@@ -15,7 +15,7 @@ public sealed class PlpgsqlExtractionTests
     public void InsertReturningIsNotExtractedAsAnIndependentInsertSource()
     {
         var document = PlpgsqlRoutineDocument.Parse("CREATE PROCEDURE public.probe() LANGUAGE plpgsql AS $$DECLARE n integer; BEGIN INSERT INTO target_table(id) SELECT id FROM orders WHERE id IN (1,1) RETURNING id INTO n; END;$$;");
-        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == "InsertSelect");
+        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == RoutineQueryContext.InsertSelect);
         Assert.Equal(document.Definition, document.BuildReplacement(new Dictionary<int, string>()));
     }
 
@@ -39,7 +39,7 @@ public sealed class PlpgsqlExtractionTests
         var document = PlpgsqlRoutineDocument.Parse(definition);
         Assert.Empty(document.UnsupportedReasons);
         Assert.Empty(document.ContextWarnings);
-        Assert.Equal(["ReturnQuery", "SelectInto", "ForQuery"], document.Selects.Select(s => s.Context));
+        Assert.Equal([RoutineQueryContext.ReturnQuery, RoutineQueryContext.SelectInto, RoutineQueryContext.ForQuery], document.Selects.Select(s => s.Context));
         Assert.Contains(document.Variables, v => v.Name == "v_limit");
         Assert.Contains(document.Queries, query => query.Sql == "p_id > 0" && query.Tree is not null);
         Assert.Equal("INTO STRICT n", document.Selects[1].IntoClause);
@@ -110,7 +110,7 @@ public sealed class PlpgsqlExtractionTests
         var reparsed = PlpgsqlRoutineDocument.Parse(changed);
         Assert.Equal(2, reparsed.Selects.Count);
         Assert.Equal("INTO /* cél */ STRICT result", reparsed.Selects[0].IntoClause);
-        Assert.Equal("Perform", reparsed.Selects[1].Context);
+        Assert.Equal(RoutineQueryContext.Perform, reparsed.Selects[1].Context);
     }
 
     [Theory]
@@ -149,7 +149,7 @@ public sealed class PlpgsqlExtractionTests
             END; $$;
             """);
         var fragment = Assert.Single(document.Selects);
-        Assert.Equal("InsertSelect", fragment.Context);
+        Assert.Equal(RoutineQueryContext.InsertSelect, fragment.Context);
         string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(fragment.RewriteSql)!.SuggestedSql });
         Assert.Contains("INSERT INTO target_table(id) WITH source", changed);
         Assert.Contains("UPDATE target_table SET id=2 WHERE id=1;", changed);
@@ -206,7 +206,7 @@ public sealed class PlpgsqlExtractionTests
         var document = PlpgsqlRoutineDocument.Parse(definition);
         Assert.Empty(document.UnsupportedReasons);
         Assert.Equal(4, document.Selects.Count);
-        Assert.All(document.Selects, fragment => Assert.Equal("NestedQuery", fragment.Context));
+        Assert.All(document.Selects, fragment => Assert.Equal(RoutineQueryContext.NestedQuery, fragment.Context));
         var rewritten = document.Selects.ToDictionary(f => f.Number, f => Rewriter().SuggestCombined(f.RewriteSql)!.SuggestedSql);
         string changed = document.BuildReplacement(rewritten);
         Assert.Contains("DECLARE n integer :=", changed);
@@ -257,7 +257,7 @@ public sealed class PlpgsqlExtractionTests
     {
         string definition = "CREATE PROCEDURE public.ambiguous_probe() LANGUAGE plpgsql AS $$BEGIN EXECUTE (SELECT 'SELECT 1' FROM orders WHERE id IN (1,1) LIMIT 1); " + statement + " END;$$;";
         var document = PlpgsqlRoutineDocument.Parse(definition);
-        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == "NestedQuery");
+        Assert.DoesNotContain(document.Selects, fragment => fragment.Context == RoutineQueryContext.NestedQuery);
         Assert.Contains(document.UnsupportedReasons, reason => reason.Contains("dinamikus"));
         Assert.Equal(definition, document.BuildReplacement(new Dictionary<int, string>()));
     }

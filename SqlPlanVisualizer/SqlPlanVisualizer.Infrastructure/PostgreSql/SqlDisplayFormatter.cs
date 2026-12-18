@@ -30,23 +30,26 @@ public static class SqlDisplayFormatter
     }
 
     /// <summary>A teljes definíció olvasható előnézete; a mentéshez továbbra is az eredeti szöveget használjuk.</summary>
-    public static string FormatRoutineDefinition(string definition)
+    public static string FormatRoutineDefinition(string definition) => FormatRoutineDisplay(definition).Text;
+
+    internal static RoutineDefinitionDisplay FormatRoutineDisplay(string definition)
     {
-        if (string.IsNullOrWhiteSpace(definition)) return definition;
+        if (string.IsNullOrWhiteSpace(definition)) return new(definition, []);
         try
         {
             var parsed = new PostgreSqlQueryParser().Parse(definition);
             var routine = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.CreateFunctionStmt : null;
-            if (routine is null) return definition;
+            if (routine is null) return new(definition, []);
             var options = routine.Options.Select(n => n.DefElem).ToArray();
             string language = options.FirstOrDefault(o => o.Defname == "language")?.Arg.String?.Sval ?? "";
             var bodyNode = options.FirstOrDefault(o => o.Defname == "as")?.Arg.List;
             if (language is not ("sql" or "plpgsql") || bodyNode?.Items.Count != 1 || bodyNode.Items[0].String is null)
-                return definition;
+                return new(definition, []);
 
             string body = bodyNode.Items[0].String.Sval;
-            string displayBody = language == "sql" ? Format(body).Trim() : FormatPlpgsqlBody(definition, body);
-            if (language == "sql" && Canonical(body) != Canonical(displayBody)) return definition;
+            var bodyDisplay = language == "sql" ? FormatSqlBody(body) : FormatPlpgsqlBody(definition, body);
+            string displayBody = bodyDisplay.Text;
+            if (language == "sql" && Canonical(body) != Canonical(displayBody)) return new(definition, []);
             string delimiter = "$$";
             for (int i = 0; displayBody.Contains(delimiter, StringComparison.Ordinal); i++) delimiter = "$spv" + i + "$";
             string literal = delimiter + (language == "sql" ? Environment.NewLine + displayBody + Environment.NewLine : displayBody) + delimiter;
@@ -54,7 +57,7 @@ public static class SqlDisplayFormatter
             string canonical = Canonical(definition);
             var tokens = PlpgsqlNativeParser.Scan(canonical);
             var output = new StringBuilder();
-            int depth = 0, end = 0;
+            int depth = 0, end = 0, bodyOffset = 0;
             bool multilineList = false, expectBody = false;
             for (int i = 0; i < tokens.Count; i++)
             {
@@ -63,6 +66,7 @@ public static class SqlDisplayFormatter
                 string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
                 if (expectBody)
                 {
+                    bodyOffset = output.Length + 1 + delimiter.Length + (language == "sql" ? Environment.NewLine.Length : 0);
                     output.Append(' ').Append(literal);
                     expectBody = false;
                 }
@@ -99,27 +103,44 @@ public static class SqlDisplayFormatter
             var displayRoutine = verification.Stmts.Single().Stmt.CreateFunctionStmt;
             var displayBodyNode = displayRoutine.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String;
             // A PL/pgSQL-törzsben kizárólag tokenek közötti szóközöket tördelünk; minden rutinopció változatlan.
-            if (language == "plpgsql" && !SameTokens(body, displayBodyNode.Sval)) return definition;
-            if (language == "sql" && Canonical(displayBodyNode.Sval) != Canonical(body)) return definition;
+            if (language == "plpgsql" && !SameTokens(body, displayBodyNode.Sval)) return new(definition, []);
+            if (language == "sql" && Canonical(displayBodyNode.Sval) != Canonical(body)) return new(definition, []);
             displayBodyNode.Sval = body;
-            return RoutineSqlPreparation.Deparse(verification) == canonical ? formatted : definition;
+            return RoutineSqlPreparation.Deparse(verification) == canonical
+                ? new(formatted, bodyDisplay.Changes.Select(span => span with { Start = span.Start + bodyOffset }).ToArray())
+                : new(definition, []);
         }
-        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return definition; }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return new(definition, []); }
     }
 
-    private static string FormatPlpgsqlBody(string definition, string body)
+    private static RoutineDefinitionDisplay FormatSqlBody(string body)
+    {
+        string text = Format(body).Trim();
+        var spans = SqlStatementRanges.Read(text).Where(range => range.Statement.Stmt.SelectStmt is not null)
+            .Select(range => new SqlHighlightSpan(range.Start, range.Length)).ToArray();
+        return new(text, spans.Length <= 128 ? spans : []);
+    }
+
+    private static RoutineDefinitionDisplay FormatPlpgsqlBody(string definition, string body)
     {
         var document = PlpgsqlRoutineDocument.Parse(definition);
-        string formatted = body;
-        foreach (var fragment in document.Selects.OrderByDescending(fragment => fragment.Start))
+        var output = new StringBuilder();
+        var spans = new List<SqlHighlightSpan>();
+        int end = 0;
+        foreach (var fragment in document.Selects.OrderBy(fragment => fragment.Start))
         {
             int lineStart = body.LastIndexOf('\n', Math.Max(0, fragment.Start - 1)) + 1;
             int indent = 0;
             while (lineStart + indent < fragment.Start && body[lineStart + indent] == ' ') indent++;
             string query = FormatFragment(fragment.OriginalText, indent);
-            formatted = formatted.Remove(fragment.Start, fragment.Length).Insert(fragment.Start, query);
+            output.Append(body.AsSpan(end, fragment.Start - end));
+            spans.Add(new(output.Length, query.Length));
+            output.Append(query);
+            end = fragment.Start + fragment.Length;
         }
-        return SameTokens(body, formatted) ? formatted : body;
+        output.Append(body.AsSpan(end));
+        string formatted = output.ToString();
+        return SameTokens(body, formatted) ? new(formatted, spans) : new(body, []);
     }
 
     private static string FormatFragment(string sql, int indent)

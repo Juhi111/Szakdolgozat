@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using System.Collections.ObjectModel;
 using PgSqlParser;
 using PgSqlParser.Utils;
 using SqlPlanVisualizer.Core.Analysis;
@@ -12,6 +14,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public sealed class RoutineOptimizationPlanner
 {
     private readonly SqlRewriteService _rewrite;
+    // Csak a változatlan forrás szerkezetét őrizzük meg; metaadat és mentési jogosultság nem kerül a cache-be.
+    private readonly ConditionalWeakTable<RoutineSource, Lazy<PreparedRoutine>> _documents = new();
     public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
 
     public RoutineOptimizationPlan Prepare(RoutineSource source) => Rewrite(Extract(source));
@@ -23,6 +27,12 @@ public sealed class RoutineOptimizationPlanner
         RoutineSelectContext? Context, Func<IReadOnlyDictionary<int, string>, string>? BuildReplacement);
 
     internal PreparedRoutine Extract(RoutineSource source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        return _documents.GetValue(source, key => new(() => ExtractCore(key))).Value;
+    }
+
+    private static PreparedRoutine ExtractCore(RoutineSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
         var notices = new List<string>();
@@ -59,29 +69,22 @@ public sealed class RoutineOptimizationPlanner
                     throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
                 string body = bodyNode.Items[0].String.Sval;
                 var statements = new PostgreSqlQueryParser().Parse(body);
-                var offsets = new Utf8OffsetMapper(body);
                 context = RoutineSelectContext.FromSql(statements);
-                var tokens = PlpgsqlNativeParser.Scan(body);
                 var queries = new List<PlpgsqlSelectFragment>();
                 var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
-                foreach (var statement in statements.Stmts)
+                foreach (var range in SqlStatementRanges.Read(body, statements))
                 {
-                    if (statement.Stmt.SelectStmt is null)
+                    if (range.Statement.Stmt.SelectStmt is null)
                     {
                         notices.Add("A SQL-nyelvű rutin nem SELECT utasítása változatlan maradt.");
                         continue;
                     }
-                    int start = offsets.ToCharOffset(statement.StmtLocation);
-                    int length = statement.GetText(body, offsets).Length;
-                    var rangeTokens = tokens.Where(t => t.Start >= start && t.End <= start + length && t.Text != ";").ToArray();
-                    if (rangeTokens.Length == 0) continue;
-                    start = rangeTokens[0].Start;
-                    int end = rangeTokens[^1].End;
+                    int start = range.Start, end = start + range.Length;
                     string sql = body[start..end];
                     try
                     {
                         new ExplainQueryValidator().Validate(sql);
-                        queries.Add(new(queries.Count + 1, start, end - start, sql, sql, "SQL", null, variables,
+                        queries.Add(new(queries.Count + 1, start, end - start, sql, sql, RoutineQueryContext.Sql, null, variables,
                             new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
                     }
                     catch (ArgumentException ex) { notices.Add(ex.Message); }
@@ -104,9 +107,9 @@ public sealed class RoutineOptimizationPlanner
             foreach (var fragment in fragments)
             {
                 var (symbolic, bindings) = fragment.PrepareWithParameters(parameters, source.Routine.Name);
-                prepared.Add(new(fragment, symbolic, bindings));
+                prepared.Add(new(fragment, symbolic, new ReadOnlyDictionary<int, int>(bindings.ToDictionary(pair => pair.Key, pair => pair.Value))));
             }
-            var plan = new RoutineOptimizationPlan(source, language, parameters, [], source.Definition,
+            var plan = new RoutineOptimizationPlan(source, language, Array.AsReadOnly(parameters.ToArray()), [], source.Definition,
                 notices.Distinct().ToArray(), false, "");
             return new(plan, prepared.AsReadOnly(), context, replace);
         }
@@ -212,9 +215,9 @@ public sealed class RoutineOptimizationPlanner
             (function.IsProcedure ? "p" : "f") != routine.Kind)
             throw new InvalidOperationException("A definíció nem a kiválasztott rutinhoz tartozik.");
     }
-    private static string ContextName(string context) => context switch
+    private static string ContextName(RoutineQueryContext context) => context switch
     {
-        "ReturnQuery" => "Visszaadott lekérdezés", "SelectInto" => "Változóba olvasott lekérdezés", "ForQuery" => "Ciklus lekérdezése",
-        "Perform" => "PERFORM", "InsertSelect" => "INSERT forrása", "NestedQuery" => "Beágyazott lekérdezés", _ => "SELECT"
+        RoutineQueryContext.ReturnQuery => "Visszaadott lekérdezés", RoutineQueryContext.SelectInto => "Változóba olvasott lekérdezés", RoutineQueryContext.ForQuery => "Ciklus lekérdezése",
+        RoutineQueryContext.Perform => "PERFORM", RoutineQueryContext.InsertSelect => "INSERT forrása", RoutineQueryContext.NestedQuery => "Beágyazott lekérdezés", _ => "SELECT"
     };
 }

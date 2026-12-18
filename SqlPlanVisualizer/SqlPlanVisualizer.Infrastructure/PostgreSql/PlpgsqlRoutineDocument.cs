@@ -7,6 +7,8 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
+public enum RoutineQueryContext { Unknown, Sql, ReturnQuery, SelectInto, ForQuery, Perform, InsertSelect, NestedQuery, Expression }
+
 public sealed record PlpgsqlVariable(string Name, string TypeName);
 
 /// <summary>Statikus SQL-utasítás a PL/pgSQL-törzsön belüli, ellenőrzött forráspozíciójával együtt.</summary>
@@ -14,7 +16,7 @@ public sealed class PlpgsqlSelectFragment
 {
     private const int ReservedParameterStart = 1000000;
     private readonly Dictionary<int, Node> _bindings = [];
-    internal PlpgsqlSelectFragment(int number, int start, int length, string originalText, string sql, string context,
+    internal PlpgsqlSelectFragment(int number, int start, int length, string originalText, string sql, RoutineQueryContext context,
         string? intoClause, IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers)
     {
         Number = number;
@@ -53,7 +55,7 @@ public sealed class PlpgsqlSelectFragment
     public string OriginalText { get; }
     public string Sql { get; }
     public string RewriteSql { get; }
-    public string Context { get; }
+    public RoutineQueryContext Context { get; }
     public string? IntoClause { get; }
 
     private IReadOnlyDictionary<int, int> InputBindings(ParseResult parsed, IReadOnlyList<RoutineInputParameter> parameters, string routineName)
@@ -111,7 +113,7 @@ public sealed class PlpgsqlSelectFragment
     internal string ReplacementText(string restoredSql)
     {
         string sql = restoredSql.Trim().TrimEnd(';');
-        if (Context == "Perform")
+        if (Context == RoutineQueryContext.Perform)
         {
             var tokens = PlpgsqlNativeParser.Scan(sql);
             if (tokens.Count == 0 || !tokens[0].Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase))
@@ -212,7 +214,7 @@ public sealed class PlpgsqlRoutineDocument
                 occupied.Add((span.Start, span.End));
                 hosts.Add(span);
                 string sql = candidate.Sql;
-                string context = candidate.Context;
+                RoutineQueryContext context = candidate.Context;
                 int start = span.Start, end = span.End;
                 var parsed = new PostgreSqlQueryParser().Parse(sql);
                 if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
@@ -230,7 +232,7 @@ public sealed class PlpgsqlRoutineDocument
                     if (queryStart is null) throw new InvalidOperationException("Az INSERT lekérdezésének helye nem határozható meg.");
                     sql = sql[queryStart.Start..];
                     start += queryStart.Start;
-                    context = "InsertSelect";
+                    context = RoutineQueryContext.InsertSelect;
                 }
                 else if (stmt.SelectStmt is null) continue;
                 new ExplainQueryValidator().Validate(sql);
@@ -267,7 +269,7 @@ public sealed class PlpgsqlRoutineDocument
                 try
                 {
                     new ExplainQueryValidator().Validate(sql);
-                    fragments.Add(new(0, start, end - start, sql, sql, "NestedQuery", null, variables, qualifiers));
+                    fragments.Add(new(0, start, end - start, sql, sql, RoutineQueryContext.NestedQuery, null, variables, qualifiers));
                 }
                 catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
                 {
@@ -285,20 +287,20 @@ public sealed class PlpgsqlRoutineDocument
         {
             int line = node.LineNo ?? contextLine;
             if (node.GetString("label") is { } label) qualifiers.Add(label);
-            (string? field, string kind) = node.Kind switch
+            (string? field, RoutineQueryContext kind) = node.Kind switch
             {
-                "PLpgSQL_stmt_return_query" => ("query", "ReturnQuery"),
-                "PLpgSQL_stmt_execsql" => ("sqlstmt", "Sql"),
-                "PLpgSQL_stmt_fors" => ("query", "ForQuery"),
-                "PLpgSQL_stmt_perform" => ("expr", "Perform"),
-                _ => (null, "")
+                "PLpgSQL_stmt_return_query" => ("query", RoutineQueryContext.ReturnQuery),
+                "PLpgSQL_stmt_execsql" => ("sqlstmt", RoutineQueryContext.Sql),
+                "PLpgSQL_stmt_fors" => ("query", RoutineQueryContext.ForQuery),
+                "PLpgSQL_stmt_perform" => ("expr", RoutineQueryContext.Perform),
+                _ => (null, RoutineQueryContext.Unknown)
             };
             if (field is not null && node.Json.TryGetProperty(field, out var expression))
             {
                 var query = node.Children.First(child => child.Kind == "PLpgSQL_expr" &&
                     child.Json.Equals(expression.GetProperty("PLpgSQL_expr")));
                 bool into = node.Json.TryGetProperty("into", out var value) && value.GetBoolean();
-                candidates.Add(new(query.GetString("query")!, into ? "SelectInto" : kind, line, into));
+                candidates.Add(new(query.GetString("query")!, into ? RoutineQueryContext.SelectInto : kind, line, into));
             }
             if (node.Kind is "PLpgSQL_stmt_dynexecute" or "PLpgSQL_stmt_dynfors" ||
                 node.Kind == "PLpgSQL_stmt_return_query" && node.Json.TryGetProperty("dynquery", out _))
@@ -310,7 +312,7 @@ public sealed class PlpgsqlRoutineDocument
             if (node.Kind is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback")
                 contextWarnings.Add("A saját tranzakciókezelés hatása az önálló SELECT-mérésből hiányzik.");
             if (node.Kind == "PLpgSQL_expr" && node.Json.TryGetProperty("parseMode", out var mode) && mode.GetInt32() != 0 && line > 0)
-                expressionCandidates.Add(new(node.GetString("query")!, "Expression", line, false));
+                expressionCandidates.Add(new(node.GetString("query")!, RoutineQueryContext.Expression, line, false));
             foreach (var child in node.Children) Visit(child, line);
         }
     }
@@ -348,7 +350,7 @@ public sealed class PlpgsqlRoutineDocument
         return definition;
     }
 
-    private sealed record Candidate(string Sql, string Context, int Line, bool Into);
+    private sealed record Candidate(string Sql, RoutineQueryContext Context, int Line, bool Into);
     private sealed record Span(int Start, int End, string? Into);
     private static Span Locate(string body, IReadOnlyList<PlpgsqlNativeParser.Token> tokens, Candidate candidate, IReadOnlyList<(int Start, int End)> occupied)
     {
@@ -359,11 +361,11 @@ public sealed class PlpgsqlRoutineDocument
         for (int i = 0; i < tokens.Count; i++)
         {
             var token = tokens[i];
-            if (candidate.Context != "Expression" && (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End))) continue;
-            bool perform = candidate.Context == "Perform";
+            if (candidate.Context != RoutineQueryContext.Expression && (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End))) continue;
+            bool perform = candidate.Context == RoutineQueryContext.Perform;
             if (!token.Text.Equals(perform ? "PERFORM" : first, StringComparison.OrdinalIgnoreCase)) continue;
-            if (candidate.Context == "ReturnQuery" && (i < 2 || !tokens[i - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) || !tokens[i - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) || tokens[i - 2].Line != candidate.Line)) continue;
-            if (candidate.Context == "ForQuery" && (i < 1 || !tokens[i - 1].Text.Equals("IN", StringComparison.OrdinalIgnoreCase) ||
+            if (candidate.Context == RoutineQueryContext.ReturnQuery && (i < 2 || !tokens[i - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) || !tokens[i - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) || tokens[i - 2].Line != candidate.Line)) continue;
+            if (candidate.Context == RoutineQueryContext.ForQuery && (i < 1 || !tokens[i - 1].Text.Equals("IN", StringComparison.OrdinalIgnoreCase) ||
                 !tokens.Take(i).Any(t => t.Line == candidate.Line && t.Text.Equals("FOR", StringComparison.OrdinalIgnoreCase)))) continue;
             int sourceStart = offsets.ToByteOffset(token.Start);
             int byteLength = query.Length + (perform ? 1 : 0);
@@ -412,14 +414,14 @@ public sealed class PlpgsqlRoutineDocument
         // A natív JSON-fában a deklarációk kifejezései megelőzik az utasítások törzsét. A sorpozíciók
         // vizsgálata előtt a teljes törzsben megszámoljuk a pontos egyezéseket; az ismétlődő skalár
         // kifejezések tulajdonosa nem határozható meg biztonságosan a bejárás sorrendjéből.
-        if (candidate.Context == "Expression" && matches.Count > 1)
+        if (candidate.Context == RoutineQueryContext.Expression && matches.Count > 1)
             throw new InvalidOperationException("A kifejezés többször szerepel a rutinban; a pontos helye nem egyértelmű, ezért változatlan maradt.");
         int firstLine = tokens.First(t => t.Start == matches[0].Start).Line;
-        if (firstLine != candidate.Line && candidate.Context is not "ReturnQuery" and not "ForQuery")
+        if (firstLine != candidate.Line && candidate.Context is not RoutineQueryContext.ReturnQuery and not RoutineQueryContext.ForQuery)
         {
             int index = 0;
             while (tokens[index].Start != matches[0].Start) index++;
-            bool expressionAfterKeyword = candidate.Context == "Expression" && FollowsExpressionKeyword(index);
+            bool expressionAfterKeyword = candidate.Context == RoutineQueryContext.Expression && FollowsExpressionKeyword(index);
             if (!expressionAfterKeyword) throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
         }
         return matches[0];
