@@ -1,6 +1,7 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
@@ -17,7 +18,7 @@ public sealed class ExperimentalOptionViewModel(ExperimentalRewriteService.Candi
     public bool NeedsColumns => Key == "columns";
     public string Columns { get; set; } = "";
 }
-public sealed class ExperimentalRewriteViewModel : ViewModelBase
+public sealed class ExperimentalRewriteViewModel : ObservableObject
 {
     private readonly string _original;
     private readonly SqlRewriteSuggestion? _automatic;
@@ -39,8 +40,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
     {
         get => _status; private set
         {
-            _status = value;
-            OnPropertyChanged();
+            SetProperty(ref _status, value);
         }
     }
     public string Baseline => _automatic is null ? "Kiindulás: az eredeti SQL." : "Kiindulás: az automatikus javaslat. A már elvégzett módosításokat megtartjuk.";
@@ -57,7 +57,7 @@ public sealed class ExperimentalRewriteViewModel : ViewModelBase
         WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
         // A többi megfigyelés akkor is maradjon látható, ha egy kategória nem minden alakot támogat.
         AdviceOnly = (findings ?? automatic?.RemainingFindings ?? Array.Empty<SqlAnalysisFinding>()).ToArray();
-        CreateCommand = new AsyncRelayCommand(() => { Create(); return Task.CompletedTask; });
+        CreateCommand = new RelayCommand(() => { Create(); });
     }
     public void Create()
     {

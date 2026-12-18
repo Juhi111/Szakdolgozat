@@ -1,8 +1,9 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
 using SqlPlanVisualizer.Core.Knowledge;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public sealed class KnowledgeViewModel : ViewModelBase
+public sealed class KnowledgeViewModel : ObservableObject
 {
     public ObservableCollection<KnowledgeArticle> Articles { get; } = new();
     public string[] Categories { get; } = new[] { "Minden téma" }.Concat(KnowledgeCatalog.Articles.Select(a => a.Category).Distinct()).ToArray();

@@ -1,11 +1,12 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Egy javaslatkártya parancsai és az adott változathoz tartozó mérési eredmény.</summary>
-public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
+public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObject
 {
     private SqlRewriteComparison? _comparison;
     private string _measurementStatus = "Az ellenőrzés és mérés még nem indult el.";
@@ -19,7 +20,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
         IsOffline = offline;
         if (offline) _measurementStatus = "Offline javaslat: az eredményegyezés és a gyorsulás adatbázis-kapcsolat nélkül nem ellenőrizhető.";
         MeasureCommand = new AsyncRelayCommand(() => measure(this));
-        CancelCommand = new AsyncRelayCommand(() => { cancel(); return Task.CompletedTask; });
+        CancelCommand = new RelayCommand(() => { cancel(); });
         InitializeSqlExport(selectSqlSavePath);
     }
 
@@ -28,10 +29,10 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ViewModelBase
     public bool SupportsMeasurement => !IsOffline;
     public ICommand MeasureCommand { get; }
     public ICommand CancelCommand { get; }
-    public bool CanMeasure { get => _canMeasure; internal set { _canMeasure = value; OnPropertyChanged(); } }
-    public bool IsMeasuring { get => _isMeasuring; internal set { _isMeasuring = value; OnPropertyChanged(); } }
-    public bool CanCancel { get => _canCancel; internal set { _canCancel = value; OnPropertyChanged(); } }
-    public string MeasurementStatus { get => _measurementStatus; internal set { _measurementStatus = value; OnPropertyChanged(); } }
+    public bool CanMeasure { get => _canMeasure; internal set { SetProperty(ref _canMeasure, value); } }
+    public bool IsMeasuring { get => _isMeasuring; internal set { SetProperty(ref _isMeasuring, value); } }
+    public bool CanCancel { get => _canCancel; internal set { SetProperty(ref _canCancel, value); } }
+    public string MeasurementStatus { get => _measurementStatus; internal set { SetProperty(ref _measurementStatus, value); } }
 
     public SqlRewriteComparison? Comparison
     {

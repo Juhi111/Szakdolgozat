@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
@@ -8,7 +9,7 @@ using System.Text.Json;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels
 {
-    public class DatabaseConnectionViewModel : ViewModelBase
+    public class DatabaseConnectionViewModel : ObservableObject
     {
         private readonly IDatabaseConnectionService _databaseConnectionService;
         private string _statusMessage = string.Empty;
@@ -51,7 +52,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public string LastTestSummary
         {
             get => _lastTestSummary;
-            private set { _lastTestSummary = value; OnPropertyChanged(); }
+            private set { SetProperty(ref _lastTestSummary, value); }
         }
 
         public ObservableCollection<DatabaseConnectionProfile> Profiles { get; } = new();
@@ -63,8 +64,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             get => _profileName;
             set
             {
-                _profileName = value;
-                OnPropertyChanged();
+                SetProperty(ref _profileName, value);
             }
         }
 
@@ -250,8 +250,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 if (_statusMessage == value)
                     return;
 
-                _statusMessage = value;
-                OnPropertyChanged();
+                SetProperty(ref _statusMessage, value);
             }
         }
 

@@ -1,12 +1,13 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Az aktuális elemzés megállapításait jeleníti meg, adatbázis-művelet nélkül.</summary>
-public sealed class DiagnosticsViewModel : ViewModelBase
+public sealed class DiagnosticsViewModel : ObservableObject
 {
     private IReadOnlyList<DiagnosticFindingItem> _items = [];
     private string _categoryFilter = "Összes";
@@ -117,7 +118,7 @@ public sealed class DiagnosticFindingItem
         Category = category; Variant = variant; RuleId = ruleId; Title = title; Brief = brief;
         Description = description; Recommendation = recommendation; Location = location; Result = result; Node = node;
         EvidenceDescription = assessment is null ? "" : string.Join("\n", assessment.Evidence.Select(e => e.Detail));
-        OpenKnowledgeCommand = new AsyncRelayCommand(() => { openKnowledge(); return Task.CompletedTask; });
-        ShowNodeCommand = new AsyncRelayCommand(() => { showNode(); return Task.CompletedTask; });
+        OpenKnowledgeCommand = new RelayCommand(() => { openKnowledge(); });
+        ShowNodeCommand = new RelayCommand(() => { showNode(); });
     }
 }

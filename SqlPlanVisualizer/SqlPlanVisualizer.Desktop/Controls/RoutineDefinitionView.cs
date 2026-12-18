@@ -9,10 +9,8 @@ namespace SqlPlanVisualizer.Desktop.Controls;
 /// <summary>Másolható teljes rutindefiníció a módosított SELECT-ek jelölésével.</summary>
 public sealed class RoutineDefinitionView : RichTextBox
 {
-    public static readonly DependencyProperty OriginalSqlProperty = DependencyProperty.Register(nameof(OriginalSql), typeof(string), typeof(RoutineDefinitionView), new PropertyMetadata("", Changed));
-    public static readonly DependencyProperty SuggestedSqlProperty = DependencyProperty.Register(nameof(SuggestedSql), typeof(string), typeof(RoutineDefinitionView), new PropertyMetadata("", Changed));
-    public string OriginalSql { get => (string)GetValue(OriginalSqlProperty); set => SetValue(OriginalSqlProperty, value); }
-    public string SuggestedSql { get => (string)GetValue(SuggestedSqlProperty); set => SetValue(SuggestedSqlProperty, value); }
+    public static readonly DependencyProperty DisplayProperty = DependencyProperty.Register(nameof(Display), typeof(RoutineDefinitionDisplay), typeof(RoutineDefinitionView), new PropertyMetadata(null, Changed));
+    public RoutineDefinitionDisplay? Display { get => (RoutineDefinitionDisplay?)GetValue(DisplayProperty); set => SetValue(DisplayProperty, value); }
     public string DisplayText { get; private set; } = "";
     public RoutineDefinitionView()
     {
@@ -25,7 +23,7 @@ public sealed class RoutineDefinitionView : RichTextBox
     private static void Changed(DependencyObject sender, DependencyPropertyChangedEventArgs e) => ((RoutineDefinitionView)sender).Refresh();
     private void Refresh()
     {
-        var display = RoutineDefinitionHighlight.Create(OriginalSql, SuggestedSql);
+        var display = Display ?? new RoutineDefinitionDisplay("", []);
         DisplayText = display.Text;
         var paragraph = new Paragraph { Margin = new Thickness(0) };
         int end = 0;

@@ -1,5 +1,6 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using SqlPlanVisualizer.Core.Models.History;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Infrastructure.FileSystem;
 using System.Collections.ObjectModel;
@@ -12,7 +13,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public sealed record HistoryDeleteRequest(string Directory, IReadOnlyList<LoadedHistoryEntry> Entries);
 
 /// <summary>A gyors munkafelület előzményei. Pillanatkép megnyitásakor csak a megjelenítő visszahívás fut.</summary>
-public sealed class QuickHistoryViewModel : ViewModelBase
+public sealed class QuickHistoryViewModel : ObservableObject
 {
     private readonly UserSettingsService _settings;
     private readonly AnalysisHistoryService _history;
@@ -53,12 +54,12 @@ public sealed class QuickHistoryViewModel : ViewModelBase
     public bool AutomaticSaving => _automaticSaving;
     public string Directory => _directory;
     public string SettingsSummary => $"Automatikus mentés: {(AutomaticSaving ? "bekapcsolva" : "kikapcsolva")} · Mappa: {Directory}";
-    public string StatusMessage { get => _statusMessage; private set { _statusMessage = value; OnPropertyChanged(); } }
-    public string ErrorMessage { get => _errorMessage; private set { _errorMessage = value; OnPropertyChanged(); } }
+    public string StatusMessage { get => _statusMessage; private set { SetProperty(ref _statusMessage, value); } }
+    public string ErrorMessage { get => _errorMessage; private set { SetProperty(ref _errorMessage, value); } }
     public bool IncludeSources
     {
         get => _includeSources;
-        set { _includeSources = value; OnPropertyChanged(); }
+        set { SetProperty(ref _includeSources, value); }
     }
     public LoadedHistoryEntry? SelectedEntry
     {

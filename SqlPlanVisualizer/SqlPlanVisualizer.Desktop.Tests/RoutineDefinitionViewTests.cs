@@ -14,7 +14,7 @@ public sealed class RoutineDefinitionViewTests
     {
         const string original = "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$SELECT 1 + 0$$";
         const string suggested = "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$SELECT 1$$";
-        var view = new RoutineDefinitionView { OriginalSql = original, SuggestedSql = suggested };
+        var view = new RoutineDefinitionView { Display = RoutineDefinitionHighlight.Create(original, suggested) };
         Assert.True(view.IsReadOnly);
         Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(suggested), view.DisplayText);
         var runs = Assert.Single(view.Document.Blocks.OfType<Paragraph>()).Inlines.OfType<Run>().ToArray();
@@ -24,8 +24,6 @@ public sealed class RoutineDefinitionViewTests
         Assert.Equal("Módosított SELECT", changed.ToolTip);
         view.SelectAll();
         Assert.Equal(Normalize(view.DisplayText), Normalize(view.Selection.Text));
-        Assert.Equal(original, view.OriginalSql);
-        Assert.Equal(suggested, view.SuggestedSql);
     });
 
     [Fact]
@@ -34,13 +32,12 @@ public sealed class RoutineDefinitionViewTests
         const string original = "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$SELECT 1$$";
         var view = new RoutineDefinitionView
         {
-            OriginalSql = original,
-            SuggestedSql = "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$SELECT 2$$"
+            Display = RoutineDefinitionHighlight.Create(original, "CREATE FUNCTION lab.demo() RETURNS integer LANGUAGE sql AS $$SELECT 2$$")
         };
-        view.SuggestedSql = original;
+        view.Display = RoutineDefinitionHighlight.Create(original, original);
         Assert.All(Assert.Single(view.Document.Blocks.OfType<Paragraph>()).Inlines.OfType<Run>(),
             run => Assert.Equal(DependencyProperty.UnsetValue, run.ReadLocalValue(TextElement.BackgroundProperty)));
-        view.SuggestedSql = "";
+        view.Display = null;
         Assert.Empty(view.DisplayText);
         Assert.Empty(Assert.Single(view.Document.Blocks.OfType<Paragraph>()).Inlines);
     });

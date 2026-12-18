@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.Input;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Knowledge;
 
@@ -22,7 +23,7 @@ public partial class QuickOptimizationViewModel
     public bool CanGoBack => _screenHistory.Count > 0;
     public string BackToolTip => _screenHistory.TryPeek(out var location) ? "Vissza: " + ScreenName(location.Screen) : "Még nincs előző oldal.";
 
-    private void InitializeNavigation() => BackCommand = new ScreenBackCommand(() => CanGoBack, GoBack);
+    private void InitializeNavigation() => BackCommand = new RelayCommand(GoBack, () => CanGoBack);
 
     // A SelectedTabIndex módosítása előtt fut, hogy az elhagyott oldal visszaállítható legyen.
     private void RecordScreenNavigation(int oldIndex, int newIndex)
@@ -64,7 +65,7 @@ public partial class QuickOptimizationViewModel
     {
         OnPropertyChanged(nameof(CanGoBack));
         OnPropertyChanged(nameof(BackToolTip));
-        (BackCommand as ScreenBackCommand)?.Notify();
+        (BackCommand as IRelayCommand)?.NotifyCanExecuteChanged();
     }
 
     private static string ScreenName(int index) => index switch
@@ -74,11 +75,4 @@ public partial class QuickOptimizationViewModel
         _ => "előző oldal"
     };
 
-    private sealed class ScreenBackCommand(Func<bool> canExecute, Action execute) : ICommand
-    {
-        public event EventHandler? CanExecuteChanged;
-        public bool CanExecute(object? parameter) => canExecute();
-        public void Execute(object? parameter) { if (CanExecute(parameter)) execute(); }
-        public void Notify() => CanExecuteChanged?.Invoke(this, EventArgs.Empty);
-    }
 }

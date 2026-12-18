@@ -2,7 +2,7 @@ using System.Windows.Input;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
@@ -12,11 +12,7 @@ public partial class QuickOptimizationViewModel
 {
     private IDatabaseExplainService _explainService = null!;
     private CancellationTokenSource? _planCancellation;
-    private CombinedAnalysisResult? _currentAnalysis, _currentSuggested;
-    private SqlRewriteComparison? _currentComparison;
-    private string? _currentSql;
-    private string _analysisSource = "live";
-    private bool _currentIsSqlOnly;
+    private readonly AnalysisWorkspace _analysis = new();
     private Func<Task>? _recordCurrent;
     private Action? _cancelOffline;
     public QueryPlansViewModel Plans { get; } = new();
@@ -30,7 +26,7 @@ public partial class QuickOptimizationViewModel
     {
         _explainService = explainService;
         FetchPlanCommand = new AsyncRelayCommand(FetchPlanAsync);
-        CancelPlanCommand = new AsyncRelayCommand(() => { CancelPlan(); return Task.CompletedTask; });
+        CancelPlanCommand = new RelayCommand(() => { CancelPlan(); });
         Diagnostics.RuleRequested += OpenKnowledge;
         Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke("plans"); };
     }
@@ -48,42 +44,29 @@ public partial class QuickOptimizationViewModel
     private void ClearLiveAnalysis()
     {
         CancelPlan();
-        if (_analysisSource is "offline" or "history") return;
+        if (_analysis.Source is AnalysisSource.Offline or AnalysisSource.History) return;
         Plans.ClearLive();
         Diagnostics.Clear();
-        _currentAnalysis = _currentSuggested = null;
-        _currentComparison = null;
-        _currentSql = null;
-        _currentLabel = null;
+        _analysis.Clear();
     }
 
-    private void ShowSqlAnalysis(SqlDocumentAnalysis analysis, string sql, string source)
+    private void ShowSqlAnalysis(SqlDocumentAnalysis analysis, string sql, AnalysisSource source)
     {
-        _currentLabel = null;
-        _currentAnalysis = new(new(analysis.Summary.Statements[0], new ExecutionPlan(1, new PlanNode { NodeType = "SQL-elemzés" })), analysis.Findings, []);
-        _currentSuggested = null;
-        _currentComparison = null;
-        _currentSql = sql;
-        _currentIsSqlOnly = true;
-        _analysisSource = source;
+        var result = new CombinedAnalysisResult(new(analysis.Summary.Statements[0], new ExecutionPlan(1, new PlanNode { NodeType = "SQL-elemzés" })), analysis.Findings, []);
+        _analysis.Publish(result, sql, source, sqlOnly: true);
         Plans.Clear();
         Diagnostics.ShowSql(analysis);
     }
 
-    public void ViewComparison(SqlRewriteComparison comparison, string source = "live")
+    public void ViewComparison(SqlRewriteComparison comparison, AnalysisSource source = AnalysisSource.Live)
     {
         ClearOfflineSuggestions();
-        _currentLabel = null;
         var original = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
         if (comparison.Original.IndexAssessment is { } assessment) original.SetIndexAssessment(assessment);
         var suggested = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
-        _currentComparison = comparison with { Original = original, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null };
-        _currentAnalysis = original;
-        _currentSuggested = suggested;
-        _currentSql = comparison.Suggestion.OriginalSql;
-        _currentIsSqlOnly = false;
-        _analysisSource = source;
-        Plans.ShowComparison(_currentComparison, original, suggested);
+        var current = comparison with { Original = original, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null };
+        _analysis.Publish(original, comparison.Suggestion.OriginalSql, source, comparison: current, suggested: suggested);
+        Plans.ShowComparison(current, original, suggested);
         Diagnostics.Show(original, suggested);
     }
 
@@ -119,8 +102,7 @@ public partial class QuickOptimizationViewModel
             await _workflow.EnrichAsync(result, options, password, token);
             if (!IsCurrent()) return;
             ClearOfflineSuggestions();
-            _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
-            _currentSql = sql; _currentIsSqlOnly = false; _analysisSource = "live"; _currentLabel = null;
+            _analysis.Publish(result, sql, AnalysisSource.Live);
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
             StatusMessage = "A mért végrehajtási terv elkészült.";
             if (!fromWorkflow && navigation == _navigationRevision) NavigationRequested?.Invoke("plans");

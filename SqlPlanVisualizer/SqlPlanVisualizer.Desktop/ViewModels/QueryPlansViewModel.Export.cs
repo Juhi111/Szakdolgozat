@@ -14,7 +14,7 @@ public sealed partial class QueryPlansViewModel
     private string _exportStatus = "";
     public bool CanExportSuggestedJson => !_isExporting && !string.IsNullOrWhiteSpace(Comparison?.Execution?.SuggestedPlanJson);
     public bool CanExportOriginalJson => !_isExporting && !string.IsNullOrWhiteSpace(Comparison?.Execution?.OriginalPlanJson);
-    public string ExportStatus { get => _exportStatus; private set { _exportStatus = value; OnPropertyChanged(); } }
+    public string ExportStatus { get => _exportStatus; private set { SetProperty(ref _exportStatus, value); } }
     public string ExportHint => Comparison?.Execution is { } report &&
         (!string.IsNullOrWhiteSpace(report.SuggestedPlanJson) || !string.IsNullOrWhiteSpace(report.OriginalPlanJson))
         ? "A már elkészült terv mentése. A lekérdezés nem fut le újra."

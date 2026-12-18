@@ -8,7 +8,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public partial class QuickOptimizationViewModel
 {
     public QuickHistoryViewModel History { get; private set; } = null!;
-    private string? _currentLabel;
     private void InitializeHistory(QuickHistoryViewModel history)
     {
         History = history;
@@ -19,19 +18,7 @@ public partial class QuickOptimizationViewModel
     public void ConfigureHistory(Func<AnalysisHistoryEntry, Task> export, Func<HistoryDeleteRequest, Task<bool>> confirmDelete) =>
         History.Configure(CaptureCurrent, OpenHistory, export, confirmDelete);
 
-    public AnalysisHistoryEntry? CaptureCurrent(bool includeSources)
-    {
-        if (_currentAnalysis is null) return null;
-        string label = _currentLabel ?? (_analysisSource switch
-        {
-            "routine" => "Rutin elemzése",
-            "batch" => "Rutin SELECT-jének mérése",
-            "offline" => "Offline elemzés: " + _currentAnalysis.Pair.Plan.Origin?.FileName,
-            "history" => "Újra megnyitott előzmény",
-            _ => _currentIsSqlOnly ? "SQL-elemzés" : _currentComparison is not null ? "SQL-változatok összehasonlítása" : "Végrehajtási terv elemzése"
-        });
-        return HistorySnapshot.Capture(_currentAnalysis, _currentSql, includeSources, _currentComparison, label, _currentSuggested, _currentIsSqlOnly);
-    }
+    public AnalysisHistoryEntry? CaptureCurrent(bool includeSources) => _analysis.Capture(includeSources);
 
     public void OpenHistory(AnalysisHistoryEntry entry)
     {
@@ -39,9 +26,8 @@ public partial class QuickOptimizationViewModel
         SuspendLivePublication();
         Offline.Cancel();
         ClearOfflineSuggestions();
-        _currentAnalysis = snapshot.Analysis; _currentSuggested = snapshot.SuggestedAnalysis;
-        _currentComparison = snapshot.Comparison; _currentSql = snapshot.SqlText;
-        _currentIsSqlOnly = snapshot.IsSqlOnly; _analysisSource = "history"; _currentLabel = entry.Label;
+        _analysis.Publish(snapshot.Analysis, snapshot.SqlText, AnalysisSource.History, snapshot.IsSqlOnly,
+            snapshot.Comparison, snapshot.SuggestedAnalysis, entry.Label);
         if (snapshot.IsSqlOnly)
         {
             Plans.Clear();

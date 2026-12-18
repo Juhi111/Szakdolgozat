@@ -13,11 +13,10 @@ internal static class WpfTestHelpers
 
     internal static async Task ExecuteAsync(ICommand command, int timeoutSeconds = 15)
     {
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        void Changed(object? sender, EventArgs e) { if (command.CanExecute(null)) completion.TrySetResult(); }
-        command.CanExecuteChanged += Changed;
-        try { command.Execute(null); await completion.Task.WaitAsync(TimeSpan.FromSeconds(timeoutSeconds)); }
-        finally { command.CanExecuteChanged -= Changed; }
+        if (!command.CanExecute(null)) return;
+        if (command is CommunityToolkit.Mvvm.Input.IAsyncRelayCommand asyncCommand)
+            await asyncCommand.ExecuteAsync(null).WaitAsync(TimeSpan.FromSeconds(timeoutSeconds));
+        else command.Execute(null);
     }
 
     internal static void Layout(Window window, double width = 1180, double height = 780) =>

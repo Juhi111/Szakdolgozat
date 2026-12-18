@@ -1,5 +1,5 @@
 using System.Windows.Input;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
@@ -20,8 +20,8 @@ public partial class QuickOptimizationViewModel
     {
         OptimizeAndMeasureCommand = new AsyncRelayCommand(OptimizeAndMeasureAsync);
         OptimizeSelectedRoutineCommand = new AsyncRelayCommand(OptimizeSelectedRoutineAsync);
-        ClearWorkspaceCommand = new AsyncRelayCommand(() => { ClearWorkspace(); return Task.CompletedTask; });
-        CancelAllCommand = new AsyncRelayCommand(() => { CancelAll(); return Task.CompletedTask; });
+        ClearWorkspaceCommand = new RelayCommand(() => { ClearWorkspace(); });
+        CancelAllCommand = new RelayCommand(() => { CancelAll(); });
     }
 
     private void ResetForNewSql()
@@ -32,11 +32,8 @@ public partial class QuickOptimizationViewModel
         CancelMeasurement(); CancelPlan();
         RoutineBatch.Cancel();
         _cancelOffline?.Invoke();
-        _analysisSource = "live";
         Plans.Clear(); Diagnostics.Clear();
-        _currentAnalysis = _currentSuggested = null;
-        _currentComparison = null; _currentSql = _currentLabel = null;
-        _currentIsSqlOnly = false;
+        _analysis.Clear(AnalysisSource.Live);
         PublishRewriteSuggestions([]);
     }
 
@@ -55,13 +52,11 @@ public partial class QuickOptimizationViewModel
         if (!CanClearWorkspace) return;
         _workspaceRevision++; _sqlFileLoad++;
         CancelAll();
-        _analysisSource = "live";
         SqlText = "";
         PublishRewriteSuggestions([]);
         RoutineBrowser.Reset(); RoutineBatch.Reset(); Offline.Reset();
         Plans.Clear(); Diagnostics.Clear();
-        _currentAnalysis = _currentSuggested = null; _currentComparison = null; _currentSql = _currentLabel = null;
-        _currentIsSqlOnly = false; _lastAnalyzedVersion = -1;
+        _analysis.Clear(AnalysisSource.Live); _lastAnalyzedVersion = -1;
         SelectedTabIndex = Screen.Input;
         InputSourceTabIndex = InputSource.Sql;
         ResetNavigationHistory();

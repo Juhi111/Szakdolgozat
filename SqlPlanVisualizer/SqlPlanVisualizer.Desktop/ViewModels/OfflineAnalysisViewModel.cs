@@ -1,15 +1,16 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.IO;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Önálló fájlbemenetek; nem függ adatbázis-szolgáltatástól vagy a fő SQL-szerkesztőtől.</summary>
-public sealed class OfflineAnalysisViewModel : ViewModelBase
+public sealed class OfflineAnalysisViewModel : ObservableObject
 {
     private readonly IAnalysisWorkflowService _workflow;
     private readonly ITextFileReader _reader;
@@ -32,8 +33,8 @@ public sealed class OfflineAnalysisViewModel : ViewModelBase
         OpenJsonCommand = new AsyncRelayCommand(OpenJsonAsync);
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync);
-        ClearSqlCommand = new AsyncRelayCommand(() => { ClearSql(); return Task.CompletedTask; });
-        CancelCommand = new AsyncRelayCommand(() => { Cancel(); return Task.CompletedTask; });
+        ClearSqlCommand = new RelayCommand(() => { ClearSql(); });
+        CancelCommand = new RelayCommand(() => { Cancel(); });
     }
     public Func<CombinedAnalysisResult, string, Task>? RecordAnalysis { get; set; }
     public ICommand OpenJsonCommand { get; }

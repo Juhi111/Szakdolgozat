@@ -1,8 +1,9 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -11,7 +12,7 @@ using System.Windows.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public partial class QuickOptimizationViewModel : ViewModelBase
+public partial class QuickOptimizationViewModel : ObservableObject
 {
     public SqlKnowledgeViewModel Knowledge { get; } = new();
     public event Action<string>? NavigationRequested;
@@ -144,8 +145,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (_statusMessage == value)
                 return;
 
-            _statusMessage = value;
-            OnPropertyChanged();
+            SetProperty(ref _statusMessage, value);
         }
     }
 
@@ -251,7 +251,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (!IsCurrent())
                 return;
             card.Comparison = result;
-            ViewComparison(result, "live");
+            ViewComparison(result);
             await RecordCurrentAsync();
             if (!IsCurrent() || token.IsCancellationRequested) return;
             card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
@@ -397,7 +397,7 @@ public partial class QuickOptimizationViewModel : ViewModelBase
             if (!CanPublishAnalysis()) return;
 
             PublishRewriteSuggestions(suggestions);
-            ShowSqlAnalysis(analysis, sql, "live");
+            ShowSqlAnalysis(analysis, sql, AnalysisSource.Live);
             RefreshExperimental(analysis, sql);
             _lastAnalyzedVersion = version;
             StatusMessage = suggestions.Count == 0

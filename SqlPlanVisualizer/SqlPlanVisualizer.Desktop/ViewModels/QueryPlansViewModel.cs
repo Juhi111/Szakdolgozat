@@ -1,9 +1,10 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 /// <summary>Csak a megjelenítés állapotát tárolja. A tervváltás és a csomópontkijelölés nem futtat SQL-t.</summary>
-public sealed partial class QueryPlansViewModel : ViewModelBase
+public sealed partial class QueryPlansViewModel : ObservableObject
 {
     public CombinedAnalysisResult? Original { get; private set; }
     public CombinedAnalysisResult? Suggested { get; private set; }

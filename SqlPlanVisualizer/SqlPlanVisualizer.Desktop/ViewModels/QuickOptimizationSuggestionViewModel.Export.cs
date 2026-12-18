@@ -1,7 +1,7 @@
 using System.IO;
 using SqlPlanVisualizer.Infrastructure.FileSystem;
 using System.Windows.Input;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
@@ -14,7 +14,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel
     private Func<string, string?> _selectSqlSavePath = null!;
     public ICommand SaveSqlCommand { get; private set; } = null!;
     public bool CanSaveSql => !_isSavingSql && !string.IsNullOrWhiteSpace(Suggestion.SuggestedSql);
-    public string SqlSaveStatus { get => _sqlSaveStatus; private set { _sqlSaveStatus = value; OnPropertyChanged(); } }
+    public string SqlSaveStatus { get => _sqlSaveStatus; private set { SetProperty(ref _sqlSaveStatus, value); } }
 
     private void InitializeSqlExport(Func<string, string?>? selectSqlSavePath)
     {

@@ -1,14 +1,15 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Desktop.Commands;
+using CommunityToolkit.Mvvm.Input;
 using SqlPlanVisualizer.Desktop.Services;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public sealed class RoutineBrowserViewModel : ViewModelBase
+public sealed class RoutineBrowserViewModel : ObservableObject
 {
     private readonly IRoutineCatalogService _service;
     private readonly DatabaseSession _session;
@@ -42,7 +43,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
         _optimization = optimization ?? new RoutineOptimizationService();
         _connectionVersion = session.Version;
         SearchCommand = new AsyncRelayCommand(SearchAsync);
-        CancelCommand = new AsyncRelayCommand(() => { Cancel(); return Task.CompletedTask; });
+        CancelCommand = new RelayCommand(() => { Cancel(); });
     }
 
     public ICommand SearchCommand { get; }
@@ -56,7 +57,7 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     public string Status { get => _status; private set { _status = value; HasStatusWarning = false; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatusWarning)); } }
     public bool HasStatusWarning { get; private set; }
     private void Warn(string message) { Status = message; HasStatusWarning = true; OnPropertyChanged(nameof(HasStatusWarning)); }
-    public IReadOnlyList<DatabaseRoutine> Routines { get => _routines; private set { _routines = value; OnPropertyChanged(); } }
+    public IReadOnlyList<DatabaseRoutine> Routines { get => _routines; private set { SetProperty(ref _routines, value); } }
     public DatabaseRoutine? SelectedRoutine
     {
         get => _selected;
@@ -229,9 +230,9 @@ public sealed class RoutineBrowserViewModel : ViewModelBase
     }
 }
 
-public sealed class RoutineParameterViewModel(string name, string type) : ViewModelBase
+public sealed partial class RoutineParameterViewModel(string name, string type) : ObservableObject
 {
+    [ObservableProperty]
     private string _sqlValue = "";
     public string Label => $"{name} ({type})";
-    public string SqlValue { get => _sqlValue; set { _sqlValue = value; OnPropertyChanged(); } }
 }

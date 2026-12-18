@@ -22,6 +22,29 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
+    public async Task PresentationObjectsAreStableUntilTheReportOrInputsChange()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.ScanAsync();
+        var item = Assert.Single(f.Vm.Items);
+        item.Cases[0].Parameters[0].SqlValue = "42";
+        await f.Vm.TestAllAsync();
+        Assert.True(item.CanSaveVerified);
+        Assert.Same(item.TestResults, item.TestResults);
+        Assert.Same(item.ChangeSummary, item.ChangeSummary);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        var display = item.DefinitionDisplay;
+        Assert.NotNull(display);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        Assert.Same(display, item.DefinitionDisplay);
+        item.Cases[0].Parameters[0].SqlValue = "43";
+        Assert.False(item.CanSaveVerified);
+        Assert.Empty(item.TestResults);
+        Assert.False(item.IsPreviewVisible);
+    }
+
+    [Fact]
     public async Task ScanPreparesSelectChangesWithoutTestingOrChangingTheDatabase()
     {
         var f = new RoutineWorkspaceFixture();
@@ -652,14 +675,5 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         return new(request.Fingerprint, results, DateTimeOffset.UtcNow, call.Source.Database, "A SELECT-ek ellenőrzése és mérése elkészült.");
     }
 
-    public static Task ExecuteAsync(ICommand command)
-    {
-        if (!command.CanExecute(null)) return Task.CompletedTask;
-        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        EventHandler? handler = null;
-        handler = (_, _) => { if (!command.CanExecute(null)) return; command.CanExecuteChanged -= handler; done.TrySetResult(); };
-        command.CanExecuteChanged += handler;
-        command.Execute(null);
-        return done.Task.WaitAsync(TimeSpan.FromSeconds(15));
-    }
+    public static Task ExecuteAsync(ICommand command) => WpfTestHelpers.ExecuteAsync(command);
 }

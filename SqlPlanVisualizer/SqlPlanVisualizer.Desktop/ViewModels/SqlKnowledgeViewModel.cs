@@ -1,3 +1,4 @@
+using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using SqlPlanVisualizer.Core.Knowledge;
@@ -5,7 +6,7 @@ using SqlPlanVisualizer.Core.Analysis;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public sealed class SqlKnowledgeViewModel : ViewModelBase
+public sealed class SqlKnowledgeViewModel : ObservableObject
 {
     private readonly Stack<string> _navigation = new();
     public const string AllFamilies = "Minden szabálycsoport";
@@ -38,7 +39,7 @@ public sealed class SqlKnowledgeViewModel : ViewModelBase
     public SqlKnowledgeArticle? SelectedArticle
     {
         get => _selected;
-        set { if (_selected == value) return; _selected = value; OnPropertyChanged(); }
+        set { SetProperty(ref _selected, value); }
     }
     public bool CanGoBack => _navigation.Count > 0;
     public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy témakört." : $"{Articles.Count} téma";

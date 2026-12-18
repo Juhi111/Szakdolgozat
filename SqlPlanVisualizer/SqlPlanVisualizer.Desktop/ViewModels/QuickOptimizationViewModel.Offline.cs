@@ -11,8 +11,7 @@ public partial class QuickOptimizationViewModel
             (result, suggestions) =>
             {
                 SuspendLivePublication();
-                _currentAnalysis = result; _currentSuggested = null; _currentComparison = null;
-                _currentSql = null; _currentIsSqlOnly = false; _analysisSource = "offline"; _currentLabel = null;
+                _analysis.Publish(result, null, AnalysisSource.Offline);
                 Plans.ShowOffline(result); Diagnostics.Show(result);
                 PublishRewriteSuggestions(suggestions, offline: true);
                 StatusMessage = Offline.Status;
@@ -20,13 +19,13 @@ public partial class QuickOptimizationViewModel
             },
             () =>
             {
-                if (_analysisSource != "offline") return;
+                if (_analysis.Source != AnalysisSource.Offline) return;
                 Plans.ClearOffline(); Diagnostics.Clear();
                 ClearOfflineSuggestions();
                 StatusMessage = "Az offline bemenet megváltozott. Indíts új elemzést.";
-                _currentAnalysis = _currentSuggested = null; _currentComparison = null; _currentSql = null;
+                _analysis.Clear();
             });
-        Offline.RecordAnalysis = (_, sql) => { _currentSql = sql; return RecordCurrentAsync(); };
+        Offline.RecordAnalysis = (_, sql) => { _analysis.Sql = sql; return RecordCurrentAsync(); };
         _cancelOffline = Offline.Cancel;
     }
 
