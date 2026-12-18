@@ -40,10 +40,10 @@ internal sealed class RoutineParameterSuggestionService
         var workToken = deadline.Token;
         var notes = new List<string>();
         var choices = new List<IReadOnlyDictionary<int, string>>();
+        RoutineTestValueSuggestions? found = null;
         try
         {
-            await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
-            await connection.OpenAsync(workToken);
+            await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options, password), workToken);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, workToken);
             await Execute($"SET TRANSACTION READ ONLY; SET LOCAL statement_timeout = '{SampleTimeoutSeconds}s'; SET LOCAL lock_timeout = '{SampleLockTimeoutSeconds}s'; SET LOCAL DateStyle = 'ISO, YMD'; SET LOCAL standard_conforming_strings = on", connection, transaction, workToken);
             await PostgreSqlSessionSetup.SetSearchPathAsync(options.Schema, connection, transaction, workToken, requireUsage: true);
@@ -71,21 +71,27 @@ internal sealed class RoutineParameterSuggestionService
                     await transaction.RollbackAsync("sample", workToken);
                     notes.Add(DescribeFailure(ex.SqlState, "Adatmintavétel", SampleTimeoutSeconds));
                 }
+                var sampled = choices.SelectMany(choice => choice.Keys).ToHashSet();
+                if (sources.All(candidate => candidate.Parameters.All(sampled.Contains)))
+                {
+                    var suggestion = BuildSuggestions(plan, seeds, choices, notes);
+                    if (suggestion.Cases.Count > 0) { found = suggestion; break; }
+                }
             }
             await transaction.RollbackAsync(workToken);
-            return BuildSuggestions(plan, seeds, choices, notes);
+            return found ?? BuildSuggestions(plan, seeds, choices, notes);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             notes.Add($"A mintakeresés {SearchTimeout.TotalSeconds:0} másodperces ideje lejárt. Az addig összegyűjtött értékeket megtartottuk.");
-            return BuildSuggestions(plan, seeds, choices, notes);
+            return found ?? BuildSuggestions(plan, seeds, choices, notes);
         }
     }
 
     private static RoutineTestValueSuggestions BuildSuggestions(RoutineOptimizationPlan plan, string?[] seeds,
         IReadOnlyList<IReadOnlyDictionary<int, string>> choices, IReadOnlyList<string> notes)
     {
-        foreach (var candidate in Combine(seeds, choices))
+        foreach (var candidate in Candidates(seeds, choices))
         {
             var arguments = candidate.Select(value => value!).ToArray();
             try
@@ -327,36 +333,37 @@ internal sealed class RoutineParameterSuggestionService
     }
 
 
-    private static IEnumerable<string?[]> Combine(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices)
+    // Lusta keresés: csak az első típushelyes teljes jelöltig járjuk be az alternatívákat.
+    private static IEnumerable<string?[]> Candidates(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices)
     {
-        var candidates = new List<string?[]> { (string?[])seeds.Clone() };
-        var covered = new HashSet<int>();
-        foreach (var group in choices.GroupBy(c => string.Join(",", c.Keys.Order())).OrderByDescending(g => g.First().Count))
+        var groups = choices.GroupBy(choice => string.Join(",", choice.Keys.Order()))
+            .OrderByDescending(group => group.First().Count)
+            .Select(group => group.DistinctBy(choice => string.Join("\0", choice.OrderBy(pair => pair.Key).Select(pair => pair.Key + ":" + pair.Value))).ToArray()).ToArray();
+        int remaining = MaxCandidates * MaxSources;
+        return Visit(0, (string?[])seeds.Clone(), []);
+
+        IEnumerable<string?[]> Visit(int index, string?[] values, HashSet<int> covered)
         {
-            var keys = group.First().Keys.ToArray();
-            if (keys.All(covered.Contains)) continue;
-            var values = group.DistinctBy(c => string.Join("\0", c.OrderBy(pair => pair.Key).Select(pair => pair.Key + ":" + pair.Value)))
-                .Take(MaxCandidates).ToArray();
-            var next = new List<string?[]>();
-            foreach (var candidate in candidates)
+            if (--remaining < 0) yield break;
+            if (index == groups.Length)
             {
-                foreach (var choice in values)
+                if (values.All(value => value is not null)) yield return values;
+                yield break;
+            }
+            var group = groups[index];
+            bool matched = false;
+            if (!group[0].Keys.All(covered.Contains))
+                foreach (var choice in group)
                 {
-                    if (choice.Any(v => covered.Contains(v.Key) && candidate[v.Key] != v.Value)) continue;
-                    var args = (string?[])candidate.Clone();
-                    foreach (var value in choice) args[value.Key] = value.Value;
-                    next.Add(args);
-                    if (next.Count >= MaxCandidates) break;
+                    if (choice.Any(pair => covered.Contains(pair.Key) && values[pair.Key] != pair.Value)) continue;
+                    matched = true;
+                    var next = (string?[])values.Clone();
+                    foreach (var pair in choice) next[pair.Key] = pair.Value;
+                    foreach (var candidate in Visit(index + 1, next, covered.Concat(choice.Keys).ToHashSet())) yield return candidate;
                 }
-                if (next.Count >= MaxCandidates) break;
-            }
-            if (next.Count > 0)
-            {
-                candidates = next;
-                covered.UnionWith(keys);
-            }
+            if (!matched)
+                foreach (var candidate in Visit(index + 1, values, covered)) yield return candidate;
         }
-        return candidates.Where(c => c.All(v => v is not null)).DistinctBy(c => string.Join("\0", c)).Take(MaxCandidates);
     }
     private static string Literal(string value, string sqlType)
     {
