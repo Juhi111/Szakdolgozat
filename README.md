@@ -149,3 +149,7 @@ A Core közös `RuleCatalog` katalógusa a szabályazonosítóhoz funkcionális 
 - Az összevont variáns a tényleges lépések feltételeit örökli.
 
 A `SqlRewriteRuleFactory` a katalógusban rögzített, korábbi sorrendben regisztrálja a 17 meglévő szabályt. A típusellenőrzések és a relációs metaadatot igénylő szabályok listája ugyanebből a katalógusból származik. Sem új átírás, sem új automatikus végrehajtás nem került be.
+
+## Kódkarbantartás és külső megoldások
+
+Az aktuális egyszerűsítéseket, a megtartott ellenőrzéseket és a csomagok forrásait a [code review](CODE_REVIEW.md) foglalja össze. A felületi parancsokat és tulajdonságértesítéseket a [CommunityToolkit.Mvvm](https://github.com/CommunityToolkit/dotnet) biztosítja (MIT).
