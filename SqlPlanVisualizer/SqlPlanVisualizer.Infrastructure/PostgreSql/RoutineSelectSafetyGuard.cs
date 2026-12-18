@@ -158,8 +158,7 @@ public static class RoutineSelectSafetyGuard
         string suggested, IReadOnlyCollection<string> routineInputNames, CancellationToken token = default)
     {
         if (routineInputNames.Count == 0) return;
-        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options, password));
-        await connection.OpenAsync(token);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options, password), token);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, token);
         await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, token);
         await PostgreSqlSessionSetup.SetSearchPathAsync(options.Schema, connection, transaction, token);

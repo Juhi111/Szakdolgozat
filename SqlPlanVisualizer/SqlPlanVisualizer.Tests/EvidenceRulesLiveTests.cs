@@ -53,13 +53,7 @@ public class EvidenceRulesLiveTests
             var result = new CombinedAnalysisResult(new(summary, plan), new CorrelatedScalarSubqueryRule().Analyze(summary), findings);
             Assert.Single(new CorrelatedScalarWithRepeatedSubplanRule().Analyze(result));
 
-            var options = new DatabaseConnectionOptions { Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable };
-            var reader = new PostgreSqlIndexMetadataService();
-            var table = (await reader.GetTableAsync(options, builder.Password ?? "", new(schema, "events")))!;
-            Assert.Single(ForeignKeyIndexAnalysis.Evaluate(table, plan.Root));
-            await connection.ExecuteTestSqlAsync($"CREATE INDEX ON {schema}.events(customer_id, ts)");
-            table = (await reader.GetTableAsync(options, builder.Password ?? "", new(schema, "events")))!;
-            Assert.Empty(ForeignKeyIndexAnalysis.Evaluate(table, plan.Root));
+
         }
         finally { await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
     }

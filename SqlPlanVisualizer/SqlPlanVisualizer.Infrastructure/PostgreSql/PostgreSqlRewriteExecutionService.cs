@@ -60,8 +60,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         {
             var connectionString = new NpgsqlConnectionStringBuilder(PostgreSqlConnectionStringFactory.Create(snapshot, password))
             { CommandTimeout = RewriteMeasurementLimits.MetadataCommandTimeoutSeconds };
-            await using var source = NpgsqlDataSource.Create(connectionString.ConnectionString);
-            await using var connection = await source.OpenConnectionAsync(token);
+            await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(connectionString.ConnectionString, token);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
             phase = "A mérés előkészítése";
             await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, token);

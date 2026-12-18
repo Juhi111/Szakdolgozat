@@ -12,8 +12,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
     public async Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options.Copy(), password));
-        await connection.OpenAsync(token);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options.Copy(), password), token);
         const string sql = """
             SELECT p.oid, n.nspname, p.proname, p.prokind::text,
                    pg_catalog.pg_get_function_identity_arguments(p.oid), pg_catalog.pg_get_functiondef(p.oid)
@@ -34,8 +33,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
     public async Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options.Copy(), password));
-        await connection.OpenAsync(token);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options.Copy(), password), token);
         const string sql = """
             SELECT p.oid, n.nspname, p.proname, p.prokind::text, pg_catalog.pg_get_function_identity_arguments(p.oid)
             FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -59,8 +57,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineScanCatalogService
     public async Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(options.Copy(), password));
-        await connection.OpenAsync(token);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options.Copy(), password), token);
         return await ReadDefinitionAsync(connection, null, routine, token);
     }
 

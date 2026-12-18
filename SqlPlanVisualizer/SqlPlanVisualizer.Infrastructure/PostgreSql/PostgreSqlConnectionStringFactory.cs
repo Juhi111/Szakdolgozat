@@ -6,6 +6,22 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 {
     internal static class PostgreSqlConnectionStringFactory
     {
+        // A rövid életű kapcsolatoknak egységes tulajdonosa van; sikertelen nyitáskor is lezárjuk őket.
+        public static async Task<NpgsqlConnection> OpenAsync(string connectionString, CancellationToken token)
+        {
+            var connection = new NpgsqlConnection(connectionString);
+            try
+            {
+                await connection.OpenAsync(token);
+                return connection;
+            }
+            catch
+            {
+                await connection.DisposeAsync();
+                throw;
+            }
+        }
+
         public static string Create(DatabaseConnectionOptions options, string password)
         {
             ArgumentNullException.ThrowIfNull(options);

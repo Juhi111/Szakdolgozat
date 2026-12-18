@@ -12,8 +12,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
             string connectionString = PostgreSqlConnectionStringFactory.Create(options, password);
 
-            await using var dataSource = NpgsqlDataSource.Create(connectionString);
-            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+            await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(connectionString, cancellationToken);
 
             const string sql = "SELECT current_database(), current_user, current_setting('server_version');";
 

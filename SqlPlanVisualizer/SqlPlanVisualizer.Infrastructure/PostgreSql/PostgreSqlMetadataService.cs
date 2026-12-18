@@ -19,8 +19,7 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
         ArgumentException.ThrowIfNullOrWhiteSpace(column.Column);
         cancellationToken.ThrowIfCancellationRequested();
         var snapshot = options.Copy();
-        await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
-        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(snapshot, password), cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
         await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
         await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);

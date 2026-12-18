@@ -37,8 +37,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             string schema = options.Schema;
             string connectionString = PostgreSqlConnectionStringFactory.Create(options, password);
 
-            await using var dataSource = NpgsqlDataSource.Create(connectionString);
-            await using var connection = await dataSource.OpenConnectionAsync(cancellationToken);
+            await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(connectionString, cancellationToken);
             await using var transaction = await connection.BeginTransactionAsync(cancellationToken);
 
             await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);

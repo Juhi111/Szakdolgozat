@@ -25,8 +25,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
                 throw new InvalidOperationException("A rutin módosítása a friss táblaadatokkal már nem igazolható. Készíts új elemzést és mérést.");
         }
         else RoutineOptimizationPlanner.ValidateUpdate(request);
-        await using var connection = new NpgsqlConnection(PostgreSqlConnectionStringFactory.Create(snapshot, password));
-        await connection.OpenAsync(token);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(snapshot, password), token);
         await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.Serializable, token);
         try
         {

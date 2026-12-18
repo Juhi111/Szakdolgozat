@@ -25,8 +25,7 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
         var snapshot = options.Copy();
         var references = tables.Distinct().Take(MaximumTables).ToArray();
-        await using var source = NpgsqlDataSource.Create(PostgreSqlConnectionStringFactory.Create(snapshot, password));
-        await using var connection = await source.OpenConnectionAsync(cancellationToken);
+        await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(snapshot, password), cancellationToken);
         await using var transaction = await connection.BeginTransactionAsync(System.Data.IsolationLevel.RepeatableRead, cancellationToken);
         await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, cancellationToken);
         await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, cancellationToken);
