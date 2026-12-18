@@ -12,6 +12,12 @@ public enum EvidenceConfidence
 public sealed record FindingEvidence(EvidenceSource Source, string Detail, double? Value = null, string? Unit = null);
 public sealed class FindingAssessment
 {
+    public FindingAssessment Snapshot() => new()
+    {
+        Confidence = Confidence, NodePath = NodePath, SourceOffset = SourceOffset,
+        InclusiveTimePerLoopMs = InclusiveTimePerLoopMs, Evidence = Evidence.ToList()
+    };
+
     public EvidenceConfidence Confidence { get; init; } = EvidenceConfidence.Observation;
     public string? NodePath
     {

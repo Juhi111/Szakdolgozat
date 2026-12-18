@@ -34,7 +34,8 @@ public class IndexAssessmentSnapshotTests
         report.Tables[0].Metadata.Indexes.Clear();
         result.SetIndexAssessment(new(DateTimeOffset.Now, "new", [], []));
         Assert.Contains(snapshot.Evidence, e => e.Contains("CREATE INDEX"));
-        Assert.Same(snapshot, entry.IndexAssessment);
+        Assert.NotSame(snapshot, entry.IndexAssessment);
+        Assert.Equal(JsonSerializer.Serialize(snapshot), JsonSerializer.Serialize(entry.IndexAssessment));
         Assert.NotSame(entry.IndexAssessment, result.IndexAssessment);
     }
 

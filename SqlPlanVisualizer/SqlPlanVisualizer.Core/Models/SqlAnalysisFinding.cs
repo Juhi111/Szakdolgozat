@@ -7,6 +7,12 @@ namespace SqlPlanVisualizer.Core.Models
     /// </summary>
     public class SqlAnalysisFinding
     {
+        public SqlAnalysisFinding Snapshot() => new()
+        {
+            StatementIndex = StatementIndex, RuleId = RuleId, Title = Title, Description = Description,
+            Recommendation = Recommendation, SourceOffset = SourceOffset, Assessment = Assessment?.Snapshot()
+        };
+
         public FindingAssessment? Assessment
         {
             get; set;

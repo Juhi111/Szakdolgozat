@@ -11,6 +11,7 @@ namespace SqlPlanVisualizer.Core.Models
         {
             get; init;
         }
+        [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(c => c switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "SELECT * cseréje oszlopokra", _ => c }))
             : IsAlternative ? $"Mérhető alternatíva — {Title}" : $"Automatikus javaslat — {(AppliedSteps.Count == 0 ? 1 : AppliedSteps.Count)} módosítás: {Title}";
         public bool IsExperimental
@@ -27,7 +28,9 @@ namespace SqlPlanVisualizer.Core.Models
         {
             get; init;
         }
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasRemainingAnalysis => RemainingFindings is not null;
+        [System.Text.Json.Serialization.JsonIgnore]
         public string RemainingFindingsText => RemainingFindings is null ? string.Empty : RemainingFindings.Count == 0
             ? "A javasolt SQL-ben a jelenlegi formai szabályok nem jeleztek további találatot."
             : "Megmaradó megfigyelések – az alábbi részek változatlanok maradtak:\n" +
@@ -44,6 +47,7 @@ namespace SqlPlanVisualizer.Core.Models
         };
         public const string CombinedRuleId = "COMBINED_REWRITE";
         public IReadOnlyList<SqlRewriteSuggestion> AppliedSteps { get; init; } = Array.Empty<SqlRewriteSuggestion>();
+        [System.Text.Json.Serialization.JsonIgnore]
         public string AppliedChanges => AppliedSteps.Count == 0 ? Title : string.Join("\n", AppliedSteps.Select((step, i) => $"{i + 1}. {step.Title}"));
         public SqlPlanVisualizer.Core.Models.Database.RewriteMetadataRequirement? MetadataRequirement
         {
@@ -79,9 +83,13 @@ namespace SqlPlanVisualizer.Core.Models
         }
         [System.Text.Json.Serialization.JsonIgnore]
         public IReadOnlyList<SqlRewriteExplanation> ExplanationSteps => SqlRewriteExplanations.Describe(this);
+        [System.Text.Json.Serialization.JsonIgnore]
         public string BriefExplanation => SqlRewriteExplanations.Brief(this);
+        [System.Text.Json.Serialization.JsonIgnore]
         public string UserCheck => SqlRewriteExplanations.Checks(this);
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasUserCheck => !string.IsNullOrWhiteSpace(UserCheck);
+        [System.Text.Json.Serialization.JsonIgnore]
         public bool HasDetailedExplanation => !string.IsNullOrWhiteSpace(Explanation) && !string.Equals(BriefExplanation.Trim(), Explanation.Trim(), StringComparison.Ordinal);
     }
 }

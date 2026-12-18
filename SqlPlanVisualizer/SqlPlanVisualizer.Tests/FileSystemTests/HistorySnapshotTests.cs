@@ -11,6 +11,25 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests;
 public sealed class HistorySnapshotTests
 {
     [Fact]
+    public void CaptureDetachesNestedMetadataAndRemainingFindings()
+    {
+        var original = Analysis();
+        var assessment = new FindingAssessment { NodePath = "1", Evidence = [new(EvidenceSource.DatabaseMetadata, "original")] };
+        original.SetIndexAssessment(new(DateTimeOffset.UtcNow, "test", [new("t", "index", "description") { Assessment = assessment }], []));
+        var remaining = new SqlAnalysisFinding { RuleId = "SELECT_STAR", Title = "original", Assessment = assessment };
+        var comparison = Comparison(original);
+        comparison = comparison with { Suggestion = comparison.Suggestion with { RemainingFindings = [remaining] } };
+        var entry = HistorySnapshot.Capture(original, "select 1", true, comparison);
+        remaining.Title = "changed";
+        assessment.Evidence.Clear();
+        original.IndexAssessment!.Items[0].Assessment!.NodePath = "changed";
+        Assert.Equal("1", entry.IndexAssessment!.Items[0].Assessment!.NodePath);
+        Assert.Single(entry.IndexAssessment.Items[0].Assessment!.Evidence);
+        Assert.Equal("original", Assert.Single(entry.Comparison!.Suggestion!.RemainingFindings!).Title);
+        Assert.Single(entry.Comparison.Suggestion.RemainingFindings![0].Assessment!.Evidence);
+    }
+
+    [Fact]
     public async Task RoundTrip_RestoresBothTreesExactFindingsAndMeasurementsWithoutDatabase()
     {
         var original = Analysis();

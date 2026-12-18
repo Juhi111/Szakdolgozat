@@ -55,9 +55,11 @@ public sealed class IndexAssessmentSnapshot
         Evidence = Array.AsReadOnly((evidence ?? Array.Empty<string>()).ToArray());
         CapturedAt = capturedAt;
         Source = source;
-        Items = Array.AsReadOnly(items.ToArray());
+        Items = Array.AsReadOnly(items.Select(item => item with { Assessment = item.Assessment?.Snapshot() }).ToArray());
         Notices = Array.AsReadOnly(notices.ToArray());
     }
+
+    public IndexAssessmentSnapshot Snapshot() => new(CapturedAt, Source, Items, Notices, Evidence);
 
     private static string ScopeDescription(DatabaseTableMetadata table)
     {

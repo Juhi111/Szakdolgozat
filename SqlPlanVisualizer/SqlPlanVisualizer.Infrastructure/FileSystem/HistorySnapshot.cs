@@ -52,8 +52,6 @@ public static class HistorySnapshot
             }
             entry.Comparison = saved;
         }
-        // A háttérben végzett mentésnek már független pillanatképet adunk át.
-        entry = JsonSerializer.Deserialize<AnalysisHistoryEntry>(JsonSerializer.Serialize(entry))!;
         if (!includeSources) RemoveSources(entry);
         return entry;
     }
@@ -162,7 +160,7 @@ public static class HistorySnapshot
         ExperimentalColumns = includeSources ? value.ExperimentalColumns : "", MetadataRequirement = null,
         AppliedSteps = value.AppliedSteps.Select(s => CopySuggestion(s, includeSources)).ToArray(),
         ExperimentalBase = value.ExperimentalBase is null ? null : CopySuggestion(value.ExperimentalBase, includeSources),
-        ExperimentalChoices = value.ExperimentalChoices.ToArray(), RemainingFindings = value.RemainingFindings?.ToArray()
+        ExperimentalChoices = value.ExperimentalChoices.ToArray(), RemainingFindings = value.RemainingFindings?.Select(finding => finding.Snapshot()).ToArray()
     };
 
     private static HistoryPlanNode CaptureNode(PlanNode node) => new()

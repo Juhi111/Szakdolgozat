@@ -37,7 +37,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                         SqlText = includeSourceFiles ? origin.SqlText : null
                     }
                     : null,
-                IndexAssessment = analysis.IndexAssessment,
+                IndexAssessment = analysis.IndexAssessment?.Snapshot(),
                 StatementIndex = analysis.Pair.Statement.StatementIndex,
                 PlanIndex = analysis.Pair.Plan.PlanIndex,
                 PlanningTime = analysis.PlanningTime,
@@ -50,7 +50,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                 {
                     SourceOffset = finding.SourceOffset,
                     EvidenceKey = finding.SourceOffset is int offset ? $"{finding.RuleId}:{offset}" : null,
-                    Assessment = finding.Assessment,
+                    Assessment = finding.Assessment?.Snapshot(),
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,
@@ -61,7 +61,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                 {
                     EvidenceKey = PlanKey(finding),
                     NodePath = paths.GetValueOrDefault(finding.Node),
-                    Assessment = finding.Assessment,
+                    Assessment = finding.Assessment?.Snapshot(),
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,
@@ -75,7 +75,7 @@ namespace SqlPlanVisualizer.Core.Analysis
                     RelatedSqlRuleId = finding.RelatedSqlRuleId,
                     RelatedPlanKey = PlanKey(finding.RelatedPlanFinding),
                     NodePath = paths.GetValueOrDefault(finding.RelatedPlanFinding.Node),
-                    Assessment = finding.Assessment,
+                    Assessment = finding.Assessment?.Snapshot(),
                     RuleId = finding.RuleId,
                     Title = finding.Title,
                     Description = finding.Description,

@@ -146,7 +146,8 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         Assert.Contains(result.Original.GetSqlFindingAssessment(finding)!.Evidence,
             e => e.Source == EvidenceSource.DatabaseMetadata && e.Detail.Contains("A terv már megnevez") && e.Detail.Contains("idx_lower"));
         var history = new AnalysisHistoryMapper().Map(result.Original, true, suggestion.OriginalSql, execution.OriginalPlanJson);
-        Assert.Same(result.Original.IndexAssessment, history.IndexAssessment);
+        Assert.NotSame(result.Original.IndexAssessment, history.IndexAssessment);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(result.Original.IndexAssessment), System.Text.Json.JsonSerializer.Serialize(history.IndexAssessment));
         Assert.Contains(history.IndexAssessment!.Items, item => item.RelatedSqlRuleId == finding.RuleId && item.SqlSourceOffset == finding.SourceOffset);
         Assert.Equal(1, execution.Calls);
     }
