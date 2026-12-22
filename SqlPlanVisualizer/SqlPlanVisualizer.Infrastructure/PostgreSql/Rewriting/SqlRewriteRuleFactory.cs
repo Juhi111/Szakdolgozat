@@ -37,7 +37,7 @@ public static class SqlRewriteRuleFactory
         }).ToArray();
     }
 
-    private static PostgreSqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables) => id switch
+    internal static PostgreSqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables = null) => id switch
     {
         "ARITHMETIC_EQUALITY_REWRITE" => new ArithmeticEqualityRewriteRule(),
         "COUNT_EXISTENCE_REWRITE" => new CountExistenceRewriteRule(),

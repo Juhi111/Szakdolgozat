@@ -28,12 +28,22 @@ public sealed record RoutineCaseTestReport(string Name, QueryResultCheck ResultC
     public string SuggestedSql { get; init; } = "";
 }
 
+public enum RoutineTestOutcome { VerificationFailed, MeasurementIncomplete, NeedsNonEmptyCase, Verified }
+
 public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<RoutineCaseTestReport> Cases,
     DateTimeOffset CapturedAt, string TestTarget, string Message)
 {
     public bool Completed => Cases.Count > 0 && Cases.All(test => test.Benchmark is not null);
-    public bool NeedsNonEmptyCase => Completed && Cases.All(test => test.ResultsMatch) &&
-        Cases.GroupBy(test => test.SqlNumber).Any(group => !group.Any(test => test.Verified));
-    public bool CanApply => Completed && Cases.All(test => test.ResultsMatch) &&
-        Cases.GroupBy(test => test.SqlNumber).All(group => group.Any(test => test.Verified));
+    public RoutineTestOutcome Outcome
+    {
+        get
+        {
+            if (Cases.Count == 0 || Cases.Any(test => !test.ResultsMatch)) return RoutineTestOutcome.VerificationFailed;
+            if (!Completed) return RoutineTestOutcome.MeasurementIncomplete;
+            return Cases.GroupBy(test => test.SqlNumber).All(group => group.Any(test => test.Verified))
+                ? RoutineTestOutcome.Verified : RoutineTestOutcome.NeedsNonEmptyCase;
+        }
+    }
+    public bool NeedsNonEmptyCase => Outcome == RoutineTestOutcome.NeedsNonEmptyCase;
+    public bool CanApply => Outcome == RoutineTestOutcome.Verified;
 }

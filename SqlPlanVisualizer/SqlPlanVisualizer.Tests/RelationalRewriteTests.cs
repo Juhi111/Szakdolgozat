@@ -162,12 +162,16 @@ public class RelationalRewriteTests
     [InlineData("timeout")]
     [InlineData("changed_sql")]
     [InlineData("deferrable")]
+    [InlineData("unknown_rule")]
+    [InlineData("different_rule")]
     public async Task FreshPreflight_BlocksChangedOrUnknownMetadata(string change)
     {
         string sql = change == "deferrable" ? Distinct : NotIn;
         var suggestion = Assert.Single(Suggest(sql));
         var fake = new RecordingExplainService("""[{"Plan":{"Node Type":"Result"}}]""");
         var metadata = new FakeTables { Items = [Table("customers"), Table("orders")] };
+        if (change == "unknown_rule") suggestion = suggestion with { RuleId = "UNKNOWN_REWRITE" };
+        if (change == "different_rule") suggestion = suggestion with { RuleId = "LEFT_JOIN_ANTI_REWRITE" };
         if (change == "missing")
             metadata.Items.Clear();
         if (change == "nullable")

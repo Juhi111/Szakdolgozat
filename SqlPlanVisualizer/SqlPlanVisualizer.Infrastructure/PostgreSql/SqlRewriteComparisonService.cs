@@ -111,7 +111,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             cancellationToken.ThrowIfCancellationRequested();
             if (suggestion.RequiresRelationalMetadata)
                 return await RelationalRewritePreflight.CheckAsync(suggestion, options.Copy(), password, relationalMetadataService, cancellationToken);
-            var match = new Rewriting.DistinctRowNumberRewriteRule().Suggest(suggestion.OriginalSql)
+            var match = Rewriting.SqlRewriteRuleFactory.Create(suggestion.RuleId).Suggest(suggestion.OriginalSql)
                 .Any(s => s.SuggestedSql == suggestion.SuggestedSql);
             return new(match ? MetadataCheckStatus.Passed : MetadataCheckStatus.Failed,
                 match ? "Az alternatívát az eredeti SQL-ből újra előállítottuk; eredményellenőrzés és mérés szükséges."
@@ -123,8 +123,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         {
             try
             {
-                ISqlRewriteRule rule = suggestion.RuleId == Rewriting.FormattedDateRangeRewriteRule.Id
-                    ? new Rewriting.FormattedDateRangeRewriteRule() : new Rewriting.DateTruncRangeRewriteRule();
+                var rule = Rewriting.SqlRewriteRuleFactory.Create(suggestion.RuleId);
                 var regenerated = rule.Suggest(suggestion.OriginalSql)
                     .FirstOrDefault(s => s.SuggestedSql == suggestion.SuggestedSql);
                 if (regenerated is null)

@@ -7,6 +7,17 @@ namespace SqlPlanVisualizer.Tests;
 public sealed class RoutineEmptyResultTests
 {
     [Fact]
+    public void OutcomeDistinguishesFailedVerificationIncompleteMeasurementAndMissingCoverage()
+    {
+        Assert.Equal(RoutineTestOutcome.VerificationFailed, Report().Outcome);
+        Assert.Equal(RoutineTestOutcome.MeasurementIncomplete, Report(Case(1, 3, 3) with { Benchmark = null }).Outcome);
+        Assert.Equal(RoutineTestOutcome.NeedsNonEmptyCase, Report(Case(1, 3, 3), Case(2, 0, 0)).Outcome);
+        Assert.Equal(RoutineTestOutcome.Verified, Report(Case(1, 0, 0), Case(1, 3, 3)).Outcome);
+        var mismatch = Case(1, 3, 4) with { Benchmark = null };
+        Assert.Equal(RoutineTestOutcome.VerificationFailed, Report(Case(1, 3, 3), mismatch).Outcome);
+    }
+
+    [Fact]
     public void EmptyMatchingRowsAreRecordedButCannotAuthorizeRoutineApply()
     {
         var row = Case(1, 0, 0);
