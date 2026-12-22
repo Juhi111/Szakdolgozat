@@ -56,9 +56,11 @@ public sealed partial class PracticeViewModel : ObservableObject
 
     public void Reset(PracticeMode mode)
     {
+        Current = null;
         Session = new(mode);
         _drafts.Clear();
         Results = [];
+        OnPropertyChanged(nameof(Session));
         Current = Session.Exercises[0];
     }
     partial void OnCurrentChanged(PracticeExercise? value)

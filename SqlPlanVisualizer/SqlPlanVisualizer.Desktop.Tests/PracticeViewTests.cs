@@ -16,6 +16,22 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class PracticeViewTests
 {
     [Fact]
+    public void NewSessionSelectsFirstQuestionAfterReplacingTheExerciseCollection()
+    {
+        OnSta(window =>
+        {
+            var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
+            picker.SelectedIndex = 3;
+            Click(window, "TestButton");
+            Layout(window);
+            Assert.Same(window.Session.Exercises[0], picker.SelectedItem);
+            Assert.Equal(window.Session.Exercises[0].Question, ((TextBlock)window.PracticeContent.FindName("QuestionText")).Text);
+            Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
+            Assert.False(window.PracticeContent.HasProgress);
+        });
+    }
+
+    [Fact]
     public void GuidedSessionSupportsNodeClicksChoicesRetryAndReview()
     {
         OnSta(window =>
