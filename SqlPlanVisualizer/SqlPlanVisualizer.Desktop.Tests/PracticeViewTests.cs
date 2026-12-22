@@ -222,7 +222,7 @@ public class PracticeViewTests
     private static RadioButton[] Answers(PracticeHost window)
     {
         Layout(window);
-        return Descendants((ListBox)window.PracticeContent.FindName("AnswersPanel")).OfType<RadioButton>().ToArray();
+        return Descendants((ItemsControl)window.PracticeContent.FindName("AnswersPanel")).OfType<RadioButton>().ToArray();
     }
 
     private sealed class PracticeHost

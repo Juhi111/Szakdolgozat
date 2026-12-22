@@ -16,6 +16,7 @@ public sealed class PracticeViewModelTests
         vm.MoveToUnanswered();
         vm.Current = question;
         Assert.Equal(question.Options[0].Id, vm.SelectedAnswer);
+        Assert.Equal(question.Options[0].Id, Assert.Single(vm.Answers.Where(answer => answer.IsSelected)).Id);
         Assert.True(vm.CanSubmit);
         Assert.True(vm.HasProgress);
         Assert.Equal(0, vm.Session.Answered);

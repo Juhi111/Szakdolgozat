@@ -10,12 +10,11 @@ public sealed partial class PracticeViewModel : ObservableObject
 {
     private readonly Dictionary<string, string> _drafts = new();
     private Dictionary<string, PlanNode> _nodes = new();
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(SelectedAnswer))]
-    private PracticeExercise? _current;
+    [ObservableProperty] private PracticeExercise? _current;
     public PracticeSession Session { get; private set; } = null!;
     public CombinedAnalysisResult? Plan { get; private set; }
     public CombinedAnalysisResult? ComparisonPlan { get; private set; }
+    public IReadOnlyList<PracticeAnswerViewModel> Answers { get; private set; } = [];
     public IReadOnlyList<PracticeResultItem> Results { get; private set; } = [];
     public PracticeViewModel() => Reset(PracticeMode.Guided);
     public bool HasProgress => !Session.IsFinished && (Session.Answered > 0 || _drafts.Count > 0);
@@ -31,6 +30,7 @@ public sealed partial class PracticeViewModel : ObservableObject
         {
             if (Locked || value is null || value == Draft || Current is not { Kind: "choice" } e || !e.Options.Any(o => o.Id == value)) return;
             _drafts[e.Id] = value;
+            foreach (var answer in Answers) answer.IsSelected = answer.Id == value;
             Refresh();
         }
     }
@@ -70,6 +70,10 @@ public sealed partial class PracticeViewModel : ObservableObject
         Plan = value is null ? null : Result(value.Plan);
         ComparisonPlan = value?.ComparisonPlan is { } other ? Result(other) : null;
         _nodes = Plan is null ? new() : PlanGraph.Build(Plan.Pair.Plan.Root).Nodes.ToDictionary(n => n.Path, n => n.Node);
+        Answers = value?.Options.Select(option => new PracticeAnswerViewModel(option, option.Id == Draft, () =>
+        {
+            if (ReferenceEquals(Current, value)) SelectedAnswer = option.Id;
+        })).ToArray() ?? [];
         Refresh();
     }
     private static CombinedAnalysisResult Result(PracticeNode plan) => new(new(new() { StatementIndex = 1, StatementType = "SELECT" }, new(1, plan.ToPlanNode())), [], []) { IsOffline = true };
@@ -132,3 +136,14 @@ public sealed partial class PracticeViewModel : ObservableObject
 }
 
 public sealed record PracticeResultItem(string Title, string FirstAnswer, string CorrectAnswer, string Explanation, string Feedback, string ArticleId);
+
+public sealed partial class PracticeAnswerViewModel(PracticeOption option, bool selected, Action select) : ObservableObject
+{
+    public string Id => option.Id;
+    public string Text => option.Text;
+    [ObservableProperty] private bool _isSelected = selected;
+    partial void OnIsSelectedChanged(bool value)
+    {
+        if (value) select();
+    }
+}
