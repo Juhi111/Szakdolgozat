@@ -35,7 +35,7 @@
      <Button x:Name="FinishButton" IsEnabled="{Binding CanFinish}" ToolTip="{Binding FinishHint}" Content="Lezárás és értékelés" Click="Finish_Click"/>
     </WrapPanel>
    <TextBlock x:Name="ProgressText" Text="{Binding ProgressText}" ToolTip="{Binding ProgressHint}" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,6"/>
-   <ProgressBar x:Name="ProgressBar" Maximum="{Binding Session.Exercises.Count}" Value="{Binding Session.Answered}" Grid.Row="1" Grid.ColumnSpan="3" Height="5" Margin="0,4,0,0" Foreground="#278875" Background="#DCE5ED"/>
+   <ProgressBar x:Name="ProgressBar" Maximum="{Binding Session.Exercises.Count}" Value="{Binding Session.Answered, Mode=OneWay}" Grid.Row="1" Grid.ColumnSpan="3" Height="5" Margin="0,4,0,0" Foreground="#278875" Background="#DCE5ED"/>
   </Grid>
   <TabControl x:Name="MainTabs" Grid.Row="1">
    <TabItem Header="Feladatok"><Grid Margin="10">
