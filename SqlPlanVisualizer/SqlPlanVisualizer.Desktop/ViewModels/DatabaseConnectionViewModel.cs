@@ -9,32 +9,28 @@ using System.Text.Json;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels
 {
-    public class DatabaseConnectionViewModel : ObservableObject
+    public partial class DatabaseConnectionViewModel : ObservableObject
     {
         private readonly IDatabaseConnectionService _databaseConnectionService;
+        [ObservableProperty]
         private string _statusMessage = string.Empty;
         private string _lastTestSummary = "Ebben az ablakban még nem történt kapcsolatteszt.";
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanManageProfiles), nameof(CanDeleteProfile), nameof(CanUseConnection))]
         private bool _isBusy;
         private readonly DatabaseSession _databaseSession;
         private readonly IDatabaseConnectionProfileService _profileService;
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanDeleteProfile), nameof(CanUseConnection))]
         private DatabaseConnectionProfile? _selectedProfile;
+        [ObservableProperty]
         private string _profileName = string.Empty;
         private bool _profilesLoaded;
+        [ObservableProperty]
+        [NotifyPropertyChangedFor(nameof(CanUseConnection))]
         private bool _isEditingProfile;
         public bool CanUseConnection => !IsBusy && (SelectedProfile is not null || IsEditingProfile ||
             HasActiveConnection && SameConnection(Options, _databaseSession.GetConnectionDetails().Options));
-        public bool IsEditingProfile
-        {
-            get => _isEditingProfile;
-            set
-            {
-                if (_isEditingProfile == value) return;
-                _isEditingProfile = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(CanUseConnection));
-            }
-        }
-
         public bool HasActiveConnection => _databaseSession.HasConfiguration;
         public string ActiveConnectionSummary
         {
@@ -59,35 +55,14 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public bool CanManageProfiles => _profilesLoaded && !IsBusy;
         public bool CanDeleteProfile => CanManageProfiles && SelectedProfile is not null;
 
-        public string ProfileName
+        partial void OnSelectedProfileChanged(DatabaseConnectionProfile? value)
         {
-            get => _profileName;
-            set
-            {
-                SetProperty(ref _profileName, value);
-            }
-        }
-
-        public DatabaseConnectionProfile? SelectedProfile
-        {
-            get => _selectedProfile;
-            set
-            {
-                if (_selectedProfile == value)
-                    return;
-                _selectedProfile = value;
-                if (value is not null)
-                {
-                    Options = value.Options.Copy();
-                    ProfileName = value.Name;
-                    OnPropertyChanged(nameof(Options));
-                    IsEditingProfile = false;
-                    StatusMessage = string.Empty;
-                }
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(CanDeleteProfile));
-                OnPropertyChanged(nameof(CanUseConnection));
-            }
+            if (value is null) return;
+            Options = value.Options.Copy();
+            ProfileName = value.Name;
+            OnPropertyChanged(nameof(Options));
+            IsEditingProfile = false;
+            StatusMessage = string.Empty;
         }
 
         public async Task LoadProfilesAsync()
@@ -241,34 +216,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             $"{options.Host}:{options.Port} / {options.Database} · séma: {options.Schema} · felhasználó: {options.Username}";
 
         public DatabaseConnectionOptions Options { get; private set; } = new();
-
-        public string StatusMessage
-        {
-            get => _statusMessage;
-            set
-            {
-                if (_statusMessage == value)
-                    return;
-
-                SetProperty(ref _statusMessage, value);
-            }
-        }
-
-        public bool IsBusy
-        {
-            get => _isBusy;
-            set
-            {
-                if (_isBusy == value)
-                    return;
-
-                _isBusy = value;
-                OnPropertyChanged();
-                OnPropertyChanged(nameof(CanManageProfiles));
-                OnPropertyChanged(nameof(CanDeleteProfile));
-                OnPropertyChanged(nameof(CanUseConnection));
-            }
-        }
 
         public Task<bool> TestConnectionAsync(string password, CancellationToken cancellationToken = default)
         {

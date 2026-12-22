@@ -43,7 +43,7 @@ public class PracticeViewTests
                 }
                 else
                 {
-                    var choices = ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>();
+                    var choices = Answers(window);
                     choices.Single(r => (string)r.Tag == q.Answer).IsChecked = true;
                 }
                 Click(window, "SubmitButton");
@@ -73,13 +73,13 @@ public class PracticeViewTests
             var q = window.Session.Exercises.First(e => e.Kind == "choice");
             picker.SelectedItem = q;
             Layout(window);
-            ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First().IsChecked = true;
+            Answers(window).First().IsChecked = true;
             Click(window, "SubmitButton");
             Layout(window);
             Assert.DoesNotContain(q.Explanation, ((TextBlock)window.PracticeContent.FindName("FeedbackText")).Text);
             Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("ArticleButton")).Visibility);
             Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
-            Assert.All(((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>(), r => Assert.False(r.IsEnabled));
+            Assert.All(Answers(window), r => Assert.False(r.IsEnabled));
             picker.SelectedIndex = 0;
             picker.SelectedItem = q;
             Layout(window);
@@ -99,7 +99,7 @@ public class PracticeViewTests
             Assert.Equal(0, progress.Value);
             var q = window.Session.Exercises.First(e => e.Kind == "choice");
             picker.SelectedItem = q;
-            var chosen = ((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().First();
+            var chosen = Answers(window).First();
             chosen.IsChecked = true;
             string answer = (string)chosen.Tag;
             Click(window, "SubmitButton");
@@ -108,7 +108,7 @@ public class PracticeViewTests
             Assert.Null(window.Session.First(((PracticeExercise)picker.SelectedItem).Id));
             picker.SelectedItem = q;
             Assert.Equal(answer, window.Session.First(q.Id)!.Answer);
-            Assert.True(((StackPanel)window.PracticeContent.FindName("AnswersPanel")).Children.OfType<RadioButton>().Single(r => (string)r.Tag == answer).IsChecked);
+            Assert.True(Answers(window).Single(r => (string)r.Tag == answer).IsChecked);
             picker.SelectedIndex = 0;
             Click(window, "NextButton");
             Assert.Equal(1, picker.SelectedIndex);
@@ -127,7 +127,7 @@ public class PracticeViewTests
             var picker = (ComboBox)practice.FindName("ExercisePicker");
             var question = session.Exercises.First(q => q.Kind == "choice");
             picker.SelectedItem = question;
-            var answer = ((StackPanel)practice.FindName("AnswersPanel")).Children.OfType<RadioButton>().First();
+            var answer = Answers(window).First();
             answer.IsChecked = true;
             var vm = (QuickOptimizationViewModel)window.Window.DataContext;
             vm.SelectedTabIndex = 5;
@@ -183,6 +183,12 @@ public class PracticeViewTests
             Snapshot(window, "practice-compact-test-" + width);
         });
     }
+    private static RadioButton[] Answers(PracticeHost window)
+    {
+        Layout(window);
+        return Descendants((ListBox)window.PracticeContent.FindName("AnswersPanel")).OfType<RadioButton>().ToArray();
+    }
+
     private sealed class PracticeHost
     {
         public OptimizationPreviewWindow Window { get; } = new();

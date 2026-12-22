@@ -30,6 +30,7 @@ public sealed class KnowledgeTable
     public string Title { get; init; } = "";
     public string[] Columns { get; init; } = [];
     public KnowledgeRow[] Rows { get; init; } = [];
+    public bool HasHighlightedRows => Rows.Any(row => row.Highlight);
 }
 public sealed class KnowledgeExample
 {

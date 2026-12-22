@@ -1,0 +1,66 @@
+using SqlPlanVisualizer.Core.Practice;
+using SqlPlanVisualizer.Desktop.ViewModels;
+using Xunit;
+
+namespace SqlPlanVisualizer.Desktop.Tests;
+
+public sealed class PracticeViewModelTests
+{
+    [Fact]
+    public void NavigationPreservesDraftWithoutRecordingAnAnswer()
+    {
+        var vm = new PracticeViewModel();
+        var question = vm.Session.Exercises.First(e => e.Kind == "choice");
+        vm.Current = question;
+        vm.SelectedAnswer = question.Options[0].Id;
+        vm.MoveToUnanswered();
+        vm.Current = question;
+        Assert.Equal(question.Options[0].Id, vm.SelectedAnswer);
+        Assert.True(vm.CanSubmit);
+        Assert.True(vm.HasProgress);
+        Assert.Equal(0, vm.Session.Answered);
+    }
+
+    [Fact]
+    public void TestModeLocksRecordedAnswerAndHidesHelp()
+    {
+        var vm = new PracticeViewModel();
+        vm.Reset(PracticeMode.Test);
+        var question = vm.Session.Exercises.First(e => e.Kind == "choice" && e.Options.Length > 1);
+        vm.Current = question;
+        vm.SelectedAnswer = question.Options[0].Id;
+        vm.Submit();
+        vm.SelectedAnswer = question.Options[1].Id;
+        vm.Hint();
+        Assert.Equal(question.Options[0].Id, vm.SelectedAnswer);
+        Assert.False(vm.CanAnswer);
+        Assert.False(vm.CanSubmit);
+        Assert.False(vm.CanHint);
+        Assert.False(vm.CanShowArticle);
+        Assert.False(vm.Session.HasHint(question.Id));
+    }
+
+    [Fact]
+    public void GuidedRetryKeepsFirstScoreAndResetClearsResultAndDrafts()
+    {
+        var vm = new PracticeViewModel();
+        var question = vm.Session.Exercises.First(e => e.Kind == "choice");
+        vm.Current = question;
+        vm.SelectedAnswer = question.Options.First(o => o.Id != question.Answer).Id;
+        vm.Submit();
+        vm.SelectedAnswer = question.Answer;
+        vm.Submit();
+        Assert.False(vm.Session.First(question.Id)!.Correct);
+        Assert.True(vm.Session.Latest(question.Id)!.Correct);
+        foreach (var e in vm.Session.Exercises.Where(e => vm.Session.First(e.Id) is null)) vm.Session.Submit(e.Id, e.Answer);
+        vm.Finish();
+        Assert.Equal(vm.Session.Exercises.Count, vm.Results.Count);
+        Assert.False(vm.CanAnswer);
+        Assert.NotEmpty(vm.Results.Single(r => r.ArticleId == question.ArticleId && r.Title.StartsWith(question.Title)).Feedback);
+        vm.Reset(PracticeMode.Guided);
+        Assert.Empty(vm.Results);
+        Assert.False(vm.HasProgress);
+        Assert.Null(vm.SelectedAnswer);
+        Assert.False(vm.CanSubmit);
+    }
+}

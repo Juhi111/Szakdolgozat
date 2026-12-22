@@ -20,7 +20,29 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
-  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
+  <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,5,0,9"/></Style>
+  <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="#E4EBF0"/><Setter Property="BorderBrush" Value="#DCE5ED"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="18"/><Setter Property="Margin" Value="0,0,0,14"/>
+  </Style>
+  <ItemsPanelTemplate x:Key="TableCells"><UniformGrid Rows="1"/></ItemsPanelTemplate>
+  <DataTemplate x:Key="Cell"><Border BorderBrush="#DCE5ED" BorderThickness="0,0,0,1" Padding="10,7"><TextBlock Text="{Binding}" Margin="0"/></Border></DataTemplate>
+  <DataTemplate x:Key="Table"><StackPanel Margin="0,0,0,14">
+   <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"/>
+   <ItemsControl ItemsSource="{Binding Columns}" ItemsPanel="{StaticResource TableCells}" ItemTemplate="{StaticResource Cell}" Background="#EAF0F6" FontWeight="SemiBold"/>
+   <ItemsControl ItemsSource="{Binding Rows}"><ItemsControl.ItemTemplate><DataTemplate>
+    <ItemsControl ItemsSource="{Binding Values}" ItemsPanel="{StaticResource TableCells}" ItemTemplate="{StaticResource Cell}">
+     <ItemsControl.Style><Style TargetType="ItemsControl"><Setter Property="Background" Value="#E4EBF0"/><Style.Triggers>
+      <DataTrigger Binding="{Binding Highlight}" Value="True"><Setter Property="Background" Value="#DCF0E9"/></DataTrigger>
+     </Style.Triggers></Style></ItemsControl.Style>
+    </ItemsControl>
+   </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+   <TextBlock Text="Nincs találat — 0 eredménysor." FontWeight="SemiBold"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+    <Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Rows.Length}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+   </Style></TextBlock.Style></TextBlock>
+   <TextBlock Text="Zöld háttér: a példában kiemelt, megtartott sorok." FontSize="12" Visibility="{Binding HasHighlightedRows, Converter={StaticResource BoolVisibility}}"/>
+  </StackPanel></DataTemplate>
  </ResourceDictionary></Window.Resources>
  <Grid Background="#CDD7E0">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
@@ -48,7 +70,66 @@
    </Grid></Border>
    <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="Transparent"/>
    <ScrollViewer x:Name="ArticleScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="16,0,8,10">
-    <StackPanel x:Name="ArticleContent"/>
+    <StackPanel x:Name="ArticleContent">
+     <TextBlock Text="Nincs megjeleníthető cikk. Módosítsd a keresést vagy válassz más kategóriát." FontSize="18">
+      <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers>
+       <DataTrigger Binding="{Binding SelectedArticle}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+      </Style.Triggers></Style></TextBlock.Style>
+     </TextBlock>
+     <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers>
+      <DataTrigger Binding="{Binding SelectedArticle}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+     </Style.Triggers></Style></StackPanel.Style>
+      <Border Style="{StaticResource Card}"><StackPanel>
+       <TextBlock Text="{Binding SelectedArticle.Category}" FontSize="12"/>
+       <TextBlock Text="{Binding SelectedArticle.Title}" FontSize="25" FontWeight="SemiBold"/>
+       <TextBlock Text="{Binding SelectedArticle.Summary}" FontSize="16"/>
+       <TextBlock Text="{Binding SelectedArticle.Risk, StringFormat=Amire figyelj: {0}}" FontSize="13" FontWeight="SemiBold"/>
+       <TextBlock Text="{Binding SampleNotice}" FontSize="12"/>
+      </StackPanel></Border>
+      <TabControl x:Name="ArticleTabs" Margin="0,0,0,14">
+       <TabItem Header="Példák és eredmények"><StackPanel Margin="12">
+        <Expander Header="Milyen adatokból indulunk?" IsExpanded="True" Margin="0,0,0,12">
+         <Expander.Style><Style TargetType="Expander"><Style.Triggers><DataTrigger Binding="{Binding SelectedArticle.Inputs.Length}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></Expander.Style>
+         <ItemsControl ItemsSource="{Binding SelectedArticle.Inputs}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid><UniformGrid.Style><Style TargetType="UniformGrid"><Setter Property="Columns" Value="2"/><Style.Triggers>
+           <DataTrigger Binding="{Binding SelectedArticle.Inputs.Length}" Value="1"><Setter Property="Columns" Value="1"/></DataTrigger>
+          </Style.Triggers></Style></UniformGrid.Style></UniformGrid></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate><Border Style="{StaticResource Card}" Margin="0,0,8,14"><ContentControl Content="{Binding}" ContentTemplate="{StaticResource Table}"/></Border></DataTemplate></ItemsControl.ItemTemplate>
+         </ItemsControl>
+        </Expander>
+        <Border Style="{StaticResource Card}" Background="#EAF3F7"><StackPanel>
+         <TextBlock Text="Próbáld végiggondolni: mit ad vissza a lekérdezés?" FontSize="19" FontWeight="SemiBold"/>
+         <ComboBox ItemsSource="{Binding SelectedArticle.Examples}" SelectedItem="{Binding SelectedExample}" DisplayMemberPath="Title" Padding="8" Margin="0,6,0,12" AutomationProperties.Name="Szemléltető példa"/>
+         <WrapPanel><Button Content="← Előző példa" IsEnabled="{Binding CanPrevious}" Click="PreviousExample_Click"/>
+          <Button Content="Következő példa →" IsEnabled="{Binding CanNext}" Click="NextExample_Click"/><TextBlock Text="{Binding StepText}"/>
+         </WrapPanel>
+        </StackPanel></Border>
+        <Border Style="{StaticResource Card}"><StackPanel>
+         <TextBlock Text="{Binding SelectedExample.Title}" FontSize="19" FontWeight="SemiBold"/>
+         <TextBlock Text="{Binding ExampleLabel}" FontSize="12" FontWeight="SemiBold"/>
+         <TextBox Text="{Binding SelectedExample.Sql, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="14" Padding="12" Background="#F0F4F8" BorderThickness="0" Margin="0,5,0,12"/>
+         <TextBlock Text="{Binding SelectedExample.Explanation}" FontSize="15"/>
+         <ContentControl x:Name="ExampleVisual"/>
+         <StackPanel><StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding SelectedExample.Result.Columns.Length}" Value="0"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+          <ContentControl Content="{Binding SelectedExample.Result}" ContentTemplate="{StaticResource Table}"/>
+          <TextBlock Text="A sorok sorrendje szemléltető; ORDER BY nélkül nem garantált." FontSize="12"/>
+         </StackPanel>
+         <Border Style="{StaticResource Card}" Background="#EAF5F2"><TextBlock Text="{Binding SelectedExample.Change}" FontWeight="SemiBold"/></Border>
+        </StackPanel></Border>
+       </StackPanel></TabItem>
+       <TabItem Header="Értsd meg a hátterét"><ItemsControl ItemsSource="{Binding SelectedArticle.Sections}" Margin="12"><ItemsControl.ItemTemplate><DataTemplate>
+        <Border Style="{StaticResource Card}"><StackPanel><TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold"/><TextBlock Text="{Binding Text}"/></StackPanel></Border>
+       </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></TabItem>
+       <TabItem Header="Források"><Border Style="{StaticResource Card}" Margin="12"><StackPanel>
+        <TextBlock Text="Források — továbbolvasás" FontSize="18" FontWeight="SemiBold"/>
+        <ItemsControl ItemsSource="{Binding SelectedArticle.Sources}"><ItemsControl.ItemTemplate><DataTemplate>
+         <Button Click="Source_Click" ToolTip="{Binding Url}" HorizontalAlignment="Left"><TextBlock Text="{Binding Title, StringFormat={}{0} ↗}"/></Button>
+        </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <TextBlock Text="A hivatkozások a böngészőben nyílnak meg. A cikk és a példák internet nélkül is használhatók." FontSize="12"/>
+       </StackPanel></Border></TabItem>
+      </TabControl>
+     </StackPanel>
+    </StackPanel>
    </ScrollViewer>
   </Grid>
  </Grid>

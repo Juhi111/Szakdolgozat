@@ -175,15 +175,15 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             OnPropertyChanged(nameof(TestResults));
         }
     }
-    public string ReportSummary => Report is null ? "" : Report.CanApply
-        ? "A módosított SELECT-ek eredménye minden megadott esetben egyezik, és mindegyikhez van találatot adó teszt. A rutinmódosítás menthető."
-        : Report.Cases.Count > 0 && Report.Cases.All(result => result.ResultsMatch)
-            ? !Report.Completed
-                ? "Az eredmények egyeznek, de az ismételt futásidőmérés nem fejeződött be. A rutinmódosítás nem menthető."
-                : Plan.Parameters.Count == 0
-                    ? "A módosított SELECT-ek között van olyan, amelynél mindkét változat 0 sort adott. Az érintett táblákban nincs adat, vagy a szűrés és a kapcsolás nem hagyott találatot. Ennek a rutinnak nincs bemeneti paramétere; a mentéshez olyan adatokkal is kell mérés, amelyekre a SELECT visszaad sort."
-                    : "Még nincs minden módosított SELECT-hez találatot adó teszteset. Kérj tesztérték-javaslatot, majd mérj újra. A rutinmódosítás még nem menthető."
-            : "Nem minden módosított SELECT ellenőrzése sikerült. A rutinmódosítás nem menthető.";
+    public string ReportSummary => Report?.Outcome switch
+    {
+        null => "",
+        RoutineTestOutcome.Verified => "A módosított SELECT-ek eredménye minden megadott esetben egyezik, és mindegyikhez van találatot adó teszt. A rutinmódosítás menthető.",
+        RoutineTestOutcome.MeasurementIncomplete => "Az eredmények egyeznek, de az ismételt futásidőmérés nem fejeződött be. A rutinmódosítás nem menthető.",
+        RoutineTestOutcome.NeedsNonEmptyCase when Plan.Parameters.Count == 0 => "A módosított SELECT-ek között van olyan, amelynél mindkét változat 0 sort adott. Az érintett táblákban nincs adat, vagy a szűrés és a kapcsolás nem hagyott találatot. Ennek a rutinnak nincs bemeneti paramétere; a mentéshez olyan adatokkal is kell mérés, amelyekre a SELECT visszaad sort.",
+        RoutineTestOutcome.NeedsNonEmptyCase => "Még nincs minden módosított SELECT-hez találatot adó teszteset. Kérj tesztérték-javaslatot, majd mérj újra. A rutinmódosítás még nem menthető.",
+        _ => "Nem minden módosított SELECT ellenőrzése sikerült. A rutinmódosítás nem menthető."
+    };
     public IReadOnlyList<RoutineCaseResultViewModel> TestResults { get; private set; } = [];
     public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
     public void AddCase(bool notify = true)
@@ -296,9 +296,9 @@ public sealed class RoutineCaseResultViewModel(RoutineCaseTestReport result, Fun
     }
 }
 
-public sealed class RoutineTestCaseViewModel : ObservableObject
+public sealed partial class RoutineTestCaseViewModel : ObservableObject
 {
-    private string _name;
+    [ObservableProperty] private string _name;
     private readonly Action _changed;
     public RoutineTestCaseViewModel(string name, IReadOnlyList<RoutineInputParameter> parameters, Action changed, Action<RoutineTestCaseViewModel> remove)
     {
@@ -309,17 +309,7 @@ public sealed class RoutineTestCaseViewModel : ObservableObject
             parameter.PropertyChanged += (_, _) => _changed();
         RemoveCommand = new RelayCommand(() => remove(this));
     }
-    public string Name
-    {
-        get => _name;
-        set
-        {
-            if (_name == value) return;
-            _name = value;
-            OnPropertyChanged();
-            _changed();
-        }
-    }
+    partial void OnNameChanged(string value) => _changed();
     public IReadOnlyList<RoutineParameterViewModel> Parameters { get; }
     public ICommand RemoveCommand { get; }
 }

@@ -3,62 +3,26 @@ using System.Collections.ObjectModel;
 using SqlPlanVisualizer.Core.Knowledge;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public sealed class KnowledgeViewModel : ObservableObject
+public sealed partial class KnowledgeViewModel : ObservableObject
 {
     public ObservableCollection<KnowledgeArticle> Articles { get; } = new();
     public string[] Categories { get; } = new[] { "Minden téma" }.Concat(KnowledgeCatalog.Articles.Select(a => a.Category).Distinct()).ToArray();
-    private string _search = "";
-    public string Search
-    {
-        get => _search; set
-        {
-            if (_search == value)
-                return;
-            _search = value;
-            OnPropertyChanged();
-            Filter();
-        }
-    }
-    private string _category = "Minden téma";
-    public string Category
-    {
-        get => _category; set
-        {
-            if (_category == value)
-                return;
-            _category = value;
-            OnPropertyChanged();
-            Filter();
-        }
-    }
-    private KnowledgeArticle? _selected;
-    public KnowledgeArticle? SelectedArticle
-    {
-        get => _selected;
-        set
-        {
-            if (_selected == value)
-                return;
-            _selected = value;
-            OnPropertyChanged();
-            SelectedExample = value?.Examples.FirstOrDefault();
-        }
-    }
-    private KnowledgeExample? _example;
-    public KnowledgeExample? SelectedExample
-    {
-        get => _example;
-        set
-        {
-            if (_example == value)
-                return;
-            _example = value;
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(CanPrevious));
-            OnPropertyChanged(nameof(CanNext));
-            OnPropertyChanged(nameof(StepText));
-        }
-    }
+    [ObservableProperty] private string _search = "";
+    [ObservableProperty] private string _category = "Minden téma";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SampleNotice))]
+    private KnowledgeArticle? _selectedArticle;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanPrevious), nameof(CanNext), nameof(StepText), nameof(ExampleLabel))]
+    private KnowledgeExample? _selectedExample;
+    partial void OnSearchChanged(string value) => Filter();
+    partial void OnCategoryChanged(string value) => Filter();
+    partial void OnSelectedArticleChanged(KnowledgeArticle? value) => SelectedExample = value?.Examples.FirstOrDefault();
+    public string SampleNotice => SelectedArticle?.Examples.Any(e => e.Visual is "plan" or "estimate") == true
+        ? "Szemléltető, szerkesztett adatok • Nem valódi mérési eredmények • A váltás nem futtat SQL-t"
+        : "PostgreSQL-lel ellenőrzött mintasorok • Nem a saját adatbázisod adatai • A váltás nem futtat SQL-t";
+    public string ExampleLabel => SelectedExample?.Visual is "estimate" or "plan"
+        ? "Szemléltető terv- vagy helyzetrészlet — nem futtatható SQL" : "SQL — kijelölhető és másolható";
     private int ExampleIndex => SelectedArticle is null || SelectedExample is null ? -1 : Array.IndexOf(SelectedArticle.Examples, SelectedExample);
     public bool CanPrevious => ExampleIndex > 0;
     public bool CanNext => ExampleIndex >= 0 && ExampleIndex < SelectedArticle!.Examples.Length - 1;

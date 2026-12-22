@@ -20,6 +20,7 @@
     </ControlTemplate.Triggers>
    </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
   <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/></Style>
  </ResourceDictionary></UserControl.Resources>
  <Grid Margin="16">
@@ -31,58 +32,85 @@
     <WrapPanel Grid.Column="1">
      <Button x:Name="GuidedButton" Content="Új gyakorlás" Click="Guided_Click" ToolTip="Támpontok és azonnali visszajelzés minden válasz után."/>
      <Button x:Name="TestButton" Content="Új tudáspróba" Click="Test_Click" ToolTip="Önálló válaszadás, részletes értékelés a feladatsor végén."/>
-     <Button x:Name="FinishButton" Content="Lezárás és értékelés" Click="Finish_Click" IsEnabled="False"/>
+     <Button x:Name="FinishButton" IsEnabled="{Binding CanFinish}" ToolTip="{Binding FinishHint}" Content="Lezárás és értékelés" Click="Finish_Click"/>
     </WrapPanel>
-   <TextBlock x:Name="ProgressText" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,6"/>
-   <ProgressBar x:Name="ProgressBar" Grid.Row="1" Grid.ColumnSpan="3" Height="5" Margin="0,4,0,0" Foreground="#278875" Background="#DCE5ED"/>
+   <TextBlock x:Name="ProgressText" Text="{Binding ProgressText}" ToolTip="{Binding ProgressHint}" Grid.Column="2" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,0,6"/>
+   <ProgressBar x:Name="ProgressBar" Maximum="{Binding Session.Exercises.Count}" Value="{Binding Session.Answered}" Grid.Row="1" Grid.ColumnSpan="3" Height="5" Margin="0,4,0,0" Foreground="#278875" Background="#DCE5ED"/>
   </Grid>
   <TabControl x:Name="MainTabs" Grid.Row="1">
    <TabItem Header="Feladatok"><Grid Margin="10">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Grid Margin="0,0,0,10">
      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-     <ComboBox x:Name="ExercisePicker" DisplayMemberPath="Title" SelectionChanged="Exercise_Changed" Padding="8" Margin="0,0,12,6" VerticalAlignment="Center" AutomationProperties.Name="Gyakorlófeladat"/>
+     <ComboBox x:Name="ExercisePicker" ItemsSource="{Binding Session.Exercises}" SelectedItem="{Binding Current}" DisplayMemberPath="Title" Padding="8" Margin="0,0,12,6" VerticalAlignment="Center" AutomationProperties.Name="Gyakorlófeladat"/>
      <WrapPanel Grid.Column="1">
-      <Button x:Name="PreviousButton" Content="← Előző" Click="Previous_Click"/>
-      <Button x:Name="NextButton" Content="Következő →" Click="Next_Click"/>
-      <Button x:Name="UnansweredButton" Content="Megválaszolatlan" Click="Unanswered_Click" ToolTip="Ugrás a következő még megválaszolatlan feladatra."/>
+      <Button x:Name="PreviousButton" IsEnabled="{Binding CanPrevious}" Content="← Előző" Click="Previous_Click"/>
+      <Button x:Name="NextButton" IsEnabled="{Binding CanNext}" Content="Következő →" Click="Next_Click"/>
+      <Button x:Name="UnansweredButton" IsEnabled="{Binding HasUnanswered}" Content="Megválaszolatlan" Click="Unanswered_Click" ToolTip="Ugrás a következő még megválaszolatlan feladatra."/>
      </WrapPanel>
     </Grid>
     <Grid Grid.Row="1">
      <Grid.ColumnDefinitions><ColumnDefinition Width="0.95*" MinWidth="280"/><ColumnDefinition Width="12"/><ColumnDefinition Width="1.25*" MinWidth="300"/></Grid.ColumnDefinitions>
      <Border Background="#F7FAFC" BorderBrush="#BACBD8" BorderThickness="1" CornerRadius="8" Padding="14">
       <ScrollViewer x:Name="QuestionScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,8,0"><StackPanel>
-       <TextBlock x:Name="QuestionMeta" Foreground="#526078" Margin="0,0,0,6"/>
-       <TextBlock x:Name="QuestionTitle" FontSize="21" FontWeight="SemiBold"/>
-       <TextBlock x:Name="ContextText" Margin="0,10,0,8"/>
+       <TextBlock x:Name="QuestionMeta" Text="{Binding QuestionMeta}" Foreground="#526078" Margin="0,0,0,6"/>
+       <TextBlock x:Name="QuestionTitle" Text="{Binding Current.Title}" FontSize="21" FontWeight="SemiBold"/>
+       <TextBlock x:Name="ContextText" Text="{Binding Current.Context}" Margin="0,10,0,8"/>
        <Expander Header="A feladat SQL-je" Margin="0,0,0,8">
-        <TextBox x:Name="SqlBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Padding="10" Margin="0,8,0,0" Background="#EAF0F6" BorderThickness="0"/>
+        <TextBox x:Name="SqlBox" Text="{Binding Current.Sql, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" Padding="10" Margin="0,8,0,0" Background="#EAF0F6" BorderThickness="0"/>
        </Expander>
-       <Border Background="#E4F1F3" CornerRadius="6" Padding="12" Margin="0,4,0,12"><TextBlock x:Name="QuestionText" FontSize="16" FontWeight="SemiBold"/></Border>
-       <StackPanel x:Name="AnswersPanel"/>
-       <TextBlock x:Name="NodeAnswerText" Margin="0,8"/>
+       <Border Background="#E4F1F3" CornerRadius="6" Padding="12" Margin="0,4,0,12"><TextBlock x:Name="QuestionText" Text="{Binding Current.Question}" FontSize="16" FontWeight="SemiBold"/></Border>
+       <ListBox x:Name="AnswersPanel" ItemsSource="{Binding Current.Options}" SelectedValuePath="Id" SelectedValue="{Binding SelectedAnswer}" IsEnabled="{Binding CanAnswer}"
+        Background="Transparent" BorderThickness="0" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Válaszlehetőségek">
+        <ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="Padding" Value="0"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate></Setter.Value></Setter></Style></ListBox.ItemContainerStyle>
+        <ListBox.ItemTemplate><DataTemplate>
+         <RadioButton IsChecked="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}, Mode=TwoWay}" Tag="{Binding Id}" Padding="10" Margin="0,4" Background="#E4EBF0">
+          <TextBlock Text="{Binding Text}"/>
+         </RadioButton>
+        </DataTemplate></ListBox.ItemTemplate>
+       </ListBox>
+       <TextBlock x:Name="NodeAnswerText" Text="{Binding NodeAnswerText}" Visibility="{Binding IsNodeQuestion, Converter={StaticResource BoolVisibility}}" Margin="0,8"/>
        <Expander x:Name="NodeDetailsExpander" Header="Kijelölt művelet adatai" IsExpanded="False" Background="#E4EBF0" Padding="8" Margin="0,4,0,0">
         <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" Margin="0,10,0,0" MaxHeight="130" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
        </Expander>
-       <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="Válasz ellenőrzése" Click="Submit_Click" Background="#245368" Foreground="White"/>
-        <Button x:Name="HintButton" Content="Támpont" Click="Hint_Click"/></WrapPanel>
-       <TextBlock x:Name="HintText" Foreground="#8A590D" Margin="0,6"/>
-       <Border x:Name="FeedbackBorder" Background="#E4EBF0" BorderBrush="#CBD6E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8" Visibility="Collapsed"><StackPanel>
-        <TextBlock x:Name="FeedbackText"/>
-        <Button x:Name="SolutionButton" Content="Megoldás kijelölése a tervben" Click="Solution_Click" Margin="0,12,0,0"/>
-        <Button x:Name="ArticleButton" Content="Kapcsolódó magyarázat ↗" Click="Article_Click" Margin="0,12,0,0"/>
+       <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="{Binding SubmitText}" IsEnabled="{Binding CanSubmit}" Click="Submit_Click" Background="#245368" Foreground="White"/>
+        <Button x:Name="HintButton" Visibility="{Binding CanHint, Converter={StaticResource BoolVisibility}}" Content="Támpont" Click="Hint_Click"/></WrapPanel>
+       <TextBlock x:Name="HintText" Text="{Binding HintText}" Foreground="#8A590D" Margin="0,6"/>
+       <Border x:Name="FeedbackBorder" Visibility="{Binding HasFeedback, Converter={StaticResource BoolVisibility}}" Background="#E4EBF0" BorderBrush="#CBD6E1" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,8"><StackPanel>
+        <TextBlock x:Name="FeedbackText" Text="{Binding FeedbackText}"/>
+        <Button x:Name="SolutionButton" Visibility="{Binding CanShowSolution, Converter={StaticResource BoolVisibility}}" Content="Megoldás kijelölése a tervben" Click="Solution_Click" Margin="0,12,0,0"/>
+        <Button x:Name="ArticleButton" Visibility="{Binding CanShowArticle, Converter={StaticResource BoolVisibility}}" Content="Kapcsolódó magyarázat ↗" Click="Article_Click" Margin="0,12,0,0"/>
        </StackPanel></Border>
       </StackPanel></ScrollViewer>
      </Border>
      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#BACBD8"/>
       <TabControl x:Name="PlanTabs" Grid.Column="2">
-       <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" ShowDetails="False" IsExercise="True"/></TabItem>
-       <TabItem x:Name="ComparisonTab" Header="Másik terv"><controls:PlanGraphView x:Name="OtherGraph" ShowDetails="False" IsExercise="True"/></TabItem>
+       <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" Result="{Binding Plan}" ShowDetails="False" IsExercise="True"/></TabItem>
+       <TabItem x:Name="ComparisonTab" Header="Másik terv"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers>
+        <DataTrigger Binding="{Binding ComparisonPlan}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+       </Style.Triggers></Style></TabItem.Style><controls:PlanGraphView x:Name="OtherGraph" Result="{Binding ComparisonPlan}" ShowDetails="False" IsExercise="True"/></TabItem>
       </TabControl>
     </Grid>
    </Grid></TabItem>
-   <TabItem x:Name="ResultsTab" Header="Értékelés" IsEnabled="False">
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="ResultsPanel" Margin="24"/></ScrollViewer>
+   <TabItem x:Name="ResultsTab" IsEnabled="{Binding Session.IsFinished}" Header="Értékelés">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="ResultsPanel" Margin="24">
+     <StackPanel.Resources><Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,6,0,10"/><Setter Property="FontSize" Value="14"/></Style></StackPanel.Resources>
+     <TextBlock Text="{Binding ResultTitle}" FontSize="24"/>
+     <TextBlock Text="{Binding UnassistedResult}" Visibility="{Binding Guided, Converter={StaticResource BoolVisibility}}"/>
+     <TextBlock Text="Ez a feladatsor visszajelzést ad a megértésről, nem minősítés vagy teljes körű tudásmérés. Az alkalmazás bezárásával az eredmény elvész."/>
+     <ItemsControl ItemsSource="{Binding Session.Topics}"><ItemsControl.ItemTemplate><DataTemplate><TextBlock FontSize="17"><TextBlock.Text>
+      <MultiBinding StringFormat="{}{0}: {1} / {2} elsőre helyes"><Binding Path="Topic"/><Binding Path="Correct"/><Binding Path="Total"/></MultiBinding>
+     </TextBlock.Text></TextBlock></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+     <ItemsControl ItemsSource="{Binding Results}"><ItemsControl.ItemTemplate><DataTemplate>
+      <Border Background="#E4EBF0" CornerRadius="6" Padding="16" Margin="0,10,0,0"><StackPanel>
+       <TextBlock Text="{Binding Title}" FontSize="18"/><TextBlock Text="{Binding FirstAnswer}"/><TextBlock Text="{Binding CorrectAnswer}"/><TextBlock Text="{Binding Explanation}"/>
+       <TextBlock Text="{Binding Feedback}"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}"><Style.Triggers>
+        <DataTrigger Binding="{Binding Feedback}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
+       </Style.Triggers></Style></TextBlock.Style></TextBlock>
+       <Button Content="Kapcsolódó tudástári magyarázat ↗" Click="ResultArticle_Click" HorizontalAlignment="Left"/>
+      </StackPanel></Border>
+     </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+    </StackPanel></ScrollViewer>
    </TabItem>
   </TabControl>
  </Grid>

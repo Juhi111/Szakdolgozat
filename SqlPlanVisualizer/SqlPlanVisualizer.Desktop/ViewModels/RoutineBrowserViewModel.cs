@@ -9,13 +9,13 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public sealed class RoutineBrowserViewModel : ObservableObject
+public sealed partial class RoutineBrowserViewModel : ObservableObject
 {
     private readonly IRoutineCatalogService _service;
     private readonly DatabaseSession _session;
     private CancellationTokenSource? _operation;
     private long _connectionVersion;
-    private string _name = "", _schema = "", _definition = "", _status = "Név nélkül a vizsgálatra előkészíthető rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
+    private string _definition = "", _status = "Név nélkül a vizsgálatra előkészíthető rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
     private readonly IRoutineOptimizationService _optimization;
@@ -50,8 +50,15 @@ public sealed class RoutineBrowserViewModel : ObservableObject
     public ICommand CancelCommand { get; }
     public bool IsBusy => _operation is not null;
     public bool CanSearch => !IsBusy;
-    public string NameFilter { get => _name; set { if (_name == value) return; _name = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
-    public string SchemaFilter { get => _schema; set { if (_schema == value) return; _schema = value; ClearResults(); Status = "A keresés feltételei megváltoztak. Indíts új keresést."; OnPropertyChanged(); } }
+    [ObservableProperty] private string _nameFilter = "";
+    [ObservableProperty] private string _schemaFilter = "";
+    partial void OnNameFilterChanged(string value) => FiltersChanged();
+    partial void OnSchemaFilterChanged(string value) => FiltersChanged();
+    private void FiltersChanged()
+    {
+        ClearResults();
+        Status = "A keresés feltételei megváltoztak. Indíts új keresést.";
+    }
     public string Definition { get => _definition; private set { _definition = value; SetPreparedPlan(null); AdvanceRevision(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
     public bool HasDefinition => !string.IsNullOrEmpty(Definition);
     public string Status { get => _status; private set { _status = value; HasStatusWarning = false; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatusWarning)); } }

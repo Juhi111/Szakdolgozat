@@ -68,3 +68,27 @@ A helyi környezet a Core/Infrastructure teszteket és a Windows-célú fordít�
 ellenőrzi. Az adatbázisos tesztekhez a Linux CI PostgreSQL 16 szolgáltatása,
 a tényleges WPF-tesztekhez a Windows CI szükséges. A végleges commit CI-jének
 kimenetele az irányadó; a sorcsökkenés önmagában nem bizonyít teljesítményjavulást.
+
+## Második egyszerűsítési kör (2026. december 22.)
+
+- A `RoutineTestReport.Outcome` különbözteti meg a sikertelen ellenőrzést, a befejezetlen
+  mérést, a hiányzó találatot és a menthető eredményt. A menthetőség és a felületi
+  magyarázat ezt használja; a hiányzó vagy eltérő eredmény továbbra is blokkolja a mentést.
+- A kapcsolati, tudástári, rutinkeresési és teszteset-ViewModel egyszerű tulajdonságait
+  a meglévő MVVM Toolkit generálja. A privát/internal setterek és az érvénytelenítési
+  szabályok hozzáférése nem bővült.
+- A tudástári cikkek, táblázatok, források és a gyakorlótéri válaszok/értékelések
+  XAML-adatsablonokból jelennek meg. A gyakorló állapotát `PracticeViewModel` kezeli,
+  a pontozás továbbra is a `PracticeSession` feladata. A korábbi panelépítő és
+  kézi állapotkirajzoló metódusok törölve; a szemléltető ábrák rajzolása megmaradt.
+- A relációs előellenőrzés a meglévő gyárból csak az ismert, érintett szabályt
+  hozza létre. A friss metaadat-lekérés és a javasolt SQL pontos egyezése kötelező.
+  Ismeretlen vagy a javaslathoz nem illő szabály nem engedélyezi a futtatást.
+- Az optimalizálási szolgáltatásokat az `OptimizationServiceFactory` állítja össze;
+  az ablak konstruktora az így kapott ViewModelt köti a felülethez.
+
+Új csomag nem szükséges. A megjelenítéshez használt WPF-megoldás forrása:
+[Microsoft: Data Templating Overview](https://learn.microsoft.com/en-us/dotnet/desktop/wpf/data/data-templating-overview).
+A regressziós tesztek a hiányzó SELECT-lefedettséget, a félbeszakadt mérést,
+a módosított szabályazonosítót, a gyakorlási piszkozatok megőrzését és a rögzített
+válaszok zárolását is ellenőrzik. A teljes WPF-futtatás a Windows CI-ben történik.
