@@ -10,7 +10,9 @@ public sealed partial class PracticeViewModel : ObservableObject
 {
     private readonly Dictionary<string, string> _drafts = new();
     private Dictionary<string, PlanNode> _nodes = new();
-    [ObservableProperty] private PracticeExercise? _current;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedAnswer))]
+    private PracticeExercise? _current;
     public PracticeSession Session { get; private set; } = null!;
     public CombinedAnalysisResult? Plan { get; private set; }
     public CombinedAnalysisResult? ComparisonPlan { get; private set; }

@@ -16,6 +16,26 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class PracticeViewTests
 {
     [Fact]
+    public void QuestionNavigationRestoresUnsubmittedChoiceInTheTemplate()
+    {
+        OnSta(window =>
+        {
+            var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
+            var questions = window.Session.Exercises.Where(q => q.Kind == "choice").Take(2).ToArray();
+            picker.SelectedItem = questions[0];
+            var choice = Answers(window).Last();
+            string answer = (string)choice.Tag;
+            choice.IsChecked = true;
+            picker.SelectedItem = questions[1];
+            Assert.All(Answers(window), radio => Assert.False(radio.IsChecked));
+            picker.SelectedItem = questions[0];
+            Assert.True(Answers(window).Single(radio => (string)radio.Tag == answer).IsChecked);
+            Assert.Equal(0, window.Session.Answered);
+            Assert.True(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
+        });
+    }
+
+    [Fact]
     public void NewSessionSelectsFirstQuestionAfterReplacingTheExerciseCollection()
     {
         OnSta(window =>
