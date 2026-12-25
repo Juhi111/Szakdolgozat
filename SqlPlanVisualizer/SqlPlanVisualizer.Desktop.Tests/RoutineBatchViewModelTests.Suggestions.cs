@@ -29,7 +29,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         Assert.Null(item.Report);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.False(f.Vm.IsBusy);
         Assert.False(item.HasStatus);
         Assert.False(f.Vm.HasStatus);
@@ -40,7 +40,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task SuggestingFromUntouchedBlankInputsReplacesOnlyThePlaceholderWithAReadyCase()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
         Assert.False(item.InputsReady);
         Assert.True(item.CanSuggestTestCases);
@@ -55,7 +55,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.EmptyArguments.Add("7");
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
 
         await f.Vm.SuggestTestCasesAsync(item);
@@ -63,7 +63,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Equal("7", Assert.Single(item.Cases).Parameters[0].SqlValue);
         Assert.True(item.CanTest);
         Assert.Null(item.Report);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.Empty(f.Service.Tests);
         Assert.Equal("", item.Status);
         Assert.False(f.Vm.HasStatus);
@@ -73,7 +73,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
 
         Assert.True(Assert.Single(item.Report!.Cases).ResultCheck.BothEmpty);
         Assert.False(item.Report.CanApply);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -81,7 +81,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task NamedBlankCaseIsUserInputAndIsPreserved()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
         item.Cases[0].Name = "Később kitöltendő";
         await f.Vm.SuggestTestCasesAsync(item);
@@ -111,7 +111,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([], "Nem találtunk javaslatot.");
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Equal("", Assert.Single(item.Cases).Parameters[0].SqlValue);
@@ -126,11 +126,11 @@ public sealed class RoutineParameterSuggestionViewModelTests
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Null(item.Report);
         Assert.False(item.IsPreviewVisible);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.Single(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
@@ -328,14 +328,14 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Same(item.Report.Cases[0].Benchmark, empty.Benchmark);
         Assert.Equal("", empty.TimeChange);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         await f.Vm.SuggestTestCasesAsync(item);
         await f.Vm.TestItemAsync(item);
         Assert.Equal(2, item.Report!.Cases.Count);
         Assert.True(item.Report.Cases[0].ResultCheck.BothEmpty);
         Assert.True(item.Report.CanApply);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 

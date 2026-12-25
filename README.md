@@ -35,17 +35,13 @@ A **Tudástár** témakör és keresőszöveg szerint szűrhető. A cikkekben b�
 
 ## Egyedi és tömeges rutinoptimalizálás
 
-A függvény- és eljáráskereső üres névvel csak olyan rutinokat listáz, amelyekhez a szabályok átírást találnak, és van önállóan mérhető SELECT-jük. A definíciókat háttérben elemezzük; nagy katalógusnál érdemes sémát megadni. Névvel vagy névrészlettel az át nem írható rutin definíciója és a korlátozás oka is megnézhető. Hiányzó vagy elérhetetlen kapcsolatnál kiemelt üzenet jelenik meg.
+A rutinok feldolgozása három külön indítható lépésből áll. Az egyedileg megnyitott rutin ugyanezt a felületet használja, közvetlenül a második lépésnél.
 
-A **Rutinok → Átírható rutinok keresése** új listát készít; a korábbi lista teszteseteit és méréseit lecseréli. Az egyedi rutin megnyitása ugyanezt a munkafelületet használja. A megnyitás és a keresés nem indít mérést vagy adatbázis-módosítást.
+1. **Szűrés és kijelölés:** keress séma vagy névrészlet alapján, majd jelöld ki a vizsgálandó rutinokat. A keresés csak katalógusadatokat olvas, legfeljebb 200 találatot mutat; nem tölti le és nem elemzi végig az adatbázis összes definícióját. A **Kijelöltek előkészítése** kizárólag a kijelölt rutinok definícióját tölti be és készít hozzájuk átírást. Az át nem írható vagy nem mérhető rutinok kihagyási oka megmarad. Új keresés lecseréli a korábbi munkamenetet.
+2. **Kijelöltek vizsgálata:** a gomb sorban feldolgozza az előkészített rutinokat. A hiányzó tesztparaméterekhez adatmintából kér javaslatot, a megadott értékeket megőrzi. Ezután minden megadott tesztesettel ellenőrzi és méri a módosított SELECT-eket. Ha az eredmények eltérnek, vagy az összehasonlítás nem dönthető el, az adott SELECT bemelegítése és ismételt mérése kimarad. A hiányos teszteset és egy rutin hibája nem állítja meg a többi rutin vizsgálatát. Egy rutin külön is újramérhető.
+3. **Ellenőrzött módosítások mentése:** nézd át az eredménylistát, és hagyd kijelölve a menteni kívánt rutinokat. A **Részletek** visszavisz a tesztesetekhez, mért tervekhez és a teljes definíció előnézetéhez. A teljes módosított SELECT zöld kiemelést kap; a formázás csak a megjelenítést érinti. A **Kijelölt módosítások mentése** külön, kifejezett művelet; a vizsgálat nem ment automatikusan.
 
-1. Válassz rutint, vagy keresd meg a séma átírható rutinjait.
-2. Adj meg teszteseteket, vagy kérj **Tesztértékek javaslása** műveletet. A **Tesztesetek javaslása mindhez** sorban végigmegy az alkalmas rutinokon.
-3. Indítsd a SELECT-ek ellenőrzését és mérését. Minden megadott tesztesettel minden módosított SELECT-et külön vizsgálunk.
-4. A **Mért tervek megnyitása** az adott teszteset eredeti és javasolt tervét mutatja.
-5. Nézd át a teljes javasolt definíciót és a **Mi változott?** összefoglalót. A definícióban a teljes módosított SELECT zöld kiemelést kap, az érintetlen lekérdezések és a rutin többi része semleges marad. A formázás a megjelenítést érinti. Az egyedi mentést az előnézetben indíthatod; a **Sikeresen tesztelt rutinok mentése** gomb az összes menthető rutint sorban elmenti.
-
-A közös mentés ugyanazokat az ellenőrzéseket használja, mint az egyedi. Csak az aktuális definícióhoz és tesztértékekhez tartozó sikeres, nem üres eredménnyel is igazolt mérések menthetők. A hiányos, nem tesztelt, sikertelen, csak üres eredményt adó és már mentett rutinokat kihagyja. Minden rutin külön tranzakcióban mentődik; egy sikertelen mentés nem vonja vissza a korábbi sikereseket. Megszakításkor a további rutinok mentése nem indul el, a visszaigazolt mentések megmaradnak. Bizonytalan véglegesítés után az érintett rutint újra kell tölteni.
+Csak az aktuális definícióhoz és tesztértékekhez tartozó sikeres, nem üres eredménnyel is igazolt mérések menthetők. A hiányos, nem tesztelt, sikertelen, csak üres eredményt adó és már mentett rutinokat nem lehet mentésre kijelölni. Minden rutin külön tranzakcióban mentődik; egy sikertelen mentés nem vonja vissza a korábbi sikereseket. Megszakításkor a további rutinok mentése nem indul el, a visszaigazolt mentések megmaradnak. Bizonytalan véglegesítés után az érintett rutint újra kell tölteni.
 
 A tesztértékek csak a külön SELECT-futtatásokhoz tartoznak; a rutin definíciójában megmaradnak a paraméterek. A hiányos eseteket mérés előtt ki kell tölteni vagy törölni. Tömeges méréskor jelezzük a hiányos tesztesetek miatt kimaradt rutinok számát.
 
@@ -120,7 +116,7 @@ A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) h
 | Tests | Core- és Infrastructure-tesztek, PostgreSQL-integrációk |
 | Desktop.Tests | Windows WPF-nézetek, kötések, navigáció és képernyőképek |
 
-A rutinok közös folyamatát a `RoutineOptimizationService`, a listák előkészítését a `RoutineOptimizationDiscovery` kezeli. Az átíró szabályok regisztrációja a `SqlRewriteRuleFactory`, a felületi elemzőszolgáltatások összeállítása az `AnalysisServiceFactory` feladata. A fájlmentések közös ideiglenesfájl-kezelését az `AtomicFileWriter` végzi.
+A rutinok közös folyamatát a `RoutineOptimizationService`, a kijelölt rutinok háromlépéses munkamenetét a `RoutineBatchViewModel` kezeli. Az átíró szabályok regisztrációja a `SqlRewriteRuleFactory`, a felületi elemzőszolgáltatások összeállítása az `AnalysisServiceFactory` feladata. A fájlmentések közös ideiglenesfájl-kezelését az `AtomicFileWriter` végzi.
 
 ## Automatikus ellenőrzés
 

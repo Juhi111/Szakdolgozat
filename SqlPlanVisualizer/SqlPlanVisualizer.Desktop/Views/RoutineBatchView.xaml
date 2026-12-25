@@ -52,17 +52,29 @@
                     <TextBlock Text="A mérés a külön futtatható SELECT-ekre vonatkozik. A teljes rutint nem indítjuk el." TextWrapping="Wrap" FontSize="12" Margin="0,3,0,0"/>
                 </StackPanel>
             </Border>
-            <WrapPanel>
-                <TextBlock Text="Séma (üresen mind):" VerticalAlignment="Center" Margin="0,0,8,5"/>
-                <TextBox Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanScan}" Width="160" Padding="6" Margin="0,0,12,5" AcceptsReturn="False"/>
-                <Button Content="Átírható rutinok keresése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}" ToolTip="Beolvassa a rutinok definícióit, és listázza az átírási javaslatokat. Üres séma esetén minden nem rendszersémában keres. Új listát készít: a korábbi tesztesetek és mérések törlődnek. A mérés és a mentés külön indítható."/>
-                <Button x:Name="RoutineSuggestAllTestCasesButton" Content="Tesztesetek javaslása mindhez" Command="{Binding SuggestAllTestCasesCommand}" IsEnabled="{Binding CanSuggestAllTestCases}" Style="{StaticResource RoutineAction}" ToolTip="Sorban gyűjt értékjelölteket a rutinokhoz kis adatmintákból. A teljes SELECT-eket csak az ellenőrzés és mérés futtatja. A meglévő teszteseteket megtartjuk."/>
-                <Button Content="Összes előkészített SELECT mérése" Command="{Binding TestAllCommand}" IsEnabled="{Binding CanTestAll}" Style="{StaticResource RoutineAction}"/>
-                <Button x:Name="RoutineApplyAllButton" Content="Sikeresen tesztelt rutinok mentése" Command="{Binding ApplyAllCommand}" IsEnabled="{Binding CanApplyAll}" Style="{StaticResource RoutineAction}"/>
-                <Button x:Name="RoutineCancelButton" Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" Style="{StaticResource RoutineCancel}"/>
-            </WrapPanel>
+            <Button x:Name="RoutineCancelButton" Content="Megszakítás" Command="{Binding CancelCommand}" IsEnabled="{Binding IsBusy}" Style="{StaticResource RoutineCancel}" HorizontalAlignment="Right"/>
         </StackPanel>
-        <Grid Grid.Row="1">
+        <TabControl Grid.Row="1" SelectedIndex="{Binding Stage, Mode=TwoWay}">
+         <TabItem Header="1. Szűrés és kijelölés" IsEnabled="{Binding CanScan}">
+          <Grid Margin="12"><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+           <WrapPanel Margin="0,0,0,10">
+            <TextBlock Text="Séma:" VerticalAlignment="Center" Margin="0,0,6,5"/><TextBox Text="{Binding SchemaFilter, UpdateSourceTrigger=PropertyChanged}" Width="150" Padding="6" Margin="0,0,12,5"/>
+            <TextBlock Text="Névrészlet:" VerticalAlignment="Center" Margin="0,0,6,5"/><TextBox Text="{Binding NameFilter, UpdateSourceTrigger=PropertyChanged}" Width="180" Padding="6" Margin="0,0,12,5"/>
+            <Button Content="Rutinok keresése" Command="{Binding ScanCommand}" IsEnabled="{Binding CanScan}" Style="{StaticResource RoutineAction}"/>
+           </WrapPanel>
+           <ListBox x:Name="RoutineCandidates" Grid.Row="1" ItemsSource="{Binding Candidates}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate><DataTemplate><CheckBox IsChecked="{Binding IsSelected}" Margin="8" ToolTip="{Binding Routine.Signature}"><TextBlock Text="{Binding Title}" TextWrapping="Wrap"/></CheckBox></DataTemplate></ListBox.ItemTemplate>
+           </ListBox>
+           <WrapPanel Grid.Row="2" Margin="0,10,0,0">
+            <Button x:Name="RoutinePrepareSelectedButton" Content="Kijelöltek előkészítése" Command="{Binding PrepareSelectedCommand}" IsEnabled="{Binding CanPrepareSelected}" Style="{StaticResource RoutineAction}"/>
+            <TextBlock Text="{Binding SelectionSummary}" VerticalAlignment="Center"/>
+           </WrapPanel>
+          </Grid>
+         </TabItem>
+         <TabItem Header="2. Kijelöltek vizsgálata" IsEnabled="{Binding CanOpenReview}">
+          <DockPanel Margin="10">
+           <Button x:Name="RoutineReviewButton" DockPanel.Dock="Top" Content="Kijelöltek vizsgálata" Command="{Binding ReviewCommand}" IsEnabled="{Binding CanReview}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left" ToolTip="A hiányzó tesztértékekhez adatmintából kér javaslatot, majd sorban ellenőrzi és méri az előkészített rutinok SELECT-jeit."/>
+        <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="280" MinWidth="220"/><ColumnDefinition Width="8"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <ListBox x:Name="RoutineList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
                 <ListBox.ItemTemplate><DataTemplate><StackPanel Margin="6" ToolTip="{Binding Title}"><TextBlock Text="{Binding ListTitle}" TextWrapping="Wrap" FontWeight="SemiBold"/><TextBlock Text="{Binding TestabilityLabel}" ToolTip="{Binding TestReadiness}" FontSize="12" Margin="0,6,0,0"/></StackPanel></DataTemplate></ListBox.ItemTemplate>
@@ -158,7 +170,6 @@
                             <TextBlock Text="Javasolt teljes definíció" FontSize="17" FontWeight="SemiBold" Margin="0,0,0,6"/>
                             <controls:RoutineDefinitionView x:Name="RoutineReplacementDefinition" Display="{Binding DefinitionDisplay}" FontFamily="Consolas" Background="#F3F7FA" Foreground="#172639" Padding="9" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" MinHeight="160" MaxHeight="420"/>
                             <TextBlock Text="A mentés a kijelölt adatbázisban módosítja a rutint. Csak a kiemelt SELECT-eket ellenőriztük, a teljes rutin működését nem." TextWrapping="Wrap" Margin="0,9,0,8"/>
-                            <Button x:Name="RoutineApplyButton" Content="{Binding ApplyButtonText}" Command="{Binding ApplyCommand}" IsEnabled="{Binding CanApply}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </Border>
                     <Border x:Name="RoutineAppliedPanel" Background="#C9E9D3" BorderBrush="#46885F" BorderThickness="1" CornerRadius="7" Padding="12" Visibility="{Binding IsApplied, Converter={StaticResource RoutineVisible}}" Margin="0,8,0,8">
@@ -167,6 +178,29 @@
                 </StackPanel>
             </ScrollViewer>
         </Grid>
+          </DockPanel>
+         </TabItem>
+         <TabItem Header="3. Ellenőrzött módosítások mentése" IsEnabled="{Binding CanOpenSummary}">
+          <DockPanel Margin="12">
+           <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock Text="{Binding SaveSummary}" FontWeight="SemiBold" Margin="0,0,0,8"/>
+            <TextBlock Text="A kijelölt rutinok definícióját a forrásadatbázisban módosítjuk. Minden rutin külön tranzakcióban mentődik." TextWrapping="Wrap" Margin="0,0,0,10"/>
+            <Button x:Name="RoutineSaveSelectedButton" Content="Kijelölt módosítások mentése" Command="{Binding SaveSelectedCommand}" IsEnabled="{Binding CanSaveSelected}" Style="{StaticResource RoutineAction}" HorizontalAlignment="Left"/>
+           </StackPanel>
+           <ListBox x:Name="RoutineSaveList" ItemsSource="{Binding Items}" HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate><DataTemplate>
+             <Border BorderBrush="#7995A4" BorderThickness="0,0,0,1" Padding="8">
+              <DockPanel>
+               <Button DockPanel.Dock="Right" Content="Részletek" Command="{Binding DataContext.ShowItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" Style="{StaticResource RoutineAction}"/>
+               <CheckBox DockPanel.Dock="Left" IsChecked="{Binding IsSelectedForSave}" IsEnabled="{Binding CanSaveVerified}" VerticalAlignment="Center" Margin="0,0,12,0" AutomationProperties.Name="Mentésre kijelölés"/>
+               <StackPanel ToolTip="{Binding Title}"><TextBlock Text="{Binding ListTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding SummaryStatus}" TextWrapping="Wrap" Margin="0,4,0,0"/></StackPanel>
+              </DockPanel>
+             </Border>
+            </DataTemplate></ListBox.ItemTemplate>
+           </ListBox>
+          </DockPanel>
+         </TabItem>
+        </TabControl>
         <StackPanel Grid.Row="2" Margin="0,10,0,0">
             <Border x:Name="RoutineWorkspaceStatusPanel" Background="#FFF3CE" BorderBrush="#967126" BorderThickness="1" CornerRadius="6" Padding="10" Visibility="{Binding HasStatus, Converter={StaticResource RoutineVisible}}">
                 <TextBlock x:Name="RoutineWorkspaceStatus" Text="{Binding Status}" FontWeight="SemiBold" TextWrapping="Wrap"/>

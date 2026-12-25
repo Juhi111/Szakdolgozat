@@ -24,15 +24,17 @@ public sealed class RoutineDiscoveryViewModelTests
         var batch = new RoutineBatchViewModel(f.Catalog, f.SourceSession, service);
         await browser.SearchAsync();
         await batch.ScanAsync();
-        Assert.Equal(new uint[] { 1 }, browser.Routines.Select(routine => routine.Oid));
-        Assert.Equal(browser.Routines, batch.Items.Select(item => item.Plan.Source.Routine));
+        Assert.Equal(4, browser.Routines.Count);
+        Assert.Equal(browser.Routines, batch.Candidates.Select(item => item.Routine));
+        Assert.Empty(batch.Items);
+        Assert.Equal(0, service.PrepareCalls);
+        foreach (var candidate in batch.Candidates) candidate.IsSelected = true;
+        await batch.PrepareSelectedAsync();
+        Assert.Single(batch.Items);
         Assert.Equal(3, batch.Skipped.Count);
         Assert.Contains(batch.Skipped, skip => skip.Reason == "A SELECT helyi változót használ.");
         Assert.Contains(batch.Skipped, skip => skip.Reason == "Nincs alkalmazható átírás.");
         Assert.Contains(batch.Skipped, skip => skip.Reason == "Sérült definíció.");
-        Assert.Contains("1 rutinnál a módosított SELECT-ek külön futtatása nem támogatott", browser.Status);
-        Assert.Contains("1 rutinban nincs alkalmazható átírás", browser.Status);
-        Assert.Contains("1 definíciót nem sikerült feldolgozni", browser.Status);
     }
 
     [Theory]
@@ -51,7 +53,9 @@ public sealed class RoutineDiscoveryViewModelTests
             return f.Service.Prepare(source);
         });
         var vm = new RoutineBatchViewModel(f.Catalog, f.SourceSession, service);
-        var running = vm.ScanAsync();
+        await vm.ScanAsync();
+        foreach (var candidate in vm.Candidates) candidate.IsSelected = true;
+        var running = vm.PrepareSelectedAsync();
         try
         {
             await started.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -66,17 +70,6 @@ public sealed class RoutineDiscoveryViewModelTests
         Assert.Empty(vm.Items);
         Assert.False(vm.IsBusy);
         Assert.Contains(changeSchema ? "séma megváltozott" : "megszakadt", vm.Status);
-    }
-
-    [Fact]
-    public async Task PreCancelledDiscoveryDoesNotReadAnyDefinition()
-    {
-        var service = new DiscoveryService(_ => throw new InvalidOperationException("Nem indulhat előkészítés."));
-        using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => RoutineOptimizationDiscovery.PrepareAsync(
-            [RoutineWorkflowFake.Source()], service, cancellation.Token));
-        Assert.Equal(0, service.PrepareCalls);
     }
 
     private sealed class DiscoveryService(Func<RoutineSource, RoutineOptimizationPlan> prepare) : IRoutineOptimizationService

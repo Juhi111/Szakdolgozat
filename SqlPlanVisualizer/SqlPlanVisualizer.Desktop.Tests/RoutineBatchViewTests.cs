@@ -23,20 +23,21 @@ public sealed class RoutineBatchViewTests
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
-        await f.Vm.TestAllAsync();
-        await f.Vm.ApplyAllAsync();
+        await f.Vm.ReviewAsync();
+        await f.Vm.SaveSelectedAsync();
+        f.Vm.Stage = 1;
         var view = new RoutineBatchView { DataContext = f.Vm };
         var window = new Window { Content = view, Width = 1300, Height = 850 };
         try
         {
             Layout(window);
             Assert.Equal(Visibility.Visible, Named<Border>(view, "RoutineAppliedPanel").Visibility);
-            Assert.Equal(Visibility.Visible, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            Assert.Equal(Visibility.Visible, Assert.IsType<ScrollViewer>(view.FindName("RoutineSelectedContent")).Visibility);
             f.Catalog.ScanReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
             var scan = f.Vm.ScanAsync();
             Layout(window);
             Assert.False(f.Vm.HasSelectedItem);
-            Assert.Equal(Visibility.Collapsed, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            Assert.Equal(Visibility.Collapsed, Assert.IsType<ScrollViewer>(view.FindName("RoutineSelectedContent")).Visibility);
             var cancel = Named<Button>(view, "RoutineCancelButton");
             Assert.True(cancel.IsEnabled);
             Assert.Equal(Color.FromRgb(242, 171, 85), Assert.IsType<SolidColorBrush>(cancel.Background).Color);
@@ -44,12 +45,12 @@ public sealed class RoutineBatchViewTests
             await scan;
             Layout(window);
             Assert.False(cancel.IsEnabled);
-            Assert.Equal(Visibility.Collapsed, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            Assert.Equal(Visibility.Collapsed, Assert.IsType<ScrollViewer>(view.FindName("RoutineSelectedContent")).Visibility);
             f.Catalog.ScanReply = null;
-            await f.Vm.ScanAsync();
+            await f.PrepareAsync();
             Layout(window);
             Assert.True(f.Vm.HasSelectedItem);
-            Assert.Equal(Visibility.Visible, Named<ScrollViewer>(view, "RoutineSelectedContent").Visibility);
+            Assert.Equal(Visibility.Visible, Assert.IsType<ScrollViewer>(view.FindName("RoutineSelectedContent")).Visibility);
             Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineAppliedPanel").Visibility);
         }
         finally { window.Close(); }
@@ -93,7 +94,7 @@ public sealed class RoutineBatchViewTests
     });
 
     [Fact]
-    public Task BulkTestValueActionTargetsTheWholeWorkspaceWithoutStartingMeasurements() => OnStaAsync(async () =>
+    public Task ThreeStagesKeepCatalogSearchSeparateFromPreparationAndMeasurement() => OnStaAsync(async () =>
     {
         var f = new RoutineWorkspaceFixture();
         f.Catalog.Sources = [f.Catalog.Source, RoutineWorkflowFake.Source(2, "second")];
@@ -102,24 +103,24 @@ public sealed class RoutineBatchViewTests
         try
         {
             Layout(window);
-            var button = Named<Button>(view, "RoutineSuggestAllTestCasesButton");
-            Assert.False(button.IsEnabled);
-            Assert.Same(f.Vm.SuggestAllTestCasesCommand, button.Command);
+            Assert.Equal(0, f.Vm.Stage);
+            Assert.Null(view.FindName("RoutineSuggestAllTestCasesButton"));
             await f.Vm.ScanAsync(); Layout(window);
-            Assert.True(button.IsEnabled);
-            var list = Named<ListBox>(view, "RoutineList");
-            var labels = Descendants(list).OfType<TextBlock>().Select(block => block.Text).ToArray();
-            Assert.All(f.Vm.Items, item => Assert.Contains(item.ListTitle, labels));
-            Assert.DoesNotContain(labels, text => f.Vm.Items.Any(item => text == item.Title || text == item.Status));
-            Assert.Equal(2, labels.Count(text => text == "Tesztelhető"));
-            Assert.Empty(f.Service.Suggestions);
-            await RoutineWorkflowFake.ExecuteAsync(button.Command);
+            Assert.Equal(2, Named<ListBox>(view, "RoutineCandidates").Items.Count);
+            Assert.Empty(f.Service.Prepared);
+            f.Vm.Candidates[1].IsSelected = true;
+            await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutinePrepareSelectedButton").Command);
             Layout(window);
-            Assert.Equal(new uint[] { 1, 2 }, f.Service.Suggestions.Select(call => call.Plan.Source.Routine.Oid));
-            Assert.All(f.Vm.Items, item => Assert.Equal("7", Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue));
+            Assert.Equal(1, f.Vm.Stage);
+            Assert.Single(f.Vm.Items);
             Assert.Empty(f.Service.Tests);
+            await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutineReviewButton").Command);
+            Layout(window);
+            Assert.Equal(2, f.Vm.Stage);
+            Assert.Single(f.Service.Tests);
+            Assert.True(Named<Button>(view, "RoutineSaveSelectedButton").IsEnabled);
             Assert.Equal(0, f.Service.ApplyCalls);
-            SaveSnapshot((FrameworkElement)window.Content, "routine-bulk-test-values");
+            SaveSnapshot((FrameworkElement)window.Content, "routine-three-step-summary");
         }
         finally { window.Close(); }
     });
@@ -133,8 +134,8 @@ public sealed class RoutineBatchViewTests
         try
         {
             Layout(window);
-            var button = Named<Button>(view, "RoutineApplyAllButton");
-            Assert.Same(f.Vm.ApplyAllCommand, button.Command);
+            var button = Assert.IsType<Button>(view.FindName("RoutineSaveSelectedButton"));
+            Assert.Same(f.Vm.SaveSelectedCommand, button.Command);
             Assert.False(button.IsEnabled);
             await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
             Layout(window);
@@ -168,6 +169,7 @@ public sealed class RoutineBatchViewTests
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = vm;
+            vm.Stage = 1;
             Layout(window);
             Assert.True(item.Report!.CanApply);
             Assert.Contains(Descendants(view).OfType<TextBlock>(), text => text.Text == item.ReportSummary);
@@ -192,19 +194,20 @@ public sealed class RoutineBatchViewTests
             Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(item.Plan.ReplacementDefinition), definition.DisplayText);
             Assert.Contains("DECLARE", definition.DisplayText);
             Assert.Contains("p_id", definition.DisplayText);
-            var apply = Named<Button>(view, "RoutineApplyButton");
+            vm.Stage = 2; Layout(window);
+            var apply = Named<Button>(view, "RoutineSaveSelectedButton");
             Assert.True(apply.IsEnabled);
             Assert.Equal(0, service.ApplyCalls);
-            Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
-            SaveSnapshot((FrameworkElement)window.Content, "routine-select-preview");
+            SaveSnapshot((FrameworkElement)window.Content, "routine-save-review");
             await RoutineWorkflowFake.ExecuteAsync(apply.Command);
             Layout(window);
             Assert.True(item.IsApplied);
             Assert.False(apply.IsEnabled);
-            Assert.Equal("Módosítás mentve", apply.Content);
+            Assert.Equal("Kijelölt módosítások mentése", apply.Content);
+            vm.Stage = 1; Layout(window);
             Assert.Equal(1, service.ApplyCalls);
             Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineItemStatusPanel").Visibility);
-            Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineWorkspaceStatusPanel").Visibility);
+            Assert.Contains("1 rutin mentve", vm.Status);
             Assert.Equal(Visibility.Collapsed, Named<TextBlock>(view, "RoutineTestReadiness").Visibility);
             var feedback = Named<Border>(view, "RoutineAppliedPanel");
             Assert.Equal(Visibility.Visible, feedback.Visibility);
@@ -225,14 +228,14 @@ public sealed class RoutineBatchViewTests
             Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
-            view.DataContext = vm; Layout(window);
+            view.DataContext = vm; vm.Stage = 1; Layout(window);
             await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-            Assert.True(item.CanApply);
+            Assert.True(item.CanSaveVerified);
             await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
             Layout(window);
             Assert.Equal(2, item.Cases.Count);
             Assert.Null(item.Report);
-            Assert.False(item.CanApply);
+            Assert.False(item.CanSaveVerified);
             Assert.False(item.CanTest);
             Assert.Equal(Visibility.Collapsed, Named<Border>(view, "RoutineTestResultPanel").Visibility);
             Assert.Single(service.Tests);
@@ -289,7 +292,7 @@ public sealed class RoutineBatchViewTests
             Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
-            view.DataContext = f.Vm; Layout(window);
+            view.DataContext = f.Vm; f.Vm.Stage = 1; Layout(window);
             var panel = Named<Border>(view, "RoutineTestResultPanel");
             Assert.False(item.Report!.CanApply);
             Assert.Equal(Color.FromRgb(255, 243, 206), Assert.IsType<SolidColorBrush>(panel.Background).Color);
@@ -336,6 +339,7 @@ public sealed class RoutineBatchViewTests
             }).ToArray()
         });
         await measurement;
+        f.Vm.Stage = 1;
         var view = new RoutineBatchView { DataContext = f.Vm };
         var window = new Window { Content = view };
         try

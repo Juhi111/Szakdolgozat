@@ -83,7 +83,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
         IRoutineCatalogService? routineCatalog = null,
-        IRoutineScanCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null,
+        IRoutineCatalogService? routineScanCatalog = null, IDatabaseExplainService? explainService = null,
         QuickHistoryViewModel? history = null, IRoutineOptimizationService? routineOptimization = null,
         ISqlRewritePreparationService? sqlPreparation = null)
     {

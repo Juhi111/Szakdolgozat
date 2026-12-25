@@ -55,7 +55,7 @@ public sealed class RoutineBatchAnalysisTests
     }
 
     [Fact]
-    public void BatchHasNoCatalogSearchResultLimit()
+    public void PlannerSupportsManyIndividuallySelectedRoutines()
     {
         IRoutineOptimizationService service = new RoutineOptimizationService();
         var plans = Enumerable.Range(1, 250).Select(i => service.Prepare(Source($"SELECT id FROM items WHERE id IN ({i})"))).ToArray();
@@ -66,6 +66,6 @@ public sealed class RoutineBatchAnalysisTests
     public async Task CancelledCatalogScanDoesNotOpenConnection()
     {
         using var cts = new CancellationTokenSource(); cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PostgreSqlRoutineCatalogService().ListAllAsync(new(), "", "", cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PostgreSqlRoutineCatalogService().SearchAsync(new(), "", "", "", cts.Token));
     }
 }

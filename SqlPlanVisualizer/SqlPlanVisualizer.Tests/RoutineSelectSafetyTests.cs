@@ -68,6 +68,30 @@ public sealed class RoutineSelectSafetyTests
     }
 
     [PostgreSqlMetadataFact]
+    public async Task UnverifiedResultsStopBeforeWarmupAndRepeatedMeasurement()
+    {
+        await using var f = await Fixture.Create();
+        foreach (var (original, suggested, status) in new[]
+        {
+            ("SELECT 1", "SELECT 2", ResultCheckStatus.Different),
+            ("SELECT '{}'::json", "SELECT '{}'::json", ResultCheckStatus.Inconclusive)
+        })
+        {
+            var progress = new CollectedProgress();
+            var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => f.Run(original, suggested, progress: progress));
+            Assert.Equal(status, error.ResultCheck!.Status);
+            Assert.Contains("futásidőmérését kihagytuk", error.Message);
+            Assert.Equal(new[] { "Eredményazonosság ellenőrzése…" }, progress.Messages);
+        }
+    }
+
+    private sealed class CollectedProgress : IProgress<string>
+    {
+        public List<string> Messages { get; } = [];
+        public void Report(string value) => Messages.Add(value);
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task ViewAndFunctionOverloadCannotAdvanceSequenceDuringValidation()
     {
         await using var f = await Fixture.Create();
@@ -146,8 +170,8 @@ public sealed class RoutineSelectSafetyTests
             return result;
         }
         public Task Execute(string sql) => _setup.ExecuteTestSqlAsync(sql);
-        public Task<RewriteExecutionReport> Run(string original, string suggested, IReadOnlyCollection<string>? names = null) => new PostgreSqlRewriteExecutionService(strictRoutineReads: true, routineInputNames: names)
-            .RunMeasuredAsync(_options, _password, original, suggested, 3);
+        public Task<RewriteExecutionReport> Run(string original, string suggested, IReadOnlyCollection<string>? names = null, IProgress<string>? progress = null) => new PostgreSqlRewriteExecutionService(strictRoutineReads: true, routineInputNames: names)
+            .RunMeasuredAsync(_options, _password, original, suggested, 3, progress);
         public Task CheckNames(string sql, IReadOnlyCollection<string> names) => RoutineSelectSafetyGuard.ValidateParameterNamesAsync(_options, _password, sql, sql, names);
         public async Task<bool> SequenceCalled()
         {

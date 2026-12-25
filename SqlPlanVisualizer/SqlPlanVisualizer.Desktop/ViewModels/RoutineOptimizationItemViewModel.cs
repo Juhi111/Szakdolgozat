@@ -21,7 +21,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     private bool _reportMatchesInputs;
     private string _status;
     public RoutineOptimizationItemViewModel(RoutineOptimizationPlan plan, Func<RoutineOptimizationItemViewModel, Task> test,
-        Func<RoutineOptimizationItemViewModel, Task> apply, Action changed,
+        Action changed,
         Func<RoutineOptimizationItemViewModel, RoutineCaseTestReport, Task>? openPlans = null,
         Func<RoutineOptimizationItemViewModel, Task>? suggestTestCases = null)
     {
@@ -32,7 +32,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         _openPlans = openPlans;
         _status = plan.HasChanges ? plan.CanTest ? "Add meg a tesztértékeket, majd indítsd a SELECT-ek ellenőrzését és mérését." : plan.TestBlockReason : "Nincs alkalmazható átírás.";
         TestCommand = new AsyncRelayCommand(() => test(this));
-        ApplyCommand = new AsyncRelayCommand(() => apply(this));
         PreviewCommand = new AsyncRelayCommand(TogglePreviewAsync);
         AddCaseCommand = new RelayCommand(() =>
         {
@@ -66,7 +65,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     public IReadOnlyList<SqlRewriteExplanation> ChangeSummary { get; }
     public ObservableCollection<RoutineTestCaseViewModel> Cases { get; } = [];
     public ICommand TestCommand { get; }
-    public ICommand ApplyCommand { get; }
     public ICommand PreviewCommand { get; }
     public ICommand AddCaseCommand { get; }
     public ICommand SuggestTestCasesCommand { get; }
@@ -89,7 +87,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         : IsTesting ? "A SELECT-ek ellenőrzése és mérése folyamatban van."
         : "";
     public bool CanSaveVerified => _available && !_finished && !IsApplied && _reportMatchesInputs;
-    public bool CanApply => CanSaveVerified && IsPreviewVisible;
     public bool HasReport => Report is not null;
     public bool IsPreviewVisible
     {
@@ -98,7 +95,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         {
             _isPreviewVisible = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(CanApply));
         }
     }
     public bool IsSuggestingTestCases
@@ -128,7 +124,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         {
             _isApplying = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(ApplyButtonText));
         }
     }
     public bool IsApplied
@@ -137,15 +132,27 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         internal set
         {
             _isApplied = value;
+            if (value) _isSelectedForSave = false;
+            OnPropertyChanged(nameof(IsSelectedForSave));
+            OnPropertyChanged(nameof(SummaryStatus));
             OnPropertyChanged();
             OnPropertyChanged(nameof(TestReadiness));
-            OnPropertyChanged(nameof(ApplyButtonText));
             OnPropertyChanged(nameof(CanSaveVerified));
-            OnPropertyChanged(nameof(CanApply));
             OnPropertyChanged(nameof(HasStatus));
         }
     }
-    public string ApplyButtonText => IsApplying ? "Mentés folyamatban…" : IsApplied ? "Módosítás mentve" : "Alkalmazás a forrásadatbázison";
+    private bool _isSelectedForSave;
+    public bool IsSelectedForSave
+    {
+        get => _isSelectedForSave;
+        set
+        {
+            if (!_available || value && !CanSaveVerified || !SetProperty(ref _isSelectedForSave, value)) return;
+            _changed();
+        }
+    }
+    public string SummaryStatus => IsApplied ? "Mentve" : _finished ? "A mentés kimenetele bizonytalan"
+        : Report?.CanApply == true ? "Ellenőrizve, menthető" : HasReport ? ReportSummary : Status;
     public bool HasStatus => !IsApplied && !string.IsNullOrWhiteSpace(Status);
     public string Status
     {
@@ -153,6 +160,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         internal set
         {
             _status = value;
+            OnPropertyChanged(nameof(SummaryStatus));
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasStatus));
         }
@@ -165,10 +173,12 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             _report = value;
             _reportMatchesInputs = value?.CanApply == true && value.RequestFingerprint ==
                 new RoutineTestRequest(Plan.Source.Routine, OriginalDefinition, SuggestedDefinition, SnapshotCases()).Fingerprint;
+            _isSelectedForSave = _reportMatchesInputs;
+            OnPropertyChanged(nameof(IsSelectedForSave));
+            OnPropertyChanged(nameof(SummaryStatus));
             TestResults = value?.Cases.Select(test => new RoutineCaseResultViewModel(test, () => _openPlans?.Invoke(this, test) ?? Task.CompletedTask)).ToArray() ?? [];
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasReport));
-            OnPropertyChanged(nameof(CanApply));
             OnPropertyChanged(nameof(CanSaveVerified));
             OnPropertyChanged(nameof(CanSuggestNonEmptyCase));
             OnPropertyChanged(nameof(ReportSummary));
@@ -251,14 +261,12 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             Status = Plan.HasChanges && !Plan.CanTest ? Plan.TestBlockReason : status;
         }
         OnPropertyChanged(nameof(CanTest));
-        OnPropertyChanged(nameof(CanApply));
         OnPropertyChanged(nameof(CanSaveVerified));
         OnPropertyChanged(nameof(TestReadiness));
     }
     internal void MarkFinished()
     {
         _finished = true;
-        OnPropertyChanged(nameof(CanApply));
         OnPropertyChanged(nameof(CanSaveVerified));
         OnPropertyChanged(nameof(CanEdit));
     }
@@ -268,7 +276,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         OnPropertyChanged(nameof(CanEdit));
         OnPropertyChanged(nameof(CanTest));
         OnPropertyChanged(nameof(CanPreview));
-        OnPropertyChanged(nameof(CanApply));
         OnPropertyChanged(nameof(CanSaveVerified));
         OnPropertyChanged(nameof(TestReadiness));
         NotifyCaseAvailability();

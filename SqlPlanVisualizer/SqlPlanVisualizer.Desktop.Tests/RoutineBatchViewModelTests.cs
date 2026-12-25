@@ -15,9 +15,9 @@ public sealed class RoutineBatchViewModelTests
     internal static async Task<(RoutineBatchViewModel ViewModel, RoutineWorkflowFake Service)> CreateMeasuredForPresentationAsync()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         f.Vm.Items[0].Cases[0].Parameters[0].SqlValue = "42";
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
         return (f.Vm, f.Service);
     }
 
@@ -25,10 +25,10 @@ public sealed class RoutineBatchViewModelTests
     public async Task PresentationObjectsAreStableUntilTheReportOrInputsChange()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
         item.Cases[0].Parameters[0].SqlValue = "42";
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
         Assert.True(item.CanSaveVerified);
         Assert.Same(item.TestResults, item.TestResults);
         Assert.Same(item.ChangeSummary, item.ChangeSummary);
@@ -45,25 +45,25 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Fact]
-    public async Task ScanPreparesSelectChangesWithoutTestingOrChangingTheDatabase()
+    public async Task PreparationBuildsSelectChangesWithoutTestingOrChangingTheDatabase()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var item = Assert.Single(f.Vm.Items);
-        Assert.Same(f.Catalog.Source, Assert.Single(f.Service.Prepared));
+        Assert.Equal(f.Catalog.Source, Assert.Single(f.Service.Prepared));
         Assert.Contains("DECLARE", item.Plan.Source.Definition);
         Assert.Contains("BEGIN", item.Plan.ReplacementDefinition);
         Assert.Contains("p_id", item.Plan.ReplacementDefinition);
         Assert.Single(item.Plan.Changes);
         Assert.False(item.CanTest);
         Assert.Equal("Tesztelhető", item.TestabilityLabel);
-        Assert.False(f.Vm.CanTestAll);
+        Assert.True(f.Vm.CanReview);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
         item.Cases[0].Parameters[0].SqlValue = "42";
         Assert.True(item.CanTest);
         Assert.Equal("Tesztelhető", item.TestabilityLabel);
-        Assert.True(f.Vm.CanTestAll);
+        Assert.True(f.Vm.CanReview);
         Assert.Empty(f.Service.Tests);
     }
 
@@ -75,7 +75,7 @@ public sealed class RoutineBatchViewModelTests
         var second = RoutineWorkflowFake.Source(2, "same_name");
         second = second with { Routine = second.Routine with { Arguments = "p_id bigint" } };
         f.Catalog.Sources = [first, second];
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         Assert.Equal(2, f.Vm.Items.Count);
         Assert.All(f.Vm.Items, item => Assert.Equal("public.same_name", item.ListTitle));
         Assert.NotEqual(f.Vm.Items[0].Title, f.Vm.Items[1].Title);
@@ -103,10 +103,10 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal("source", first.Source.Database);
         Assert.True(single.Report!.CanApply);
 
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         var batch = Assert.Single(f.Vm.Items);
         batch.Cases[0].Parameters[0].SqlValue = "42";
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
         Assert.Equal(2, f.Service.Prepared.Count);
         Assert.Equal(2, f.Service.Tests.Count);
         var second = f.Service.Tests[1];
@@ -123,11 +123,11 @@ public sealed class RoutineBatchViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Catalog.Sources = [f.Catalog.Source, RoutineWorkflowFake.Source(2, "second")];
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         Assert.Equal(2, f.Vm.Items.Count);
         foreach (var item in f.Vm.Items) item.Cases[0].Parameters[0].SqlValue = "42";
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        Task running = f.Vm.TestAllAsync();
+        Task running = f.Vm.ReviewAsync();
         Assert.Single(f.Service.Tests);
         Assert.True(f.Vm.IsBusy);
         f.Service.TestReply.SetResult(RoutineWorkflowFake.Result(f.Service.Tests[0]));
@@ -193,8 +193,8 @@ public sealed class RoutineBatchViewModelTests
         Assert.Null(item.TestResults[1].Benchmark);
         Assert.False(item.Report!.CanApply);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.False(item.CanApply);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.False(item.CanSaveVerified);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -214,10 +214,10 @@ public sealed class RoutineBatchViewModelTests
         Assert.Equal("Másik ág", test.Cases[1].Name);
         Assert.Equal(2, item.Report!.Cases.Count);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
         item.Cases[1].Parameters[0].SqlValue = "8";
         Assert.Null(item.Report);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.False(item.IsPreviewVisible);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
@@ -229,13 +229,13 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanTest);
-        Assert.True(f.Vm.CanTestAll);
+        Assert.True(f.Vm.CanReview);
         await f.Vm.TestItemAsync(item);
         Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
         Assert.Equal("source", item.Report!.TestTarget);
         Assert.True(item.Report.CanApply);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -246,21 +246,21 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
         Assert.Equal(2, f.Service.Tests.Count);
         Assert.All(f.Service.Tests, test => Assert.Equal(5, test.Pairs));
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
     }
 
     [Fact]
     public async Task SourceConnectionOrSchemaChangeDiscardsTheOldRoutineList()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         f.Vm.SchemaFilter = "other";
         Assert.Empty(f.Vm.Items);
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         Assert.Single(f.Vm.Items);
         f.SourceSession.Clear();
         f.Vm.RefreshConnection();
@@ -304,7 +304,7 @@ public sealed class RoutineBatchViewModelTests
         f.Service.TestReply.SetResult(RoutineWorkflowFake.Result(call));
         await running;
         Assert.Null(item.Report);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.False(f.Vm.IsBusy);
     }
 
@@ -322,36 +322,37 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         Assert.False(item.Report!.CanApply);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.False(item.CanApply);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        Assert.False(item.CanSaveVerified);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
     [Fact]
-    public async Task SourceApplicationRequiresVerifiedReportAndReviewedPreviewAndCannotRepeat()
+    public async Task SourceApplicationRequiresVerifiedReportAndExplicitSaveAndCannotRepeat()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);
         await f.Vm.TestItemAsync(item);
-        Assert.False(item.CanApply);
+        Assert.True(item.CanSaveVerified);
+        Assert.Equal(0, f.Service.ApplyCalls);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.CanApply);
+        Assert.True(item.CanSaveVerified);
         f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        var applying = f.Vm.SaveSelectedAsync();
         Assert.True(item.IsApplying);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         f.Service.ApplyReply.SetResult();
         await applying;
         Assert.True(item.IsApplied);
         Assert.Equal("Mentve", item.Status);
-        Assert.False(f.Vm.HasStatus);
+        Assert.Contains("1 rutin mentve", f.Vm.Status);
         Assert.False(item.HasStatus);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.False(item.IsApplying);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(1, f.Service.ApplyCalls);
         Assert.Equal("source", f.Service.AppliedTo!.Database);
     }
@@ -427,7 +428,7 @@ public sealed class RoutineBatchViewModelTests
         Assert.Null(item.Report);
         Assert.Contains("nem ehhez", item.Status);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -442,7 +443,7 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        var applying = f.Vm.SaveSelectedAsync();
         Assert.True(f.Vm.IsApplying);
         Assert.False(item.CanEdit);
         Exception failure = uncertain
@@ -452,11 +453,11 @@ public sealed class RoutineBatchViewModelTests
         await applying;
         Assert.False(f.Vm.IsApplying);
         Assert.False(item.IsApplied);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.Equal(failure.Message, item.Status);
-        await RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(1, f.Service.ApplyCalls);
-        if (uncertain) { Assert.False(item.CanTest); Assert.False(f.Vm.CanTestAll); }
+        if (uncertain) { Assert.False(item.CanTest); Assert.False(f.Vm.CanReview); }
         else Assert.Null(item.Report);
     }
 
@@ -469,14 +470,14 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        var applying = f.Vm.SaveSelectedAsync();
         f.Vm.Cancel();
         Assert.True(f.Service.LastToken.IsCancellationRequested);
         f.Service.ApplyReply.SetException(new OperationCanceledException());
         await applying;
         Assert.Null(item.Report);
         Assert.False(item.IsApplied);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.True(item.CanTest);
         Assert.False(f.Vm.IsApplying);
         Assert.Equal(1, f.Service.ApplyCalls);
@@ -491,7 +492,7 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
         f.Service.ApplyReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var applying = RoutineWorkflowFake.ExecuteAsync(item.ApplyCommand);
+        var applying = f.Vm.SaveSelectedAsync();
         f.SourceSession.Set(new() { Database = "another_source", Username = "tester" }, "");
         f.Vm.RefreshConnection();
         Assert.Empty(f.Vm.Items);
@@ -521,7 +522,7 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         Assert.Empty(f.Service.Tests);
         f.Service.ProduceChanges = false;
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         Assert.Empty(f.Vm.Items);
         Assert.Contains("Nincs alkalmazható átírás", Assert.Single(f.Vm.Skipped).Reason);
         Assert.Equal(0, f.Service.ApplyCalls);
@@ -538,7 +539,7 @@ public sealed class RoutineBatchViewModelTests
         f.Service.TestReply.SetException(new InvalidOperationException("A rutin definíciója megváltozott."));
         await testing;
         Assert.Null(item.Report);
-        Assert.False(item.CanApply);
+        Assert.False(item.CanSaveVerified);
         Assert.Contains("megváltozott", item.Status);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
@@ -550,6 +551,12 @@ internal sealed class RoutineWorkspaceFixture
     public RoutineWorkflowCatalog Catalog { get; } = new();
     public RoutineWorkflowFake Service { get; } = new();
     public RoutineBatchViewModel Vm { get; }
+    public async Task PrepareAsync()
+    {
+        await Vm.ScanAsync();
+        foreach (var candidate in Vm.Candidates) candidate.IsSelected = true;
+        await Vm.PrepareSelectedAsync();
+    }
     public RoutineWorkspaceFixture()
     {
         SourceSession.Set(new() { Host = "localhost", Database = "source", Username = "tester" }, "source-only-password");
@@ -557,17 +564,22 @@ internal sealed class RoutineWorkspaceFixture
     }
 }
 
-internal sealed class RoutineWorkflowCatalog : IRoutineScanCatalogService
+internal sealed class RoutineWorkflowCatalog : IRoutineCatalogService
 {
     public RoutineSource Source { get; } = RoutineWorkflowFake.Source();
     public IReadOnlyList<RoutineSource>? Sources { get; set; }
     public TaskCompletionSource<IReadOnlyList<RoutineSource>>? ScanReply { get; set; }
-    public Task<IReadOnlyList<RoutineSource>> ListAllAsync(DatabaseConnectionOptions options, string password, string schema, CancellationToken token = default)
-        => ScanReply?.Task ?? Task.FromResult(Sources ?? [Source]);
-    public Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
-        => Task.FromResult<IReadOnlyList<DatabaseRoutine>>((Sources ?? [Source]).Select(source => source.Routine).ToArray());
+    public int DefinitionCalls { get; private set; }
+    public string LastName { get; private set; } = "";
+    public string LastSchema { get; private set; } = "";
+    public async Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
+    {
+        LastName = name; LastSchema = schema;
+        var sources = ScanReply is null ? Sources ?? [Source] : await ScanReply.Task;
+        return sources.Select(source => source.Routine).ToArray();
+    }
     public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
-        => Task.FromResult((Sources ?? [Source]).FirstOrDefault(source => source.Routine == routine)?.Definition);
+        { DefinitionCalls++; return Task.FromResult((Sources ?? [Source]).FirstOrDefault(source => source.Routine == routine)?.Definition); }
 }
 
 internal sealed class RoutineWorkflowFake : IRoutineOptimizationService

@@ -29,17 +29,15 @@ public sealed class MetadataRewritePreparationTests
     [Theory]
     [InlineData("sql")]
     [InlineData("plpgsql")]
-    public async Task QualifiedRoutineAndDiscoveryUseTheSameMetadataPreparation(string language)
+    public async Task QualifiedRoutineUsesMetadataPreparation(string language)
     {
         var metadata = new Metadata();
         var service = new RoutineOptimizationService(preparation: new(metadata));
         var source = Source("SELECT DISTINCT c.id FROM lab.customers c", language);
         Assert.False(service.Prepare(source).HasChanges);
         var single = await service.PrepareAsync(source, Options(), "");
-        var batch = await RoutineOptimizationDiscovery.PrepareAsync([source], service, Options(), "");
         Assert.True(single.HasChanges);
         Assert.True(single.Update.RequiresRelationalMetadata);
-        Assert.Equal(single.ReplacementDefinition, Assert.Single(batch.Plans).ReplacementDefinition);
         Assert.Equal("REDUNDANT_DISTINCT_REWRITE", Assert.Single(single.Changes).Suggestion.RuleId);
     }
 

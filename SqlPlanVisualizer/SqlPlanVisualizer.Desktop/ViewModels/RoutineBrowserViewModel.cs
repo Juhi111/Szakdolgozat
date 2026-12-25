@@ -15,7 +15,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
     private readonly DatabaseSession _session;
     private CancellationTokenSource? _operation;
     private long _connectionVersion;
-    private string _definition = "", _status = "Név nélkül a vizsgálatra előkészíthető rutinokat keressük. Névvel vagy névrészlettel minden egyező rutint megnyithatsz.";
+    private string _definition = "", _status = "Keress rutinokat név vagy séma alapján. A kijelölt rutin definícióját külön töltjük be.";
     private IReadOnlyList<DatabaseRoutine> _routines = [];
     private DatabaseRoutine? _selected;
     private readonly IRoutineOptimizationService _optimization;
@@ -131,11 +131,6 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         }
         ClearResults();
         string name = NameFilter.Trim(), schema = SchemaFilter.Trim();
-        if (name.Length == 0)
-        {
-            await SearchOptimizableAsync(schema);
-            return;
-        }
         await RunAsync("Függvények és eljárások keresése…", async (options, password, token) =>
         {
             var results = await _service.SearchAsync(options, password, name, schema, token);
@@ -148,40 +143,6 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
             };
         });
     }
-
-    private Task SearchOptimizableAsync(string schema) => RunAsync("Átírható rutinok keresése: a definíciók beolvasása és vizsgálata…", async (options, password, token) =>
-    {
-        IReadOnlyList<RoutineSource> sources;
-        bool limitedSource = false;
-        if (_service is IRoutineScanCatalogService catalog)
-            sources = await catalog.ListAllAsync(options, password, schema, token);
-        else
-        {
-            var routines = await _service.SearchAsync(options, password, "", schema, token);
-            limitedSource = routines.Count > PostgreSqlRoutineCatalogService.ResultLimit;
-            var loaded = new List<RoutineSource>();
-            foreach (var routine in routines)
-            {
-                token.ThrowIfCancellationRequested();
-                var definition = await _service.GetDefinitionAsync(options, password, routine, token);
-                if (definition is not null) loaded.Add(new(routine, definition));
-            }
-            sources = loaded;
-        }
-        var result = await RoutineOptimizationDiscovery.PrepareAsync(sources, _optimization, options, password, token);
-        return () =>
-        {
-            Routines = result.Plans.Take(PostgreSqlRoutineCatalogService.ResultLimit).Select(plan => plan.Source.Routine).ToArray();
-            Status = result.Plans.Count == 0 ? $"Nincs vizsgálatra előkészíthető rutin a vizsgált {sources.Count} definíció között. Név szerinti kereséssel bármelyik rutint megnyithatod."
-                : $"{sources.Count} rutinból {result.Plans.Count} vizsgálatra előkészíthető. Válassz egy elemet a definíció megnyitásához.";
-            if (result.Plans.Count > PostgreSqlRoutineCatalogService.ResultLimit)
-                Status += $" Az első {PostgreSqlRoutineCatalogService.ResultLimit} találat látható. Szűkítsd a keresést sémával vagy névvel.";
-            if (result.UnchangedCount > 0) Status += $" {result.UnchangedCount} rutinban nincs alkalmazható átírás.";
-            if (result.BlockedCount > 0) Status += $" {result.BlockedCount} rutinnál a módosított SELECT-ek külön futtatása nem támogatott, ezért kihagytuk.";
-            if (result.InvalidCount > 0) Status += $" {result.InvalidCount} definíciót nem sikerült feldolgozni.";
-            if (limitedSource) Status += " A katalógusszolgáltatás korlátozott találati listáját vizsgáltuk.";
-        };
-    });
 
     private Task LoadDefinitionAsync(DatabaseRoutine routine) => RunAsync("A definíció betöltése…", async (options, password, token) =>
     {

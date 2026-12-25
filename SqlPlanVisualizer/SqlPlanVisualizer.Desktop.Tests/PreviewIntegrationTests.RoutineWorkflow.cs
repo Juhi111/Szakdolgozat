@@ -129,9 +129,11 @@ public sealed partial class PreviewIntegrationTests
         await f.OpenAndMeasureAsync();
         var first = Assert.Single(f.Service.Tests);
         await f.Vm.RoutineBatch.ScanAsync();
+        foreach (var candidate in f.Vm.RoutineBatch.Candidates) candidate.IsSelected = true;
+        await f.Vm.RoutineBatch.PrepareSelectedAsync();
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         item.Cases[0].Parameters[0].SqlValue = "42";
-        await f.Vm.RoutineBatch.TestAllAsync();
+        await f.Vm.RoutineBatch.ReviewAsync();
         Assert.Equal(2, f.Service.Tests.Count);
         var second = f.Service.Tests[1];
         Assert.Equal(first.Plan.Source, second.Plan.Source);

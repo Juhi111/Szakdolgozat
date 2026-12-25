@@ -72,6 +72,12 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             progress?.Report("Eredményazonosság ellenőrzése…");
             var check = await CheckResultsAsync(original, suggested, connection, transaction, token);
             completedCheck = check;
+            if (_strictRoutineReads && check.Status != ResultCheckStatus.MatchingRows)
+            {
+                await transaction.RollbackAsync(token);
+                string message = check.Description + " A rutin futásidőmérését kihagytuk, mert az eredményegyezés nem igazolt.";
+                throw new RewriteExecutionException(new DatabaseOperationException(message, null, false, new InvalidOperationException(message)), check);
+            }
             // Csak használható tranzakción állítjuk vissza; hibás kapcsolatnál a takarítás nem fedheti el az eredeti hibát.
             await ExecuteAsync($"SET LOCAL statement_timeout = '{_limits.PlanTimeoutMilliseconds}ms'", connection, transaction, token);
             // Bemelegítés: mindkét változat lefut, de idejük nem kerül a minták közé.

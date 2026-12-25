@@ -13,16 +13,16 @@ public sealed class RoutineBulkApplyViewModelTests
     {
         var f = await MeasuredRoutines(3);
         var reports = f.Vm.Items.Select(item => item.Report).ToArray();
-        Assert.True(f.Vm.CanApplyAll);
-        Assert.All(f.Vm.Items, item => { Assert.True(item.CanSaveVerified); Assert.False(item.CanApply); });
+        Assert.True(f.Vm.CanSaveSelected);
+        Assert.All(f.Vm.Items, item => { Assert.True(item.CanSaveVerified); Assert.False(item.IsPreviewVisible); });
         var firstSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.ApplyHandler = call => call.Plan.Source.Routine.Oid == 1 ? firstSave.Task : Task.CompletedTask;
 
-        var running = RoutineWorkflowFake.ExecuteAsync(f.Vm.ApplyAllCommand);
+        var running = RoutineWorkflowFake.ExecuteAsync(f.Vm.SaveSelectedCommand);
 
         Assert.Single(f.Service.Applications);
         Assert.True(f.Vm.IsApplying);
-        Assert.False(f.Vm.CanApplyAll);
+        Assert.False(f.Vm.CanSaveSelected);
         Assert.All(f.Vm.Items, item => Assert.False(item.CanEdit));
         firstSave.SetResult();
         await running;
@@ -33,7 +33,7 @@ public sealed class RoutineBulkApplyViewModelTests
         Assert.All(f.Vm.Items, item => { Assert.True(item.IsApplied); Assert.False(item.IsPreviewVisible); Assert.False(item.CanSaveVerified); });
         Assert.Contains("3 rutin mentve", f.Vm.Status);
         Assert.False(f.Vm.IsBusy);
-        await f.Vm.ApplyAllAsync();
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(3, f.Service.ApplyCalls);
     }
 
@@ -62,16 +62,18 @@ public sealed class RoutineBulkApplyViewModelTests
         saved.Cases[0].Parameters[0].SqlValue = "42";
         await f.Vm.TestItemAsync(saved);
         await RoutineWorkflowFake.ExecuteAsync(saved.PreviewCommand);
-        await RoutineWorkflowFake.ExecuteAsync(saved.ApplyCommand);
+        f.Vm.Items[0].IsSelectedForSave = false;
+        await f.Vm.SaveSelectedAsync();
+        f.Vm.Items[0].IsSelectedForSave = true;
 
-        await f.Vm.ApplyAllAsync();
+        await f.Vm.SaveSelectedAsync();
 
         Assert.Equal(new uint[] { 8, 1 }, f.Service.Applications.Select(call => call.Plan.Source.Routine.Oid));
         Assert.True(f.Vm.Items[0].IsApplied);
         Assert.All(f.Vm.Items.Skip(1).Take(6), item => Assert.False(item.IsApplied));
         Assert.Contains("1 rutin mentve", f.Vm.Status);
-        Assert.Contains("7 rutin kimaradt", f.Vm.Status);
-        Assert.False(f.Vm.CanApplyAll);
+        Assert.Contains("0 rutin kimaradt", f.Vm.Status);
+        Assert.False(f.Vm.CanSaveSelected);
     }
 
     [Fact]
@@ -85,7 +87,7 @@ public sealed class RoutineBulkApplyViewModelTests
             _ => Task.CompletedTask
         };
 
-        await f.Vm.ApplyAllAsync();
+        await f.Vm.SaveSelectedAsync();
 
         Assert.Equal(new uint[] { 1, 2, 3, 4 }, f.Service.Applications.Select(call => call.Plan.Source.Routine.Oid));
         Assert.True(f.Vm.Items[0].IsApplied);
@@ -98,7 +100,7 @@ public sealed class RoutineBulkApplyViewModelTests
         Assert.Contains("2 rutin mentve", f.Vm.Status);
         Assert.Contains("1 mentés nem sikerült", f.Vm.Status);
         Assert.Contains("1 mentés kimenetele bizonytalan", f.Vm.Status);
-        await f.Vm.ApplyAllAsync();
+        await f.Vm.SaveSelectedAsync();
         Assert.Equal(4, f.Service.ApplyCalls);
     }
 
@@ -111,7 +113,7 @@ public sealed class RoutineBulkApplyViewModelTests
         var secondSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var lastReport = f.Vm.Items[2].Report;
         f.Service.ApplyHandler = call => call.Plan.Source.Routine.Oid == 2 ? secondSave.Task : Task.CompletedTask;
-        var running = f.Vm.ApplyAllAsync();
+        var running = f.Vm.SaveSelectedAsync();
         Assert.Equal(2, f.Service.ApplyCalls);
 
         f.Vm.Cancel();
@@ -142,7 +144,7 @@ public sealed class RoutineBulkApplyViewModelTests
         var items = f.Vm.Items.ToArray();
         var firstSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.ApplyHandler = _ => firstSave.Task;
-        var running = f.Vm.ApplyAllAsync();
+        var running = f.Vm.SaveSelectedAsync();
         switch (change)
         {
             case "connection": f.SourceSession.Clear(); f.Vm.RefreshConnection(); break;
@@ -173,19 +175,19 @@ public sealed class RoutineBulkApplyViewModelTests
         f.Vm.Items[0].Cases[0].Parameters[0].SqlValue = "42";
         f.Service.CheckStatus = ResultCheckStatus.Inconclusive;
 
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
 
         Assert.NotNull(f.Vm.Items[0].Report);
         Assert.Contains("0 rutin menthető", f.Vm.Status);
         Assert.Contains("1 rutinnál az ellenőrzés vagy mérés nem adott menthető eredményt", f.Vm.Status);
-        Assert.False(f.Vm.CanApplyAll);
+        Assert.False(f.Vm.CanSaveSelected);
     }
 
     [Fact]
     public async Task SuggestionSuccessIsQuietButPartialSamplingDiagnosticsRemainVisible()
     {
         var f = await ScannedRoutines(1);
-        await f.Vm.SuggestAllTestCasesAsync();
+        await f.Vm.SuggestTestCasesAsync(f.Vm.Items[0]);
         Assert.False(f.Vm.HasStatus);
         Assert.False(f.Vm.Items[0].HasStatus);
         const string note = "Egy adatmintát nem sikerült lekérni; ellenőrizd a javasolt értékeket.";
@@ -202,7 +204,7 @@ public sealed class RoutineBulkApplyViewModelTests
     {
         var f = await ScannedRoutines(count);
         foreach (var item in f.Vm.Items) item.Cases[0].Parameters[0].SqlValue = "42";
-        await f.Vm.TestAllAsync();
+        await f.Vm.ReviewAsync();
         return f;
     }
 
@@ -210,7 +212,7 @@ public sealed class RoutineBulkApplyViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Catalog.Sources = Enumerable.Range(1, count).Select(i => RoutineWorkflowFake.Source((uint)i, "routine_" + i)).ToArray();
-        await f.Vm.ScanAsync();
+        await f.PrepareAsync();
         return f;
     }
 }
