@@ -68,6 +68,12 @@
         </DataTemplate></ItemsControl.ItemTemplate>
        </ItemsControl>
        <TextBlock x:Name="NodeAnswerText" Text="{Binding NodeAnswerText}" Visibility="{Binding IsNodeQuestion, Converter={StaticResource BoolVisibility}}" Margin="0,8"/>
+       <Border x:Name="NodeDetailsPanel" Background="#E4EBF0" BorderBrush="#BACBD8" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,8,0,0">
+        <StackPanel>
+         <TextBlock Text="Kijelölt művelet adatai" FontWeight="SemiBold"/>
+         <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" Background="Transparent" Margin="0,6,0,0" MaxHeight="130" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
+        </StackPanel>
+       </Border>
        <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="{Binding SubmitText}" IsEnabled="{Binding CanSubmit}" Click="Submit_Click" Background="#245368" Foreground="White"/>
         <Button x:Name="HintButton" Visibility="{Binding CanHint, Converter={StaticResource BoolVisibility}}" Content="Támpont" Click="Hint_Click"/></WrapPanel>
        <TextBlock x:Name="HintText" Text="{Binding HintText}" Foreground="#8A590D" Margin="0,6"/>
@@ -87,21 +93,12 @@
       </StackPanel></ScrollViewer>
      </Border>
      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#BACBD8"/>
-      <Grid Grid.Column="2">
-       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-       <TabControl x:Name="PlanTabs">
+      <TabControl x:Name="PlanTabs" Grid.Column="2">
        <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" Result="{Binding Plan}" ShowDetails="False" IsExercise="True"/></TabItem>
        <TabItem x:Name="ComparisonTab" Header="Másik terv"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers>
         <DataTrigger Binding="{Binding ComparisonPlan}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
        </Style.Triggers></Style></TabItem.Style><controls:PlanGraphView x:Name="OtherGraph" Result="{Binding ComparisonPlan}" ShowDetails="False" IsExercise="True"/></TabItem>
-       </TabControl>
-       <Border x:Name="NodeDetailsPanel" Grid.Row="1" Background="#E4EBF0" BorderBrush="#BACBD8" BorderThickness="1" CornerRadius="6" Padding="10" Margin="0,8,0,0">
-        <StackPanel>
-         <TextBlock Text="Kijelölt művelet adatai" FontWeight="SemiBold"/>
-         <TextBox x:Name="RawData" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" BorderThickness="0" Background="Transparent" Margin="0,6,0,0" MaxHeight="130" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Kijelölt művelet tervadatai"/>
-        </StackPanel>
-       </Border>
-      </Grid>
+      </TabControl>
     </Grid>
    </Grid></TabItem>
    <TabItem x:Name="ResultsTab" IsEnabled="{Binding Session.IsFinished}" Header="Értékelés">

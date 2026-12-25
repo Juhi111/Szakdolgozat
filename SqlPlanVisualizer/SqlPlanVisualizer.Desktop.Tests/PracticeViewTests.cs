@@ -226,7 +226,7 @@ public class PracticeViewTests
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(980, 700)]
-    public void PracticeKeepsNodeDataVisibleBelowThePlanWithoutCoveringTheQuestion(double width, double height)
+    public void PracticeKeepsNodeDataVisibleWithoutShrinkingThePlan(double width, double height)
     {
         OnSta(window =>
         {
@@ -247,12 +247,14 @@ public class PracticeViewTests
             var nextPosition = next.TranslatePoint(new Point(), practice);
             Assert.InRange(nextPosition.X + next.ActualWidth, 0, practice.ActualWidth);
 
+            var planHeight = graph.ActualHeight;
             ((TextBox)practice.FindName("RawData")).Text = string.Join("\n", Enumerable.Repeat("Becsült és mért sorok: 100", 20));
             Layout(window, width, height);
             Snapshot(window, "practice-compact-details-" + width);
             Assert.True(details.ActualHeight <= 210, $"A műveletadatok magassága: {details.ActualHeight}");
             Assert.True(graph.ActualHeight > 200);
-            Assert.True(details.TranslatePoint(new Point(), practice).Y >= graph.TranslatePoint(new Point(), practice).Y + graph.ActualHeight);
+            Assert.Equal(planHeight, graph.ActualHeight);
+            Assert.Contains(details, Descendants(questionScroll));
             Click(window, "TestButton");
             Layout(window, width, height);
             Assert.Equal(Visibility.Visible, details.Visibility);

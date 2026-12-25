@@ -50,6 +50,7 @@ public partial class PracticeView : UserControl
     {
         if (node is null) return;
         UpdateRaw(node, other);
+        RawData.BringIntoView();
         if (!other) ViewModel.ChooseNode(node);
     }
     private void UpdateRaw(PlanNode? node, bool other)

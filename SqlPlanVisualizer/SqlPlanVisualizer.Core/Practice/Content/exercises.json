@@ -44,7 +44,7 @@
     "Topic": "Memória és I/O",
     "Level": "Alap",
     "Sql": "SELECT id FROM orders ORDER BY amount LIMIT 10;",
-    "Context": "A tíz legkisebb összegű rendelést kérjük. A kiválasztott csomópont nyers mezőit a fa alatt olvashatod.",
+    "Context": "A tíz legkisebb összegű rendelést kérjük. A kijelölt művelet adatait a kérdés alatt olvashatod.",
     "Question": "Jelöld ki a lemezt is használó rendezési műveletet!",
     "Plan": {
       "NodeType": "Limit",
