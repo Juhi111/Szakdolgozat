@@ -65,7 +65,12 @@ public partial class PracticeView : UserControl
             $"\nBecsült sorok (Plan Rows): {F(node.PlanRows)}\nTényleges sorok / végrehajtás (Actual Rows): {F(node.ActualRows)} | Ismétlések (Loops): {F(node.ActualLoops)}\nIdő / végrehajtás, a gyermekekkel együtt: {F(node.ActualTotalTime)} ms | Becsült költség: {F(node.TotalCost)}\n" +
             string.Join("\n", node.AdditionalProperties.Select(p => p.Key + ": " + p.Value));
     }
-    private void Submit_Click(object sender, RoutedEventArgs e) => ViewModel.Submit();
+    private void Submit_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.Submit();
+        FeedbackBorder.UpdateLayout();
+        FeedbackBorder.BringIntoView();
+    }
     private void Hint_Click(object sender, RoutedEventArgs e) => ViewModel.Hint();
     private void Previous_Click(object sender, RoutedEventArgs e) => ViewModel.Move(-1);
     private void Next_Click(object sender, RoutedEventArgs e) => ViewModel.Move(1);

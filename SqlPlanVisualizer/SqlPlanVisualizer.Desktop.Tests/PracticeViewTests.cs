@@ -38,7 +38,7 @@ public class PracticeViewTests
             Assert.True(raw.ActualHeight > 0);
             Assert.Contains("Sort Method: external merge", raw.Text);
             Assert.Contains("Sort Space Type: Disk", raw.Text);
-            Assert.False(Descendants(practice).OfType<Expander>().Any(e => Descendants(e).Contains(raw)));
+            Assert.DoesNotContain(Descendants(practice).OfType<Expander>(), e => Descendants(e).Contains(raw));
             Assert.Equal(0, window.Session.Answered);
             Select("Limit");
             Click(window, "SubmitButton");
