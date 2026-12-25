@@ -32,6 +32,23 @@ public sealed class RoutineSelectionWorkflowTests
     }
 
     [Fact]
+    public async Task ChangingCatalogSelectionCannotReuseMeasurementsForThePreviousSelection()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.PrepareAsync();
+        await f.Vm.ReviewAsync();
+        Assert.True(f.Vm.CanSaveSelected);
+        f.Vm.Stage = 0;
+        f.Vm.Candidates[0].IsSelected = false;
+        Assert.Empty(f.Vm.Items);
+        Assert.False(f.Vm.CanOpenReview);
+        Assert.False(f.Vm.CanOpenSummary);
+        Assert.False(f.Vm.CanSaveSelected);
+        await f.Vm.SaveSelectedAsync();
+        Assert.Empty(f.Service.Applications);
+    }
+
+    [Fact]
     public async Task ReviewFillsOnlyMissingValuesAndPreservesTheExistingCase()
     {
         var f = new RoutineWorkspaceFixture();

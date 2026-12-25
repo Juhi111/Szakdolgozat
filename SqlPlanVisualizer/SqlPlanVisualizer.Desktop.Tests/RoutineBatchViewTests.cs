@@ -108,12 +108,14 @@ public sealed class RoutineBatchViewTests
             await f.Vm.ScanAsync(); Layout(window);
             Assert.Equal(2, Named<ListBox>(view, "RoutineCandidates").Items.Count);
             Assert.Empty(f.Service.Prepared);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-three-step-selection");
             f.Vm.Candidates[1].IsSelected = true;
             await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutinePrepareSelectedButton").Command);
             Layout(window);
             Assert.Equal(1, f.Vm.Stage);
             Assert.Single(f.Vm.Items);
             Assert.Empty(f.Service.Tests);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-three-step-review");
             await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutineReviewButton").Command);
             Layout(window);
             Assert.Equal(2, f.Vm.Stage);

@@ -257,7 +257,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
             cancellation.Token.ThrowIfCancellationRequested();
             if (!isCurrent()) return;
             Candidates = routines.Take(PostgreSqlRoutineCatalogService.ResultLimit)
-                .Select(routine => new RoutineSelectionViewModel(routine, () => CanScan, RefreshAvailability)).ToArray();
+                .Select(routine => new RoutineSelectionViewModel(routine, () => CanScan, SelectionChanged)).ToArray();
             OnPropertyChanged(nameof(Candidates));
             Status = routines.Count > PostgreSqlRoutineCatalogService.ResultLimit
                 ? $"Az első {PostgreSqlRoutineCatalogService.ResultLimit} találat látható. Szűkítsd a keresést névvel vagy sémával."
@@ -270,6 +270,22 @@ public sealed class RoutineBatchViewModel : ObservableObject
             if (isCurrent()) Status = "A rutinok betöltése nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat.";
         }
         finally { EndOperation(cancellation); }
+    }
+
+    private void SelectionChanged()
+    {
+        if (Items.Count > 0 || Skipped.Count > 0)
+        {
+            Items = [];
+            Skipped = [];
+            SelectedItem = null;
+            _hasReviewed = false;
+            ShowStage(0);
+            OnPropertyChanged(nameof(Items));
+            OnPropertyChanged(nameof(Skipped));
+            Status = "A kijelölés megváltozott. Készítsd elő a kijelölt rutinokat.";
+        }
+        RefreshAvailability();
     }
 
     public async Task PrepareSelectedAsync()
