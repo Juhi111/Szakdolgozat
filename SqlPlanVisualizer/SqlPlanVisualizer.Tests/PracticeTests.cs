@@ -44,7 +44,7 @@ public class PracticeTests
         Assert.Equal(0, session.Score);
         Assert.True(session.Latest(q.Id)!.Correct);
         Assert.False(session.First(q.Id)!.Correct);
-        Assert.Contains(q.Explanation, session.Feedback(q.Id));
+        Assert.Contains(q.Explanation, session.Explanation(q.Id));
     }
     [Fact]
     public void HintsAreTrackedAndAreNotRetroactive()
@@ -67,7 +67,7 @@ public class PracticeTests
         var q = session.Exercises[0];
         Assert.Throws<InvalidOperationException>(() => session.RequestHint(q.Id));
         session.Submit(q.Id, q.Answer);
-        Assert.DoesNotContain(q.Explanation, session.Feedback(q.Id));
+        Assert.DoesNotContain(q.Explanation, session.Explanation(q.Id));
         Assert.Throws<InvalidOperationException>(() => session.Submit(q.Id, q.Answer));
         Assert.Throws<InvalidOperationException>(() => session.Finish());
         foreach (var e in session.Exercises.Skip(1))
@@ -75,7 +75,7 @@ public class PracticeTests
         session.Finish();
         Assert.Equal(16, session.Score);
         Assert.True(session.IsFinished);
-        Assert.Contains(q.Explanation, session.Feedback(q.Id));
+        Assert.Contains(q.Explanation, session.Explanation(q.Id));
         Assert.Throws<InvalidOperationException>(() => session.Submit(q.Id, q.Answer));
         Assert.Equal(16, session.Topics.Sum(t => t.Correct));
     }

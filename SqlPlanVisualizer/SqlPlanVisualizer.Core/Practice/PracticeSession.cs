@@ -62,17 +62,15 @@ public sealed class PracticeSession
         _latest[id] = attempt;
         return attempt;
     }
-    public string Feedback(string id)
+    public string Explanation(string id)
     {
         var e = Get(id);
         if (Mode == PracticeMode.Test && !IsFinished)
-            return "Válasz rögzítve. Magyarázat a tudáspróba végén.";
+            return "";
         var answer = Latest(id);
         if (answer is null)
-            return "Még nincs rögzített válasz.";
-        string detail = e.Kind == "choice" ? e.Options.Single(o => o.Id == answer.Answer).Feedback :
-            answer.Correct ? "A megfelelő műveletet jelölted ki." : "Ez a művelet nem a kérdésben keresett csomópont. Nézd meg a megoldásban megnevezett mezőket.";
-        return (answer.Correct ? "Helyes válasz. " : "Ezt érdemes újragondolni. ") + detail + "\n\n" + e.Explanation;
+            return "";
+        return !answer.Correct && e.Kind == "choice" ? e.Options.Single(o => o.Id == answer.Answer).Feedback : e.Explanation;
     }
     public void Finish()
     {

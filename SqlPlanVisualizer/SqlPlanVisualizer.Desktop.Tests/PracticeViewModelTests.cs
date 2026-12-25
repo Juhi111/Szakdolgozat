@@ -38,6 +38,9 @@ public sealed class PracticeViewModelTests
         Assert.False(vm.CanSubmit);
         Assert.False(vm.CanHint);
         Assert.False(vm.CanShowArticle);
+        Assert.Null(vm.FeedbackCorrect);
+        Assert.Equal("Válasz rögzítve", vm.FeedbackTitle);
+        Assert.Empty(vm.FeedbackText);
         Assert.False(vm.Session.HasHint(question.Id));
     }
 
@@ -49,8 +52,15 @@ public sealed class PracticeViewModelTests
         vm.Current = question;
         vm.SelectedAnswer = question.Options.First(o => o.Id != question.Answer).Id;
         vm.Submit();
+        Assert.False(vm.FeedbackCorrect);
+        Assert.Equal("Helytelen", vm.FeedbackTitle);
+        Assert.Equal(question.Options.Single(o => o.Id == vm.SelectedAnswer).Feedback, vm.FeedbackText);
         vm.SelectedAnswer = question.Answer;
+        Assert.False(vm.HasFeedback);
         vm.Submit();
+        Assert.True(vm.FeedbackCorrect);
+        Assert.Equal("Helyes", vm.FeedbackTitle);
+        Assert.Equal(question.Explanation, vm.FeedbackText);
         Assert.False(vm.Session.First(question.Id)!.Correct);
         Assert.True(vm.Session.Latest(question.Id)!.Correct);
         foreach (var e in vm.Session.Exercises.Where(e => vm.Session.First(e.Id) is null)) vm.Session.Submit(e.Id, e.Answer);

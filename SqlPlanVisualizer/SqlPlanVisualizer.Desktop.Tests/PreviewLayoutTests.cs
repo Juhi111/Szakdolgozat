@@ -87,12 +87,12 @@ public sealed class PreviewLayoutTests
             Assert.Same(window.FindName("HistoryTab"), tabs.SelectedItem);
             tabs.SelectedItem = window.FindName("DetailsTab");
             Layout(window, 1240, 880);
-            var diagnostics = (Button)window.FindName("ShowDiagnosticsButton");
-            Assert.Equal("Diagnosztika", diagnostics.Content);
-            Assert.Null(diagnostics.Command);
-            diagnostics.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            Layout(window, 1240, 880);
-            Assert.Same(window.FindName("DiagnosticsTab"), tabs.SelectedItem);
+            Assert.Null(window.FindName("ShowDiagnosticsButton"));
+            Assert.Null(window.FindName("DiagnosticsTab"));
+            var findings = (DiagnosticsView)window.FindName("AnalysisFindings");
+            Assert.Same(vm.Diagnostics, findings.DataContext);
+            Assert.True(((Expander)window.FindName("AnalysisFindingsExpander")).IsExpanded);
+            Assert.Same(window.FindName("DetailsTab"), tabs.SelectedItem);
             Assert.Empty(vm.Diagnostics.Items);
             tabs.SelectedItem = window.FindName("RoutineBatchTab");
             Layout(window, 1240, 880);

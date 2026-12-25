@@ -11,19 +11,16 @@
             <Setter Property="BorderBrush" Value="#9AAEBD"/>
         </Style>
     </UserControl.Resources>
-    <Grid Margin="20">
+    <Grid Margin="8">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
         <StackPanel>
-            <TextBlock Text="Diagnosztika" FontSize="22" FontWeight="SemiBold"/>
             <TextBlock Text="{Binding Summary}" Margin="0,8,0,8"/>
-            <TextBlock Text="A megfigyelések lehetséges problémákat jeleznek. A gyorsulást ellenőrzéssel és méréssel lehet megállapítani." FontSize="12" Foreground="#40576B"/>
         </StackPanel>
         <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,16,0,12">
             <TextBlock Text="Megállapítás típusa:" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <ComboBox ItemsSource="{Binding Categories}" SelectedItem="{Binding CategoryFilter}" MinWidth="170" Padding="6"/>
         </StackPanel>
-        <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
-            <ItemsControl ItemsSource="{Binding VisibleItems}">
+        <ItemsControl Grid.Row="2" ItemsSource="{Binding VisibleItems}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
                         <Border Background="#E4ECF2" BorderBrush="#A3B5C3" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,12">
@@ -47,7 +44,6 @@
                         </Border>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+        </ItemsControl>
     </Grid>
 </UserControl>

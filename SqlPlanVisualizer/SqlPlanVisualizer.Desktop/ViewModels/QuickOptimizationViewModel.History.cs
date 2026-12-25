@@ -32,7 +32,7 @@ public partial class QuickOptimizationViewModel
         {
             Plans.Clear();
             Diagnostics.Show(snapshot.Analysis);
-            NavigationRequested?.Invoke("diagnostics");
+            NavigationRequested?.Invoke("details");
         }
         else
         {

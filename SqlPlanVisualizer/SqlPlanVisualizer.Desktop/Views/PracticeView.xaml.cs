@@ -83,13 +83,6 @@ public partial class PracticeView : UserControl
         ArticleRequested?.Invoke(this, args);
         if (!args.Handled) KnowledgeWindowService.Open(Window.GetWindow(this), id);
     }
-    private void Solution_Click(object sender, RoutedEventArgs e)
-    {
-        if (ViewModel.SolutionNode is not { } target) return;
-        PlanTabs.SelectedIndex = 0;
-        Graph.FocusComparisonNodes([target]);
-        UpdateRaw(target, false);
-    }
     private void Finish_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.Finish();

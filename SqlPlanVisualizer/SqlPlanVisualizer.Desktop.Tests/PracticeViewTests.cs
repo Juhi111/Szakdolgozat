@@ -16,6 +16,49 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class PracticeViewTests
 {
     [Fact]
+    public void SortQuestionShowsDiskEvidenceAndCompactFeedbackWithoutRevealingTheAnswerInAdvance()
+    {
+        OnSta(window =>
+        {
+            var practice = window.PracticeContent;
+            var question = window.Session.Exercises.Single(q => q.Id == "sort-disk");
+            ((ComboBox)practice.FindName("ExercisePicker")).SelectedItem = question;
+            Layout(window);
+            var graph = (PlanGraphView)practice.FindName("Graph");
+            void Select(string type)
+            {
+                var card = Descendants(graph).OfType<Button>().Single(button => button.Content is StackPanel panel &&
+                    panel.Children.OfType<TextBlock>().First().Text == type);
+                card.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                Layout(window);
+            }
+            Select("Sort");
+            var raw = (TextBox)practice.FindName("RawData");
+            Assert.Equal(Visibility.Visible, raw.Visibility);
+            Assert.True(raw.ActualHeight > 0);
+            Assert.Contains("Sort Method: external merge", raw.Text);
+            Assert.Contains("Sort Space Type: Disk", raw.Text);
+            Assert.False(Descendants(practice).OfType<Expander>().Any(e => Descendants(e).Contains(raw)));
+            Assert.Equal(0, window.Session.Answered);
+            Select("Limit");
+            Click(window, "SubmitButton");
+            Layout(window);
+            Assert.Equal("Helytelen", ((TextBlock)practice.FindName("FeedbackTitle")).Text);
+            var feedback = (Border)practice.FindName("FeedbackBorder");
+            Assert.Equal(Color.FromRgb(184, 59, 50), ((SolidColorBrush)feedback.BorderBrush).Color);
+            Select("Sort");
+            Click(window, "SubmitButton");
+            Layout(window);
+            Assert.Equal("Helyes", ((TextBlock)practice.FindName("FeedbackTitle")).Text);
+            Assert.Equal(question.Explanation, ((TextBlock)practice.FindName("FeedbackText")).Text);
+            Assert.Equal(Color.FromRgb(39, 128, 74), ((SolidColorBrush)feedback.BorderBrush).Color);
+            Assert.Null(practice.FindName("SolutionButton"));
+            Assert.Empty(((TextBlock)practice.FindName("HintText")).Text);
+            Snapshot(window, "practice-sort-feedback");
+        });
+    }
+
+    [Fact]
     public void QuestionNavigationRestoresUnsubmittedChoiceInTheTemplate()
     {
         OnSta(window =>
@@ -113,7 +156,7 @@ public class PracticeViewTests
             Click(window, "SubmitButton");
             Layout(window);
             Assert.DoesNotContain(q.Explanation, ((TextBlock)window.PracticeContent.FindName("FeedbackText")).Text);
-            Assert.Equal(Visibility.Collapsed, ((Button)window.PracticeContent.FindName("ArticleButton")).Visibility);
+            Assert.Equal(Visibility.Collapsed, ((TextBlock)((System.Windows.Documents.Hyperlink)window.PracticeContent.FindName("ArticleLink")).Parent).Visibility);
             Assert.False(((Button)window.PracticeContent.FindName("SubmitButton")).IsEnabled);
             Assert.All(Answers(window), r => Assert.False(r.IsEnabled));
             picker.SelectedIndex = 0;
@@ -183,38 +226,36 @@ public class PracticeViewTests
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(980, 700)]
-    public void PracticeKeepsThePlanSpaciousAndExtraNodeDataCollapsed(double width, double height)
+    public void PracticeKeepsNodeDataVisibleBelowThePlanWithoutCoveringTheQuestion(double width, double height)
     {
         OnSta(window =>
         {
             Layout(window, width, height);
             var practice = window.PracticeContent;
             var graph = (PlanGraphView)practice.FindName("Graph");
-            var details = (Expander)practice.FindName("NodeDetailsExpander");
+            var details = (Border)practice.FindName("NodeDetailsPanel");
             var questionScroll = (ScrollViewer)practice.FindName("QuestionScroll");
             Descendants(graph).OfType<Button>().Single(b => Equals(b.Content, "Igazítás"))
                 .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window, width, height);
             Snapshot(window, "practice-compact-" + width);
-            Assert.False(details.IsExpanded);
+            Assert.Equal(Visibility.Visible, details.Visibility);
             Assert.True(graph.ActualHeight > 200, $"A mintaterv magassága: {graph.ActualHeight}");
             Assert.True(questionScroll.ActualWidth > 220, $"A kérdéspanel szélessége: {questionScroll.ActualWidth}");
             Assert.Equal(0, questionScroll.ScrollableWidth);
             var next = (Button)practice.FindName("UnansweredButton");
             var nextPosition = next.TranslatePoint(new Point(), practice);
             Assert.InRange(nextPosition.X + next.ActualWidth, 0, practice.ActualWidth);
-            var planHeight = graph.ActualHeight;
 
             ((TextBox)practice.FindName("RawData")).Text = string.Join("\n", Enumerable.Repeat("Becsült és mért sorok: 100", 20));
-            details.IsExpanded = true;
             Layout(window, width, height);
             Snapshot(window, "practice-compact-details-" + width);
             Assert.True(details.ActualHeight <= 210, $"A műveletadatok magassága: {details.ActualHeight}");
-            Assert.Equal(planHeight, graph.ActualHeight);
-            details.IsExpanded = false;
+            Assert.True(graph.ActualHeight > 200);
+            Assert.True(details.TranslatePoint(new Point(), practice).Y >= graph.TranslatePoint(new Point(), practice).Y + graph.ActualHeight);
             Click(window, "TestButton");
             Layout(window, width, height);
-            Assert.False(details.IsExpanded);
+            Assert.Equal(Visibility.Visible, details.Visibility);
             Assert.Equal(Visibility.Collapsed, ((Button)practice.FindName("HintButton")).Visibility);
             Snapshot(window, "practice-compact-test-" + width);
         });

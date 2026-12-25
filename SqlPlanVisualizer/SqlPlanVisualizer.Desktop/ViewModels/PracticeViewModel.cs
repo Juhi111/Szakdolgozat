@@ -43,12 +43,13 @@ public sealed partial class PracticeViewModel : ObservableObject
         ? "Kijelölt válasz: " + node.NodeType : "Válaszhoz kattints egy csomópontra a Mintatervben, majd ellenőrizd!";
     public string SubmitText => Guided ? "Válasz ellenőrzése" : "Válasz rögzítése";
     public bool CanSubmit => Current is not null && !Locked && Draft is not null;
-    public bool CanHint => Guided && !Session.IsFinished;
-    public string HintText => Current is { } e && Session.HasHint(e.Id) ? "Segítség: " + e.Hint : "";
-    public bool HasFeedback => Current is { } e && Session.Latest(e.Id) is not null;
-    public string FeedbackText => HasFeedback ? "Legutóbb rögzített válasz:\n" + Session.Feedback(Current!.Id) : "";
+    public bool CanHint => Guided && !Session.IsFinished && !HasFeedback;
+    public string HintText => CanHint && Current is { } e && Session.HasHint(e.Id) ? "Segítség: " + e.Hint : "";
+    public bool HasFeedback => Current is { } e && Session.Latest(e.Id) is { } attempt && attempt.Answer == Draft;
+    public bool? FeedbackCorrect => CanShowArticle ? Session.Latest(Current!.Id)!.Correct : null;
+    public string FeedbackTitle => !HasFeedback ? "" : FeedbackCorrect switch { true => "Helyes", false => "Helytelen", _ => "Válasz rögzítve" };
+    public string FeedbackText => HasFeedback ? Session.Explanation(Current!.Id) : "";
     public bool CanShowArticle => HasFeedback && (Guided || Session.IsFinished);
-    public bool CanShowSolution => IsNodeQuestion && CanShowArticle;
     public bool CanPrevious => Index > 0;
     public bool CanNext => Index >= 0 && Index < Session.Exercises.Count - 1;
     public bool CanFinish => Session.CanFinish && !Session.IsFinished;
@@ -85,7 +86,6 @@ public sealed partial class PracticeViewModel : ObservableObject
         _drafts[Current!.Id] = path;
         Refresh();
     }
-    public PlanNode? SolutionNode => CanShowSolution ? _nodes.GetValueOrDefault(Current!.Answer) : null;
     public void Submit()
     {
         if (!CanSubmit) return;

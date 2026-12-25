@@ -383,9 +383,13 @@
             <TabItem x:Name="DetailsTab" Header="Részletek" Style="{StaticResource ScreenTab}">
                 <ScrollViewer Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
-                        <TextBlock Text="Miért írtuk át az SQL-t?" FontSize="24" FontWeight="SemiBold"/>
-                        <TextBlock Text="Lépésenként megmutatjuk, mi változott, és hogyan segíthet a lekérdezésen." TextWrapping="Wrap" Foreground="#435466" Margin="0,8,0,12"/>
-                        <Button x:Name="ShowDiagnosticsButton" Content="Diagnosztika" Style="{StaticResource CardAction}" Tag="diagnostics" Click="Navigate_Click" HorizontalAlignment="Left" Margin="0,0,0,12" ToolTip="Az aktuális elemzés SQL- és tervmegfigyelései, magyarázatokkal. Nem indít új elemzést vagy adatbázis-lekérést."/>
+                        <TextBlock Text="Részletek" FontSize="24" FontWeight="SemiBold"/>
+                        <Expander x:Name="AnalysisFindingsExpander" Header="Elemzési megállapítások" Margin="0,12,0,16">
+                            <Expander.Style><Style TargetType="Expander"><Style.Triggers>
+                                <DataTrigger Binding="{Binding HasRewriteSuggestions}" Value="False"><Setter Property="IsExpanded" Value="True"/></DataTrigger>
+                            </Style.Triggers></Style></Expander.Style>
+                            <views:DiagnosticsView x:Name="AnalysisFindings" Foreground="#171D2D" DataContext="{Binding Diagnostics}"/>
+                        </Expander>
                         <ItemsControl x:Name="SuggestionDetailsList" ItemsSource="{Binding SuggestionCards}" Visibility="{Binding HasRewriteSuggestions, Converter={StaticResource BoolToVisibility}}">
                             <ItemsControl.ItemTemplate><DataTemplate>
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16">
@@ -450,9 +454,6 @@
             </TabItem>
             <TabItem x:Name="RoutineBatchTab" Header="Rutinok" Style="{StaticResource ScreenTab}" ToolTip="Visszatérés a rutinok javaslataihoz, teszteseteihez és mérési eredményeihez.">
                 <views:RoutineBatchView Foreground="#171D2D" DataContext="{Binding RoutineBatch}"/>
-            </TabItem>
-            <TabItem x:Name="DiagnosticsTab" Header="Diagnosztika" Style="{StaticResource SecondaryScreen}">
-                <views:DiagnosticsView Foreground="#171D2D" DataContext="{Binding Diagnostics}"/>
             </TabItem>
             <TabItem x:Name="OfflineTab" Header="Offline elemzés" Style="{StaticResource SecondaryScreen}">
                 <views:OfflineAnalysisView Foreground="#171D2D" DataContext="{Binding Offline}"/>

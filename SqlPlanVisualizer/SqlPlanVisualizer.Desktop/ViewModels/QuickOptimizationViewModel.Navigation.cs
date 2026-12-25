@@ -9,7 +9,7 @@ public partial class QuickOptimizationViewModel
     // A főfülek és a bemeneti fülek sorrendje a WPF nézetnek felel meg.
     private static class Screen
     {
-        public const int Input = 0, Results = 1, Plans = 2, Suggestions = 3, Details = 4, Knowledge = 5, Practice = 6, Routines = 7, Diagnostics = 8, Offline = 9, History = 10;
+        public const int Input = 0, Results = 1, Plans = 2, Suggestions = 3, Details = 4, Knowledge = 5, Practice = 6, Routines = 7, Offline = 8, History = 9;
     }
     private static class InputSource
     {
@@ -71,7 +71,7 @@ public partial class QuickOptimizationViewModel
     private static string ScreenName(int index) => index switch
     {
         Screen.Input => "SQL és rutin", Screen.Results => "Eredmények", Screen.Plans => "Tervek", Screen.Suggestions => "Javasolt SQL", Screen.Details => "Részletek",
-        Screen.Knowledge => "Tudástár", Screen.Practice => "Gyakorlótér", Screen.Routines => "Rutinok", Screen.Diagnostics => "Diagnosztika", Screen.Offline => "Offline elemzés", Screen.History => "Előzmények",
+        Screen.Knowledge => "Tudástár", Screen.Practice => "Gyakorlótér", Screen.Routines => "Rutinok", Screen.Offline => "Offline elemzés", Screen.History => "Előzmények",
         _ => "előző oldal"
     };
 
