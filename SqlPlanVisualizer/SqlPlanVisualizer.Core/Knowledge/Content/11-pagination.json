@@ -105,6 +105,14 @@
     {
       "Title": "Mit nézz a saját elemzésedben?",
       "Text": "LIMIT, a rendezés és a beolvasott sorok számát együtt nézd; az ORDER BY nélkül választott oldal nem garantált."
+    },
+    {
+      "Title": "Átállás a hívó alkalmazásban",
+      "Text": "Az első oldal OFFSET nélkül fut. Tárold az utolsó sor összes rendezési értékét egy kurzorban, és ezeket küldd a következő kérésben. Példa csökkenő, nem NULL dátumra és egyedi id-re: WHERE (created_at, id) < ($1, $2) ORDER BY created_at DESC, id DESC LIMIT $3. A $1 és $2 az előző oldal utolsó sorának értéke, a $3 az oldalméret; ne az OFFSET számából képezd őket. A változatot külön lekérdezésként és külön kliensfolyamattal kell bevezetni."
+    },
+    {
+      "Title": "Összetett kulcs, index és tesztelés",
+      "Text": "A rendezés utolsó eleme egyedi kulcs legyen, így azonos dátumú sorok sem vesznek el. Növekvő sorrendhez >, csökkenőhöz < kell. Vegyes irány vagy NULL-os kulcs esetén a rövid sor-összehasonlítás nem használható változtatás nélkül. Vizsgáld a rendezéshez illő összetett B-fa indexet. Azonos adatpillanatképen járd végig az összes oldalt, és ellenőrizd a kihagyott vagy ismételt sorokat, az üres és az utolsó oldalt is. Az oldalak közötti beszúrás, törlés és kulcsmódosítás külön viselkedési döntést igényel."
     }
   ],
   "Sources": [

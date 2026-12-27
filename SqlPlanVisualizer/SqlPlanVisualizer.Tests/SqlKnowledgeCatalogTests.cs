@@ -37,7 +37,7 @@ public class SqlKnowledgeCatalogTests
             Assert.NotEmpty(r.PlanEvidence);
             Assert.StartsWith("https://www.postgresql.org/", r.DocumentationUrl);
         });
-        Assert.Equal(23, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
+        Assert.Equal(30, SqlKnowledgeCatalog.Articles.Count(a => a.Category == SqlKnowledgeCatalog.Rewrites));
         Assert.Equal(SqlKnowledgeCatalog.Articles.Count, SqlKnowledgeCatalog.Articles.Select(a => a.Id).Distinct().Count());
         Assert.All(SqlKnowledgeCatalog.Articles.Where(a => a.Category == SqlKnowledgeCatalog.Rewrites), a => Assert.InRange((a.Explanation + a.Caution).Length, 1, 850));
     }
@@ -143,13 +143,13 @@ public class SqlKnowledgeCatalogTests
         string[] names = ["ArithmeticEqualityRewriteRule", "CountExistenceRewriteRule", "LikeLiteralRewriteRule", "BooleanCaseRewriteRule",
             "DateCastRangeRewriteRule", "YearRangeRewriteRule", "DateTruncRangeRewriteRule", "FormattedDateRangeRewriteRule",
             "HavingGroupKeyRewriteRule", "OrToInRewriteRule", "SingletonInRewriteRule", "DuplicateInRewriteRule",
-            "NotInExistsRewriteRule", "LeftJoinAntiRewriteRule", "RedundantDistinctRewriteRule", "DistinctJoinExistsRewriteRule", "DistinctRowNumberRewriteRule"];
+            "NotInExistsRewriteRule", "LeftJoinAntiRewriteRule", "RedundantDistinctRewriteRule", "DistinctJoinExistsRewriteRule", "AggregateFilterRewriteRule", "RedundantGroupByRewriteRule", "InnerOrderByRewriteRule", "UnionAllRewriteRule", "CteInliningRewriteRule", "PreAggregateJoinRewriteRule", "ScalarAggregateJoinRewriteRule", "DistinctRowNumberRewriteRule"];
         var rules = SqlRewriteRuleFactory.CreateDefault();
         Assert.Equal(names, rules.Select(rule => rule.GetType().Name));
         Assert.Equal(RuleCatalog.EngineRewrites.Select(rule => rule.Application == RuleApplication.Alternative ? RewriteOutput.Alternative : RewriteOutput.Automatic), rules.Select(rule => rule.Output));
-        Assert.Equal(17, RuleCatalog.EngineRewrites.Count);
+        Assert.Equal(24, RuleCatalog.EngineRewrites.Count);
         Assert.Equal(RuleCatalog.Classifications.Where(r => r.IsEngineRule), RuleCatalog.EngineRewrites);
-        Assert.Single(RuleCatalog.EngineRewrites.Where(r => r.Application == RuleApplication.Alternative));
+        Assert.Equal(4, RuleCatalog.EngineRewrites.Count(r => r.Application == RuleApplication.Alternative));
     }
 
     [Fact]
@@ -165,7 +165,7 @@ public class SqlKnowledgeCatalogTests
             ["DATE_TRUNC_RANGE_REWRITE"] = RewriteTypeRequirement.Timestamp,
             ["TO_CHAR_DATE_RANGE_REWRITE"] = RewriteTypeRequirement.Timestamp
         };
-        var relational = new[] { "NOT_IN_EXISTS_REWRITE", "LEFT_JOIN_ANTI_REWRITE", "REDUNDANT_DISTINCT_REWRITE", "DISTINCT_JOIN_EXISTS_REWRITE" };
+        var relational = new[] { "NOT_IN_EXISTS_REWRITE", "LEFT_JOIN_ANTI_REWRITE", "REDUNDANT_DISTINCT_REWRITE", "DISTINCT_JOIN_EXISTS_REWRITE", "REDUNDANT_GROUP_BY_REWRITE", "DISJOINT_UNION_ALL_REWRITE", "PREAGGREGATE_JOIN_REWRITE", "SCALAR_AGGREGATE_JOIN_REWRITE" };
         foreach (var r in RuleCatalog.EngineRewrites)
         {
             Assert.Equal(typeRequirements.ContainsKey(r.RuleId), RewriteColumnResolver.RequiresTypeCheck(r.RuleId));

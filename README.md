@@ -102,6 +102,8 @@ A DISTINCT és a sorrend nélküli LIMIT tájékoztató megfigyelés, önmagába
 
 A választható DISTINCT → ROW_NUMBER átírás az EXTRACT kimenetéhez explicit nevet kér, például `EXTRACT(YEAR FROM ordered_at) AS order_year`. Így nem függ a PostgreSQL-verzió által választott alapértelmezett oszlopnévtől.
 
+Az új aggregálási, GROUP BY-, belső rendezési, UNION ALL- és CTE-szabályok pontos feltételei, a külön mérhető JOIN-alternatívák és a manuális minták: [további átírások](docs/additional-rewrites.md).
+
 ## A szabályok mért értékelése
 
 A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) hét szabály pozitív és negatív kontrollját futtatja, eredményegyezést ellenőriz és ismételt futásidőket exportál. Nem követeli meg, hogy minden átírás gyorsulást adjon. A [mérési jelentés](docs/evaluation/results/report.md) a konkrét adatokra és környezetre vonatkozik; nem az összes szabály általános pontosságát méri.

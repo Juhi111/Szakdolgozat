@@ -60,6 +60,13 @@ public static partial class RuleCatalog
         Relational("LEFT_JOIN_ANTI_REWRITE", RuleFamily.Joins),
         Relational("REDUNDANT_DISTINCT_REWRITE", RuleFamily.Duplicates),
         Relational("DISTINCT_JOIN_EXISTS_REWRITE", RuleFamily.Joins),
+        Automatic("AGGREGATE_FILTER_REWRITE", RuleFamily.Aggregation),
+        Relational("REDUNDANT_GROUP_BY_REWRITE", RuleFamily.Aggregation),
+        Automatic("INNER_ORDER_BY_REWRITE", RuleFamily.Ordering),
+        Relational("DISJOINT_UNION_ALL_REWRITE", RuleFamily.Duplicates),
+        new RuleClassification("CTE_INLINING_REWRITE", RuleFamily.Cte, RuleApplication.Alternative, OfflineRewriteAvailability.Available),
+        new RuleClassification("PREAGGREGATE_JOIN_REWRITE", RuleFamily.Aggregation, RuleApplication.Alternative, OfflineRewriteAvailability.MetadataRequired, RequiresRelationalMetadata: true),
+        new RuleClassification("SCALAR_AGGREGATE_JOIN_REWRITE", RuleFamily.Subqueries, RuleApplication.Alternative, OfflineRewriteAvailability.MetadataRequired, RequiresRelationalMetadata: true),
         new RuleClassification("DISTINCT_ROW_NUMBER_REWRITE", RuleFamily.Duplicates, RuleApplication.Alternative, OfflineRewriteAvailability.ProjectionDependent)
     });
 

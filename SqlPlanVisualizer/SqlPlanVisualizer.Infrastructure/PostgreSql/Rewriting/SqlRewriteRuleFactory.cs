@@ -56,6 +56,13 @@ public static class SqlRewriteRuleFactory
         "REDUNDANT_DISTINCT_REWRITE" => new RedundantDistinctRewriteRule(tables),
         "DISTINCT_JOIN_EXISTS_REWRITE" => new DistinctJoinExistsRewriteRule(tables),
         DistinctRowNumberRewriteRule.Id => new DistinctRowNumberRewriteRule(tables),
+        AggregateFilterRewriteRule.Id => new AggregateFilterRewriteRule(),
+        RedundantGroupByRewriteRule.Id => new RedundantGroupByRewriteRule(tables),
+        InnerOrderByRewriteRule.Id => new InnerOrderByRewriteRule(),
+        UnionAllRewriteRule.Id => new UnionAllRewriteRule(tables),
+        CteInliningRewriteRule.Id => new CteInliningRewriteRule(),
+        PreAggregateJoinRewriteRule.Id => new PreAggregateJoinRewriteRule(tables),
+        ScalarAggregateJoinRewriteRule.Id => new ScalarAggregateJoinRewriteRule(tables),
         _ => throw new InvalidOperationException($"Nincs regisztrált átíró osztály: {id}")
     };
 }

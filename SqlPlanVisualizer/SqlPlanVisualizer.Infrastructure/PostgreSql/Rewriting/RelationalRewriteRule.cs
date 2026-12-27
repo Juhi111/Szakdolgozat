@@ -42,11 +42,11 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
             return Array.Empty<SqlRewriteSuggestion>();
         ResolveTableNames(parsed);
         var result = new List<SqlRewriteSuggestion>();
-        var scopes = RewriteAst.QueryScopes(parsed);
+        var scopes = CandidateScopes(parsed);
         for (int i = 0; i < scopes.Count; i++)
         {
             var candidate = parsed.Clone();
-            var select = RewriteAst.QueryScopes(candidate)[i];
+            var select = CandidateScopes(candidate)[i];
             if (!Supports(select) || !Rewrite(select))
                 continue;
             var output = Parser.Deparse(candidate);
@@ -65,6 +65,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
                 SuggestedSql = output.Value,
                 Explanation = Explanation,
                 RequiresRelationalMetadata = true,
+                IsAlternative = Output == RewriteOutput.Alternative,
                 Preconditions = "A javaslat az azonosított táblák aktuális kulcs-, típus- és NULL-adataira épül. Futás előtt ezeket újra ellenőrizzük. " +
                     "Csak egyértelműen feloldott, közvetlen táblákat és egyszerű oszlophivatkozásokat támogatunk; öröklődést, partíciókat és sorbiztonsági szabályokat nem. " +
                     "Az eredmények sorrendje ORDER BY nélkül nem garantált; LIMIT/OFFSET esetén a kiválasztott sorok is eltérhetnek teljes rendezés nélkül. A gyorsulást külön méréssel ellenőrizd."
@@ -72,6 +73,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         }
         return result;
     }
+
+    protected virtual List<SelectStmt> CandidateScopes(ParseResult parsed) => RewriteAst.QueryScopes(parsed);
 
     private void ResolveTableNames(ParseResult parsed)
     {
@@ -156,22 +159,33 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         rightTable = null!;
         if (join is null || join.Jointype != kind || join.IsNatural || join.Alias is not null || join.UsingClause.Count != 0 ||
             join.Larg?.RangeVar is not { } l || join.Rarg?.RangeVar is not { } r || Table(l) is not { } lt || Table(r) is not { } rt ||
-            Qualifier(l) == Qualifier(r) || join.Quals?.AExpr is not { } predicate || RewriteAst.Op(predicate) != "=")
-            return false;
-        var a = Column(predicate.Lexpr, l, lt, false);
-        var b = Column(predicate.Rexpr, r, rt, false);
-        if (a is null || b is null)
-        {
-            a = Column(predicate.Rexpr, l, lt, false);
-            b = Column(predicate.Lexpr, r, rt, false);
-        }
-        if (!SameEqualityType(a, b))
+            Qualifier(l) == Qualifier(r) || !EqualityColumns(join.Quals, l, r, lt, rt, out _))
             return false;
         left = l;
         right = r;
         leftTable = lt;
         rightTable = rt;
         return Projection(s, left, leftTable) && s.TargetList.All(t => OnlyLeft(t.ResTarget.Val, l, lt));
+    }
+
+    protected static bool EqualityColumns(Node? predicate, RangeVar left, RangeVar right,
+        DatabaseTableMetadata lt, DatabaseTableMetadata rt, out List<(string Left, string Right)> pairs)
+    {
+        pairs = [];
+        foreach (var node in RewriteAst.Conjuncts(predicate))
+        {
+            if (node.AExpr is not { } e || RewriteAst.Op(e) != "=") return false;
+            var a = Column(e.Lexpr, left, lt, false);
+            var b = Column(e.Rexpr, right, rt, false);
+            if (a is null || b is null)
+            {
+                a = Column(e.Rexpr, left, lt, false);
+                b = Column(e.Lexpr, right, rt, false);
+            }
+            if (!SameEqualityType(a, b)) return false;
+            pairs.Add((a!.Name, b!.Name));
+        }
+        return pairs.Count > 0;
     }
 
     protected static Node Exists(RangeVar relation, Node predicate, bool negated)

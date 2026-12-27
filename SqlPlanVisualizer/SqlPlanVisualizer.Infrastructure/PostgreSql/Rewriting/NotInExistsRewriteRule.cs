@@ -25,15 +25,22 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
             if (slot.BoolExpr is not { Boolop: BoolExprType.NotExpr } not || not.Args.Count != 1 ||
                 not.Args[0].SubLink is not { SubLinkType: SubLinkType.AnySublink } link || link.OperName.Count != 0 ||
                 link.Subselect?.SelectStmt is not { } inner || !Simple(inner) || inner.WithClause is not null ||
-                inner.DistinctClause.Count != 0 || inner.TargetList.Count != 1 ||
+                inner.DistinctClause.Count != 0 || inner.TargetList.Count == 0 ||
                 inner.FromClause[0].RangeVar is not { } relation || Table(relation) is not { } it ||
                 Qualifier(outer) == Qualifier(relation) || !OnlyInnerFilter(inner.WhereClause))
                 continue;
-            var left = Column(link.Testexpr, outer, ot);
-            var right = Column(inner.TargetList[0].ResTarget?.Val, relation, it);
-            if (!SameEqualityType(left, right) || left!.IsNullable != false || right!.IsNullable != false)
-                continue;
-            var predicate = PgAst.Op("=", (QualifiedColumn(relation, right.Name)).Clone(), (QualifiedColumn(outer, left.Name)).Clone()).AsNode();
+            var outerColumns = link.Testexpr?.RowExpr is { } row ? row.Args.ToArray() : [link.Testexpr];
+            if (outerColumns.Length != inner.TargetList.Count) continue;
+            var predicates = new List<Node>();
+            for (int i = 0; i < outerColumns.Length; i++)
+            {
+                var left = Column(outerColumns[i], outer, ot);
+                var right = Column(inner.TargetList[i].ResTarget?.Val, relation, it);
+                if (!SameEqualityType(left, right) || left!.IsNullable != false || right!.IsNullable != false) break;
+                predicates.Add(PgAst.Op("=", QualifiedColumn(relation, right.Name), QualifiedColumn(outer, left.Name)).AsNode());
+            }
+            if (predicates.Count != outerColumns.Length) continue;
+            var predicate = predicates.Count == 1 ? predicates[0] : PgAst.And(predicates.ToArray()).AsNode();
             if (inner.WhereClause is not null)
                 predicate = PgAst.And(inner.WhereClause.Clone(), predicate).AsNode();
             var replacement = Exists(relation, predicate, true);

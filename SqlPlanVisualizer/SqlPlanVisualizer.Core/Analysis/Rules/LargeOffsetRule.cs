@@ -40,7 +40,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
                     Recommendation = "Mérd meg a későbbi oldalak válaszidejét is. Egymás utáni lapozásnál megfontolható a kulcsalapú (keyset) lapozás: a " +
                         "következő oldalt az előző oldal utolsó rendezési értékei alapján keresd. Ehhez egyértelmű sorrend kell, például dátum " +
                         "és egyedi azonosító együtt, valamint megfelelő NULL-kezelés. Ez nem közvetlen helyettesítő, ha tetszőleges oldalszámra " +
-                        "kell ugrani.",
+                        "kell ugrani. A tudástár Lapozás témája tartalmazza a paraméterezett SQL-mintát és a szükséges hívó oldali lépéseket.",
                     SourceOffset = occurrence.SourceOffset
                 });
             }
