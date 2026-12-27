@@ -84,7 +84,7 @@ public class SqlKnowledgeViewModelTests
         vm.OfflineRewritesOnly = true;
         Assert.Empty(vm.Articles);
         vm.RuleApplication = SqlKnowledgeViewModel.AllApplications;
-        Assert.Equal("COUNT_EXISTENCE_REWRITE", Assert.Single(Assert.Single(vm.Articles).RuleIds));
+        Assert.Equal(new[] { "COUNT_EXISTENCE_REWRITE", "EXISTS_SIMPLIFICATION_REWRITE" }, vm.Articles.SelectMany(a => a.RuleIds).Order());
 
         vm.RuleFamily = SqlKnowledgeViewModel.AllFamilies;
         Assert.Contains(vm.Articles, a => a.RuleIds.Contains("DATE_CAST_RANGE_REWRITE"));
@@ -103,6 +103,8 @@ public class SqlKnowledgeViewModelTests
         var vm = new SqlKnowledgeViewModel { RuleFamily = RuleCatalog.FamilyName(RuleFamily.Aggregation),
             RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Diagnostic) };
         Assert.NotEmpty(vm.Articles);
+        Assert.Contains(vm.Articles, a => a.RuleIds.Contains("COUNT_CASE_NON_NULL"));
+        Assert.Contains(vm.Articles, a => a.RuleIds.Contains("UNORDERED_AGGREGATE"));
         Assert.All(vm.Articles, a => Assert.Contains(a.RuleClassifications, r => r.Family == RuleFamily.Aggregation && r.Application == RuleApplication.Diagnostic));
         Assert.DoesNotContain(vm.Articles, a => a.RuleIds.Contains("HAVING_GROUP_KEY_REWRITE"));
     }

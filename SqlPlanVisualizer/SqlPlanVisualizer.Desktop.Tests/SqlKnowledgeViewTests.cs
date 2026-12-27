@@ -114,7 +114,7 @@ public sealed class SqlKnowledgeViewTests
         Assert.Empty(list.Items);
         application.SelectedItem = SqlKnowledgeViewModel.AllApplications;
         Layout(view, 900, 650);
-        Assert.Equal("COUNT_EXISTENCE_REWRITE", Assert.Single(Assert.IsType<SqlKnowledgeArticle>(Assert.Single(list.Items)).RuleIds));
+        Assert.Equal(new[] { "COUNT_EXISTENCE_REWRITE", "EXISTS_SIMPLIFICATION_REWRITE" }, list.Items.Cast<SqlKnowledgeArticle>().SelectMany(a => a.RuleIds).Order());
         SaveSnapshot(view, "knowledge-rule-classification", 900, 650);
     });
 
