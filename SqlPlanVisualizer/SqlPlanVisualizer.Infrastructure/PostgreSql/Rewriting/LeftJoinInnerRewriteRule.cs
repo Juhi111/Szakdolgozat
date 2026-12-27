@@ -1,0 +1,27 @@
+using PgSqlParser;
+using SqlPlanVisualizer.Core.Models.Database;
+
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+
+public sealed class LeftJoinInnerRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
+{
+    public const string Id = "LEFT_JOIN_INNER_REWRITE";
+    protected override string RuleId => Id;
+    protected override string Title => "A szűrés miatt belső kapcsolás is elegendő";
+    protected override string Explanation => "A jobb oldali oszlop WHERE-feltétele kizárja a pár nélküli sorokat. A LEFT JOIN ezért INNER JOIN-ra cserélhető; a WHERE változatlan helyen marad.";
+    protected override bool Rewrite(SelectStmt s)
+    {
+        if (RewriteAst.Contains(s, n => n is FuncCall or SubLink || n is TypeCast cast && !RewriteAst.ParameterTypeCast(cast))) return false;
+        foreach (var match in LeftJoinFilterPattern.Read(s))
+        {
+            var join = s.FromClause[0].JoinExpr;
+            var left = join.Larg.RangeVar; var right = join.Rarg.RangeVar;
+            if (Table(left) is not { } lt || Table(right) is not { } rt || !EqualityColumns(join.Quals, left, right, lt, rt, out _) ||
+                Column(match.Column, right, rt, false) is not { TypeSchema: "pg_catalog", IsDomain: false } column ||
+                column.TypeName is not ("int2" or "int4" or "int8" or "numeric" or "text" or "varchar" or "bpchar" or "uuid" or "date" or "timestamp" or "timestamptz")) continue;
+            join.Jointype = JoinType.JoinInner;
+            return true;
+        }
+        return false;
+    }
+}

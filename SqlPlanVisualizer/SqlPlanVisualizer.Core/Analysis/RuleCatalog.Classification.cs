@@ -67,6 +67,11 @@ public static partial class RuleCatalog
         new RuleClassification("CTE_INLINING_REWRITE", RuleFamily.Cte, RuleApplication.Alternative, OfflineRewriteAvailability.Available),
         new RuleClassification("PREAGGREGATE_JOIN_REWRITE", RuleFamily.Aggregation, RuleApplication.Alternative, OfflineRewriteAvailability.MetadataRequired, RequiresRelationalMetadata: true),
         new RuleClassification("SCALAR_AGGREGATE_JOIN_REWRITE", RuleFamily.Subqueries, RuleApplication.Alternative, OfflineRewriteAvailability.MetadataRequired, RequiresRelationalMetadata: true),
+        Relational("COALESCE_FILTER_REWRITE", RuleFamily.Predicates),
+        Automatic("GROUPED_DISTINCT_REWRITE", RuleFamily.Duplicates),
+        Automatic("EXISTS_SIMPLIFICATION_REWRITE", RuleFamily.Subqueries),
+        Relational("MERGE_IN_REWRITE", RuleFamily.Predicates),
+        Relational("LEFT_JOIN_INNER_REWRITE", RuleFamily.Joins),
         new RuleClassification("DISTINCT_ROW_NUMBER_REWRITE", RuleFamily.Duplicates, RuleApplication.Alternative, OfflineRewriteAvailability.ProjectionDependent)
     });
 
@@ -100,7 +105,7 @@ public static partial class RuleCatalog
             "CAST_FILTER_WITH_HIGH_REMOVAL", "ARITHMETIC_FILTER_WITH_HIGH_REMOVAL", "YEAR_EXTRACTION_WITH_HIGH_REMOVAL", "CONCATENATION_WITH_HIGH_REMOVAL",
             "OPTIONAL_PARAMETER_WITH_HIGH_REMOVAL", "CASE_FILTER_WITH_HIGH_REMOVAL");
         Observe(RuleFamily.Joins, "LEFT_JOIN_NULL_REJECTING_FILTER", "POSSIBLE_CARTESIAN_PRODUCT", "NATURAL_JOIN_USAGE", "HASH_MULTIPLE_BATCHES", "HIGH_JOIN_FILTER_REMOVAL");
-        Observe(RuleFamily.Aggregation, "ROW_FILTER_IN_HAVING", "HAVING_FILTER_WITH_HIGH_REMOVAL", "HASH_AGGREGATE_SPILL", "GROUP_BY_WITH_SPILL");
+        Observe(RuleFamily.Aggregation, "COUNT_CASE_NON_NULL", "UNORDERED_AGGREGATE", "ROW_FILTER_IN_HAVING", "HAVING_FILTER_WITH_HIGH_REMOVAL", "HASH_AGGREGATE_SPILL", "GROUP_BY_WITH_SPILL");
         Observe(RuleFamily.Subqueries, "NOT_IN_SUBQUERY", "COUNT_FOR_EXISTENCE", "CORRELATED_SCALAR_SUBQUERY", "REPEATED_SUBPLAN", "CORRELATED_SCALAR_WITH_REPEATED_SUBPLAN");
         Observe(RuleFamily.Duplicates, "DISTINCT_USAGE", "DISTINCT_ON_NO_TIEBREAKER", "DISTINCT_WITH_SPILL", "UNION_DEDUPLICATION", "UNION_WITH_SPILL");
         Observe(RuleFamily.Cte, "CTE_LATE_FILTER");

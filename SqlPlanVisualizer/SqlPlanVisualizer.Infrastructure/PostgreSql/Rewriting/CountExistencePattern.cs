@@ -2,7 +2,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>A COUNT(*) létezést vagy nemlétezést vizsgáló összehasonlításainak közös felismerése.</summary>
+/// <summary>A COUNT(*) és COUNT(oszlop) létezést vagy nemlétezést vizsgáló összehasonlításainak közös felismerése.</summary>
 internal static class CountExistencePattern
 {
     public static bool TryRead(A_Expr expression, out SelectStmt select, out bool negate, bool forRewrite = true)
@@ -30,11 +30,22 @@ internal static class CountExistencePattern
             select.DistinctClause.Count != 0 || select.WindowClause.Count != 0 || select.SortClause.Count != 0)
             return false;
         var function = select.TargetList[0].ResTarget?.Val?.FuncCall;
-        if (function is null || RewriteAst.Name(function) != "count" || !function.AggStar || function.Args.Count != 0 ||
-            function.AggDistinct || function.AggWithinGroup || function.AggOrder.Count != 0 || function.AggFilter is not null || function.Over is not null)
+        if (function is null || RewriteAst.Name(function) != "count" || !CountArgumentIsLocal(function, select) ||
+            function.FuncVariadic || function.AggDistinct || function.AggWithinGroup || function.AggOrder.Count != 0 || function.AggFilter is not null || function.Over is not null)
             return false;
         // A korai leállás miatt ne írjunk át függvényhívásos vagy további allekérdezést tartalmazó szűrést.
         return !forRewrite || !select.FromClause.Append(select.WhereClause).Where(n => n is not null)
-            .Any(n => RewriteAst.Contains(n, x => x is FuncCall or SubLink or TypeCast));
+            .Any(n => RewriteAst.Contains(n, x => x is FuncCall or SubLink || x is TypeCast cast && !RewriteAst.ParameterTypeCast(cast)));
     }
+    private static bool CountArgumentIsLocal(FuncCall function, SelectStmt select)
+    {
+        if (function.AggStar) return function.Args.Count == 0;
+        if (function.Args.Count != 1 || !RewriteAst.Column(function.Args[0]) || RewriteAst.DirectRelations(select) is not { } relations) return false;
+        var parts = function.Args[0].ColumnRef.Fields.Select(f => f.String.Sval).ToArray();
+        // A külső oszlopot számoló aggregátum másik lekérdezési szinthez tartozhat.
+        // A séma nélküli, minősítetlen oszlopot ezért itt nem találgatjuk.
+        return relations.Count(r => parts.Length == 2 && parts[0] == (r.Alias?.Aliasname ?? r.Relname) ||
+            parts.Length == 3 && r.Alias is null && parts[0] == r.Schemaname && parts[1] == r.Relname) == 1;
+    }
+
 }

@@ -22,6 +22,9 @@ public class AggregationAndStructureRewriteLiveTests
         {
             await db.ExecuteTestSqlAsync($"""
                 CREATE SCHEMA {schema};
+                CREATE TYPE {schema}.pair_value AS (a integer, b integer);
+                CREATE TABLE {schema}.payloads(id bigint, value {schema}.pair_value);
+                INSERT INTO {schema}.payloads VALUES (1,ROW(NULL,NULL)),(2,ROW(1,NULL)),(2,ROW(1,NULL)),(3,NULL);
                 CREATE TABLE {schema}.customers(id bigint PRIMARY KEY, customer_id bigint NOT NULL, name text);
                 CREATE TABLE {schema}.orders(id bigint PRIMARY KEY, customer_id bigint, amount numeric);
                 CREATE TABLE {schema}.pairs(id bigint, customer_id bigint, name text, PRIMARY KEY(id,customer_id));
@@ -38,12 +41,28 @@ public class AggregationAndStructureRewriteLiveTests
             var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables));
             (string Id, string Sql)[] cases =
             [
+                ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(o.amount) FROM lab.orders o WHERE o.customer_id=c.id)>0"),
+                ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(o.amount) FROM lab.orders o WHERE o.customer_id=c.id)=0"),
+                ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(p.value) FROM lab.payloads p WHERE p.id=c.id)>0"),
+                ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(p.value) FROM lab.payloads p WHERE p.id=c.id)=0"),
+                (CoalesceFilterRewriteRule.Id, "SELECT id,amount FROM lab.orders WHERE COALESCE(amount,0)>1"),
+                (CoalesceFilterRewriteRule.Id, "SELECT id,customer_id FROM lab.orders WHERE 0<>COALESCE(customer_id,0)"),
+                (CoalesceFilterRewriteRule.Id, "SELECT id FROM lab.orders WHERE COALESCE(customer_id,0)<-1"),
+                (MergeInRewriteRule.Id, "SELECT id,customer_id FROM lab.orders WHERE customer_id IN (1,3,99) AND customer_id IN (1,3)"),
+                (MergeInRewriteRule.Id, "SELECT id FROM lab.orders WHERE customer_id IN (1,2) AND customer_id IN (3,4)"),
+                (MergeInRewriteRule.Id, "SELECT id FROM lab.orders WHERE customer_id IN (1,2,2) AND customer_id IN (1,3) AND customer_id IN (1,4)"),
+                (GroupedDistinctRewriteRule.Id, "SELECT DISTINCT customer_id,amount,count(*) FROM lab.orders GROUP BY customer_id,amount"),
+                (ExistsSimplificationRewriteRule.Id, "SELECT c.id FROM lab.customers c WHERE EXISTS (SELECT DISTINCT o.customer_id FROM lab.orders o WHERE o.customer_id=c.id ORDER BY o.customer_id LIMIT 2)"),
+                (ExistsSimplificationRewriteRule.Id, "SELECT c.id FROM lab.customers c WHERE NOT EXISTS (SELECT * FROM lab.orders o WHERE o.customer_id=c.id LIMIT 2)"),
+                (ExistsSimplificationRewriteRule.Id, "SELECT EXISTS (SELECT id FROM lab.orders ORDER BY id FETCH FIRST 2 ROWS WITH TIES)"),
+                (LeftJoinInnerRewriteRule.Id, "SELECT c.id,c.name,o.id AS order_id,o.amount FROM lab.customers c LEFT JOIN lab.orders o ON c.id=o.customer_id WHERE o.amount>0"),
+                (LeftJoinInnerRewriteRule.Id, "SELECT c.id,o.id AS order_id FROM lab.customers c LEFT JOIN lab.orders o ON c.id=o.customer_id WHERE 0<o.id AND c.id>0"),
                 (AggregateFilterRewriteRule.Id, "SELECT count(CASE WHEN o.id>1 THEN o.customer_id END), sum(CASE WHEN o.customer_id=1 THEN o.amount END), avg(CASE WHEN o.id<0 THEN o.amount END), min(CASE WHEN o.id>1 THEN o.amount END), count(DISTINCT CASE WHEN o.id>1 THEN o.customer_id END) FROM lab.orders o"),
                 (AggregateFilterRewriteRule.Id, "SELECT o.customer_id, sum(CASE WHEN o.id<0 THEN o.amount END) AS total FROM lab.orders o GROUP BY o.customer_id"),
                 (RedundantGroupByRewriteRule.Id, "SELECT c.id,c.name,count(*) FROM lab.customers c GROUP BY c.id,c.name"),
                 (RedundantGroupByRewriteRule.Id, "SELECT p.id,p.customer_id,p.name,count(*) FROM lab.pairs p GROUP BY p.id,p.customer_id,p.name"),
                 (InnerOrderByRewriteRule.Id, "SELECT count(*),max(id) FROM (SELECT id FROM lab.orders ORDER BY id) q"),
-                (InnerOrderByRewriteRule.Id, "SELECT c.id FROM lab.customers c WHERE EXISTS (SELECT o.id FROM lab.orders o WHERE o.customer_id=c.id ORDER BY o.id)"),
+                (ExistsSimplificationRewriteRule.Id, "SELECT c.id FROM lab.customers c WHERE EXISTS (SELECT o.id FROM lab.orders o WHERE o.customer_id=c.id ORDER BY o.id)"),
                 (CteInliningRewriteRule.Id, "WITH x AS MATERIALIZED (SELECT id FROM lab.orders) SELECT a.id FROM x a JOIN x b ON a.id=b.id WHERE a.id>1"),
                 (UnionAllRewriteRule.Id, "SELECT id,name FROM lab.customers WHERE customer_id=10 UNION SELECT id,name FROM lab.customers WHERE customer_id=20".Replace("SELECT id,name", "SELECT id,name,customer_id")),
                 (PreAggregateJoinRewriteRule.Id, AggregationAndStructureRewriteTests.PreAggregate),
@@ -60,7 +79,7 @@ public class AggregationAndStructureRewriteLiveTests
             ];
             foreach (int state in new[] { 0, 1, 2 })
             {
-                if (state == 1) await db.ExecuteTestSqlAsync($"TRUNCATE {schema}.orders, {schema}.nonnull_orders");
+                if (state == 1) await db.ExecuteTestSqlAsync($"TRUNCATE {schema}.orders, {schema}.nonnull_orders, {schema}.payloads");
                 if (state == 2) await db.ExecuteTestSqlAsync($"TRUNCATE {schema}.customers, {schema}.pairs");
                 foreach (var item in cases)
                 {

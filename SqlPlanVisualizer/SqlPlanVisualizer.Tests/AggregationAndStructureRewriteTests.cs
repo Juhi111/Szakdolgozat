@@ -76,7 +76,6 @@ public class AggregationAndStructureRewriteTests
     [Theory]
     [InlineData("SELECT count(*) FROM (SELECT id FROM lab.orders ORDER BY id) q")]
     [InlineData("SELECT max(id) FROM (SELECT id FROM lab.orders ORDER BY id) q")]
-    [InlineData("SELECT id FROM lab.customers WHERE EXISTS (SELECT id FROM lab.orders ORDER BY id)")]
     public void UnusedInnerOrderIsRemoved(string sql) => Assert.DoesNotContain("ORDER BY", One(InnerOrderByRewriteRule.Id, sql).SuggestedSql);
     [Theory]
     [InlineData("SELECT array_agg(id) FROM (SELECT id FROM lab.orders ORDER BY id) q")]

@@ -8,7 +8,7 @@ A szabályok a `feature/parser-2-migration` ág közös AST-alapú motorjában s
 |---|---|---|
 | Aggregáló CASE | `AGGREGATE_FILTER_REWRITE`: CASE helyett FILTER | Egy WHEN; ELSE NULL vagy hiányzó ELSE; közvetlen oszlop/egész konstans; COUNT, SUM, AVG, MIN, MAX, BOOL_AND/BOOL_OR. DISTINCT megmarad. Ablak, meglévő FILTER, rendezett aggregátum, ismeretlen függvény és ELSE 0 kizárva. |
 | Fölösleges GROUP BY oszlopok | `REDUNDANT_GROUP_BY_REWRITE` | Egy közvetlen tábla teljes, érvényes, nem halasztható elsődleges kulcsa alapján. Összetett kulcs támogatott. GROUPING, csoportosítási halmaz, sorszám és kifejezés nem támogatott. |
-| Belső rendezés | `INNER_ORDER_BY_REWRITE` | EXISTS vagy közvetlen külső COUNT/MIN/MAX; nincs belső LIMIT/OFFSET, DISTINCT, ablak vagy függvényhívás. A külső ORDER BY megmarad. |
+| Belső rendezés | `INNER_ORDER_BY_REWRITE` | Közvetlen külső COUNT/MIN/MAX; az EXISTS külön szabályhoz tartozik; nincs belső LIMIT/OFFSET, DISTINCT, ablak vagy függvényhívás. A külső ORDER BY megmarad. |
 | UNION ALL | `DISJOINT_UNION_ALL_REWRITE` | Két ág ugyanazon tábla azonos oszlopaival, teljes elsődleges kulccsal. Ugyanarra a kimeneti egész oszlopra különböző egész konstansokkal szűrnek. Az ágak egyedisége és különbözősége is igazolt. |
 | CTE materializálás | `CTE_INLINING_REWRITE`, külön alternatíva | Explicit MATERIALIZED → NOT MATERIALIZED; nem rekurzív SELECT, függvény/cast, számoló vagy egyéni operátor, LIMIT/OFFSET, DISTINCT, ablak és adatot módosító CTE nélkül. PostgreSQL 12+. |
 | JOIN előtti összesítés | `PREAGGREGATE_JOIN_REWRITE`, külön alternatíva | Két közvetlen tábla INNER JOIN-ja. A bal oldal teljes elsődleges kulcsa benne van a kapcsolásban és a csoportosításban. Kimenet: bal oszlopok és közvetlen jobb oldali COUNT/SUM/AVG/MIN/MAX. Nincs WHERE/HAVING/rendezés/lapozás. |
@@ -54,3 +54,41 @@ A PostgreSQL dokumentáció az SQL-jelentéshez szolgál forrásként. Az átír
 - [UNION és UNION ALL](https://www.postgresql.org/docs/18/queries-union.html)
 - [CTE materializálás](https://www.postgresql.org/docs/18/queries-with.html#QUERIES-WITH-CTE-MATERIALIZATION)
 - [LIMIT/OFFSET](https://www.postgresql.org/docs/18/queries-limit.html)
+
+## További hat átírás és két figyelmeztetés
+
+| Szabály | Példa / hatás | Mikor engedjük? |
+|---|---|---|
+| `COUNT_EXISTENCE_REWRITE` bővítése | `COUNT(o.amount)>0` → EXISTS, az `o.amount IS DISTINCT FROM NULL` feltétellel | Minősített, a belső közvetlen táblához tartozó oszlop. A NULL-érték kimarad, a NULL-mezőket tartalmazó nem NULL rekord továbbra is számít. COUNT(DISTINCT), FILTER, csoportosítás, külső oszlop és tetszőleges kifejezés kimarad. A =0 jellegű feltételek NOT EXISTS-t kapnak. |
+| `COALESCE_FILTER_REWRITE` | `COALESCE(amount,0)>10` → `amount>10` | Igazolt beépített egész/numeric oszlop és egész konstansok. A helyettesítő érték nem teljesítheti a feltételt. Csak közvetlen WHERE vagy annak AND-tagja; NOT/OR és kimeneti logikai kifejezés nem támogatott. |
+| `GROUPED_DISTINCT_REWRITE` | Teljes csoportkulcsot tartalmazó SELECT DISTINCT → SELECT | Minden GROUP BY oszlop azonos alakban kimeneti oszlop is. Nincs GROUPING SETS, DISTINCT ON, ablak vagy sorokat többszöröző függvény. A vetület csak közvetlen oszlopokat és támogatott aggregátumokat tartalmaz. |
+| `EXISTS_SIMPLIFICATION_REWRITE` | `EXISTS(SELECT DISTINCT id … ORDER BY id LIMIT 1)` → `EXISTS(SELECT 1 …)` | Egyszerű, közvetlen táblás SELECT; pozitív egész LIMIT. LIMIT 0, OFFSET, DISTINCT ON, csoportosítás, aggregátum, ablak, függvény, zárolás, halmazművelet és további alkérdés kimarad. NOT EXISTS alatt is használható. |
+| `MERGE_IN_REWRITE` | `id IN (1,2) AND id IN (2,3)` → `id IN (2)` | Igazolt egész/numeric oszlop, NULL nélküli egész konstanslisták. Közvetlen WHERE/AND; üres metszetnél FALSE. NULL-t, paramétert, szöveges összehasonlítást, OR/NOT-környezetet nem általánosítunk. |
+| `LEFT_JOIN_INNER_REWRITE` | A jobb oldali oszlop WHERE-összehasonlítása mellett LEFT JOIN → INNER JOIN | Két igazolt közvetlen tábla, beépített típusú oszlopok, egyszerű egyenlőségkapcsolás és NULL-t kizáró összehasonlítás. A WHERE a helyén marad; nem kerül az ON-ba. Az ismétlődő párok és a jobb oldali kimeneti oszlopok is megmaradnak. |
+| `COUNT_CASE_NON_NULL` — csak jelzés | `COUNT(CASE WHEN … THEN 1 ELSE 0 END)` | Minden ág nem NULL konstans; a 0-t is számoljuk. Nincs automatikus FILTER-re csere, mert az eltérő eredményt adhat. DISTINCT vagy NULL/dinamikus ágeredmény esetén nem jelzünk. |
+| `UNORDERED_AGGREGATE` — csak jelzés | `array_agg` / `string_agg` saját ORDER BY nélkül | Ha fontos az elemek sorrendje, azt az aggregátumban kell megadni. A kívánt rendezést nem találgatjuk. Ablakos hívást és saját ORDER BY-t tartalmazó aggregátumot kihagyunk. A jelzés önmagában nem jelent hibás eredményt. |
+
+A COALESCE, IN és LEFT JOIN szabály friss metaadatot igényel; kapcsolat nélkül nem ad igazoltnak tekintett javaslatot. A csoportosított DISTINCT, EXISTS és COUNT egyszerűsítése AST alapján is felismerhető. A rutinparaméterek támogatott beépített típusjelölése megmarad; az általános oszlopkonverziót nem kezeljük ugyanígy. A beépített műveletek szokásos jelentését feltételezzük, ahogy a többi szabály is.
+
+A korábbi EXISTS-beli ORDER BY eltávolítása átkerült az új EXISTS-szabályba; a régi megkettőzött kódot töröltük. A LEFT JOIN figyelmeztetés és átírás közös mintafelismerőt használ. Nem került be új csomag vagy külön SQL-feldolgozó.
+
+### Az új példák manuális kipróbálása
+
+Az [SQL-mintafájl](../examples/additional-rewrites.sql) 8–15. példáit egyenként töltsd be. A 8–13. esetnél legyen meg a fenti változás, és az eredményellenőrzés egyezést mutasson. Több szabály összeépülhet: az egyelemű IN további lépésben egyenlőséggé egyszerűsödhet. A 14–15. példánál a Részletekben jelenjen meg a figyelmeztetés, automatikus javítás nélkül.
+
+Külön ellenpéldák: `COALESCE(amount,0)=0` ne veszítse el a NULL-kezelést; `EXISTS(SELECT count(*) FROM orders)` és `EXISTS(SELECT id FROM orders LIMIT 0)` ne legyen egyszerű SELECT 1-re cserélve; csoportkulcs nélküli `SELECT DISTINCT count(*) … GROUP BY customer_id` tartsa meg a DISTINCT-et. `LEFT JOIN … WHERE o.id IS NULL` ne váljon INNER JOIN-ná (más, anti-join szabály ettől még alkalmazható).
+
+Az automatizált tesztek az új szabályok mellett a visszautasított alakokat, a metaadat futás előtti újraellenőrzését és a rutin paraméterneveinek visszaállítását is ellenőrzik. Az élő PostgreSQL-tesztek a nem NULL rekordon belüli NULL mezőket, az ismétlődő adatokat, az üres belső táblát és a teljesen üres bemenetet is lefedik.
+
+### További források
+
+Az ötletekhez a jOOQ dokumentált transzformációit is felhasználtuk, saját PostgreSQL AST-megvalósítással és az itt felsorolt szűkítésekkel. Nem a jOOQ kódját másoltuk át.
+
+- [jOOQ: COUNT(expression) létezésvizsgálat](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-scalar-subquery-count-expression-gt-zero/)
+- [jOOQ: fölösleges DISTINCT](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-unnecessary-distinct/)
+- [jOOQ: fölösleges EXISTS-elemek](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-unnecessary-exists-subquery-clauses/)
+- [jOOQ: IN-feltételek összevonása](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-merge-in-predicates/)
+- [PostgreSQL: COALESCE](https://www.postgresql.org/docs/18/functions-conditional.html#FUNCTIONS-COALESCE-NVL-IFNULL)
+- [PostgreSQL: NULL és összetett értékek összehasonlítása](https://www.postgresql.org/docs/18/functions-comparison.html)
+- [PostgreSQL: LEFT JOIN és a WHERE helye](https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-JOIN)
+- [PostgreSQL: COUNT, array_agg, string_agg és rendezés](https://www.postgresql.org/docs/18/functions-aggregate.html)

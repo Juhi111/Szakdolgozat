@@ -35,6 +35,9 @@ internal static class RewriteAst
     public static bool Type(TypeName type, string name) => type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);
+    // A rutinok védett helyőrzőinek típusjelölése nem soronkénti oszlopkonverzió.
+    public static bool ParameterTypeCast(TypeCast cast) => cast.Arg?.ParamRef is { Number: > 0 } &&
+        new[] { "int2", "int4", "int8", "numeric", "text", "bool", "date", "timestamp", "timestamptz", "uuid" }.Any(name => Type(cast.TypeName, name));
     public static bool Supported(SelectStmt? select) => select is not null && select.Op == SetOperation.SetopNone &&
         select.IntoClause is null && select.LockingClause.Count == 0 &&
         select.FromClause.Count == 1 && select.FromClause[0].RangeVar is not null;

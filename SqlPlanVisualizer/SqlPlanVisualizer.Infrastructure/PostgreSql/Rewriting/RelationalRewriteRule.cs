@@ -131,6 +131,8 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         return !RewriteAst.Contains(node, n => n is FuncCall or SubLink or TypeCast ||
             n is ColumnRef c && Column(new Node { ColumnRef = c }, relation, table, false) is null);
     }
+    protected static bool NumericColumn(ColumnAnalysisMetadata? column) => column is { TypeSchema: "pg_catalog", IsDomain: false, TypeName: "int2" or "int4" or "int8" or "numeric" };
+
     protected static bool KeyType(ColumnAnalysisMetadata? c) => c is { TypeSchema: "pg_catalog", IsDomain: false } && c.TypeName is "int2" or "int4" or "int8" or "uuid";
     protected static bool SameEqualityType(ColumnAnalysisMetadata? a, ColumnAnalysisMetadata? b) => KeyType(a) && KeyType(b) && a!.TypeName == b!.TypeName;
     protected static bool Projection(SelectStmt s, RangeVar relation, DatabaseTableMetadata table) => s.TargetList.Count > 0 && s.TargetList.All(target =>

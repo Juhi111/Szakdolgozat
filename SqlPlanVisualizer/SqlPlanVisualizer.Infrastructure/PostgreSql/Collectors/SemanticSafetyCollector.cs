@@ -12,10 +12,26 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
     {
         if (entry.Node is A_Expr e && new AstContextResolver().GetClause(entry) is AstClause.Where or AstClause.JoinOn)
             Between(e, summary);
+        if (entry.Node is FuncCall function) Aggregate(function, summary);
         if (entry.Node is not SelectStmt select)
             return;
         DistinctOn(select, summary);
         LeftJoin(select, summary);
+    }
+
+    private static void Aggregate(FuncCall function, SqlStatementSummary summary)
+    {
+        string name = RewriteAst.Name(function);
+        int? offset = function.Location >= 0 ? function.Location : null;
+        if (name == "count" && !function.AggDistinct && function.Args.Count == 1 && function.Args[0].CaseExpr is { Args.Count: > 0 } c &&
+            c.Defresult?.AConst is { Isnull: false } && c.Args.All(n => n.CaseWhen?.Result?.AConst is { Isnull: false }))
+            summary.SemanticObservations.Add(new("COUNT_CASE_NON_NULL", "A COUNT a CASE mindkét eredményét megszámolja",
+                "A CASE minden ága nem NULL állandót ad. A COUNT ezért az összesítésbe jutó minden sort megszámolja, a 0 értékű eredményeket is.",
+                "Ha csak a feltételnek megfelelő sorokat szeretnéd számolni, COUNT(*) FILTER (WHERE feltétel) lehet megfelelő. Előbb ellenőrizd a szándékot; ezt nem írjuk át automatikusan.", offset));
+        if (name is "array_agg" or "string_agg" && function.AggOrder.Count == 0 && function.Over is null)
+            summary.SemanticObservations.Add(new("UNORDERED_AGGREGATE", "Az összesített elemek sorrendje nincs helyben megadva",
+                $"A(z) {name} hívás nem tartalmaz saját ORDER BY részt. A bemenet sorrendje befolyásolja az elkészült tömb vagy szöveg elemeinek sorrendjét.",
+                "Ha számít a sorrend, az aggregátumon belül add meg a kívánt rendezést és szükség esetén az egyedi tie-breaker kulcsot. A külső ORDER BY az eredménysorokat rendezi; a kívánt belső sorrendet nem találgatjuk.", offset));
     }
 
     private static void Between(A_Expr e, SqlStatementSummary summary)
@@ -70,26 +86,8 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
 
     private static void LeftJoin(SelectStmt select, SqlStatementSummary summary)
     {
-        // Szándékosan szűk feltétel: két közvetlen táblahivatkozás és felső szintű AND-tag.
-        if (select.WithClause is not null || select.FromClause.Count != 1 ||
-            select.FromClause[0].JoinExpr is not { Jointype: JoinType.JoinLeft, Alias: null, IsNatural: false } join ||
-            join.UsingClause.Count != 0 || join.Larg?.RangeVar is not { } lhs || join.Rarg?.RangeVar is not { } rhs ||
-            lhs.Alias?.Colnames.Count > 0 || rhs.Alias?.Colnames.Count > 0)
-            return;
-        string alias = rhs.Alias?.Aliasname ?? rhs.Relname;
-        if (alias == (lhs.Alias?.Aliasname ?? lhs.Relname))
-            return;
-        foreach (var node in RewriteAst.Conjuncts(select.WhereClause))
+        foreach (var (column, e) in LeftJoinFilterPattern.Read(select))
         {
-            if (node.AExpr is not { } e || RewriteAst.Op(e) is not ("=" or "<>" or "<" or ">" or "<=" or ">="))
-                continue;
-            Node? column = null;
-            if (RewriteAst.Column(e.Lexpr) && e.Rexpr is not null && RewriteAst.Literal(e.Rexpr))
-                column = e.Lexpr;
-            else if (RewriteAst.Column(e.Rexpr) && e.Lexpr is not null && RewriteAst.Literal(e.Lexpr))
-                column = e.Rexpr;
-            if (column?.ColumnRef is not { Fields.Count: 2 } c || c.Fields[0].String.Sval != alias)
-                continue;
             summary.SemanticObservations.Add(new("LEFT_JOIN_NULL_REJECTING_FILTER", "A WHERE kizárhatja a pár nélküli bal oldali sorokat",
                 $"A LEFT JOIN jobb oldalára hivatkozó {column.Deparse().GetValueOrThrow()} oszlopot összehasonlító feltétel a WHERE-ben szerepel. " +
                 "A szokásos beépített összehasonlításoknál a hiányzó jobb oldali sor NULL értéke nem teljesíti ezt a feltételt: a bal oldali sor így kiesik.",

@@ -80,7 +80,7 @@
     },
     {
       "Title": "Mikor ne alkalmazd automatikusan?",
-      "Text": "COUNT(oszlop) a NULL értékeket kihagyja. Csoportosított vagy HAVING-es alkérdésnél a naiv csere további feltételeket veszít."
+      "Text": "COUNT(oszlop) a NULL értékeket kihagyja: ezt az EXISTS szűrésében is meg kell őrizni. Az automatikus szabály a minősített belső oszlophoz IS DISTINCT FROM NULL feltételt ad, amely összetett értéknél sem keveri össze a NULL rekordot a NULL-mezőket tartalmazó rekorddal. Csoportosított vagy HAVING-es alkérdésnél a naiv csere további feltételeket veszít."
     },
     {
       "Title": "Mit nézz a saját elemzésedben?",

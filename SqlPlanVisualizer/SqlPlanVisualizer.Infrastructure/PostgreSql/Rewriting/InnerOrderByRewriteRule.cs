@@ -7,7 +7,7 @@ public sealed class InnerOrderByRewriteRule : StructuralRewriteRule
     public const string Id = "INNER_ORDER_BY_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "Nem használt belső rendezés elhagyása";
-    protected override string Explanation => "A létezésvizsgálat, illetve a kizárólag COUNT, MIN vagy MAX értéket kérő külső összesítés nem használja a belső sorok sorrendjét. LIMIT, OFFSET, DISTINCT ON és ablakfüggvény mellett a rendezést megtartjuk.";
+    protected override string Explanation => "A kizárólag COUNT, MIN vagy MAX értéket kérő külső összesítés nem használja a belső sorok sorrendjét. LIMIT, OFFSET, DISTINCT ON és ablakfüggvény mellett a rendezést megtartjuk.";
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;
@@ -20,8 +20,6 @@ public sealed class InnerOrderByRewriteRule : StructuralRewriteRule
             q.SortClause.Clear();
             return true;
         }
-        foreach (var link in parsed.Descendants<SubLink>().Where(l => l.SubLinkType == SubLinkType.ExistsSublink))
-            changed |= Clear(link.Subselect?.SelectStmt);
         foreach (var q in RewriteAst.QueryScopes(parsed))
         {
             if (q.FromClause.Count != 1 || q.FromClause[0].RangeSubselect is not { Lateral: false } input ||

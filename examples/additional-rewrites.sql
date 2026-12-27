@@ -41,3 +41,32 @@ FROM spv_extra_rules.customers c;
 -- Ellenpélda: ezt a CASE-t nem írjuk FILTER-re, mert ELSE 0 szerepel benne.
 SELECT sum(CASE WHEN o.customer_id = 1 THEN o.amount ELSE 0 END)
 FROM spv_extra_rules.orders o;
+
+-- 8. COUNT(oszlop) -> EXISTS; a NULL amount nem számít találatnak.
+SELECT c.id FROM spv_extra_rules.customers c
+WHERE (SELECT count(o.amount) FROM spv_extra_rules.orders o WHERE o.customer_id=c.id)>0;
+
+-- 9. A 0 helyettesítő érték sem lenne nagyobb 10-nél.
+SELECT id,amount FROM spv_extra_rules.orders WHERE COALESCE(amount,0)>10;
+
+-- 10. A teljes csoportkulcs a kimenetben van: DISTINCT fölösleges.
+SELECT DISTINCT customer_id,count(*) FROM spv_extra_rules.orders GROUP BY customer_id;
+
+-- 11. Az EXISTS számára a találat léte számít.
+SELECT c.id FROM spv_extra_rules.customers c
+WHERE EXISTS(SELECT DISTINCT o.id FROM spv_extra_rules.orders o
+             WHERE o.customer_id=c.id ORDER BY o.id LIMIT 1);
+
+-- 12. Csak a két IN-lista közös értékei jöhetnek szóba.
+SELECT id FROM spv_extra_rules.orders
+WHERE customer_id IN (1,2,3) AND customer_id IN (2,3,4);
+
+-- 13. A WHERE kizárja a pár nélküli sorokat: INNER JOIN is elegendő.
+SELECT c.id,o.id AS order_id,o.amount FROM spv_extra_rules.customers c
+LEFT JOIN spv_extra_rules.orders o ON o.customer_id=c.id WHERE o.amount>0;
+
+-- 14. Csak figyelmeztetés: COUNT a 0-t is megszámolja, nem csak a pozitív összegeket.
+SELECT count(CASE WHEN amount>100 THEN 1 ELSE 0 END) FROM spv_extra_rules.orders;
+
+-- 15. Csak figyelmeztetés: ha fontos a tömb/szöveg sorrendje, belső ORDER BY szükséges.
+SELECT array_agg(id),string_agg(name, ',') FROM spv_extra_rules.customers;
