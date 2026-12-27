@@ -63,8 +63,8 @@ public sealed partial class PreviewIntegrationTests
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         var report = item.Report;
         var testCase = Assert.Single(item.Cases);
-        await ExecuteAsync(item.PreviewCommand);
-        Assert.True(item.IsPreviewVisible);
+        await item.PrepareDefinitionDisplayAsync();
+        Assert.NotNull(item.DefinitionDisplay);
         int prepared = f.Service.Prepared.Count;
         f.Catalog.Sources = [];
 
@@ -78,7 +78,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Same(testCase, Assert.Single(item.Cases));
         Assert.Equal("42", Assert.Single(testCase.Parameters).SqlValue);
         Assert.Same(report, item.Report);
-        Assert.True(item.IsPreviewVisible);
+        Assert.NotNull(item.DefinitionDisplay);
         Assert.Equal(prepared, f.Service.Prepared.Count);
         Assert.Single(f.Service.Tests);
         Assert.Empty(f.Service.Suggestions);

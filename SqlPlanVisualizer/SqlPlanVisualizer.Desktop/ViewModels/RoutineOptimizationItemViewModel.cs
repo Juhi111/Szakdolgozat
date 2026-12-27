@@ -16,7 +16,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
 {
     private readonly Action _changed;
     private readonly Func<RoutineOptimizationItemViewModel, RoutineCaseTestReport, Task>? _openPlans;
-    private bool _available, _isPreviewVisible, _isTesting, _isApplying, _isApplied, _finished, _isSuggestingTestCases;
+    private bool _available, _isTesting, _isApplying, _isApplied, _finished, _isSuggestingTestCases;
     private RoutineTestReport? _report;
     private bool _reportMatchesInputs;
     private string _status;
@@ -32,7 +32,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         _openPlans = openPlans;
         _status = plan.HasChanges ? plan.CanTest ? "Add meg a tesztértékeket, majd indítsd a SELECT-ek ellenőrzését és mérését." : plan.TestBlockReason : "Nincs alkalmazható átírás.";
         TestCommand = new AsyncRelayCommand(() => test(this));
-        PreviewCommand = new AsyncRelayCommand(TogglePreviewAsync);
         AddCaseCommand = new RelayCommand(() =>
         {
             if (CanAddCase) AddCase();
@@ -41,17 +40,14 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         AddCase(false);
     }
     public RoutineDefinitionDisplay? DefinitionDisplay { get; private set; }
-    private async Task TogglePreviewAsync()
+    public async Task<RoutineDefinitionDisplay> PrepareDefinitionDisplayAsync()
     {
-        if (!CanPreview) return;
-        if (IsPreviewVisible) { IsPreviewVisible = false; return; }
-        long revision = Revision;
         if (DefinitionDisplay is null)
         {
             DefinitionDisplay = await Task.Run(() => RoutineDefinitionHighlight.Create(OriginalDefinition, SuggestedDefinition));
             OnPropertyChanged(nameof(DefinitionDisplay));
         }
-        if (CanPreview && Revision == revision) IsPreviewVisible = true;
+        return DefinitionDisplay;
     }
 
     public RoutineOptimizationPlan Plan { get; }
@@ -65,7 +61,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     public IReadOnlyList<SqlRewriteExplanation> ChangeSummary { get; }
     public ObservableCollection<RoutineTestCaseViewModel> Cases { get; } = [];
     public ICommand TestCommand { get; }
-    public ICommand PreviewCommand { get; }
     public ICommand AddCaseCommand { get; }
     public ICommand SuggestTestCasesCommand { get; }
     public long Revision { get; private set; }
@@ -88,15 +83,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         : "";
     public bool CanSaveVerified => _available && !_finished && !IsApplied && _reportMatchesInputs;
     public bool HasReport => Report is not null;
-    public bool IsPreviewVisible
-    {
-        get => _isPreviewVisible;
-        private set
-        {
-            _isPreviewVisible = value;
-            OnPropertyChanged();
-        }
-    }
     public bool IsSuggestingTestCases
     {
         get => _isSuggestingTestCases;
@@ -257,7 +243,6 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         Report = null;
         if (!IsApplied && !_finished)
         {
-            IsPreviewVisible = false;
             Status = Plan.HasChanges && !Plan.CanTest ? Plan.TestBlockReason : status;
         }
         OnPropertyChanged(nameof(CanTest));

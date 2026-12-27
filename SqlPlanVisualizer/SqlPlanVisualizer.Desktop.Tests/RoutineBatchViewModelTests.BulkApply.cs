@@ -14,7 +14,7 @@ public sealed class RoutineBulkApplyViewModelTests
         var f = await MeasuredRoutines(3);
         var reports = f.Vm.Items.Select(item => item.Report).ToArray();
         Assert.True(f.Vm.CanSaveSelected);
-        Assert.All(f.Vm.Items, item => { Assert.True(item.CanSaveVerified); Assert.False(item.IsPreviewVisible); });
+        Assert.All(f.Vm.Items, item => { Assert.True(item.CanSaveVerified); });
         var firstSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.ApplyHandler = call => call.Plan.Source.Routine.Oid == 1 ? firstSave.Task : Task.CompletedTask;
 
@@ -30,7 +30,7 @@ public sealed class RoutineBulkApplyViewModelTests
         Assert.Equal(new uint[] { 1, 2, 3 }, f.Service.Applications.Select(call => call.Plan.Source.Routine.Oid));
         Assert.Equal(reports, f.Service.Applications.Select(call => call.Report));
         Assert.All(f.Service.Applications, call => Assert.Equal("source", call.Source.Database));
-        Assert.All(f.Vm.Items, item => { Assert.True(item.IsApplied); Assert.False(item.IsPreviewVisible); Assert.False(item.CanSaveVerified); });
+        Assert.All(f.Vm.Items, item => { Assert.True(item.IsApplied); Assert.False(item.CanSaveVerified); });
         Assert.Contains("3 rutin mentve", f.Vm.Status);
         Assert.False(f.Vm.IsBusy);
         await f.Vm.SaveSelectedAsync();
@@ -61,7 +61,7 @@ public sealed class RoutineBulkApplyViewModelTests
         var saved = f.Vm.Items[7];
         saved.Cases[0].Parameters[0].SqlValue = "42";
         await f.Vm.TestItemAsync(saved);
-        await RoutineWorkflowFake.ExecuteAsync(saved.PreviewCommand);
+        await saved.PrepareDefinitionDisplayAsync();
         f.Vm.Items[0].IsSelectedForSave = false;
         await f.Vm.SaveSelectedAsync();
         f.Vm.Items[0].IsSelectedForSave = true;

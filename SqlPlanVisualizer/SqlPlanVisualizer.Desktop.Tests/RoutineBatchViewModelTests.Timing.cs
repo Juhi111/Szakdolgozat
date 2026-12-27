@@ -34,7 +34,7 @@ public sealed class RoutineCaseResultViewModelTests
         Assert.False(result.HasPlans);
         Assert.Null(result.Benchmark);
         Assert.Equal("", result.TimeChange);
-        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await item.PrepareDefinitionDisplayAsync();
         Assert.False(item.CanSaveVerified);
         await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);

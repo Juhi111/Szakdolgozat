@@ -69,7 +69,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.False(f.Vm.HasStatus);
 
         await f.Vm.TestItemAsync(item);
-        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await item.PrepareDefinitionDisplayAsync();
 
         Assert.True(Assert.Single(item.Report!.Cases).ResultCheck.BothEmpty);
         Assert.False(item.Report.CanApply);
@@ -119,17 +119,17 @@ public sealed class RoutineParameterSuggestionViewModelTests
     }
 
     [Fact]
-    public async Task AddingSuggestionInvalidatesOldEvidenceAndPreview()
+    public async Task AddingSuggestionInvalidatesOldEvidence()
     {
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
-        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await item.PrepareDefinitionDisplayAsync();
         Assert.True(item.CanSaveVerified);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Null(item.Report);
-        Assert.False(item.IsPreviewVisible);
+
         Assert.False(item.CanSaveVerified);
         Assert.Single(f.Service.Tests);
         Assert.Equal(0, f.Service.ApplyCalls);
@@ -327,14 +327,14 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.NotNull(empty.Benchmark);
         Assert.Same(item.Report.Cases[0].Benchmark, empty.Benchmark);
         Assert.Equal("", empty.TimeChange);
-        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await item.PrepareDefinitionDisplayAsync();
         Assert.False(item.CanSaveVerified);
         await f.Vm.SuggestTestCasesAsync(item);
         await f.Vm.TestItemAsync(item);
         Assert.Equal(2, item.Report!.Cases.Count);
         Assert.True(item.Report.Cases[0].ResultCheck.BothEmpty);
         Assert.True(item.Report.CanApply);
-        await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+        await item.PrepareDefinitionDisplayAsync();
         Assert.True(item.CanSaveVerified);
         Assert.Equal(0, f.Service.ApplyCalls);
     }

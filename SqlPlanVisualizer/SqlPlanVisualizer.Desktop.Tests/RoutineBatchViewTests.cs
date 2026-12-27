@@ -72,23 +72,37 @@ public sealed class RoutineBatchViewTests
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = f.Vm;
-            await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
-            Layout(window);
-            var text = Named<RoutineDefinitionView>(view, "RoutineReplacementDefinition");
+            window.Show();
+            var previewWindow = await OpenPreviewAsync(view, window);
+            Layout(previewWindow);
+            var text = Named<RoutineDefinitionView>(previewWindow, "RoutineReplacementDefinition");
             Assert.True(text.IsReadOnly);
             Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(replacement), text.DisplayText);
             Assert.Contains("\nWHERE", text.DisplayText.Replace("\r\n", "\n", StringComparison.Ordinal));
             Assert.Contains("\nRETURNS TABLE", text.DisplayText.Replace("\r\n", "\n", StringComparison.Ordinal));
             Assert.Equal(replacement, item.Plan.ReplacementDefinition);
             Assert.Equal(definition, item.Plan.Source.Definition);
-            var summary = Named<ItemsControl>(view, "RoutineChangeSummary");
+            var summary = Named<ItemsControl>(previewWindow, "RoutineChangeSummary");
             Assert.Equal(item.ChangeSummary, summary.Items.Cast<SqlRewriteExplanation>());
             Assert.Contains(Descendants(summary).OfType<TextBlock>(), block => block.Text == item.ChangeSummary[0].Change);
+            foreach (var block in Descendants(summary).OfType<TextBlock>())
+                Assert.True(Contrast(Assert.IsType<SolidColorBrush>(block.Foreground).Color, Color.FromRgb(228, 239, 244)) >= 4.5, block.Text);
             Assert.DoesNotContain(Descendants(view).OfType<Expander>(), expander => Equals(expander.Header, "Eredeti teljes definíció"));
             Assert.Empty(f.Service.Tests);
             Assert.Equal(0, f.Service.ApplyCalls);
-            Named<Border>(view, "RoutineReplacementPreviewPanel").BringIntoView(); Layout(window);
-            SaveSnapshot((FrameworkElement)window.Content, "routine-formatted-definition");
+            Assert.Null(view.FindName("RoutineReplacementPreviewPanel"));
+            Assert.Equal(ResizeMode.CanResize, previewWindow.ResizeMode);
+            Assert.Same(window, previewWindow.Owner);
+            double previousHeight = text.ActualHeight;
+            Layout((FrameworkElement)previewWindow.Content, 1400, 1000);
+            Assert.True(text.ActualHeight > previousHeight);
+            Assert.Same(previewWindow, await OpenPreviewAsync(view, window));
+            SaveSnapshot((FrameworkElement)previewWindow.Content, "routine-definition-window");
+            Descendants(previewWindow).OfType<Button>().Single(button => Equals(button.Content, "Bezárás")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Assert.Empty(window.OwnedWindows.Cast<Window>());
+            var reopened = await OpenPreviewAsync(view, window);
+            Assert.NotSame(previewWindow, reopened);
+            reopened.Close();
         }
         finally { window.Close(); }
     });
@@ -148,7 +162,7 @@ public sealed class RoutineBatchViewTests
             await f.Vm.TestItemAsync(item);
             Layout(window);
             Assert.True(button.IsEnabled);
-            Assert.False(item.IsPreviewVisible);
+
             Assert.Equal(0, f.Service.ApplyCalls);
             await RoutineWorkflowFake.ExecuteAsync(button.Command);
             Layout(window);
@@ -160,7 +174,7 @@ public sealed class RoutineBatchViewTests
     });
 
     [Fact]
-    public Task SelectWorkspaceShowsVerifiedResultsAndRequiresExplicitPreviewAndApply() => OnStaAsync(async () =>
+    public Task SelectWorkspaceShowsVerifiedResultsOpensSeparatePreviewAndSavesExplicitly() => OnStaAsync(async () =>
     {
         var (vm, service) = await RoutineBatchViewModelTests.CreateMeasuredForPresentationAsync();
         var item = Assert.Single(vm.Items);
@@ -189,13 +203,14 @@ public sealed class RoutineBatchViewTests
 
             var preview = Named<Button>(view, "RoutinePreviewButton");
             Assert.True(preview.IsEnabled);
-            await RoutineWorkflowFake.ExecuteAsync(preview.Command);
-            Layout(window);
-            Assert.True(item.IsPreviewVisible);
-            var definition = Named<RoutineDefinitionView>(view, "RoutineReplacementDefinition");
+            window.Show();
+            var previewWindow = await OpenPreviewAsync(view, window);
+            Layout(previewWindow);
+            var definition = Named<RoutineDefinitionView>(previewWindow, "RoutineReplacementDefinition");
             Assert.Equal(SqlDisplayFormatter.FormatRoutineDefinition(item.Plan.ReplacementDefinition), definition.DisplayText);
             Assert.Contains("DECLARE", definition.DisplayText);
             Assert.Contains("p_id", definition.DisplayText);
+            previewWindow.Close();
             vm.Stage = 2; Layout(window);
             var apply = Named<Button>(view, "RoutineSaveSelectedButton");
             Assert.True(apply.IsEnabled);
@@ -231,7 +246,7 @@ public sealed class RoutineBatchViewTests
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = vm; vm.Stage = 1; Layout(window);
-            await RoutineWorkflowFake.ExecuteAsync(item.PreviewCommand);
+            await item.PrepareDefinitionDisplayAsync();
             Assert.True(item.CanSaveVerified);
             await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
             Layout(window);
@@ -355,6 +370,57 @@ public sealed class RoutineBatchViewTests
         }
         finally { window.Close(); }
     });
+
+    private static async Task<RoutineDefinitionPreviewWindow> OpenPreviewAsync(RoutineBatchView view, Window owner)
+    {
+        Named<Button>(view, "RoutinePreviewButton").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        for (int i = 0; i < 200 && !owner.OwnedWindows.OfType<RoutineDefinitionPreviewWindow>().Any(); i++)
+            await Task.Delay(10);
+        return Assert.Single(owner.OwnedWindows.OfType<RoutineDefinitionPreviewWindow>());
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("verified")]
+    [InlineData("empty")]
+    public Task RoutineFeedbackHasReadableContrastInsideTheRealSelectedTab(string state) => OnStaAsync(async () =>
+    {
+        var f = new RoutineWorkspaceFixture();
+        if (state == "empty") f.Service.EmptyArguments.Add("42");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, state == "missing" ? [] : ["42"]);
+        if (state != "missing") await f.Vm.ReviewAsync();
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Layout(window);
+            var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
+            view.DataContext = f.Vm;
+            f.Vm.Stage = 1;
+            Layout(window);
+            foreach (string name in new[] { "RoutineItemStatusPanel", "RoutineWorkspaceStatusPanel", "RoutineTestResultPanel" })
+            {
+                var panel = Assert.IsType<Border>(view.FindName(name));
+                if (panel.Visibility != Visibility.Visible) continue;
+                var background = Assert.IsType<SolidColorBrush>(panel.Background).Color;
+                var texts = Descendants(panel).OfType<TextBlock>().Where(text => !InsideButton(text)).ToArray();
+                Assert.NotEmpty(texts);
+                foreach (var text in texts)
+                    Assert.True(Contrast(Assert.IsType<SolidColorBrush>(text.Foreground).Color, background) >= 4.5, text.Text);
+                panel.BringIntoView();
+            }
+            Layout(window);
+            SaveSnapshot((FrameworkElement)window.Content, "routine-contrast-" + state);
+        }
+        finally { window.Close(); }
+    });
+
+    private static bool InsideButton(DependencyObject element)
+    {
+        for (var parent = VisualTreeHelper.GetParent(element); parent is not null; parent = VisualTreeHelper.GetParent(parent))
+            if (parent is Button) return true;
+        return false;
+    }
 
     private static void SaveSnapshot(FrameworkElement content, string name) =>
         WpfTestHelpers.SaveSnapshot(content, name, new SolidColorBrush(Color.FromRgb(186, 203, 216)));
