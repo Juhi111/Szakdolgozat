@@ -93,9 +93,14 @@ public sealed class RoutineBatchViewTests
             Assert.Null(view.FindName("RoutineReplacementPreviewPanel"));
             Assert.Equal(ResizeMode.CanResize, previewWindow.ResizeMode);
             Assert.Same(window, previewWindow.Owner);
+            previewWindow.Width = 900;
+            previewWindow.Height = 560;
+            await previewWindow.Dispatcher.InvokeAsync(previewWindow.UpdateLayout, DispatcherPriority.ApplicationIdle);
             double previousHeight = text.ActualHeight;
-            Layout((FrameworkElement)previewWindow.Content, 1400, 1000);
-            Assert.True(text.ActualHeight > previousHeight);
+            previewWindow.Width = 1100;
+            previewWindow.Height = 700;
+            await previewWindow.Dispatcher.InvokeAsync(previewWindow.UpdateLayout, DispatcherPriority.ApplicationIdle);
+            Assert.True(text.ActualHeight > previousHeight, $"SQL height: {previousHeight} -> {text.ActualHeight}");
             Assert.Same(previewWindow, await OpenPreviewAsync(view, window));
             SaveSnapshot((FrameworkElement)previewWindow.Content, "routine-definition-window");
             Descendants(previewWindow).OfType<Button>().Single(button => Equals(button.Content, "Bezárás")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
