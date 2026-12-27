@@ -41,6 +41,25 @@ internal static class SqlFindingMetadataEvaluator
                         "Ez segíti az egyediség vizsgálatát. A DISTINCT elhagyhatóságát a külön átírási szabály ellenőrzi.");
         }
 
+        if (MatchesSource(relation, table) && !RewriteAst.Contains(select, n => n is SubLink or RangeSubselect))
+            foreach (var division in select.Descendants<A_Expr>().Where(IntegerDivisionPattern.Matches))
+            {
+                // Allekérdés és más lekérdezési szint oszlopaihoz nem használjuk a külső tábla típusait.
+                bool? IntegerType(Node node)
+                {
+                    if (IntegerDivisionPattern.IsInteger(node)) return true;
+                    string? name = ColumnName(node, relation, table);
+                    var column = table.Columns.FirstOrDefault(c => c.Name == name);
+                    if (column is not { TypeSchema: "pg_catalog", IsDomain: false }) return null;
+                    return column.TypeName switch { "int2" or "int4" or "int8" => true, "numeric" or "float4" or "float8" => false, _ => null };
+                }
+                bool? a = IntegerType(division.Lexpr), b = IntegerType(division.Rexpr);
+                if (a is null || b is null) continue;
+                Add("INTEGER_DIVISION", division.Location, "Az osztás ellenőrzött típusai",
+                    a == true && b == true ? "A feloldott oszloptípusok és literálok alapján mindkét operandus egész típusú: az osztás elhagyja a törtrészt." :
+                    "A feloldott típusok között numeric vagy lebegőpontos operandus van: ennél az osztásnál nincs két egész operandus miatti csonkolás.");
+            }
+
         if (select.WhereClause is null) return observations;
         var resolver = new AstContextResolver();
         foreach (var entry in (new RawStmt { Stmt = select.AsNode() }).Walk())

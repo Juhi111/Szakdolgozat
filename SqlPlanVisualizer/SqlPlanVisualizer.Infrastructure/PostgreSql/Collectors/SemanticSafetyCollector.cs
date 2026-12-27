@@ -12,11 +12,38 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
     {
         if (entry.Node is A_Expr e && new AstContextResolver().GetClause(entry) is AstClause.Where or AstClause.JoinOn)
             Between(e, summary);
+        if (entry.Node is A_Expr division && IntegerDivisionPattern.Matches(division))
+        {
+            bool known = IntegerDivisionPattern.IsInteger(division.Lexpr) && IntegerDivisionPattern.IsInteger(division.Rexpr);
+            summary.SemanticObservations.Add(new("INTEGER_DIVISION", known ? "Az egészosztás elhagyja a törtrészt" : "Ellenőrizd az osztás operandusainak típusát",
+                known ? "Mindkét operandus egész típusú: az osztás nullához közelítve csonkol, például 3 / 10 eredménye 0." :
+                "Ha mindkét operandus egész típusú, az osztás elhagyja a törtrészt. Az oszlopok típusát ebből az SQL-ből nem igazoltuk.",
+                "Arány vagy százalék számításánál ellenőrizd, kell-e törtrész. Ha igen, az osztás előtt alakíts legalább egy operandust numeric típusra; az eredmény utólagos castja nem hozza vissza az elveszett részt. Nem módosítjuk automatikusan.",
+                division.Location >= 0 ? division.Location : null));
+        }
         if (entry.Node is FuncCall function) Aggregate(function, summary);
         if (entry.Node is not SelectStmt select)
             return;
         DistinctOn(select, summary);
         LeftJoin(select, summary);
+        CountAfterLeftJoin(select, summary);
+    }
+
+    private static void CountAfterLeftJoin(SelectStmt select, SqlStatementSummary summary)
+    {
+        if (!LeftJoinFilterPattern.TryReadJoin(select, out var join) || select.WhereClause is not null || select.HavingClause is not null ||
+            select.GroupClause.Count == 0) return;
+        var left = join.Larg.RangeVar;
+        string qualifier = left.Alias?.Aliasname ?? left.Relname;
+        if (!select.GroupClause.All(n => n.ColumnRef is { Fields.Count: 2 } c && c.Fields[0].String?.Sval == qualifier && c.Fields[1].String is not null)) return;
+        foreach (var target in select.TargetList)
+        {
+            if (target.ResTarget?.Val?.FuncCall is not { AggDistinct: false, AggFilter: null, Over: null, AggOrder.Count: 0 } f ||
+                RewriteAst.Name(f) != "count" || !(f.AggStar || f.Args.Count == 1 && RewriteAst.Integer(f.Args[0], out _))) continue;
+            summary.SemanticObservations.Add(new("COUNT_AFTER_LEFT_JOIN", "A COUNT a pár nélküli bal oldali sort is számolja",
+                "A LEFT JOIN jobb oldali találat nélkül is megtartja a bal oldali sort. A COUNT(*) vagy nem NULL konstans számlálása ezért nem feltétlenül a jobb oldali találatok számát adja; egy ilyen sornál 0 helyett 1 lehet az eredmény.",
+                "Ha a jobb oldali találatokat számolnád, annak egy igazoltan nem NULL azonosítóját számold. Ellenőrizd a szándékot és a kapcsolás többszörözését; az eredményt megváltoztató cserét nem végezzük automatikusan.", f.Location >= 0 ? f.Location : null));
+        }
     }
 
     private static void Aggregate(FuncCall function, SqlStatementSummary summary)

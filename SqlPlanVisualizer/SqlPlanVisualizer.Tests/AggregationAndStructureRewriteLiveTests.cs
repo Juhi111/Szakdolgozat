@@ -41,6 +41,16 @@ public class AggregationAndStructureRewriteLiveTests
             var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables));
             (string Id, string Sql)[] cases =
             [
+                (AndToNotInRewriteRule.Id, "SELECT id,customer_id FROM lab.orders WHERE customer_id<>1 AND customer_id<>99"),
+                (AndToNotInRewriteRule.Id, "SELECT id FROM lab.orders WHERE NOT(customer_id<>1 AND customer_id<>99)"),
+                (AndToNotInRewriteRule.Id, "SELECT id FROM lab.orders WHERE customer_id<>1 AND customer_id<>99 AND id>1"),
+                (MergeInRewriteRule.Id, "SELECT id FROM lab.orders WHERE customer_id IN (1,3) OR customer_id IN (3,99)"),
+                (MergeInRewriteRule.Id, "SELECT id FROM lab.orders WHERE id>1 AND (customer_id IN (1,3) OR customer_id IN (3,99))"),
+                (MergeInRewriteRule.Id, "SELECT id FROM lab.orders WHERE customer_id IN (1,3) OR id=4 OR customer_id IN (3,99)"),
+                (CountConstantRewriteRule.Id, "SELECT count(1), count(0) FILTER(WHERE amount>0) FROM lab.orders"),
+                (CountConstantRewriteRule.Id, "SELECT customer_id,count(1) FROM lab.orders GROUP BY customer_id"),
+                (CountConstantRewriteRule.Id, "SELECT id,count(1) OVER(ORDER BY id ROWS BETWEEN 1 PRECEDING AND CURRENT ROW) FROM lab.orders"),
+                (DuplicateOrderByRewriteRule.Id, "SELECT id,customer_id FROM lab.orders ORDER BY customer_id DESC NULLS LAST, customer_id ASC NULLS FIRST, id"),
                 ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(o.amount) FROM lab.orders o WHERE o.customer_id=c.id)>0"),
                 ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(o.amount) FROM lab.orders o WHERE o.customer_id=c.id)=0"),
                 ("COUNT_EXISTENCE_REWRITE", "SELECT c.id FROM lab.customers c WHERE (SELECT count(p.value) FROM lab.payloads p WHERE p.id=c.id)>0"),
@@ -87,10 +97,21 @@ public class AggregationAndStructureRewriteLiveTests
                     var rewritten = Assert.Single(engine.Suggest(sql).Where(r => r.RuleId == item.Id));
                     await db.AssertEquivalentRowsAsync(sql, rewritten.SuggestedSql);
                     Assert.Equal(await Shape(db, sql), await Shape(db, rewritten.SuggestedSql));
+                    if (item.Id == DuplicateOrderByRewriteRule.Id)
+                        Assert.Equal(await OrderedIds(db, sql), await OrderedIds(db, rewritten.SuggestedSql));
                 }
             }
         }
         finally { await db.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE"); }
+    }
+
+    private static async Task<long[]> OrderedIds(NpgsqlConnection db, string sql)
+    {
+        await using var command = new NpgsqlCommand(sql, db);
+        await using var reader = await command.ExecuteReaderAsync();
+        var ids = new List<long>();
+        while (await reader.ReadAsync()) ids.Add(reader.GetInt64(0));
+        return ids.ToArray();
     }
 
     private static async Task<string[]> Shape(NpgsqlConnection db, string sql)

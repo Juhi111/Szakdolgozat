@@ -63,7 +63,7 @@ A PostgreSQL dokumentáció az SQL-jelentéshez szolgál forrásként. Az átír
 | `COALESCE_FILTER_REWRITE` | `COALESCE(amount,0)>10` → `amount>10` | Igazolt beépített egész/numeric oszlop és egész konstansok. A helyettesítő érték nem teljesítheti a feltételt. Csak közvetlen WHERE vagy annak AND-tagja; NOT/OR és kimeneti logikai kifejezés nem támogatott. |
 | `GROUPED_DISTINCT_REWRITE` | Teljes csoportkulcsot tartalmazó SELECT DISTINCT → SELECT | Minden GROUP BY oszlop azonos alakban kimeneti oszlop is. Nincs GROUPING SETS, DISTINCT ON, ablak vagy sorokat többszöröző függvény. A vetület csak közvetlen oszlopokat és támogatott aggregátumokat tartalmaz. |
 | `EXISTS_SIMPLIFICATION_REWRITE` | `EXISTS(SELECT DISTINCT id … ORDER BY id LIMIT 1)` → `EXISTS(SELECT 1 …)` | Egyszerű, közvetlen táblás SELECT; pozitív egész LIMIT. LIMIT 0, OFFSET, DISTINCT ON, csoportosítás, aggregátum, ablak, függvény, zárolás, halmazművelet és további alkérdés kimarad. NOT EXISTS alatt is használható. |
-| `MERGE_IN_REWRITE` | `id IN (1,2) AND id IN (2,3)` → `id IN (2)` | Igazolt egész/numeric oszlop, NULL nélküli egész konstanslisták. Közvetlen WHERE/AND; üres metszetnél FALSE. NULL-t, paramétert, szöveges összehasonlítást, OR/NOT-környezetet nem általánosítunk. |
+| `MERGE_IN_REWRITE` | `id IN (1,2) AND id IN (2,3)` → `id IN (2)` | Igazolt egész/numeric oszlop, NULL nélküli egész konstanslisták. Közvetlen WHERE/AND-metszet vagy WHERE-ben, illetve AND-tagként szereplő OR-unió. Üres AND-metszetnél FALSE. NULL-t, paramétert, szöveges összehasonlítást és NOT-környezetet nem általánosítunk. |
 | `LEFT_JOIN_INNER_REWRITE` | A jobb oldali oszlop WHERE-összehasonlítása mellett LEFT JOIN → INNER JOIN | Két igazolt közvetlen tábla, beépített típusú oszlopok, egyszerű egyenlőségkapcsolás és NULL-t kizáró összehasonlítás. A WHERE a helyén marad; nem kerül az ON-ba. Az ismétlődő párok és a jobb oldali kimeneti oszlopok is megmaradnak. |
 | `COUNT_CASE_NON_NULL` — csak jelzés | `COUNT(CASE WHEN … THEN 1 ELSE 0 END)` | Minden ág nem NULL konstans; a 0-t is számoljuk. Nincs automatikus FILTER-re csere, mert az eltérő eredményt adhat. DISTINCT vagy NULL/dinamikus ágeredmény esetén nem jelzünk. |
 | `UNORDERED_AGGREGATE` — csak jelzés | `array_agg` / `string_agg` saját ORDER BY nélkül | Ha fontos az elemek sorrendje, azt az aggregátumban kell megadni. A kívánt rendezést nem találgatjuk. Ablakos hívást és saját ORDER BY-t tartalmazó aggregátumot kihagyunk. A jelzés önmagában nem jelent hibás eredményt. |
@@ -92,3 +92,31 @@ Az ötletekhez a jOOQ dokumentált transzformációit is felhasználtuk, saját 
 - [PostgreSQL: NULL és összetett értékek összehasonlítása](https://www.postgresql.org/docs/18/functions-comparison.html)
 - [PostgreSQL: LEFT JOIN és a WHERE helye](https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-JOIN)
 - [PostgreSQL: COUNT, array_agg, string_agg és rendezés](https://www.postgresql.org/docs/18/functions-aggregate.html)
+
+## Listák, rendezés és számlálás további egyszerűsítései
+
+| Szabály | Példa | Alkalmazási határ |
+|---|---|---|
+| `AND_TO_NOT_IN_REWRITE` | `id<>1 AND id<>2` → `id NOT IN (1,2)` | Azonos közvetlen oszlop, azonos fajtájú, nem NULL egész/szövegkonstansok. A többi AND-tag megmarad. A NULL oszlopérték logikai jelentése is megmarad, így NOT alatt is kezelhető. Változó, függvény, cast és egyéni operátor nem kerül a listába. |
+| `MERGE_IN_REWRITE` bővítése | `id IN (1,2) OR id IN (2,3)` → `id IN (1,2,3)` | A meglévő AND-metszet közös kódját használja. Igazolt beépített egész/numeric oszlop és egész listák; a WHERE OR-ja vagy egy AND-tagban szereplő OR támogatott. A többi OR-ág és AND-tag megmarad. NOT alá nem lépünk. |
+| `DUPLICATE_ORDER_BY_REWRITE` | `ORDER BY o.id,o.id,o.name` → `ORDER BY o.id,o.name` | Azonos alakú közvetlen oszlophivatkozások, alapértelmezett összehasonlítással. Az első előfordulás iránya és NULL-rendezése marad. Sorszám, kifejezés, explicit COLLATE és USING operátor kimarad. SELECT-szintű rendezés, nem ablak- vagy aggregátumon belüli ORDER BY. |
+| `COUNT_CONSTANT_REWRITE` | `COUNT(1)` → `COUNT(*)` | Nem NULL egész literál; nincs DISTINCT, cast, VARIADIC vagy aggregátumon belüli ORDER BY. A meglévő FILTER, OVER és ablakkeret megmarad. COUNT(NULL), COUNT(oszlop), COUNT(DISTINCT 1) nem ilyen csere. |
+| `COUNT_AFTER_LEFT_JOIN` — csak jelzés | Bal oldali csoportonkénti COUNT(*) egy LEFT JOIN után | Két közvetlen tábla, bal oldali minősített csoportkulcsok, közvetlen COUNT(*) vagy COUNT(egész konstans) kimenet. WHERE, HAVING, FILTER és ablak nélkül. A hiányzó jobb oldali pár is adhat egy számolt sort; üzleti szándék nélkül nem cseréljük COUNT(jobb_azonosító)-ra. |
+| `INTEGER_DIVISION` — csak jelzés | `3/10*100` → 0 | Egész literáloknál és explicit egész castnál biztos, közvetlen oszlopoknál feltételes jelzés. Egyértelmű, közvetlen táblához tartozó friss metaadat megerősíti vagy cáfolja a két egész operandust. Ismeretlen domain, függvény vagy más lekérdezési szint típusa nem igazolható így. |
+
+Az egyszerűsítések elsősorban az SQL érthetőségét javítják; változatlan végrehajtási terv is jó eredmény lehet. A két figyelmeztetés nem állítja, hogy az SQL hibás, és nem ad automatikus, eredményt megváltoztató javítást. Egészosztásnál az operandust kell az osztás **előtt** átalakítani, ha törtrészre van szükség: az eredmény utólagos castja késő.
+
+A [mintafájl](../examples/additional-rewrites.sql) **16–21. példái** mutatják az új eseteket. Kapcsolattal a 16–19. lekérdezésnél ellenőrizd az átírást és az eredményegyezést. A 18.-nál a rendezett sorok sorrendje is maradjon meg. A 20.-nál nézd meg a rendelés nélküli ügyfél számlálását; a 21.-nél hasonlítsd össze az egész és numeric osztást. A figyelmeztetés mellett nem jelenhet meg automatikus szemantikai javítás. Az IN-unió metaadat nélkül nem javasolható; a másik három átírás offline is felismerhető.
+
+A tesztek NULL-os és ismétlődő értékeket, üres táblákat, nem támogatott alakokat, kombinált szabályfuttatást és rutinparaméter-visszaállítást fednek le. A PostgreSQL-tesztek a rendezésnél a visszaadott sorok **sorrendjét** is ellenőrzik a kétirányú EXCEPT ALL és oszlopnév-/típusellenőrzés mellett.
+
+Források; saját megvalósítás a meglévő PgSqlParser AST-n, új külső csomag nélkül:
+
+- [jOOQ: AND → NOT IN](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-and-ne-to-not-in/)
+- [jOOQ: IN-listák összevonása](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-merge-in-predicates/)
+- [jOOQ: ismétlődő ORDER BY elemek](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-unnecessary-order-by-expressions/)
+- [jOOQ: COUNT konstanson](https://www.jooq.org/doc/latest/manual/sql-building/queryparts/sql-transformation/transform-patterns/transform-patterns-count-constant/)
+- [PostgreSQL: rendezés](https://www.postgresql.org/docs/18/queries-order.html)
+- [PostgreSQL: COUNT](https://www.postgresql.org/docs/18/functions-aggregate.html)
+- [PostgreSQL: külső kapcsolások](https://www.postgresql.org/docs/18/queries-table-expressions.html#QUERIES-JOIN)
+- [PostgreSQL: egészosztás](https://www.postgresql.org/docs/18/functions-math.html)

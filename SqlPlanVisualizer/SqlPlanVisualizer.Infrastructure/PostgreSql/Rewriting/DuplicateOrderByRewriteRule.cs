@@ -1,0 +1,27 @@
+using PgSqlParser;
+
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
+
+public sealed class DuplicateOrderByRewriteRule : StructuralRewriteRule
+{
+    public const string Id = "DUPLICATE_ORDER_BY_REWRITE";
+    protected override string RuleId => Id;
+    protected override string Title => "Ismétlődő rendezési oszlop elhagyása";
+    protected override string Explanation => "Ugyanaz a közvetlen oszlop már korábban meghatározta a sorrendet, ezért a későbbi ismétlése elhagyható. Az első rendezési előfordulást tartjuk meg.";
+    protected override bool Rewrite(ParseResult parsed)
+    {
+        bool changed = false;
+        foreach (var select in RewriteAst.QueryScopes(parsed))
+        {
+            var seen = new List<Node>();
+            for (int i = 0; i < select.SortClause.Count; i++)
+            {
+                if (select.SortClause[i].SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.Column(sort.Node)) continue;
+                if (!seen.Any(n => RewriteAst.SameColumn(n, sort.Node))) { seen.Add(sort.Node); continue; }
+                select.SortClause.RemoveAt(i--);
+                changed = true;
+            }
+        }
+        return changed;
+    }
+}

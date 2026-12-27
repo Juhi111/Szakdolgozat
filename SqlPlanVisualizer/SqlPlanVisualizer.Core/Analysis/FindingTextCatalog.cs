@@ -20,6 +20,8 @@ public static class FindingTextCatalog
         ["HIGH_PLANNING_SHARE"] = new("A végrehajtás előkészítése az idő jelentős részét igényelte.", "Gyakori futtatásnál vizsgáld meg az előkészített utasítás és az egyszerűbb szerkezet lehetőségét."),
         ["HIGH_JIT_SHARE"] = new("A lekérdezés közbeni kódfordítás számottevő időt igényelt.", "Mérd meg ugyanazt a lekérdezést JIT-tel és anélkül; ebből még nem következik, hogy a JIT hátrányos."),
         ["SELECT_STAR"] = new("A lekérdezés minden oszlopot elkér, akkor is, ha csak néhányra van szükség.", "Sorold fel azokat az oszlopokat, amelyeket valóban használsz."),
+        ["COUNT_AFTER_LEFT_JOIN"] = new("A COUNT(*) a pár nélküli bal oldali sort is megszámolhatja.", "Ha a jobb oldali találatok száma kell, vizsgáld meg egy igazoltan nem NULL jobb oldali azonosító számlálását. Nem írjuk át automatikusan."),
+        ["INTEGER_DIVISION"] = new("Két egész operandus osztása elhagyja a törtrészt; arányoknál ez félrevezető lehet.", "Törtrészhez az osztás előtt alakíts legalább egy operandust numeric típusra. Az egész eredmény lehet szándékos, ezért nem módosítjuk automatikusan."),
         ["COUNT_CASE_NON_NULL"] = new("A CASE minden eredménye beleszámít a COUNT-ba, a 0 is.", "Ellenőrizd, csak a feltételnek megfelelő sorokat akartad-e számolni; ehhez FILTER használható."),
         ["UNORDERED_AGGREGATE"] = new("Az összesített tömb vagy szöveg elemeinek sorrendje nincs az aggregátumban megadva.", "Ha számít a sorrend, az array_agg vagy string_agg híváson belül add meg az ORDER BY részt."),
         ["DISTINCT_USAGE"] = new("A DISTINCT eltávolítja az ismétlődő eredménysorokat. Ez külön feldolgozást igényelhet.", "Ellenőrizd, szükség van-e az ismétlődések eltávolítására, és mi okozza őket."),

@@ -68,6 +68,9 @@ public static class SqlRewriteRuleFactory
         ExistsSimplificationRewriteRule.Id => new ExistsSimplificationRewriteRule(),
         MergeInRewriteRule.Id => new MergeInRewriteRule(tables),
         LeftJoinInnerRewriteRule.Id => new LeftJoinInnerRewriteRule(tables),
+        AndToNotInRewriteRule.Id => new AndToNotInRewriteRule(),
+        DuplicateOrderByRewriteRule.Id => new DuplicateOrderByRewriteRule(),
+        CountConstantRewriteRule.Id => new CountConstantRewriteRule(),
         _ => throw new InvalidOperationException($"Nincs regisztrált átíró osztály: {id}")
     };
 }

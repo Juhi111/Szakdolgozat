@@ -74,7 +74,6 @@ public class PredicateAndExistenceRewriteTests
         Assert.Contains("o.id > 0", r.SuggestedSql);
     }
     [Theory]
-    [InlineData("SELECT id FROM lab.orders WHERE id IN (1,2) OR id IN (2,3)")]
     [InlineData("SELECT id FROM lab.orders WHERE NOT(id IN (1,2) AND id IN (3,4))")]
     [InlineData("SELECT id IN (1,2) AND id IN (3,4) FROM lab.orders")]
     [InlineData("SELECT id FROM lab.orders WHERE id IN (1,NULL) AND id IN (2,3)")]

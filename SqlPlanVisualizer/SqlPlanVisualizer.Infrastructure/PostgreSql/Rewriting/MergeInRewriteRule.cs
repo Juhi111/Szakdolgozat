@@ -7,27 +7,45 @@ public sealed class MergeInRewriteRule(IEnumerable<DatabaseTableMetadata>? table
 {
     public const string Id = "MERGE_IN_REWRITE";
     protected override string RuleId => Id;
-    protected override string Title => "IN-listák közös értékeinek megtartása";
-    protected override string Explanation => "Az AND-dal összekötött IN-listákból csak a mindegyikben szereplő értékeket hagyjuk meg. Üres metszetnél egyetlen sor sem teljesíti a WHERE feltételt.";
+    protected override string Title => "IN-listák összevonása";
+    protected override string Explanation => "AND esetén a közös, OR esetén az összes felsorolt értéket tartjuk meg egyetlen IN-listában. Az üres AND-metszet egyetlen sort sem enged át a WHERE feltételen.";
     protected override bool Supports(SelectStmt s) => RewriteAst.Supported(s);
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;
         if (Table(relation) is not { } table) return false;
         var conditions = RewriteAst.Conjuncts(s.WhereClause);
-        var lists = conditions.Where(n => n.AExpr is { Kind: A_Expr_Kind.AexprIn, Name.Count: 1 } e &&
-            e.Name[0].String?.Sval == "=" && NumericColumn(Column(e.Lexpr, relation, table)) &&
-            e.Rexpr?.List is { Items.Count: > 0 } list && list.Items.All(v => RewriteAst.Integer(v, out _)))
-            .GroupBy(n => Column(n.AExpr.Lexpr, relation, table)!.Name).FirstOrDefault(g => g.Count() > 1)?.ToArray();
-        if (lists is null) return false;
-        var common = lists[0].AExpr.Rexpr.List.Items.Select(n => n.AConst.Ival.Ival).ToHashSet();
-        foreach (var list in lists.Skip(1)) common.IntersectWith(list.AExpr.Rexpr.List.Items.Select(n => n.AConst.Ival.Ival));
-        var replacement = lists[0].Clone();
-        replacement.AExpr.Rexpr.List.Items.Clear();
-        replacement.AExpr.Rexpr.List.Items.Add(common.Order().Select(v => PgAst.Const(v).AsNode()));
-        if (common.Count == 0) replacement = PgAst.Const(false).AsNode();
-        var remaining = conditions.Where(n => !lists.Contains(n)).Select(n => n.Clone()).Append(replacement).ToArray();
-        s.WhereClause = remaining.Length == 1 ? remaining[0] : PgAst.And(remaining).AsNode();
+        // A WHERE önálló OR-ja és az AND-tagként szereplő OR-listák is helyben maradnak.
+        for (int i = 0; i < conditions.Count; i++)
+            if (conditions[i].BoolExpr is { Boolop: BoolExprType.OrExpr } either && Merge(either.Args.ToList(), false) is { } union)
+            {
+                conditions[i] = union;
+                s.WhereClause = conditions.Count == 1 ? union : PgAst.And(conditions.ToArray()).AsNode();
+                return true;
+            }
+        if (Merge(conditions, true) is not { } intersection) return false;
+        s.WhereClause = intersection;
         return true;
+
+        Node? Merge(List<Node> terms, bool intersect)
+        {
+            var lists = terms.Where(n => n.AExpr is { Kind: A_Expr_Kind.AexprIn, Name.Count: 1 } e &&
+                e.Name[0].String?.Sval == "=" && NumericColumn(Column(e.Lexpr, relation, table)) &&
+                e.Rexpr?.List is { Items.Count: > 0 } list && list.Items.All(v => RewriteAst.Integer(v, out _)))
+                .GroupBy(n => Column(n.AExpr.Lexpr, relation, table)!.Name).FirstOrDefault(g => g.Count() > 1)?.ToArray();
+            if (lists is null) return null;
+            var common = lists[0].AExpr.Rexpr.List.Items.Select(n => n.AConst.Ival.Ival).ToHashSet();
+            foreach (var list in lists.Skip(1))
+            {
+                var values = list.AExpr.Rexpr.List.Items.Select(n => n.AConst.Ival.Ival);
+                if (intersect) common.IntersectWith(values); else common.UnionWith(values);
+            }
+            var replacement = lists[0].Clone();
+            replacement.AExpr.Rexpr.List.Items.Clear();
+            replacement.AExpr.Rexpr.List.Items.Add(common.Order().Select(v => PgAst.Const(v).AsNode()));
+            if (common.Count == 0) replacement = PgAst.Const(false).AsNode();
+            var remaining = terms.Where(n => !lists.Contains(n)).Select(n => n.Clone()).Append(replacement).ToArray();
+            return remaining.Length == 1 ? remaining[0] : (intersect ? PgAst.And(remaining) : PgAst.Or(remaining)).AsNode();
+        }
     }
 }

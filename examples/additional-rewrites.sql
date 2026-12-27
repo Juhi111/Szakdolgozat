@@ -70,3 +70,27 @@ SELECT count(CASE WHEN amount>100 THEN 1 ELSE 0 END) FROM spv_extra_rules.orders
 
 -- 15. Csak figyelmeztetés: ha fontos a tömb/szöveg sorrendje, belső ORDER BY szükséges.
 SELECT array_agg(id),string_agg(name, ',') FROM spv_extra_rules.customers;
+
+-- 16. AND-os kizárások -> NOT IN; a többi feltétel megmarad.
+SELECT id,customer_id FROM spv_extra_rules.orders
+WHERE customer_id<>2 AND customer_id<>3 AND id>0;
+
+-- 17. Az OR-os IN-listák uniója; ehhez aktuális típusmetaadat szükséges.
+SELECT id FROM spv_extra_rules.orders
+WHERE customer_id IN (1,2) OR customer_id IN (2,3);
+
+-- 18. Az első rendezési előfordulás iránya és NULL-rendezése marad.
+SELECT id,customer_id FROM spv_extra_rules.orders
+ORDER BY customer_id DESC NULLS LAST, customer_id ASC NULLS FIRST, id;
+
+-- 19. COUNT(1) -> COUNT(*); a FILTER változatlan.
+SELECT count(1),count(1) FILTER(WHERE amount>100) FROM spv_extra_rules.orders;
+
+-- 20. Csak figyelmeztetés: rendelés nélkül is 1 lehet a COUNT(*).
+SELECT c.id,count(*) AS joined_rows,count(o.id) AS orders
+FROM spv_extra_rules.customers c LEFT JOIN spv_extra_rules.orders o ON o.customer_id=c.id
+GROUP BY c.id;
+
+-- 21. Csak figyelmeztetés: 0 és 30, illetve az utólagos cast sem javítja a 0-t.
+SELECT 3/10*100 AS integer_percent,3::numeric/10*100 AS numeric_percent,
+       (3/10)::numeric*100 AS late_cast;

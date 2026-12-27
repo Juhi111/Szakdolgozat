@@ -6,12 +6,8 @@ internal static class LeftJoinFilterPattern
 {
     internal static IEnumerable<(Node Column, A_Expr Comparison)> Read(SelectStmt select)
     {
-        if (select.WithClause is not null || select.FromClause.Count != 1 ||
-            select.FromClause[0].JoinExpr is not { Jointype: JoinType.JoinLeft, Alias: null, IsNatural: false, UsingClause.Count: 0 } join ||
-            join.Larg?.RangeVar is not { } left || join.Rarg?.RangeVar is not { } right ||
-            left.Alias?.Colnames.Count > 0 || right.Alias?.Colnames.Count > 0) yield break;
-        string alias = right.Alias?.Aliasname ?? right.Relname;
-        if (alias == (left.Alias?.Aliasname ?? left.Relname)) yield break;
+        if (!TryReadJoin(select, out var join)) yield break;
+        string alias = join.Rarg.RangeVar.Alias?.Aliasname ?? join.Rarg.RangeVar.Relname;
         foreach (var node in RewriteAst.Conjuncts(select.WhereClause))
         {
             if (node.AExpr is not { } e || RewriteAst.Op(e) is not ("=" or "<>" or "<" or ">" or "<=" or ">=")) continue;
@@ -20,4 +16,16 @@ internal static class LeftJoinFilterPattern
             if (column?.ColumnRef is { Fields.Count: 2 } c && c.Fields[0].String.Sval == alias) yield return (column, e);
         }
     }
+    internal static bool TryReadJoin(SelectStmt select, out JoinExpr join)
+    {
+        join = null!;
+        if (select.WithClause is not null || select.FromClause.Count != 1 ||
+            select.FromClause[0].JoinExpr is not { Jointype: JoinType.JoinLeft, Alias: null, IsNatural: false, UsingClause.Count: 0 } candidate ||
+            candidate.Larg?.RangeVar is not { } left || candidate.Rarg?.RangeVar is not { } right ||
+            left.Alias?.Colnames.Count > 0 || right.Alias?.Colnames.Count > 0 ||
+            (left.Alias?.Aliasname ?? left.Relname) == (right.Alias?.Aliasname ?? right.Relname)) return false;
+        join = candidate;
+        return true;
+    }
+
 }
