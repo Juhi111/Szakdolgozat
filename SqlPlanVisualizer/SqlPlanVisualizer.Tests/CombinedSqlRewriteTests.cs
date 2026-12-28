@@ -178,6 +178,25 @@ public class CombinedSqlRewriteTests
         Assert.Equal(0, explain.Calls);
     }
 
+    [Fact]
+    public void CancellationDuringARuleStopsBeforeTheNextRule()
+    {
+        using var cancellation = new CancellationTokenSource();
+        var next = new ProbeRule(RewriteOutput.Automatic);
+        var service = new SqlRewriteService([new CancellingRule(cancellation), next]);
+        Assert.Throws<OperationCanceledException>(() => service.SuggestCombined("SELECT 1", cancellation.Token));
+        Assert.Equal(0, next.Calls);
+    }
+
+    private sealed class CancellingRule(CancellationTokenSource cancellation) : ISqlRewriteRule
+    {
+        public IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
+        {
+            cancellation.Cancel();
+            return [];
+        }
+    }
+
     private sealed class Flip : ISqlRewriteRule
     {
         public IEnumerable<SqlRewriteSuggestion> Suggest(string sql) => [new() { RuleId = "flip", Title = "flip", OriginalSql = sql, SuggestedSql = sql == "a" ? "b" : "a", Explanation = "", Preconditions = "" }];

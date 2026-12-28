@@ -13,7 +13,7 @@ public sealed class DiagnosticLog
     public static DiagnosticLog Default { get; } = new(DefaultDirectory);
     public DiagnosticLog(string directory) => _directory = directory;
 
-    public void Write(string operation, Exception error)
+    public void Write(string operation, Exception error, DiagnosticContext? context = null)
     {
         // A napló hibája nem írhatja felül az eredeti művelet eredményét.
         try
@@ -41,6 +41,8 @@ public sealed class DiagnosticLog
             {
                 Timestamp = DateTimeOffset.UtcNow,
                 Operation = operation,
+                ApplicationVersion = typeof(DiagnosticLog).Assembly.GetName().Version?.ToString(),
+                Context = context,
                 Errors = errors
             });
             lock (_gate)

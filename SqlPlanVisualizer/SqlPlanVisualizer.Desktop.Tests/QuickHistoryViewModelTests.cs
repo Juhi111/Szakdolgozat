@@ -165,6 +165,26 @@ public sealed class QuickHistoryViewModelTests : IDisposable
         Assert.False(model.IsBusy);
     }
 
+    [Fact]
+    public async Task SavingUpdatesTheLoadedListWithoutReopeningOldFiles()
+    {
+        await SaveSettingsAsync(automatic: true, sources: true);
+        string oldPath = await _history.SaveAsync(Entry("old"), HistoryDirectory);
+        var model = NewModel();
+        await model.LoadAsync();
+        var old = model.SelectedEntry;
+        await File.WriteAllTextAsync(oldPath, "damaged externally");
+        var entry = Entry("new");
+        await model.RecordAnalysisAsync(_ => entry);
+        Assert.Equal(2, model.Entries.Count);
+        Assert.Same(old, model.SelectedEntry);
+        Assert.Same(entry, model.Entries[0].Entry);
+        Assert.Empty(model.Errors);
+        await model.LoadAsync();
+        Assert.Single(model.Entries);
+        Assert.Single(model.Errors);
+    }
+
     private QuickHistoryViewModel NewModel() => new(_settings, _history);
     private Task SaveSettingsAsync(bool automatic = false, bool sources = true) => _settings.SaveAsync(new UserSettings
     {

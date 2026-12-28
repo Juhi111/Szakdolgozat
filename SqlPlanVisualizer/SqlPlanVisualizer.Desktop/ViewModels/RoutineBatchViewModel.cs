@@ -379,30 +379,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
                 suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, options, password, progress, token, preserveExisting: fillMissing);
             token.ThrowIfCancellationRequested();
             if (!IsCurrent()) return;
-            _addingSuggestedCases = true;
-            int added;
-            try
-            {
-                var first = item.Cases.FirstOrDefault();
-                var suggestion = suggestions.Cases.FirstOrDefault();
-                if (fillMissing && first is not null && suggestion is not null && first.Parameters.Count == suggestion.Arguments.Count &&
-                    first.Parameters.Select((p, i) => string.IsNullOrWhiteSpace(p.SqlValue) || p.SqlValue == suggestion.Arguments[i]).All(match => match))
-                {
-                    for (int i = 0; i < first.Parameters.Count; i++)
-                        if (string.IsNullOrWhiteSpace(first.Parameters[i].SqlValue)) first.Parameters[i].SqlValue = suggestion.Arguments[i];
-                    added = 1;
-                }
-                else if (fillMissing)
-                {
-                    item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
-                    return;
-                }
-                else added = item.AddSuggestedCases(suggestions.Cases);
-            }
-            finally { _addingSuggestedCases = false; }
-            item.Status = suggestions.Message;
-            if (suggestions.Cases.Count > 0 && added == 0) item.Status = "A javasolt értékek már szerepelnek a tesztesetek között.";
-            if (suggestions.Cases.Count > 0 && !item.InputsReady) item.Status = "A hiányzó tesztértékeket töltsd ki, vagy töröld a hiányos esetet.";
+            ApplySuggestions(item, suggestions, fillMissing);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)
@@ -411,6 +388,34 @@ public sealed class RoutineBatchViewModel : ObservableObject
             if (IsCurrent()) item.Status = ex is ArgumentException or FormatException or InvalidOperationException ? ex.Message : "A tesztértékek keresése nem sikerült.";
         }
         finally { item.IsSuggestingTestCases = false; }
+    }
+
+    private void ApplySuggestions(RoutineOptimizationItemViewModel item, RoutineTestValueSuggestions suggestions, bool fillMissing)
+    {
+        _addingSuggestedCases = true;
+        int added;
+        try
+        {
+            var first = item.Cases.FirstOrDefault();
+            var suggestion = suggestions.Cases.FirstOrDefault();
+            if (fillMissing && first is not null && suggestion is not null && first.Parameters.Count == suggestion.Arguments.Count &&
+                first.Parameters.Select((p, i) => string.IsNullOrWhiteSpace(p.SqlValue) || p.SqlValue == suggestion.Arguments[i]).All(match => match))
+            {
+                for (int i = 0; i < first.Parameters.Count; i++)
+                    if (string.IsNullOrWhiteSpace(first.Parameters[i].SqlValue)) first.Parameters[i].SqlValue = suggestion.Arguments[i];
+                added = 1;
+            }
+            else if (fillMissing)
+            {
+                item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
+                return;
+            }
+            else added = item.AddSuggestedCases(suggestions.Cases);
+        }
+        finally { _addingSuggestedCases = false; }
+        item.Status = suggestions.Message;
+        if (suggestions.Cases.Count > 0 && added == 0) item.Status = "A javasolt értékek már szerepelnek a tesztesetek között.";
+        if (suggestions.Cases.Count > 0 && !item.InputsReady) item.Status = "A hiányzó tesztértékeket töltsd ki, vagy töröld a hiányos esetet.";
     }
 
     public Task ReviewAsync() => TestItemsAsync(null);
@@ -439,47 +444,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return;
                 if (!item.InputsReady) { incomplete++; continue; }
-                long itemRevision = item.Revision;
-                var cases = item.SnapshotCases();
-                int pairs = RewriteMeasurementPolicy.DefaultPairs;
-                item.InvalidateReport("A SELECT-ek ellenőrzése és mérése folyamatban…");
-                item.IsTesting = true;
-
-                try
-                {
-                    RoutineTestReport report;
-                    using (var progress = new OperationProgress<string>(message =>
-                    {
-                        if (ReferenceEquals(_operation, cancellation) && item.IsTesting && isCurrent()
-                            && item.Revision == itemRevision && !cancellation.IsCancellationRequested)
-                            item.Status = message;
-                    }))
-                        report = await _service.TestAsync(item.Plan, cases, pairs, source.Options, source.Password, progress, cancellation.Token);
-                    cancellation.Token.ThrowIfCancellationRequested();
-                    if (!isCurrent() || item.Revision != itemRevision) return;
-                    var expected = new RoutineTestRequest(item.Plan.Source.Routine, item.Plan.Source.Definition, item.Plan.ReplacementDefinition, cases, pairs).Fingerprint;
-                    if (report.RequestFingerprint != expected) throw new InvalidOperationException("A teszteredmény nem ehhez a rutinverzióhoz és tesztesethez tartozik.");
-                    item.Report = report;
-                    item.Status = report.Message;
-                    completed++;
-                    if (report.CanApply) saveable++;
-                    else failed++;
-                }
-                catch (OperationCanceledException)
-                {
-                    item.Status = "A SELECT-ek ellenőrzése és mérése megszakadt.";
-                    throw;
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLog.Default.Write("RoutineWorkspace.Test", ex);
-                    item.Status = ex is InvalidOperationException or ArgumentException or FormatException ? ex.Message : "A SELECT-ek mérése nem sikerült. Ellenőrizd a kapcsolatot és a megadott értékeket.";
-                    failed++;
-                }
-                finally
-                {
-                    item.IsTesting = false;
-                }
+                var outcome = await TestOneAsync(item, source.Options, source.Password, isCurrent, cancellation);
+                if (outcome == TestOutcome.Stale) return;
+                if (outcome != TestOutcome.Failed) completed++;
+                if (outcome == TestOutcome.Saveable) saveable++;
+                else failed++;
             }
             if (isCurrent())
             {
@@ -495,6 +464,52 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally
         {
             EndOperation(cancellation);
+        }
+    }
+
+    private enum TestOutcome { Saveable, Unsaveable, Failed, Stale }
+
+    private async Task<TestOutcome> TestOneAsync(RoutineOptimizationItemViewModel item, DatabaseConnectionOptions options,
+        string password, Func<bool> isCurrent, CancellationTokenSource cancellation)
+    {
+        long itemRevision = item.Revision;
+        var cases = item.SnapshotCases();
+        int pairs = RewriteMeasurementPolicy.DefaultPairs;
+        item.InvalidateReport("A SELECT-ek ellenőrzése és mérése folyamatban…");
+        item.IsTesting = true;
+
+        try
+        {
+            RoutineTestReport report;
+            using (var progress = new OperationProgress<string>(message =>
+            {
+                if (ReferenceEquals(_operation, cancellation) && item.IsTesting && isCurrent()
+                    && item.Revision == itemRevision && !cancellation.IsCancellationRequested)
+                    item.Status = message;
+            }))
+                report = await _service.TestAsync(item.Plan, cases, pairs, options, password, progress, cancellation.Token);
+            cancellation.Token.ThrowIfCancellationRequested();
+            if (!isCurrent() || item.Revision != itemRevision) return TestOutcome.Stale;
+            var expected = new RoutineTestRequest(item.Plan.Source.Routine, item.Plan.Source.Definition, item.Plan.ReplacementDefinition, cases, pairs).Fingerprint;
+            if (report.RequestFingerprint != expected) throw new InvalidOperationException("A teszteredmény nem ehhez a rutinverzióhoz és tesztesethez tartozik.");
+            item.Report = report;
+            item.Status = report.Message;
+            return report.CanApply ? TestOutcome.Saveable : TestOutcome.Unsaveable;
+        }
+        catch (OperationCanceledException)
+        {
+            item.Status = "A SELECT-ek ellenőrzése és mérése megszakadt.";
+            throw;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Default.Write("RoutineWorkspace.Test", ex);
+            item.Status = ex is InvalidOperationException or ArgumentException or FormatException ? ex.Message : "A SELECT-ek mérése nem sikerült. Ellenőrizd a kapcsolatot és a megadott értékeket.";
+            return TestOutcome.Failed;
+        }
+        finally
+        {
+            item.IsTesting = false;
         }
     }
 
@@ -525,48 +540,17 @@ public sealed class RoutineBatchViewModel : ObservableObject
                     handled++;
                     continue;
                 }
-                using var itemCancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellation.Token);
-                itemCancellation.CancelAfter(ApplyTimeout);
-                item.IsApplying = true;
-                item.Status = "A rutin módosításának mentése folyamatban…";
-                Status = $"{handled + 1}/{items.Length} · {item.ListTitle}: {item.Status}";
-                try
+                Status = $"{handled + 1}/{items.Length} · {item.ListTitle}: mentés…";
+                var outcome = await SaveOneAsync(item, entry.Report, source.Options, source.Password, cancellation.Token);
+                handled++;
+                switch (outcome)
                 {
-                    await _service.ApplyAsync(item.Plan, entry.Report, source.Options, source.Password, itemCancellation.Token);
-                    // A sikeres COMMIT visszaigazolását egy később érkező megszakítás sem változtatja meg.
-                    item.IsApplied = true;
-                    item.Status = "Mentve";
-                    saved++;
+                    case SaveOutcome.Saved: saved++; break;
+                    case SaveOutcome.Uncertain: uncertain++; break;
+                    case SaveOutcome.Failed: failed++; break;
+                    case SaveOutcome.Interrupted: interrupted++; break;
                 }
-                catch (RoutineCommitUncertainException ex)
-                {
-                    item.MarkFinished();
-                    item.Status = ex.Message;
-                    uncertain++;
-                }
-                catch (OperationCanceledException)
-                {
-                    item.InvalidateReport(cancellation.IsCancellationRequested
-                        ? "A mentés megszakadt. A módosítás nem lett véglegesítve. Újabb mentés előtt indíts új tesztet."
-                        : "A mentés túllépte az időkorlátot. Újabb mentés előtt indíts új tesztet.");
-                    if (cancellation.IsCancellationRequested)
-                    {
-                        interrupted++;
-                        throw;
-                    }
-                    failed++;
-                }
-                catch (Exception ex)
-                {
-                    DiagnosticLog.Default.Write("RoutineWorkspace.Apply", ex);
-                    item.InvalidateReport(ex is InvalidOperationException ? ex.Message : "A mentés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat.");
-                    failed++;
-                }
-                finally
-                {
-                    item.IsApplying = false;
-                    handled++;
-                }
+                cancellation.Token.ThrowIfCancellationRequested();
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -581,6 +565,47 @@ public sealed class RoutineBatchViewModel : ObservableObject
                     Status = $"A mentés megszakadt. {Status} {interrupted} mentés megszakadt; {items.Length - handled} mentés nem indult el.";
             }
             RefreshConnection();
+        }
+    }
+    private enum SaveOutcome { Saved, Uncertain, Failed, Interrupted }
+
+    private async Task<SaveOutcome> SaveOneAsync(RoutineOptimizationItemViewModel item, RoutineTestReport report,
+        DatabaseConnectionOptions options, string password, CancellationToken token)
+    {
+        using var itemCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        itemCancellation.CancelAfter(ApplyTimeout);
+        item.IsApplying = true;
+        item.Status = "A rutin módosításának mentése folyamatban…";
+        try
+        {
+            await _service.ApplyAsync(item.Plan, report, options, password, itemCancellation.Token);
+            // A sikeres COMMIT visszaigazolását egy később érkező megszakítás sem változtatja meg.
+            item.IsApplied = true;
+            item.Status = "Mentve";
+            return SaveOutcome.Saved;
+        }
+        catch (RoutineCommitUncertainException ex)
+        {
+            item.MarkFinished();
+            item.Status = ex.Message;
+            return SaveOutcome.Uncertain;
+        }
+        catch (OperationCanceledException)
+        {
+            item.InvalidateReport(token.IsCancellationRequested
+                ? "A mentés megszakadt. A módosítás nem lett véglegesítve. Újabb mentés előtt indíts új tesztet."
+                : "A mentés túllépte az időkorlátot. Újabb mentés előtt indíts új tesztet.");
+            return token.IsCancellationRequested ? SaveOutcome.Interrupted : SaveOutcome.Failed;
+        }
+        catch (Exception ex)
+        {
+            DiagnosticLog.Default.Write("RoutineWorkspace.Apply", ex);
+            item.InvalidateReport(ex is InvalidOperationException ? ex.Message : "A mentés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat.");
+            return SaveOutcome.Failed;
+        }
+        finally
+        {
+            item.IsApplying = false;
         }
     }
 }

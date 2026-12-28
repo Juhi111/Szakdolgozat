@@ -57,7 +57,16 @@ public partial class PlanGraphView : UserControl
     private PlanGraph _graph = null!;
     private PlanNode _selected = null!;
     private static readonly CultureInfo Hu = CultureInfo.GetCultureInfo("hu-HU");
-    private static Brush Color(string hex) => (Brush)new BrushConverter().ConvertFromString(hex)!;
+    private static readonly IReadOnlyDictionary<string, Brush> Palette = new[]
+    {
+        "#648299", "#AC5B09", "#171D2D", "#E5EDF5", "#008B91", "#8854C0", "#CBD6E1", "#F0F3F5"
+    }.ToDictionary(hex => hex, hex =>
+    {
+        var brush = (Brush)new BrushConverter().ConvertFromString(hex)!;
+        brush.Freeze();
+        return brush;
+    });
+    private static Brush Color(string hex) => Palette[hex];
     private static string Number(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", Hu) : "nincs adat";
     private static string Rows(double? value) => value is double n && double.IsFinite(n) ? n.ToString("#,0.###", Hu) : "nincs adat";
 
@@ -190,7 +199,7 @@ public partial class PlanGraphView : UserControl
                 panel.Children.Add(toggle);
             }
             panel.Children.Add(select);
-            var card = new Border { Width = PlanGraph.CardWidth, Height = PlanGraph.CardHeight, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Background = new SolidColorBrush(System.Windows.Media.Color.FromRgb(240, 243, 245)), Child = panel };
+            var card = new Border { Width = PlanGraph.CardWidth, Height = PlanGraph.CardHeight, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(2), Background = Color("#F0F3F5"), Child = panel };
             Canvas.SetLeft(card, item.X);
             Canvas.SetTop(card, item.Y);
             _cards[node] = card;

@@ -155,8 +155,9 @@ public class ExperimentalRewriteTests
         }, plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "X", Title = "X", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
         var comparison = new SqlRewriteComparison(original, suggestion, plan, [], [], new() { StatementIndex = 1 });
-        Assert.DoesNotContain(comparison.HighlightedPlanChanges, c => c.Key == "Bitmap Index Scan");
-        Assert.Contains(comparison.AdditionalPlanChanges, c => c.Key == "Bitmap Index Scan");
-        Assert.Contains(comparison.HighlightedPlanChanges, c => c.Key == "Index Scan");
+        var presentation = new SqlPlanVisualizer.Core.Visualization.PlanComparisonPresentation(comparison);
+        Assert.DoesNotContain(presentation.HighlightedPlanChanges, c => c.Key == "Bitmap Index Scan");
+        Assert.Contains(presentation.AdditionalPlanChanges, c => c.Key == "Bitmap Index Scan");
+        Assert.Contains(presentation.HighlightedPlanChanges, c => c.Key == "Index Scan");
     }
 }

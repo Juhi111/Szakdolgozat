@@ -238,7 +238,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
                     try
                     {
                         // Ugyanaz a motor, mint az online javaslatoknál, de katalógusadatok és adatbázis-kapcsolat nélkül.
-                        suggestions = await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, selected), token);
+                        suggestions = await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, selected, token), token);
                         status += suggestions.Count > 0
                             ? $" {suggestions.Count} SQL-javaslat készült; az eredményegyezés és a gyorsulás nincs ellenőrizve."
                             : " A rendelkezésre álló adatok alapján nem készült SQL-átírási javaslat.";

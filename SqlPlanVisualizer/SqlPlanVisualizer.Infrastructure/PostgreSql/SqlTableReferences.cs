@@ -1,4 +1,5 @@
 using PgSqlParser;
+using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
@@ -37,6 +38,10 @@ internal static class SqlTableReferences
         }
         return tables.Select(table => table with { IsCte = visible.Contains(table.Node) }).ToArray();
     }
+
+    internal static IReadOnlyList<DatabaseTableReference> PhysicalTables(ParseResult document) => Read(document)
+        .Where(table => !table.IsCte && string.IsNullOrEmpty(table.Node.Catalogname))
+        .Select(table => new DatabaseTableReference(table.Schema, table.Name)).Distinct().ToArray();
 
     internal static HashSet<RangeVar> CteRelations(ParseResult document) =>
         new(Read(document).Where(table => table.IsCte).Select(table => table.Node), ReferenceEqualityComparer.Instance);

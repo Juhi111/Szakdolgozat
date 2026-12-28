@@ -6,39 +6,9 @@ namespace SqlPlanVisualizer.Core.Models;
 public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRewriteSuggestion Suggestion,
     ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings, SqlStatementSummary SuggestedStatement)
 {
-    private const int MaximumHighlightedChanges = 5;
-    private const double HighlightWorkRatio = 0.05;
-    public IReadOnlyList<PlanChangeCard> PlanChanges => PlanChangeCard.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public IReadOnlyList<PlanChangeCard> HighlightedPlanChanges => SelectHighlightedChanges(PlanChanges);
-    private IReadOnlyList<PlanChangeCard> SelectHighlightedChanges(IReadOnlyList<PlanChangeCard> cards)
-    {
-        double max = cards.Select(card => card.WorkWeight).DefaultIfEmpty(0).Max();
-        var findingKeys = ComparisonOriginalFindings.Concat(PlanFindings).Select(finding => PlanStructureComparison.Key(finding.Node)).ToHashSet(StringComparer.Ordinal);
-        return cards.Where(card => card.IsStructuralChange || max > 0 && card.WorkWeight >= max * HighlightWorkRatio || findingKeys.Contains(card.Key))
-            .OrderByDescending(card => card.IsStructuralChange).ThenByDescending(card => card.WorkWeight).Take(MaximumHighlightedChanges).ToArray();
-    }
-    public IReadOnlyList<PlanChangeCard> AdditionalPlanChanges
-    {
-        get
-        {
-            var cards = PlanChanges;
-            var highlighted = SelectHighlightedChanges(cards).Select(card => card.Key).ToHashSet(StringComparer.Ordinal);
-            return cards.Where(card => !highlighted.Contains(card.Key)).ToArray();
-        }
-    }
-    public string AdditionalChangesHeader => $"További műveletek ({AdditionalPlanChanges.Count}) — minden adat megtekintése";
     public string DisplayTimingAssessment => Execution is null ? TimingSummary : Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental);
     public string StepImpactSummary => RewriteImpact.Summary(StepMeasurements);
     public IReadOnlyList<RewriteImpact> RankedSteps => RewriteImpact.Create(StepMeasurements);
-    public IReadOnlyList<PlanChangeStory> ChangeStories => PlanChangeStory.Create(ComparisonOriginalPlan.Root, SuggestedPlan.Root);
-    public string ChangeStoriesSummary
-    {
-        get
-        {
-            int count = ChangeStories.Count;
-            return count == 0 ? "A két terv ugyanazokat a műveleteket használja." : $"{count} változás: így dolgozik másként a javasolt lekérdezés.";
-        }
-    }
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
     public CombinedAnalysisResult SuggestedVisualization => new(new(SuggestedStatement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();

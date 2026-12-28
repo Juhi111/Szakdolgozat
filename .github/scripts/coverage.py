@@ -56,16 +56,35 @@ def compare(baseline, candidate):
     return lost_count
 
 
+def check_minimums(coverage, minimums):
+    failures = 0
+    for module, limits in minimums.items():
+        if module not in coverage:
+            print(f"MISSING COVERAGE {module}")
+            failures += 1
+            continue
+        for kind, values in zip(("line", "branch"), coverage[module]):
+            actual = 100 * sum(values.values()) / max(1, len(values))
+            required = limits[kind]
+            if actual < required:
+                print(f"BELOW MINIMUM {module} {kind}: {actual:.2f}% < {required}%")
+                failures += 1
+    return failures
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("candidate")
     parser.add_argument("--baseline")
+    parser.add_argument("--minimums", help="JSON file with module line/branch percentage floors")
     args = parser.parse_args()
     candidate = points(args.candidate)
     summarize(candidate)
-    if args.baseline:
-        return bool(compare(points(args.baseline), candidate))
-    return 0
+    failures = compare(points(args.baseline), candidate) if args.baseline else 0
+    if args.minimums:
+        minimums = json.loads(Path(args.minimums).read_text(encoding="utf-8"))
+        failures += check_minimums(candidate, minimums)
+    return bool(failures)
 
 
 if __name__ == "__main__":

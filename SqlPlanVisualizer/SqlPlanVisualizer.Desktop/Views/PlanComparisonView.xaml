@@ -46,8 +46,8 @@
 </Border>
 </Grid></TabItem>
 <TabItem x:Name="ChangesViewTab" Header="Változások"><ScrollViewer Foreground="#171D2D" x:Name="ChangesScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="12"><StackPanel><TextBlock Text="A legfontosabb szerkezeti változások" FontSize="20" FontWeight="SemiBold" Margin="0,16,0,10"/>
-<TextBlock Text="{Binding Comparison.ChangeStoriesSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
-<ItemsControl ItemsSource="{Binding Comparison.ChangeStories}"><ItemsControl.ItemTemplate><DataTemplate>
+<TextBlock Text="{Binding Presentation.ChangeStoriesSummary}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+<ItemsControl ItemsSource="{Binding Presentation.ChangeStories}"><ItemsControl.ItemTemplate><DataTemplate>
 <Border Background="#E5ECF0" BorderBrush="#93A7B5" BorderThickness="1" CornerRadius="8" Padding="16" Margin="0,0,0,10"><StackPanel>
 <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
 <TextBlock Text="{Binding Benefit}" TextWrapping="Wrap" Margin="0,8,0,0"/>
@@ -61,7 +61,7 @@
 </StackPanel></Border>
 </DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
 <Expander Header="Minden művelet és részletes időadatok" Margin="0,10">
-<StackPanel DataContext="{Binding Comparison}">                            <TextBlock Text="Mi változott a terv műveleteiben?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
+<StackPanel DataContext="{Binding Presentation}">                            <TextBlock Text="Mi változott a terv műveleteiben?" FontSize="18" FontWeight="SemiBold" Margin="0,8"/>
                             <TextBlock Text="Kék: eredeti, türkiz: javasolt. A sávok az egy végrehajtásra jutó időt mutatják. Egy művelet idejében az alatta futó lépések is benne lehetnek, ezért az idők nem adhatók össze." TextWrapping="Wrap" Margin="0,0,0,8"/>
 
                             <ListBox x:Name="HighlightedChanges" SelectionChanged="HighlightedChanges_SelectionChanged" ItemsSource="{Binding HighlightedPlanChanges}" ItemTemplate="{StaticResource PlanChangeTemplate}" HorizontalContentAlignment="Stretch" ScrollViewer.VerticalScrollBarVisibility="Disabled" ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>

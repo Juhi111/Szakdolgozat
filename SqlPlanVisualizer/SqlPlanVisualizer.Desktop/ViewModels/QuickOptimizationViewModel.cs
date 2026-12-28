@@ -392,7 +392,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
 
             StatusMessage = "Az átírási lehetőségek összegyűjtése…";
             var prepared = _sqlPreparation is null
-                ? new SqlRewritePreparationResult(await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, statement), token), [])
+                ? new SqlRewritePreparationResult(await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, statement, token), token), [])
                 : await _sqlPreparation.SuggestAsync(sql, statement, options, password, token);
             var suggestions = prepared.Suggestions;
 

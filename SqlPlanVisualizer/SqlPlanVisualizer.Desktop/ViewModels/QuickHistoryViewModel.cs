@@ -25,6 +25,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
     private LoadedHistoryEntry? _selectedEntry;
     private bool _includeSources, _preferencesLoaded, _automaticSaving;
     private int _pending;
+    private string? _loadedDirectory;
     private string _directory = "", _statusMessage = "Az előzmények a fül megnyitásakor töltődnek be.", _errorMessage = "";
 
     public QuickHistoryViewModel(UserSettingsService? settings = null, AnalysisHistoryService? history = null)
@@ -97,8 +98,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         return RunAsync(async () =>
         {
             await ReadSettingsAsync(refreshPreferences: false);
-            await _history.SaveAsync(captured, Directory);
-            await LoadDirectoryAsync();
+            await SaveEntryAsync(captured);
             StatusMessage = "Az elemzés mentése elkészült.";
         }, "Nem sikerült elmenteni az elemzést.");
     }
@@ -116,8 +116,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
             var settings = await ReadSettingsAsync(refreshPreferences: false);
             if (!settings.SaveAnalysisHistory) return;
             if (!settings.IncludeSourceFiles) HistorySnapshot.RemoveSources(captured);
-            await _history.SaveAsync(captured, settings.HistoryDirectory);
-            await LoadDirectoryAsync();
+            await SaveEntryAsync(captured);
             StatusMessage = "Az elemzés automatikusan elmentve.";
         }, "Nem sikerült automatikusan elmenteni az elemzést.");
     }
@@ -202,10 +201,28 @@ public sealed class QuickHistoryViewModel : ObservableObject
         return settings;
     }
 
+    private async Task SaveEntryAsync(AnalysisHistoryEntry entry)
+    {
+        string path = await _history.SaveAsync(entry, Directory);
+        if (!string.Equals(_loadedDirectory, Path.GetFullPath(Directory), StringComparison.OrdinalIgnoreCase))
+        {
+            await LoadDirectoryAsync();
+            return;
+        }
+        int index = 0;
+        while (index < Entries.Count && Entries[index].Entry.CreatedAt >= entry.CreatedAt) index++;
+        var saved = new LoadedHistoryEntry(Path.GetFullPath(path), entry);
+        Entries.Insert(index, saved);
+        SelectedEntry ??= saved;
+        ErrorMessage = string.Join(Environment.NewLine, Errors);
+        OnPropertyChanged(nameof(HasEntries));
+    }
+
     private async Task LoadDirectoryAsync()
     {
         var selectedId = SelectedEntry?.Entry.Id;
         var result = await _history.LoadAllAsync(Directory);
+        _loadedDirectory = Path.GetFullPath(Directory);
         Entries.Clear();
         foreach (var item in result.Entries) Entries.Add(item);
         Errors.Clear();

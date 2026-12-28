@@ -13,20 +13,34 @@ public sealed class ExistsSimplificationRewriteRule : StructuralRewriteRule
         bool changed = false;
         foreach (var link in parsed.Descendants<SubLink>().Where(l => l.SubLinkType == SubLinkType.ExistsSublink))
         {
-            if (link.Subselect?.SelectStmt is not { } s || s.Op != SetOperation.SetopNone || s.WithClause is not null ||
-                s.FromClause.Count == 0 || RewriteAst.DirectRelations(s) is null || s.GroupClause.Count != 0 || s.HavingClause is not null ||
-                s.WindowClause.Count != 0 || s.LimitOffset is not null || s.DistinctClause.Any(n => n.NodeCase != Node.NodeOneofCase.None) ||
-                s.LimitCount is not null && (!RewriteAst.Integer(s.LimitCount, out int limit) || limit <= 0) ||
-                s.SortClause.Any(n => n.SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.Column(sort.Node)) ||
-                !s.TargetList.All(t => t.ResTarget?.Val is { } v && (RewriteAst.Column(v) || v.ColumnRef?.Fields.LastOrDefault()?.AStar is not null || v.AConst is not null)) ||
-                RewriteAst.Contains(s, n => n is FuncCall or SubLink || n is TypeCast cast && !RewriteAst.ParameterTypeCast(cast))) continue;
-            bool simple = s.TargetList.Count == 1 && RewriteAst.Integer(s.TargetList[0].ResTarget.Val, out int one) && one == 1;
-            if (simple && s.DistinctClause.Count == 0 && s.SortClause.Count == 0 && s.LimitCount is null) continue;
-            s.TargetList.Clear();
-            s.TargetList.Add(PgAst.Target(PgAst.Const(1)).AsNode());
-            s.DistinctClause.Clear(); s.SortClause.Clear(); s.LimitCount = null; s.LimitOption = LimitOption.Default;
+            if (link.Subselect?.SelectStmt is not { } query || !CanSimplify(query)) continue;
+            bool simple = query.TargetList.Count == 1 && RewriteAst.Integer(query.TargetList[0].ResTarget.Val, out int one) && one == 1;
+            if (simple && query.DistinctClause.Count == 0 && query.SortClause.Count == 0 && query.LimitCount is null) continue;
+            query.TargetList.Clear();
+            query.TargetList.Add(PgAst.Target(PgAst.Const(1)).AsNode());
+            query.DistinctClause.Clear(); query.SortClause.Clear(); query.LimitCount = null; query.LimitOption = LimitOption.Default;
             changed = true;
         }
         return changed;
     }
+
+    private static bool CanSimplify(SelectStmt query)
+    {
+        if (query.Op != SetOperation.SetopNone || query.WithClause is not null || query.FromClause.Count == 0 ||
+            RewriteAst.DirectRelations(query) is null || query.GroupClause.Count != 0 || query.HavingClause is not null ||
+            query.WindowClause.Count != 0 || query.LimitOffset is not null)
+            return false;
+        if (query.DistinctClause.Any(node => node.NodeCase != Node.NodeOneofCase.None) ||
+            query.LimitCount is not null && (!RewriteAst.Integer(query.LimitCount, out int limit) || limit <= 0))
+            return false;
+        if (query.SortClause.Any(node => node.SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.Column(sort.Node)))
+            return false;
+        if (!query.TargetList.All(target => IsSimpleTarget(target.ResTarget?.Val)))
+            return false;
+        return !RewriteAst.Contains(query, node => node is FuncCall or SubLink ||
+            node is TypeCast cast && !RewriteAst.ParameterTypeCast(cast));
+    }
+
+    private static bool IsSimpleTarget(Node? value) => value is not null &&
+        (RewriteAst.Column(value) || value.ColumnRef?.Fields.LastOrDefault()?.AStar is not null || value.AConst is not null);
 }

@@ -52,7 +52,7 @@ jobs:
           SQLPLAN_METADATA_TEST_CONNECTION: Host=localhost;Port=5432;Database=rewrite_tests;Username=postgres;Password=local_ci_only;SSL Mode=Disable
         run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --no-build --no-restore --logger "trx;LogFileName=core-tests.trx" --results-directory TestResults/Linux --blame-hang-timeout 2m --collect "XPlat Code Coverage" --settings .github/coverage.runsettings
       - name: Report coverage
-        run: python .github/scripts/coverage.py TestResults/Linux
+        run: python .github/scripts/coverage.py TestResults/Linux --minimums .github/coverage-linux.json
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -87,7 +87,7 @@ jobs:
       - name: Windows parser, rewrite and routine regression
         run: dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Tests/SqlPlanVisualizer.Tests.csproj --configuration Release --logger "trx;LogFileName=parser-rewrite.trx" --results-directory TestResults/Windows
       - name: Report coverage
-        run: python .github/scripts/coverage.py TestResults/Windows
+        run: python .github/scripts/coverage.py TestResults/Windows --minimums .github/coverage-windows.json
       - name: Save test results
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6

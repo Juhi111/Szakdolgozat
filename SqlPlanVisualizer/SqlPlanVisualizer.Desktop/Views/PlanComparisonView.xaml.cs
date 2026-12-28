@@ -14,11 +14,21 @@ public partial class PlanComparisonView : UserControl
     public SqlRewriteComparison? Comparison { get => (SqlRewriteComparison?)GetValue(ComparisonProperty); set => SetValue(ComparisonProperty, value); }
     public CombinedAnalysisResult? OriginalResult { get => (CombinedAnalysisResult?)GetValue(OriginalResultProperty); set => SetValue(OriginalResultProperty, value); }
     public CombinedAnalysisResult? SuggestedResult { get => (CombinedAnalysisResult?)GetValue(SuggestedResultProperty); set => SetValue(SuggestedResultProperty, value); }
+    private static readonly DependencyPropertyKey PresentationPropertyKey = DependencyProperty.RegisterReadOnly(nameof(Presentation),
+        typeof(PlanComparisonPresentation), typeof(PlanComparisonView), new PropertyMetadata(null));
+    public static readonly DependencyProperty PresentationProperty = PresentationPropertyKey.DependencyProperty;
+    public PlanComparisonPresentation? Presentation => (PlanComparisonPresentation?)GetValue(PresentationProperty);
+    private SqlRewriteComparison? _presentedComparison;
     public PlanComparisonView() => InitializeComponent();
     private static void ResultsChanged(DependencyObject target, DependencyPropertyChangedEventArgs _) => ((PlanComparisonView)target).RefreshResults();
     private void RefreshResults()
     {
         if (OriginalGraph is null || SuggestedGraph is null) return;
+        if (!ReferenceEquals(_presentedComparison, Comparison))
+        {
+            _presentedComparison = Comparison;
+            SetValue(PresentationPropertyKey, Comparison is null ? null : new PlanComparisonPresentation(Comparison));
+        }
         // Megőrizzük a teljes elemzési eredményt, az SQL-t és a tervet összekötő találatokkal együtt.
         // A kötések frissítése közben nem jelenhet meg a korábbi összehasonlítás eredménye.
         OriginalGraph.Result = Comparison is null ? null : OriginalResult is { } original && ReferenceEquals(original.Pair.Plan, Comparison.ComparisonOriginalPlan)

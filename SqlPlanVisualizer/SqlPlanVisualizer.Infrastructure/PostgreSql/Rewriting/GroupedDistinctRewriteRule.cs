@@ -11,17 +11,29 @@ public sealed class GroupedDistinctRewriteRule : StructuralRewriteRule
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;
-        foreach (var s in RewriteAst.QueryScopes(parsed))
+        foreach (var query in RewriteAst.QueryScopes(parsed))
         {
-            if (s.DistinctClause.Count != 1 || s.DistinctClause[0].NodeCase != Node.NodeOneofCase.None || s.GroupClause.Count == 0 ||
-                !s.GroupClause.All(g => RewriteAst.Column(g) && s.TargetList.Any(t => RewriteAst.SameColumn(g, t.ResTarget?.Val))) ||
-                !s.TargetList.All(t => t.ResTarget?.Val is { } v && (RewriteAst.Column(v) || v.FuncCall is { Over: null } f &&
-                    RewriteAst.Name(f) is "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or")) ||
-                RewriteAst.Contains(s, n => n is SubLink or RangeFunction || n is FuncCall f &&
-                    (f.Over is not null || RewriteAst.Name(f) is not ("count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or")))) continue;
-            s.DistinctClause.Clear();
+            if (!CanRemoveDistinct(query)) continue;
+            query.DistinctClause.Clear();
             changed = true;
         }
         return changed;
     }
+
+    private static bool CanRemoveDistinct(SelectStmt query)
+    {
+        if (query.DistinctClause.Count != 1 || query.DistinctClause[0].NodeCase != Node.NodeOneofCase.None || query.GroupClause.Count == 0)
+            return false;
+        if (!query.GroupClause.All(group => RewriteAst.Column(group) &&
+            query.TargetList.Any(target => RewriteAst.SameColumn(group, target.ResTarget?.Val))))
+            return false;
+        if (!query.TargetList.All(target => target.ResTarget?.Val is { } value &&
+            (RewriteAst.Column(value) || value.FuncCall is { Over: null } function && IsSupportedAggregate(function))))
+            return false;
+        return !RewriteAst.Contains(query, node => node is SubLink or RangeFunction ||
+            node is FuncCall function && (function.Over is not null || !IsSupportedAggregate(function)));
+    }
+
+    private static bool IsSupportedAggregate(FuncCall function) =>
+        RewriteAst.Name(function) is "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or";
 }

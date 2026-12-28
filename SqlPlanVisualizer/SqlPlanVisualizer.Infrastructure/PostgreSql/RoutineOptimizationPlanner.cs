@@ -18,7 +18,11 @@ public sealed class RoutineOptimizationPlanner
     private readonly ConditionalWeakTable<RoutineSource, Lazy<PreparedRoutine>> _documents = new();
     public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
 
-    public RoutineOptimizationPlan Prepare(RoutineSource source) => Rewrite(Extract(source));
+    public RoutineOptimizationPlan Prepare(RoutineSource source, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return Rewrite(Extract(source), token);
+    }
 
     // A kiemelt SELECT-eket a metaadatlekérés és az átírás ugyanabból az előkészítésből kapja.
     internal sealed record PreparedSelect(PlpgsqlSelectFragment Fragment, string Sql,
@@ -120,7 +124,7 @@ public sealed class RoutineOptimizationPlanner
         }
     }
 
-    internal RoutineOptimizationPlan Rewrite(PreparedRoutine prepared)
+    internal RoutineOptimizationPlan Rewrite(PreparedRoutine prepared, CancellationToken token = default)
     {
         var plan = prepared.Plan;
         if (prepared.Context is not { } context || prepared.BuildReplacement is null) return plan;
@@ -133,7 +137,8 @@ public sealed class RoutineOptimizationPlanner
             var unsupportedInput = plan.Parameters.FirstOrDefault(parameter => !RoutineSelectPreparation.TryReadType(parameter.SqlType, out _));
             foreach (var query in prepared.Queries)
             {
-                var suggestion = _rewrite.SuggestCombined(query.Sql);
+                token.ThrowIfCancellationRequested();
+                var suggestion = _rewrite.SuggestCombined(query.Sql, token);
                 if (suggestion is null) continue;
                 var fragment = query.Fragment;
                 string sql = fragment.RestoreBindings(suggestion.SuggestedSql);

@@ -15,7 +15,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
     {
         var (tables, notices) = await LoadAsync([document], options.Copy(), password, token);
         var suggestions = await Task.Run(() => new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables))
-            .SuggestCombinedStatement(document, statement), token);
+            .SuggestCombinedStatement(document, statement, token), token);
         token.ThrowIfCancellationRequested();
         return new(suggestions, notices);
     }
@@ -26,7 +26,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         var snapshot = options.Copy();
         var document = await Task.Run(() => planner.Extract(source), token);
         token.ThrowIfCancellationRequested();
-        if (document.Queries.Count == 0) return planner.Rewrite(document);
+        if (document.Queries.Count == 0) return planner.Rewrite(document, token);
         // A tárolt törzs séma nélküli neve más hívó keresési útvonalán mást jelenthet. Itt nem rögzítjük át a sémát.
         var qualified = await Task.Run(() => document.Queries.Select(query => query.Sql).Where(sql => RelationalRewriteRule.TableReferences(sql)
             .All(reference => reference.Schema is not null)).ToArray(), token);
@@ -34,7 +34,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         IReadOnlyList<string> notices = qualified.Length == document.Queries.Count ? loadedNotices : loadedNotices.Append(
             "Séma nélküli táblanevet használó rutin-SELECT-hez nem készítünk kulcsokra épülő átírást: a tábla a hívó keresési útvonalától függhet.").ToArray();
         var activePlanner = tables.Count == 0 ? planner : new RoutineOptimizationPlanner(new(SqlRewriteRuleFactory.CreateDefault(tables)));
-        var plan = await Task.Run(() => activePlanner.Rewrite(document), token);
+        var plan = await Task.Run(() => activePlanner.Rewrite(document, token), token);
         token.ThrowIfCancellationRequested();
         return notices.Count == 0 ? plan : plan with { Notices = plan.Notices.Concat(notices).Distinct().ToArray() };
     }

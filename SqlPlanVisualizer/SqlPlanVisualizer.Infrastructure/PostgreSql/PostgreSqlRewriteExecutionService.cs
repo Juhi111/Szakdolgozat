@@ -1,4 +1,5 @@
 using System.Data;
+using System.Diagnostics;
 using Npgsql;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Interfaces;
@@ -54,6 +55,15 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         var executionTimeout = _limits.ExecutionTimeout(measurementPairs);
         deadline.CancelAfter(executionTimeout);
         var token = deadline.Token;
+        var operationId = Guid.NewGuid();
+        var elapsed = Stopwatch.StartNew();
+        var diagnosticPhase = DiagnosticPhase.Connecting;
+        int? currentRound = null;
+        DiagnosticContext Context() => new(operationId, diagnosticPhase, elapsed.ElapsedMilliseconds,
+            diagnosticPhase == DiagnosticPhase.CheckingResults ? _limits.ResultCheckTimeoutMilliseconds
+                : diagnosticPhase is DiagnosticPhase.WarmingOriginal or DiagnosticPhase.WarmingSuggested
+                    or DiagnosticPhase.MeasuringOriginal or DiagnosticPhase.MeasuringSuggested ? _limits.PlanTimeoutMilliseconds
+                    : executionTimeout.TotalMilliseconds, currentRound);
         string phase = "Kapcsolódás az adatbázishoz";
         QueryResultCheck? completedCheck = null;
         try
@@ -62,15 +72,17 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             { CommandTimeout = RewriteMeasurementLimits.MetadataCommandTimeoutSeconds };
             await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(connectionString.ConnectionString, token);
             await using var transaction = await connection.BeginTransactionAsync(IsolationLevel.RepeatableRead, token);
+            diagnosticPhase = DiagnosticPhase.Preparing;
             phase = "A mérés előkészítése";
             await PostgreSqlSessionSetup.ConfigureReadOnlyAsync(connection, transaction, token);
             await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, token, requireUsage: true);
             if (_strictRoutineReads)
                 await RoutineSelectSafetyGuard.ValidateEnvironmentAsync(original, suggested, snapshot.Schema, connection, transaction, token, _routineInputNames);
             var captured = DateTimeOffset.UtcNow;
+            diagnosticPhase = DiagnosticPhase.CheckingResults;
             phase = "Az eredményegyezés ellenőrzése";
             progress?.Report("Eredményazonosság ellenőrzése…");
-            var check = await CheckResultsAsync(original, suggested, connection, transaction, token);
+            var check = await CheckResultsAsync(original, suggested, connection, transaction, Context, token);
             completedCheck = check;
             if (_strictRoutineReads && check.Status != ResultCheckStatus.MatchingRows)
             {
@@ -81,9 +93,11 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             // Csak használható tranzakción állítjuk vissza; hibás kapcsolatnál a takarítás nem fedheti el az eredeti hibát.
             await ExecuteAsync($"SET LOCAL statement_timeout = '{_limits.PlanTimeoutMilliseconds}ms'", connection, transaction, token);
             // Bemelegítés: mindkét változat lefut, de idejük nem kerül a minták közé.
+            diagnosticPhase = DiagnosticPhase.WarmingOriginal;
             phase = "Az eredeti SELECT bemelegítése";
             progress?.Report("Bemelegítés: eredeti SQL…");
             await ReadPlanAsync(original, connection, transaction, token);
+            diagnosticPhase = DiagnosticPhase.WarmingSuggested;
             phase = "A javasolt SELECT bemelegítése";
             progress?.Report("Bemelegítés: javasolt SQL…");
             await ReadPlanAsync(suggested, connection, transaction, token);
@@ -93,12 +107,15 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             for (int round = 1; round <= measurementPairs; round++)
             {
                 token.ThrowIfCancellationRequested();
+                currentRound = round;
                 bool originalFirst = round % 2 == 1;
+                diagnosticPhase = originalFirst ? DiagnosticPhase.MeasuringOriginal : DiagnosticPhase.MeasuringSuggested;
                 phase = $"Mérési pár: {round}/{measurementPairs}, {(originalFirst ? "eredeti" : "javasolt")} SELECT";
                 progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "eredeti" : "javasolt")} SQL fut…");
                 var first = await ReadPlanAsync(originalFirst ? original : suggested, connection, transaction, token);
                 phase = $"Mérési pár: {round}/{measurementPairs}, {(originalFirst ? "javasolt" : "eredeti")} SELECT";
                 progress?.Report($"Mérési pár: {round}/{measurementPairs} — {(originalFirst ? "javasolt" : "eredeti")} SQL fut…");
+                diagnosticPhase = originalFirst ? DiagnosticPhase.MeasuringSuggested : DiagnosticPhase.MeasuringOriginal;
                 var second = await ReadPlanAsync(originalFirst ? suggested : original, connection, transaction, token);
                 var before = originalFirst ? first : second;
                 var after = originalFirst ? second : first;
@@ -110,6 +127,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
             // Valóban mért tervek: a saját mediánjukhoz legközelebb eső minták.
             string beforeJson = originalPlans.MinBy(p => Math.Abs(p.Time - benchmark.OriginalMedian)).Json;
             string afterJson = suggestedPlans.MinBy(p => Math.Abs(p.Time - benchmark.SuggestedMedian)).Json;
+            diagnosticPhase = DiagnosticPhase.Closing;
             phase = "A mérés lezárása";
             await transaction.RollbackAsync(token);
             return new(check, benchmark, beforeJson, afterJson, captured);
@@ -117,7 +135,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException or OperationCanceledException)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            DiagnosticLog.Default.Write("RewriteExecution.Measure", ex);
+            DiagnosticLog.Default.Write("RewriteExecution.Measure", ex, Context());
             var error = deadline.IsCancellationRequested
                 ? new DatabaseOperationException($"{phase}: az ellenőrzés és mérés teljes, {executionTimeout.TotalSeconds:0} másodperces időkorlátja lejárt.", null, true, ex)
                 : DatabaseServiceBoundary.CreateError(ex, phase);
@@ -136,7 +154,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         return result.Value.Trim().TrimEnd(';');
     }
 
-    private async Task<QueryResultCheck> CheckResultsAsync(string original, string suggested, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
+    private async Task<QueryResultCheck> CheckResultsAsync(string original, string suggested, NpgsqlConnection connection, NpgsqlTransaction transaction, Func<DiagnosticContext> context, CancellationToken token)
     {
         await transaction.SaveAsync("result_check", token);
         try
@@ -164,7 +182,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         catch (PostgresException ex) when (ex.SqlState is "42883" or "0A000" or "42804" or "42P21" or "57014")
         {
             token.ThrowIfCancellationRequested();
-            DiagnosticLog.Default.Write("ResultVerification", ex);
+            DiagnosticLog.Default.Write("ResultVerification", ex, context());
             await transaction.RollbackAsync("result_check", token);
             return new(ResultCheckStatus.Inconclusive, ex.SqlState == "57014"
                 ? "Az eredményellenőrzés időkorlát miatt nem fejeződött be. A futásidők ettől még megmérhetők."

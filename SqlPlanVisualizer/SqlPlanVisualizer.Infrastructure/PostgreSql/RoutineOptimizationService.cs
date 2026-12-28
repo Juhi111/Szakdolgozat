@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
@@ -37,7 +38,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        return _preparation is null ? Task.FromResult(Prepare(source))
+        return _preparation is null ? Task.FromResult(_planner.Prepare(source, token))
             : _preparation.PrepareRoutineAsync(source, _planner, options, password, token);
     }
 
@@ -83,6 +84,8 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
                     { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested });
                     continue;
                 }
+                var measurementId = Guid.NewGuid();
+                var elapsed = Stopwatch.StartNew();
                 try
                 {
                     original = RoutineSelectPreparation.Bind(change.Suggestion.OriginalSql, change.InputBindings, values[caseIndex]);
@@ -103,7 +106,8 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
                 catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
                 {
-                    DiagnosticLog.Default.Write("RoutineSelect.Measure", ex);
+                    DiagnosticLog.Default.Write("RoutineSelect.Measure", ex, new(measurementId, DiagnosticPhase.RoutineSelect,
+                        elapsed.ElapsedMilliseconds, CaseNumber: caseIndex + 1, SelectNumber: change.Number));
                     string message = ex is OperationCanceledException ? "A SELECT mérése túllépte az időkorlátot." : ex.Message;
                     var check = (ex as RewriteExecutionException)?.ResultCheck ?? new(ResultCheckStatus.Inconclusive, message);
                     rows.Add(new(name, check, null, message)

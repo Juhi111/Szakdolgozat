@@ -13,9 +13,17 @@ public class DiagnosticLogTests
         {
             var error = new InvalidOperationException("Password=secret; SELECT private", new Exception("another-secret"));
             error.Data["connection"] = "Username=admin;Password=secret";
-            new DiagnosticLog(folder).Write("Test", error);
+            var operationId = Guid.NewGuid();
+            new DiagnosticLog(folder).Write("Test", error, new(operationId, DiagnosticPhase.CheckingResults, 123, 5000, CaseNumber: 2, SelectNumber: 3));
             string content = File.ReadAllText(Assert.Single(Directory.GetFiles(folder)));
             Assert.Contains("InvalidOperationException", content);
+            using var json = System.Text.Json.JsonDocument.Parse(content);
+            var context = json.RootElement.GetProperty("Context");
+            Assert.Equal(operationId, context.GetProperty("OperationId").GetGuid());
+            Assert.Equal(123, context.GetProperty("ElapsedMilliseconds").GetInt64());
+            Assert.Equal(5000, context.GetProperty("TimeoutMilliseconds").GetDouble());
+            Assert.Equal(2, context.GetProperty("CaseNumber").GetInt32());
+            Assert.Equal(3, context.GetProperty("SelectNumber").GetInt32());
             Assert.DoesNotContain("secret", content);
             Assert.DoesNotContain("SELECT", content);
             Assert.DoesNotContain("Username", content);

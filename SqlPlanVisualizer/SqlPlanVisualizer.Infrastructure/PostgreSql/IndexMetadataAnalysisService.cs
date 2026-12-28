@@ -26,11 +26,11 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         var notices = new List<string>();
         var references = result.Pair.Plan.Root.DescendantsAndSelf().Where(n => n.RelationName is not null)
             .Select(n => new DatabaseTableReference(Text(n, "Schema"), n.RelationName!)).Distinct().ToList();
+        ParseResult? document = null;
         try
         {
-            var suggestions = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).Suggest(origin.SqlText!);
-            references.AddRange(suggestions.Where(s => s.MetadataRequirement is not null).Select(s => new DatabaseTableReference(s.MetadataRequirement!.Column.Schema, s.MetadataRequirement.Column.Table)));
-            references.AddRange(RelationalRewriteRule.TableReferences(origin.SqlText!));
+            document = RewriteAst.Parse(origin.SqlText!);
+            references.AddRange(SqlTableReferences.PhysicalTables(document));
             references = references.Distinct().ToList();
         }
         catch (FormatException) { notices.Add("Az SQL egy részéhez nem tudtuk feloldani az oszlopadatokat."); }
@@ -53,7 +53,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
                     notices.Add($"{reference.Schema}.{reference.Table}: a metaadat nem érhető el; ebből nem következik, hogy nincs index.");
                 else if (!tables.Any(t => t.Metadata.Schema == table.Schema && t.Metadata.Table == table.Table))
                 {
-                    var observations = Evaluate(table, origin.SqlText!, result.Pair.Plan.Root).ToList();
+                    var observations = Evaluate(table, document, result.Pair.Plan.Root).ToList();
                     observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
                     observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result));
                     // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
@@ -74,6 +74,14 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
 
     public static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, string sql, PlanNode root)
     {
+        ParseResult? document;
+        try { document = RewriteAst.Parse(sql); }
+        catch (FormatException) { document = null; }
+        return Evaluate(table, document, root);
+    }
+
+    private static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, ParseResult? document, PlanNode root)
+    {
         var observations = new List<IndexObservation>();
         var named = new HashSet<string>();
         void Visit(PlanNode node, bool bitmapParent = false)
@@ -90,13 +98,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
                 observations.Add(new("A tervben szereplő index", $"{index.Name}: a terv megnevezi ezt az indexet. Ez önmagában nem bizonyítja, hogy a művelet ténylegesen lefutott."));
         if (table.Indexes.Count == 0)
             observations.Add(new("Indexleltár", "A lekérés időpontjában ezen a reláción nem találtunk indexet. Ez önmagában nem teljesítményprobléma."));
-        SelectStmt? select;
-        try
-        {
-            var parsed = RewriteAst.Parse(sql);
-            select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
-        }
-        catch (FormatException) { select = null; }
+        var select = document?.Stmts.Count == 1 ? document.Stmts[0].Stmt.SelectStmt : null;
         if (!RewriteAst.Supported(select) || select!.WithClause is not null || RewriteAst.Contains(select, n => n is SubLink))
         {
             observations.Add(new("Illeszkedésvizsgálat", "Az automatikus illesztés jelenleg egyetlen közvetlen táblát használó, allekérdezés nélküli SELECT esetén támogatott. Az indexleltár ettől függetlenül megtekinthető."));

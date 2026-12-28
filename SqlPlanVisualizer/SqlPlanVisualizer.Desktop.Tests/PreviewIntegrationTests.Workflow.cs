@@ -10,6 +10,27 @@ public sealed partial class PreviewIntegrationTests
     private static TaskCompletionSource<T> Reply<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     [Fact]
+    public async Task ViewingComparisonPublishesTheSuggestedQueryStructure()
+    {
+        using var f = await Fixture.CreateAsync();
+        var parser = new SqlPlanVisualizer.Infrastructure.PostgreSql.PostgreSqlQueryService();
+        const string before = "SELECT DISTINCT id FROM orders";
+        const string after = "SELECT id FROM orders";
+        var originalStatement = parser.ParseSummary(before).Statements[0];
+        var suggestedStatement = parser.ParseSummary(after).Statements[0];
+        var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Aggregate" });
+        var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" });
+        var original = new CombinedAnalysisResult(new(originalStatement, originalPlan), [], []);
+        var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "test", OriginalSql = before,
+            SuggestedSql = after, Explanation = "", Preconditions = "" };
+        f.Vm.ViewComparison(new(original, suggestion, suggestedPlan, [], [], suggestedStatement));
+        Assert.Same(originalStatement, f.Vm.Plans.Original!.Pair.Statement);
+        Assert.Same(suggestedStatement, f.Vm.Plans.Suggested!.Pair.Statement);
+        Assert.False(f.Vm.Plans.Suggested.Pair.Statement.TopLevelQuery!.HasDistinct);
+        Assert.Equal(0, f.Measurement.Calls);
+    }
+
+    [Fact]
     public async Task OneClickAnalyzesAndMeasuresEverySuggestedCard()
     {
         using var f = await Fixture.CreateAsync(workflowMode: true);

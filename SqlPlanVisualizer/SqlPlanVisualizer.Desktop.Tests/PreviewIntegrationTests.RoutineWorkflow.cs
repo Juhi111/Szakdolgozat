@@ -12,6 +12,27 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed partial class PreviewIntegrationTests
 {
     [Fact]
+    public async Task RoutineMeasurementBlocksSqlActionsUntilItFinishes()
+    {
+        using var f = await RoutineFixture.CreateAsync();
+        var pending = new TaskCompletionSource<SqlPlanVisualizer.Core.Models.Database.RoutineTestReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Service.TestReply = pending;
+        var running = f.OpenAndMeasureAsync();
+        var call = Assert.Single(f.Service.Tests);
+        f.Vm.InputSourceTabIndex = 0;
+        f.Vm.SqlText = Sql;
+        Assert.False(f.Vm.CanRunSqlActions);
+        Assert.False(f.Vm.CanFetchPlan);
+        await f.Vm.FetchPlanAsync();
+        await f.Vm.OptimizeAndMeasureAsync();
+        Assert.Equal(0, f.Workflow.SqlCalls);
+        Assert.Equal(0, f.Explain.ActualCalls + f.Explain.EstimatedCalls);
+        pending.SetResult(RoutineWorkflowFake.Result(call));
+        await running;
+        Assert.True(f.Vm.CanRunSqlActions);
+    }
+
+    [Fact]
     public async Task SqlPlanFetchBlocksRoutineOperationsUntilItFinishes()
     {
         using var f = await RoutineFixture.CreateAsync();
@@ -73,6 +94,9 @@ public sealed partial class PreviewIntegrationTests
         await ExecuteAsync(row.OpenPlansCommand);
         Assert.Equal("plans", destination);
         Assert.True(f.Vm.Plans.HasComparison);
+        var comparison = f.Vm.Plans.Comparison!;
+        Assert.NotSame(comparison.Original.Pair.Statement, comparison.SuggestedStatement);
+        Assert.Same(comparison.SuggestedStatement, f.Vm.Plans.Suggested!.Pair.Statement);
         Assert.Equal("Rutin SELECT-jének mérése", f.Vm.CaptureCurrent(includeSources: true)!.Label);
         Assert.Single(f.Service.Tests);
         Assert.Equal(0, f.Measurement.Calls);
