@@ -18,7 +18,7 @@ public class BriefTimingAssessmentTests
         Assert.Contains(detailedDirection, comparison.PerformanceAssessment);
         Assert.Contains(recommendation, comparison.PerformanceAssessment);
         Assert.Contains("%", comparison.PerformanceAssessment);
-        Assert.Contains("REPEATABLE READ", comparison.BenchmarkMethod);
+        Assert.Contains("REPEATABLE READ", comparison.Execution!.Benchmark.Method);
     }
 
     [Fact]

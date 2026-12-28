@@ -21,7 +21,6 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
     public IReadOnlyList<PlanAnalysisFinding>? MeasuredOriginalFindings { get; init; }
     public ExecutionPlan ComparisonOriginalPlan => MeasuredOriginalPlan ?? Original.Pair.Plan;
     public IReadOnlyList<PlanAnalysisFinding> ComparisonOriginalFindings => MeasuredOriginalFindings ?? Original.PlanFindings;
-    public string BenchmarkMethod => Execution?.Benchmark.Method ?? string.Empty;
     public SqlPlanVisualizer.Core.Models.Database.RewriteMetadataCheck MetadataCheck { get; init; } = SqlPlanVisualizer.Core.Models.Database.RewriteMetadataCheck.NotChecked();
     /// <summary>Rövid felületi értékelés; a részletes mérési körülmények külön megmaradnak.</summary>
     public string TimingSummary

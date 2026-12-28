@@ -393,7 +393,7 @@ public sealed class QuickOptimizationTests
             var detailTexts = Descendants(details).OfType<TextBlock>().Select(t => t.Text).ToArray();
             Assert.All(card.Suggestion.ExplanationSteps, step => { Assert.Contains(step.Change, detailTexts); Assert.Contains(step.Reason, detailTexts); });
             Assert.DoesNotContain(card.Comparison.MetadataCheck.Description, detailTexts);
-            Assert.DoesNotContain(card.Comparison.BenchmarkMethod, detailTexts);
+            Assert.DoesNotContain(card.Comparison.Execution!.Benchmark.Method, detailTexts);
             Assert.All(Descendants(details).OfType<Expander>(), expander => Assert.False(expander.IsExpanded));
             SaveSnapshot(window, "rewrite-explanations");
             var measurementDetails = Descendants(details).OfType<Expander>().Single(e => Equals(e.Header, "Mérési adatok"));
