@@ -20,8 +20,6 @@ public sealed class RewriteMeasurementLimitsTests
         Assert.Equal(60_000, limits.PlanTimeoutMilliseconds);
         Assert.True(execution > allCommands);
         Assert.True(limits.QuickWorkflowTimeout(pairs) > execution);
-        Assert.True(limits.StepWorkflowTimeout(pairs, 3) > execution * 3);
-        Assert.True(limits.StepWorkflowTimeout(pairs, 3) > limits.StepWorkflowTimeout(pairs, 2));
     }
 
     [Theory]

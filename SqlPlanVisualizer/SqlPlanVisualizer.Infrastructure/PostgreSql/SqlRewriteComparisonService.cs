@@ -157,34 +157,6 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         }
     }
 
-    public async Task<IReadOnlyList<RewriteStepMeasurement>> MeasureStepsAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
-        DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default, int measurementPairs = RewriteMeasurementPolicy.DefaultPairs, IProgress<string>? progress = null)
-    {
-        ArgumentNullException.ThrowIfNull(options);
-        ArgumentNullException.ThrowIfNull(password);
-        ArgumentNullException.ThrowIfNull(suggestion);
-        if (executionService is null)
-            throw new InvalidOperationException("A lépésenkénti mérési szolgáltatás nem érhető el.");
-
-        var steps = Rewriting.ExperimentalRewriteService.MeasurementSteps(suggestion).ToArray();
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(RewriteMeasurementLimits.Default.StepWorkflowTimeout(measurementPairs, steps.Length));
-        var token = deadline.Token;
-        var snapshot = options.Copy();
-        var check = await CheckMetadataAsync(original, suggestion, snapshot, password, token);
-        if (check.BlocksExecution)
-            throw new RewriteMetadataException(check);
-        var results = new List<RewriteStepMeasurement>();
-        foreach (var step in steps)
-        {
-            token.ThrowIfCancellationRequested();
-            var execution = await executionService.RunMeasuredAsync(snapshot, password, step.OriginalSql, step.SuggestedSql, measurementPairs, progress, token);
-            token.ThrowIfCancellationRequested();
-            results.Add(new(results.Count + 1, step.Title, step.OriginalSql, step.SuggestedSql, execution));
-        }
-        return results.AsReadOnly();
-    }
-
     public async Task<SqlRewriteComparison> CompareAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
         DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default, int measurementPairs = RewriteMeasurementPolicy.DefaultPairs, IProgress<string>? progress = null)
     {

@@ -1,23 +1,13 @@
-# PgSqlParser 2.1.0 – elkülönített migrációs próba
+# PgSqlParser 2.1 – lezárt migrációs kísérlet
 
-Ez a projekt nem része az alkalmazás solutionjének és nem hivatkozik az Infrastructure projektre.
-A próba az alkalmazás 1.0.0-s parsere mellett készült, külön folyamatban.
-A `feature/parser-2-migration` ágon az alkalmazás parser-, scanner- és AST-kezelése már a 2.1.0-s csomagot használja.
+A kísérlet beépült az alkalmazásba. A párhuzamos próbamotor és a külön tesztprojekt törölve;
+a történeti forrás a `64998c4` commit `experiments/Parser21.Tests` könyvtárában megmaradt.
+Az alábbi mért eredmények a korábbi kísérletet dokumentálják, nem az aktuális tesztállapotot.
 
-## Futtatás
-
-.NET 8 SDK szükséges:
-
-```sh
-dotnet test experiments/Parser21.Tests/Parser21.Tests.csproj -c Release -m:1 -nr:false -p:UseSharedCompilation=false
-```
-
-A teljes próba **szándékosan láthatóvá teszi a csomag kompatibilitási hibáit**, ezért jelenleg hibakóddal zárul.
-A használható API-k vizsgálata külön is indítható:
-
-```sh
-dotnet test experiments/Parser21.Tests/Parser21.Tests.csproj -c Release --filter 'Category!=UpstreamCompatibility'
-```
+A termelési regressziók a normál tesztprojektben futnak: `SqlRewriteTests`,
+`PostgreSqlUnicodeTests`, `RoutineOptimizationTests`, valamint a rutin- és formázótesztek.
+Az idézőjeles fejléc javítását megtartottuk; a csomag korábbi hibáját nem tekintjük
+az alkalmazás elvárt működésének.
 
 ## Mért eredmény
 

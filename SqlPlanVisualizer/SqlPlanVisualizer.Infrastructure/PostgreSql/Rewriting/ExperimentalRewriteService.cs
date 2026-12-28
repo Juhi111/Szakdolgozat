@@ -23,30 +23,6 @@ public static class ExperimentalRewriteService
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException) { return ""; }
     }
 
-    public static IReadOnlyList<SqlRewriteSuggestion> MeasurementSteps(SqlRewriteSuggestion suggestion)
-    {
-        if (!suggestion.IsExperimental)
-            return suggestion.AppliedSteps.Count > 0 ? suggestion.AppliedSteps : new[] { suggestion };
-        var steps = new List<SqlRewriteSuggestion>();
-        if (suggestion.ExperimentalBase is { } baseline)
-            steps.AddRange(MeasurementSteps(baseline));
-        string current = suggestion.ExperimentalBase?.SuggestedSql ?? suggestion.OriginalSql;
-        var choices = new List<string>();
-        foreach (var choice in suggestion.ExperimentalChoices.Distinct())
-        {
-            choices.Add(choice);
-            var variant = Create(suggestion.OriginalSql, suggestion.ExperimentalBase, choices, suggestion.ExperimentalColumns);
-            steps.Add(variant with
-            {
-                OriginalSql = current,
-                Title = ChoiceTitle(choice)
-            });
-            current = variant.SuggestedSql;
-        }
-        if (current != suggestion.SuggestedSql)
-            throw new InvalidOperationException("A kísérleti lépések nem adják ki a kiválasztott változatot.");
-        return steps;
-    }
     public sealed record Candidate(string Key, string Title, string AffectedSql, string Risk);
     public static IReadOnlyList<Candidate> Discover(string originalSql, SqlRewriteSuggestion? automatic)
     {

@@ -37,11 +37,5 @@ internal sealed class RewriteMeasurementLimits
 
     internal TimeSpan QuickWorkflowTimeout(int measurementPairs) => ExecutionTimeout(measurementPairs) + TimeSpan.FromMinutes(2);
 
-    internal TimeSpan StepWorkflowTimeout(int measurementPairs, int stepCount)
-    {
-        if (stepCount < 0) throw new ArgumentOutOfRangeException(nameof(stepCount));
-        return TimeSpan.FromTicks(checked(ExecutionTimeout(measurementPairs).Ticks * stepCount)) + TimeSpan.FromMinutes(1);
-    }
-
     private static int CommandTimeoutSeconds(int milliseconds) => (int)Math.Ceiling(milliseconds / 1000d) + ClientGraceSeconds;
 }

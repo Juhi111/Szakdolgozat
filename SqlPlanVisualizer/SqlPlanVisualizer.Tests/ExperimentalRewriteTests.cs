@@ -50,7 +50,6 @@ public class ExperimentalRewriteTests
         Assert.Contains("JOIN orders o ON o.customer_id = c.id", result.SuggestedSql);
         Assert.Contains("WHERE o.amount > 10 ORDER BY kept", result.SuggestedSql);
         Assert.DoesNotContain("*", result.SuggestedSql);
-        Assert.Equal(result.SuggestedSql, Assert.Single(ExperimentalRewriteService.MeasurementSteps(result)).SuggestedSql);
     }
 
     [Theory]
