@@ -20,6 +20,7 @@ public class DiagnosticLogTests
             using var json = System.Text.Json.JsonDocument.Parse(content);
             var context = json.RootElement.GetProperty("Context");
             Assert.Equal(operationId, context.GetProperty("OperationId").GetGuid());
+            Assert.Equal("CheckingResults", context.GetProperty("Phase").GetString());
             Assert.Equal(123, context.GetProperty("ElapsedMilliseconds").GetInt64());
             Assert.Equal(5000, context.GetProperty("TimeoutMilliseconds").GetDouble());
             Assert.Equal(2, context.GetProperty("CaseNumber").GetInt32());

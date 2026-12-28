@@ -1,9 +1,10 @@
 namespace SqlPlanVisualizer.Infrastructure.Diagnostics;
 
+[System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DiagnosticPhase>))]
 public enum DiagnosticPhase
 {
     Connecting, Preparing, CheckingResults, WarmingOriginal, WarmingSuggested,
-    MeasuringOriginal, MeasuringSuggested, Closing, RoutineSelect
+    MeasuringOriginal, MeasuringSuggested, Closing, RoutineSelect, SavingRoutine
 }
 
 /// <summary>Csak műszaki azonosítók: nincs SQL, rutinnév, paraméterérték vagy kapcsolatadat.</summary>

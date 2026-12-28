@@ -16,11 +16,11 @@ public sealed partial class PreviewIntegrationTests
     {
         using var f = await RoutineFixture.CreateAsync();
         var pending = new TaskCompletionSource<SqlPlanVisualizer.Core.Models.Database.RoutineTestReport>(TaskCreationOptions.RunContinuationsAsynchronously);
+        f.Vm.SqlText = Sql;
         f.Service.TestReply = pending;
         var running = f.OpenAndMeasureAsync();
         var call = Assert.Single(f.Service.Tests);
         f.Vm.InputSourceTabIndex = 0;
-        f.Vm.SqlText = Sql;
         Assert.False(f.Vm.CanRunSqlActions);
         Assert.False(f.Vm.CanFetchPlan);
         await f.Vm.FetchPlanAsync();

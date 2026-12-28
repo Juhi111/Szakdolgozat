@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
@@ -572,6 +573,9 @@ public sealed class RoutineBatchViewModel : ObservableObject
     private async Task<SaveOutcome> SaveOneAsync(RoutineOptimizationItemViewModel item, RoutineTestReport report,
         DatabaseConnectionOptions options, string password, CancellationToken token)
     {
+        var operationId = Guid.NewGuid();
+        var elapsed = Stopwatch.StartNew();
+        DiagnosticContext Context() => new(operationId, DiagnosticPhase.SavingRoutine, elapsed.ElapsedMilliseconds, ApplyTimeout.TotalMilliseconds);
         using var itemCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         itemCancellation.CancelAfter(ApplyTimeout);
         item.IsApplying = true;
@@ -586,6 +590,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
         catch (RoutineCommitUncertainException ex)
         {
+            DiagnosticLog.Default.Write("RoutineWorkspace.ApplyUncertain", ex, Context());
             item.MarkFinished();
             item.Status = ex.Message;
             return SaveOutcome.Uncertain;
@@ -599,7 +604,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            DiagnosticLog.Default.Write("RoutineWorkspace.Apply", ex);
+            DiagnosticLog.Default.Write("RoutineWorkspace.Apply", ex, Context());
             item.InvalidateReport(ex is InvalidOperationException ? ex.Message : "A mentés nem sikerült. Ellenőrizd a kapcsolatot és a jogosultságokat.");
             return SaveOutcome.Failed;
         }
