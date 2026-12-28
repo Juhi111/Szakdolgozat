@@ -393,6 +393,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
 
     private void ApplySuggestions(RoutineOptimizationItemViewModel item, RoutineTestValueSuggestions suggestions, bool fillMissing)
     {
+        if (suggestions.Cases.Count == 0)
+        {
+            item.Status = suggestions.Message;
+            return;
+        }
         _addingSuggestedCases = true;
         int added;
         try
