@@ -50,67 +50,75 @@ public static class SqlDisplayFormatter
             var bodyDisplay = language == "sql" ? FormatSqlBody(body) : FormatPlpgsqlBody(definition, body);
             string displayBody = bodyDisplay.Text;
             if (language == "sql" && Canonical(body) != Canonical(displayBody)) return new(definition, []);
-            string delimiter = "$$";
-            for (int i = 0; displayBody.Contains(delimiter, StringComparison.Ordinal); i++) delimiter = "$spv" + i + "$";
-            string literal = delimiter + (language == "sql" ? Environment.NewLine + displayBody + Environment.NewLine : displayBody) + delimiter;
-
             string canonical = Canonical(definition);
-            var tokens = PlpgsqlNativeParser.Scan(canonical);
-            var output = new StringBuilder();
-            int depth = 0, end = 0, bodyOffset = 0;
-            bool multilineList = false, expectBody = false;
-            for (int i = 0; i < tokens.Count; i++)
-            {
-                var token = tokens[i];
-                string word = token.Text.ToUpperInvariant();
-                string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
-                if (expectBody)
-                {
-                    bodyOffset = output.Length + 1 + delimiter.Length + (language == "sql" ? Environment.NewLine.Length : 0);
-                    output.Append(' ').Append(literal);
-                    expectBody = false;
-                }
-                else
-                {
-                    bool newLine = i > 0 && depth == 0 && word is "RETURNS" or "LANGUAGE" or "AS" or "IMMUTABLE" or "STABLE" or "VOLATILE" or "STRICT" or "SECURITY" or "PARALLEL" or "COST" or "ROWS" or "SET" or "SUPPORT" or "WINDOW" or "LEAKPROOF" or "CALLED";
-                    bool listLine = multilineList && depth == 1 && (previous is "(" or "," || word == ")");
-                    if (newLine || listLine)
-                    {
-                        output.AppendLine();
-                        if (listLine && word != ")") output.Append("    ");
-                    }
-                    else if (i > 0) output.Append(canonical.AsSpan(end, token.Start - end));
-                    output.Append(token.Text);
-                    if (word == "(" && depth++ == 0)
-                    {
-                        int nested = 1;
-                        multilineList = false;
-                        for (int j = i + 1; j < tokens.Count && nested > 0; j++)
-                        {
-                            string next = tokens[j].Text;
-                            if (next == "(") nested++;
-                            else if (next == ")") nested--;
-                            else if (next == "," && nested == 1) multilineList = true;
-                        }
-                    }
-                    else if (word == ")") { depth--; if (depth == 0) multilineList = false; }
-                    if (depth == 0 && word == "AS") expectBody = true;
-                }
-                end = token.End;
-            }
-            string formatted = output.ToString();
-            var verification = new PostgreSqlQueryParser().Parse(formatted);
-            var displayRoutine = verification.Stmts.Single().Stmt.CreateFunctionStmt;
-            var displayBodyNode = displayRoutine.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String;
-            // A PL/pgSQL-törzsben kizárólag tokenek közötti szóközöket tördelünk; minden rutinopció változatlan.
-            if (language == "plpgsql" && !SameTokens(body, displayBodyNode.Sval)) return new(definition, []);
-            if (language == "sql" && Canonical(displayBodyNode.Sval) != Canonical(body)) return new(definition, []);
-            displayBodyNode.Sval = body;
-            return RoutineSqlPreparation.Deparse(verification) == canonical
-                ? new(formatted, bodyDisplay.Changes.Select(span => span with { Start = span.Start + bodyOffset }).ToArray())
-                : new(definition, []);
+            var (formatted, bodyOffset) = FormatRoutineHeader(canonical, displayBody, language);
+            if (!IsEquivalentRoutine(canonical, formatted, body, language)) return new(definition, []);
+            return new(formatted, bodyDisplay.Changes.Select(span => span with { Start = span.Start + bodyOffset }).ToArray());
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return new(definition, []); }
+    }
+
+    private static (string Text, int BodyOffset) FormatRoutineHeader(string canonical, string displayBody, string language)
+    {
+        string delimiter = "$$";
+        for (int i = 0; displayBody.Contains(delimiter, StringComparison.Ordinal); i++) delimiter = "$spv" + i + "$";
+        string literal = delimiter + (language == "sql" ? Environment.NewLine + displayBody + Environment.NewLine : displayBody) + delimiter;
+        var tokens = PlpgsqlNativeParser.Scan(canonical);
+        var output = new StringBuilder();
+        int depth = 0, end = 0, bodyOffset = 0;
+        bool multilineList = false, expectBody = false;
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            string word = token.Text.ToUpperInvariant();
+            string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
+            if (expectBody)
+            {
+                bodyOffset = output.Length + 1 + delimiter.Length + (language == "sql" ? Environment.NewLine.Length : 0);
+                output.Append(' ').Append(literal);
+                expectBody = false;
+            }
+            else
+            {
+                bool newLine = i > 0 && depth == 0 && word is "RETURNS" or "LANGUAGE" or "AS" or "IMMUTABLE" or "STABLE" or "VOLATILE" or "STRICT" or "SECURITY" or "PARALLEL" or "COST" or "ROWS" or "SET" or "SUPPORT" or "WINDOW" or "LEAKPROOF" or "CALLED";
+                bool listLine = multilineList && depth == 1 && (previous is "(" or "," || word == ")");
+                if (newLine || listLine)
+                {
+                    output.AppendLine();
+                    if (listLine && word != ")") output.Append("    ");
+                }
+                else if (i > 0) output.Append(canonical.AsSpan(end, token.Start - end));
+                output.Append(token.Text);
+                if (word == "(" && depth++ == 0)
+                {
+                    int nested = 1;
+                    multilineList = false;
+                    for (int j = i + 1; j < tokens.Count && nested > 0; j++)
+                    {
+                        string next = tokens[j].Text;
+                        if (next == "(") nested++;
+                        else if (next == ")") nested--;
+                        else if (next == "," && nested == 1) multilineList = true;
+                    }
+                }
+                else if (word == ")") { depth--; if (depth == 0) multilineList = false; }
+                if (depth == 0 && word == "AS") expectBody = true;
+            }
+            end = token.End;
+        }
+        return (output.ToString(), bodyOffset);
+    }
+
+    private static bool IsEquivalentRoutine(string canonical, string formatted, string originalBody, string language)
+    {
+        var verification = new PostgreSqlQueryParser().Parse(formatted);
+        var routine = verification.Stmts.Single().Stmt.CreateFunctionStmt;
+        var bodyNode = routine.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String;
+        // A törzs formázását külön ellenőrizzük, majd az eredeti törzzsel az összes rutinopciót is összevetjük.
+        if (language == "plpgsql" && !SameTokens(originalBody, bodyNode.Sval)) return false;
+        if (language == "sql" && Canonical(bodyNode.Sval) != Canonical(originalBody)) return false;
+        bodyNode.Sval = originalBody;
+        return RoutineSqlPreparation.Deparse(verification) == canonical;
     }
 
     private static RoutineDefinitionDisplay FormatSqlBody(string body)

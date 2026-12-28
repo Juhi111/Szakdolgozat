@@ -15,79 +15,99 @@ internal sealed class PlpgsqlSourceText(string body)
     internal PlpgsqlSourceSpan Locate(PlpgsqlQueryCandidate candidate, IReadOnlyList<(int Start, int End)> occupied)
     {
         byte[] query = Encoding.UTF8.GetBytes(candidate.Sql);
-        var tokens = Tokens;
         string first = PlpgsqlNativeParser.Scan(candidate.Sql).FirstOrDefault()?.Text ?? "";
         var matches = new List<PlpgsqlSourceSpan>();
-        for (int i = 0; i < tokens.Count; i++)
+        for (int i = 0; i < Tokens.Count; i++)
         {
-            var token = tokens[i];
-            if (candidate.Context != RoutineQueryContext.Expression && (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End))) continue;
-            bool perform = candidate.Context == RoutineQueryContext.Perform;
-            if (!token.Text.Equals(perform ? "PERFORM" : first, StringComparison.OrdinalIgnoreCase)) continue;
-            if (candidate.Context == RoutineQueryContext.ReturnQuery && (i < 2 || !tokens[i - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) || !tokens[i - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) || tokens[i - 2].Line != candidate.Line)) continue;
-            if (candidate.Context == RoutineQueryContext.ForQuery && (i < 1 || !tokens[i - 1].Text.Equals("IN", StringComparison.OrdinalIgnoreCase) ||
-                !tokens.Take(i).Any(t => t.Line == candidate.Line && t.Text.Equals("FOR", StringComparison.OrdinalIgnoreCase)))) continue;
-            int sourceStart = offsets.ToByteOffset(token.Start);
-            int byteLength = query.Length + (perform ? 1 : 0);
-            if (sourceStart + byteLength > source.Length) continue;
-            byte[] actual = source.AsSpan(sourceStart, byteLength).ToArray();
-            if (perform) actual = Encoding.UTF8.GetBytes("SELECT" + Encoding.UTF8.GetString(actual)[7..]);
-            int firstDifference = -1, lastDifference = -1;
-            bool valid = true;
-            for (int j = 0; j < query.Length; j++)
-            {
-                if (query[j] == actual[j]) continue;
-                if (!candidate.Into || query[j] != (byte)' ')
-                {
-                    valid = false;
-                    break;
-                }
-                if (firstDifference < 0) firstDifference = j;
-                lastDifference = j;
-            }
-            if (!valid) continue;
-            int end = offsets.ToCharOffset(sourceStart + byteLength);
-            string? into = null;
-            if (candidate.Into)
-            {
-                if (firstDifference < 0)
-                {
-                    // A lezáró INTO részt a natív elemző levágja a lekérdezésről, nem szóközökre cseréli.
-                    var tail = tokens.Skip(i + 1).SkipWhile(t => t.Start < end).TakeWhile(t => t.Text != ";").ToArray();
-                    if (tail.Length < 2 || !tail[0].Text.Equals("INTO", StringComparison.OrdinalIgnoreCase)) continue;
-                    into = body[tail[0].Start..tail[^1].End];
-                    end = tail[^1].End;
-                }
-                else
-                {
-                    into = Encoding.UTF8.GetString(actual.AsSpan(firstDifference, lastDifference - firstDifference + 1));
-                    if (!into.StartsWith("INTO", StringComparison.OrdinalIgnoreCase)) continue;
-                    // Az INTO és célja között a libpg_query által lecserélt minden bájtnak szóköznek kell lennie a lekérdezésben.
-                    if (query.AsSpan(firstDifference, lastDifference - firstDifference + 1).ContainsAnyExcept((byte)' ')) continue;
-                }
-            }
-            if (occupied.Any(s => token.Start < s.End && end > s.Start)) continue;
-            matches.Add(new(token.Start, end, into));
+            var token = Tokens[i];
+            if (candidate.Context != RoutineQueryContext.Expression &&
+                (token.Line < candidate.Line || occupied.Any(s => token.Start >= s.Start && token.Start < s.End))) continue;
+            if (!MatchesContext(candidate, i, first)) continue;
+            var span = MatchSource(candidate, query, i);
+            if (span is null || occupied.Any(s => span.Start < s.End && span.End > s.Start)) continue;
+            matches.Add(span);
         }
-        // Az utasítások forrássorrendben következnek; az egy sorban ismétlődő azonos utasításokat egyenként használjuk fel.
-        if (matches.Count == 0) throw new InvalidOperationException("Az SQL pontos helye nem azonosítható; az automatikus visszaillesztés kihagyva.");
-        // A natív JSON-fában a deklarációk kifejezései megelőzik az utasítások törzsét. A sorpozíciók
-        // vizsgálata előtt a teljes törzsben megszámoljuk a pontos egyezéseket; az ismétlődő skalár
-        // kifejezések tulajdonosa nem határozható meg biztonságosan a bejárás sorrendjéből.
+        if (matches.Count == 0)
+            throw new InvalidOperationException("Az SQL pontos helye nem azonosítható; az automatikus visszaillesztés kihagyva.");
+        // A deklarációk bejárási sorrendje nem forrássorrend: ismétlődő skalárkifejezésnél nem választunk önkényesen.
         if (candidate.Context == RoutineQueryContext.Expression && matches.Count > 1)
             throw new InvalidOperationException("A kifejezés többször szerepel a rutinban; a pontos helye nem egyértelmű, ezért változatlan maradt.");
-        int firstLine = tokens.First(t => t.Start == matches[0].Start).Line;
-        if (firstLine != candidate.Line && candidate.Context is not RoutineQueryContext.ReturnQuery and not RoutineQueryContext.ForQuery)
-        {
-            int index = 0;
-            while (tokens[index].Start != matches[0].Start) index++;
-            bool expressionAfterKeyword = candidate.Context == RoutineQueryContext.Expression && FollowsExpressionKeyword(index);
-            if (!expressionAfterKeyword) throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
-        }
+        // Az utasítások forrássorrendben következnek, így az azonos utasítások első szabad előfordulását használjuk.
+        VerifySourceLine(candidate, matches[0].Start);
         return matches[0];
+    }
 
-        bool FollowsExpressionKeyword(int index) => index > 0 && tokens[index - 1].Line == candidate.Line &&
-            new[] { "IF", "ELSIF", "WHILE", "RETURN", "WHEN", ":=", "=", "DEFAULT" }.Contains(tokens[index - 1].Text, StringComparer.OrdinalIgnoreCase);
+    private bool MatchesContext(PlpgsqlQueryCandidate candidate, int index, string first)
+    {
+        string expected = candidate.Context == RoutineQueryContext.Perform ? "PERFORM" : first;
+        if (!Tokens[index].Text.Equals(expected, StringComparison.OrdinalIgnoreCase)) return false;
+        return candidate.Context switch
+        {
+            RoutineQueryContext.ReturnQuery => index >= 2 &&
+                Tokens[index - 1].Text.Equals("QUERY", StringComparison.OrdinalIgnoreCase) &&
+                Tokens[index - 2].Text.Equals("RETURN", StringComparison.OrdinalIgnoreCase) && Tokens[index - 2].Line == candidate.Line,
+            RoutineQueryContext.ForQuery => index >= 1 && Tokens[index - 1].Text.Equals("IN", StringComparison.OrdinalIgnoreCase) &&
+                Tokens.Take(index).Any(t => t.Line == candidate.Line && t.Text.Equals("FOR", StringComparison.OrdinalIgnoreCase)),
+            _ => true
+        };
+    }
+
+    private PlpgsqlSourceSpan? MatchSource(PlpgsqlQueryCandidate candidate, byte[] query, int tokenIndex)
+    {
+        var token = Tokens[tokenIndex];
+        bool perform = candidate.Context == RoutineQueryContext.Perform;
+        int sourceStart = offsets.ToByteOffset(token.Start);
+        int byteLength = query.Length + (perform ? 1 : 0);
+        if (sourceStart + byteLength > source.Length) return null;
+        byte[] actual = source.AsSpan(sourceStart, byteLength).ToArray();
+        if (perform) actual = Encoding.UTF8.GetBytes("SELECT" + Encoding.UTF8.GetString(actual)[7..]);
+        if (!MatchQueryBytes(query, actual, candidate.Into, out int firstDifference, out int lastDifference)) return null;
+
+        int end = offsets.ToCharOffset(sourceStart + byteLength);
+        string? into = null;
+        if (candidate.Into)
+        {
+            if (firstDifference < 0)
+            {
+                // A lezáró INTO részt a natív elemző levágja, nem szóközökre cseréli.
+                var tail = Tokens.Skip(tokenIndex + 1).SkipWhile(t => t.Start < end).TakeWhile(t => t.Text != ";").ToArray();
+                if (tail.Length < 2 || !tail[0].Text.Equals("INTO", StringComparison.OrdinalIgnoreCase)) return null;
+                into = body[tail[0].Start..tail[^1].End];
+                end = tail[^1].End;
+            }
+            else
+            {
+                int length = lastDifference - firstDifference + 1;
+                into = Encoding.UTF8.GetString(actual.AsSpan(firstDifference, length));
+                if (!into.StartsWith("INTO", StringComparison.OrdinalIgnoreCase)) return null;
+                // Az egész INTO-résznek szóközökre cserélve kell szerepelnie a natív lekérdezésben.
+                if (query.AsSpan(firstDifference, length).ContainsAnyExcept((byte)' ')) return null;
+            }
+        }
+        return new(token.Start, end, into);
+    }
+
+    private static bool MatchQueryBytes(byte[] query, byte[] actual, bool allowInto, out int firstDifference, out int lastDifference)
+    {
+        firstDifference = lastDifference = -1;
+        for (int i = 0; i < query.Length; i++)
+        {
+            if (query[i] == actual[i]) continue;
+            if (!allowInto || query[i] != (byte)' ') return false;
+            if (firstDifference < 0) firstDifference = i;
+            lastDifference = i;
+        }
+        return true;
+    }
+
+    private void VerifySourceLine(PlpgsqlQueryCandidate candidate, int start)
+    {
+        int index = 0;
+        while (Tokens[index].Start != start) index++;
+        if (Tokens[index].Line == candidate.Line || candidate.Context is RoutineQueryContext.ReturnQuery or RoutineQueryContext.ForQuery) return;
+        bool expressionAfterKeyword = candidate.Context == RoutineQueryContext.Expression && index > 0 && Tokens[index - 1].Line == candidate.Line &&
+            Tokens[index - 1].Text.ToUpperInvariant() is "IF" or "ELSIF" or "WHILE" or "RETURN" or "WHEN" or ":=" or "=" or "DEFAULT";
+        if (!expressionAfterKeyword) throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
     }
 
     internal static IReadOnlyList<PlpgsqlSourceSpan> ParenthesizedSelects(string sql)
