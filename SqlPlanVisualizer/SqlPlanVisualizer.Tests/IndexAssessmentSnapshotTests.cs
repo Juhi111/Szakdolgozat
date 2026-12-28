@@ -89,7 +89,7 @@ public class IndexAssessmentSnapshotTests
             if (withMetadata)
                 result.SetIndexAssessment(IndexAssessmentSnapshot.Capture(Report()));
             string path = Path.Combine(directory, "index-summary.pdf");
-            new PdfService().SaveResultToPdf(result, path);
+            new PdfService().SaveHistoryToPdf(HistorySnapshot.Capture(result, null, false), path);
             Assert.True(new FileInfo(path).Length > 1000);
             if (Environment.GetEnvironmentVariable("SQLPLAN_PDF_REVIEW_DIR") is string output)
             {

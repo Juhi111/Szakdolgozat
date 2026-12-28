@@ -8,7 +8,7 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
     public class PdfServiceTests
     {
         [Fact]
-        public void SaveResultToPdf_ReplacesFileAndCleansUpAfterWriteFailure()
+        public void SaveHistoryToPdf_ReplacesFileAndCleansUpAfterWriteFailure()
         {
             string directory = Path.Combine(Path.GetTempPath(), "sqlplan-pdf-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -17,7 +17,7 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
                 var service = new PdfService();
                 string path = Path.Combine(directory, "elemzés.pdf");
                 File.WriteAllText(path, "Korábbi dokumentum");
-                service.SaveResultToPdf(CreateResult(), path);
+                service.SaveHistoryToPdf(HistorySnapshot.Capture(CreateResult(), null, false), path);
 
                 byte[] bytes = File.ReadAllBytes(path);
                 Assert.Equal("%PDF-", Encoding.ASCII.GetString(bytes, 0, 5));
@@ -28,7 +28,7 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
                 string blockedPath = Path.Combine(directory, "foglalt.pdf");
                 Directory.CreateDirectory(blockedPath);
                 File.WriteAllText(Path.Combine(blockedPath, "megőrzendő.txt"), "Eredeti tartalom");
-                var error = Record.Exception(() => service.SaveResultToPdf(CreateResult(), blockedPath));
+                var error = Record.Exception(() => service.SaveHistoryToPdf(HistorySnapshot.Capture(CreateResult(), null, false), blockedPath));
                 Assert.True(error is IOException or UnauthorizedAccessException);
                 Assert.Equal("Eredeti tartalom", File.ReadAllText(Path.Combine(blockedPath, "megőrzendő.txt")));
                 Assert.Empty(Directory.GetFiles(directory, ".sqlplan-*.tmp"));

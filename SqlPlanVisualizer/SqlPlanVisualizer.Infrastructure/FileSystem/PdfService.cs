@@ -35,22 +35,6 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             AtomicFileWriter.Write(path, stream => document.GeneratePdf(stream), overwrite: true);
         }
 
-        /// <summary>A friss elemzés eredményét PDF-be menti.</summary>
-        public void SaveResultToPdf(CombinedAnalysisResult result, string path, SqlRewriteComparison? comparison = null, bool includeTechnicalDetails = false)
-        {
-            ArgumentNullException.ThrowIfNull(result);
-
-            var entry = new AnalysisHistoryMapper().Map(
-                result,
-                includeSourceFiles: false,
-                sqlText: null,
-                explainJson: null);
-
-            if (comparison is not null && !ReferenceEquals(comparison.Original, result))
-                throw new ArgumentException("Az összehasonlítás másik eredeti elemzéshez tartozik.", nameof(comparison));
-            SaveDocument(CreateDocument(entry, comparison, includeTechnicalDetails), path);
-        }
-
         private static IDocument CreateDocument(AnalysisHistoryEntry result, SqlRewriteComparison? comparison = null, bool includeTechnicalDetails = false)
         {
             return Document.Create(document => document.Page(page =>

@@ -32,7 +32,7 @@ public class PdfComparisonTests
                     StepMeasurements = [new(1, "Próbalépés – szűrés átírása", comparison.Suggestion.OriginalSql, comparison.Suggestion.SuggestedSql, execution)]
                 };
             string path = Path.Combine(directory, "comparison.pdf");
-            new PdfService().SaveResultToPdf(comparison.Original, path, comparison, detailed);
+            new PdfService().SaveHistoryToPdf(HistorySnapshot.Capture(comparison.Original, null, true, comparison), path, detailed);
             var bytes = File.ReadAllBytes(path);
             Assert.Equal("%PDF-", Encoding.ASCII.GetString(bytes, 0, 5));
             Assert.Contains("%%EOF", Encoding.ASCII.GetString(bytes[^32..]));
@@ -55,7 +55,7 @@ public class PdfComparisonTests
         {
             File.WriteAllText(path, "existing");
             var comparison = CreateComparison(true);
-            Assert.Throws<ArgumentException>(() => new PdfService().SaveResultToPdf(CreateComparison(false).Original, path, comparison));
+            Assert.Throws<ArgumentException>(() => new PdfService().SaveHistoryToPdf(HistorySnapshot.Capture(CreateComparison(false).Original, null, true, comparison), path));
             Assert.Equal("existing", File.ReadAllText(path));
         }
         finally { File.Delete(path); }
