@@ -209,11 +209,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             if (Cases.Count >= RoutineTestRequest.MaximumCases) return false;
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
                 Cases.Any(test => test.Parameters.Select(parameter => parameter.SqlValue).SequenceEqual(suggestion.Arguments))) continue;
-            if (emptyPlaceholder is not null)
-            {
-                Cases.Remove(emptyPlaceholder);
-                emptyPlaceholder = null;
-            }
+            if (emptyPlaceholder is not null) Cases.Remove(emptyPlaceholder);
             AddCase(false);
             var test = Cases[^1];
             test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? "Javasolt 1. eset" : suggestion.Name;

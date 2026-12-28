@@ -421,9 +421,9 @@ public sealed class RoutineBatchViewModel : ObservableObject
 
     private static bool TryFillMissingValues(RoutineTestCaseViewModel testCase, RoutineSuggestedTestCase suggestion)
     {
-        if (testCase.Parameters.Count != suggestion.Arguments.Count ||
-            testCase.Parameters.Where((p, i) => !string.IsNullOrWhiteSpace(p.SqlValue) && p.SqlValue != suggestion.Arguments[i]).Any())
-            return false;
+        if (testCase.Parameters.Count != suggestion.Arguments.Count) return false;
+        for (int i = 0; i < testCase.Parameters.Count; i++)
+            if (!string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue) && testCase.Parameters[i].SqlValue != suggestion.Arguments[i]) return false;
         for (int i = 0; i < testCase.Parameters.Count; i++)
             if (string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue)) testCase.Parameters[i].SqlValue = suggestion.Arguments[i];
         return true;
