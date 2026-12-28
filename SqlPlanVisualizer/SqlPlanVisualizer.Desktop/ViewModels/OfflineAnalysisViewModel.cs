@@ -223,37 +223,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         bool Current() => revision == _revision && ReferenceEquals(cancellation, _cancellation);
         try
         {
-            var findings = await _workflow.AnalyzePlansAsync([plan], token);
-            token.ThrowIfCancellationRequested();
-            CombinedAnalysisResult result;
-            IReadOnlyList<SqlRewriteSuggestion> suggestions = [];
-            string status = hasSql ? "Az offline SQL- és tervelemzés elkészült." : "Az önálló tervelemzés elkészült.";
-            if (hasSql)
-            {
-                var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
-                token.ThrowIfCancellationRequested();
-                if (!analysis.Summary.IsSuccess) throw new FormatException(analysis.Summary.ErrorMessage);
-                var selected = analysis.Summary.Statements.Single(s => s.StatementIndex == statement!.StatementIndex);
-                result = _workflow.Combine(new(selected, plan), analysis.Findings.Where(f => f.StatementIndex == selected.StatementIndex), findings.Where(f => f.PlanIndex == plan.PlanIndex));
-                if (selected.StatementType == "SELECT")
-                {
-                    try
-                    {
-                        // Ugyanaz a motor, mint az online javaslatoknál, de katalógusadatok és adatbázis-kapcsolat nélkül.
-                        suggestions = await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, selected, token), token);
-                        status += suggestions.Count > 0
-                            ? $" {suggestions.Count} SQL-javaslat készült; az eredményegyezés és a gyorsulás nincs ellenőrizve."
-                            : " A rendelkezésre álló adatok alapján nem készült SQL-átírási javaslat.";
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException)
-                    {
-                        DiagnosticLog.Default.Write("OfflineAnalysis.Rewrite", ex);
-                        status += " Az SQL-javaslatok előállítása nem sikerült.";
-                    }
-                }
-                else status += " SQL-átírás csak SELECT utasításhoz érhető el.";
-            }
-            else result = new(new(new SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, plan), [], findings.Where(f => f.PlanIndex == plan.PlanIndex));
+            var (result, suggestions, status) = await AnalyzeSelectionAsync(plan, hasSql ? statement : null, sql, token);
             result.IsOffline = true;
             token.ThrowIfCancellationRequested();
             if (!Current()) return;
@@ -284,6 +254,47 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
             OnPropertyChanged(nameof(CanAnalyze));
         }
     }
+    private async Task<(CombinedAnalysisResult Result, IReadOnlyList<SqlRewriteSuggestion> Suggestions, string Status)> AnalyzeSelectionAsync(
+        ExecutionPlan plan, SqlStatementSummary? statement, string sql, CancellationToken token)
+    {
+        var findings = await _workflow.AnalyzePlansAsync([plan], token);
+        token.ThrowIfCancellationRequested();
+        var planFindings = findings.Where(f => f.PlanIndex == plan.PlanIndex);
+        if (statement is null)
+        {
+            var planOnly = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 0, StatementType = "Nincs SQL" }, plan), [], planFindings);
+            return (planOnly, [], "Az önálló tervelemzés elkészült.");
+        }
+
+        var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
+        token.ThrowIfCancellationRequested();
+        if (!analysis.Summary.IsSuccess) throw new FormatException(analysis.Summary.ErrorMessage);
+        var selected = analysis.Summary.Statements.Single(s => s.StatementIndex == statement.StatementIndex);
+        var result = _workflow.Combine(new(selected, plan), analysis.Findings.Where(f => f.StatementIndex == selected.StatementIndex), planFindings);
+        var (suggestions, status) = await SuggestSqlAsync(sql, selected, token);
+        return (result, suggestions, "Az offline SQL- és tervelemzés elkészült." + status);
+    }
+
+    private async Task<(IReadOnlyList<SqlRewriteSuggestion> Suggestions, string Status)> SuggestSqlAsync(
+        string sql, SqlStatementSummary statement, CancellationToken token)
+    {
+        if (statement.StatementType != "SELECT") return ([], " SQL-átírás csak SELECT utasításhoz érhető el.");
+        try
+        {
+            // Ugyanaz a motor, mint az online javaslatoknál, de katalógusadatok és adatbázis-kapcsolat nélkül.
+            var suggestions = await Task.Run(() => _rewriteService.SuggestCombinedStatement(sql, statement, token), token);
+            string status = suggestions.Count > 0
+                ? $" {suggestions.Count} SQL-javaslat készült; az eredményegyezés és a gyorsulás nincs ellenőrizve."
+                : " A rendelkezésre álló adatok alapján nem készült SQL-átírási javaslat.";
+            return (suggestions, status);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            DiagnosticLog.Default.Write("OfflineAnalysis.Rewrite", ex);
+            return ([], " Az SQL-javaslatok előállítása nem sikerült.");
+        }
+    }
+
     private void Invalidate()
     {
         _revision++;
