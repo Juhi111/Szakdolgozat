@@ -13,7 +13,9 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
     public async Task<SqlRewritePreparationResult> SuggestAsync(string document, SqlStatementSummary statement,
         DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
-        var (tables, notices) = await LoadAsync([document], options.Copy(), password, token);
+        var snapshot = options.Copy();
+        var references = await Task.Run(() => RelationalRewriteRule.TableReferences(document), token);
+        var (tables, notices) = await LoadAsync(references, snapshot, password, token);
         var suggestions = await Task.Run(() => new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(tables))
             .SuggestCombinedStatement(document, statement, token), token);
         token.ThrowIfCancellationRequested();
@@ -28,9 +30,13 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         token.ThrowIfCancellationRequested();
         if (document.Queries.Count == 0) return planner.Rewrite(document, token);
         // A tárolt törzs séma nélküli neve más hívó keresési útvonalán mást jelenthet. Itt nem rögzítjük át a sémát.
-        var qualified = await Task.Run(() => document.Queries.Select(query => query.Sql).Where(sql => RelationalRewriteRule.TableReferences(sql)
-            .All(reference => reference.Schema is not null)).ToArray(), token);
-        var (tables, loadedNotices) = await LoadAsync(qualified, snapshot, password, token);
+        var qualified = await Task.Run(() => document.Queries.Select(query =>
+        {
+            token.ThrowIfCancellationRequested();
+            return RelationalRewriteRule.TableReferences(query.Sql);
+        }).Where(references => references.All(reference => reference.Schema is not null)).ToArray(), token);
+        var references = qualified.SelectMany(references => references).Distinct().ToArray();
+        var (tables, loadedNotices) = await LoadAsync(references, snapshot, password, token);
         IReadOnlyList<string> notices = qualified.Length == document.Queries.Count ? loadedNotices : loadedNotices.Append(
             "Séma nélküli táblanevet használó rutin-SELECT-hez nem készítünk kulcsokra épülő átírást: a tábla a hívó keresési útvonalától függhet.").ToArray();
         var activePlanner = tables.Count == 0 ? planner : new RoutineOptimizationPlanner(new(SqlRewriteRuleFactory.CreateDefault(tables)));
@@ -40,13 +46,12 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
     }
 
     private async Task<(IReadOnlyList<DatabaseTableMetadata> Tables, IReadOnlyList<string> Notices)> LoadAsync(
-        IEnumerable<string> queries, DatabaseConnectionOptions options, string password, CancellationToken token)
+        IReadOnlyList<DatabaseTableReference> references, DatabaseConnectionOptions options, string password, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        var references = await Task.Run(() => queries.SelectMany(RelationalRewriteRule.TableReferences).Distinct().ToArray(), token);
-        if (references.Length == 0) return ([], []);
+        if (references.Count == 0) return ([], []);
         var notices = new List<string>();
-        if (references.Length > PostgreSqlIndexMetadataService.MaximumTables) notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla adatait vizsgáljuk; a többihez nem készül kulcsokra épülő átírás.");
+        if (references.Count > PostgreSqlIndexMetadataService.MaximumTables) notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla adatait vizsgáljuk; a többihez nem készül kulcsokra épülő átírás.");
         try
         {
             IDatabaseIndexMetadataService reader = metadata;

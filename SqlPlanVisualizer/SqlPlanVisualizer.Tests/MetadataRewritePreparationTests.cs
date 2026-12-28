@@ -114,6 +114,33 @@ public sealed class MetadataRewritePreparationTests
     }
 
     [Fact]
+    public async Task MixedRoutineLoadsOnlyQualifiedPhysicalTablesOnce()
+    {
+        var metadata = new Metadata();
+        var service = new RoutineOptimizationService(preparation: new(metadata));
+        var source = Source("", "plpgsql") with
+        {
+            Definition = """
+                CREATE FUNCTION lab.report() RETURNS SETOF bigint LANGUAGE plpgsql STABLE AS $$
+                BEGIN
+                    RETURN QUERY SELECT DISTINCT c.id FROM lab.customers c;
+                    RETURN QUERY WITH sample AS (SELECT id FROM lab.customers)
+                        SELECT id FROM sample WHERE id IN (1);
+                    RETURN QUERY SELECT DISTINCT c.id FROM customers c WHERE c.id IN (1);
+                END;
+                $$
+                """
+        };
+
+        var plan = await service.PrepareAsync(source, Options(), "");
+
+        Assert.Equal(new DatabaseTableReference("lab", "customers"), Assert.Single(metadata.Requests));
+        Assert.Contains(plan.Changes, change => change.Suggestion.RuleId == "REDUNDANT_DISTINCT_REWRITE");
+        Assert.Contains(plan.Notices, message => message.Contains("keresési útvonal"));
+        Assert.Contains("FROM customers", plan.ReplacementDefinition);
+    }
+
+    [Fact]
     public async Task ChangedKeysRejectTheOldPlanBeforeAnyRoutineReadOrMeasurement()
     {
         var metadata = new Metadata();
