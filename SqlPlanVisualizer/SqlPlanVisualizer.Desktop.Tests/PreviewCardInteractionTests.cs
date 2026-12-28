@@ -283,7 +283,7 @@ public sealed class PreviewCardInteractionTests
             Calls++;
             var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "customers" });
             var original = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 1, StatementType = "SELECT" }, plan), [], []);
-            return Task.FromResult(new SqlRewriteComparison(original, suggestion, plan, [], [])
+            return Task.FromResult(new SqlRewriteComparison(original, suggestion, plan, [], [], new() { StatementIndex = 1 })
             {
                 Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1), new QueryBenchmark(Samples), "", "", DateTimeOffset.UtcNow)
             });

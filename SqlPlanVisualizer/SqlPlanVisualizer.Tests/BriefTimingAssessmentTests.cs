@@ -100,7 +100,7 @@ public class BriefTimingAssessmentTests
         var plan = new ExecutionPlan(1, new PlanNode());
         var original = new CombinedAnalysisResult(new(new SqlStatementSummary(), plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-        return new(original, suggestion, plan, [], [])
+        return new(original, suggestion, plan, [], [], new() { StatementIndex = 1 })
         {
             Execution = new(check ?? new(ResultCheckStatus.MatchingRows, "", 1, 1),
                 new QueryBenchmark(Enumerable.Range(1, 5).Select(i => new BenchmarkSample(i, i % 2 == 1, before, after))), "", "", DateTimeOffset.UtcNow)

@@ -7,6 +7,22 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class RoutineParameterSuggestionViewModelTests
 {
     [Fact]
+    public async Task AutomaticFillRejectsAConflictingSuggestionWithoutAddingAnotherCase()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"])], "");
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        await f.Vm.ReviewAsync();
+        var item = Assert.Single(f.Vm.Items);
+        Assert.True(Assert.Single(f.Service.Suggestions).PreserveExisting);
+        Assert.Single(item.Cases);
+        Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);
+        Assert.Contains("megtartásával", item.Status);
+        Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
     public async Task SuggestedValuesAreAddedAsANewCaseWithoutOverwritingInputsOrStartingMeasurement()
     {
         var f = new RoutineWorkspaceFixture();

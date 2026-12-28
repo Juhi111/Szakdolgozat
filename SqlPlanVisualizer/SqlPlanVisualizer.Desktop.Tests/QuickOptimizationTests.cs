@@ -724,7 +724,7 @@ public sealed class QuickOptimizationTests
     {
         var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Result" });
         var original = new CombinedAnalysisResult(new(new SqlStatementSummary { StatementIndex = 1 }, plan), [], []);
-        return new(original, suggestion, plan, [], [])
+        return new(original, suggestion, plan, [], [], new() { StatementIndex = 1 })
         {
             Execution = new(new(status, "Ellenőrzés", empty ? 0 : 1, empty ? 0 : 1),
                 new QueryBenchmark([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]), "", "", DateTimeOffset.UtcNow)

@@ -26,7 +26,7 @@ public static class HistorySnapshot
         entry.Label = label;
         if (comparison is not null)
         {
-            var after = suggestedResult ?? new CombinedAnalysisResult(new(result.Pair.Statement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
+            var after = suggestedResult ?? new CombinedAnalysisResult(new(comparison.SuggestedStatement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
             var saved = new HistoryComparison
             {
                 Suggested = CaptureAnalysis(after, comparison.Suggestion.SuggestedSql, false),
@@ -75,7 +75,7 @@ public static class HistorySnapshot
         {
             suggested = RestoreAnalysis(saved.Suggested);
             var measured = saved.MeasuredOriginal is null ? null : RestoreAnalysis(saved.MeasuredOriginal);
-            comparison = new(original, CopySuggestion(suggestion, true), suggested.Pair.Plan, suggested.SqlFindings, suggested.PlanFindings)
+            comparison = new(original, CopySuggestion(suggestion, true), suggested.Pair.Plan, suggested.SqlFindings, suggested.PlanFindings, suggested.Pair.Statement)
             {
                 MeasuredOriginalPlan = measured?.Pair.Plan,
                 MeasuredOriginalFindings = measured?.PlanFindings,

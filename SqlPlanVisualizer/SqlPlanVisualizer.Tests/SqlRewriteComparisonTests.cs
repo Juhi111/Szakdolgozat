@@ -49,6 +49,8 @@ public class SqlRewriteComparisonTests
         var service = new SqlRewriteComparisonService(explain, new SqlAnalysisService([]), new PlanAnalysisService([]), executionService: execution);
         var result = await service.CompareAsync(original, Suggestion(), Options(), "secret", true);
         Assert.Same(original, result.Original);
+        Assert.NotSame(original.Pair.Statement, result.SuggestedStatement);
+        Assert.NotNull(result.SuggestedStatement.TopLevelQuery);
         Assert.Equal(PlanCaptureMode.Estimated, original.Pair.Plan.Origin!.Mode);
         Assert.Equal(PlanCaptureMode.Actual, result.ComparisonOriginalPlan.Origin!.Mode);
         Assert.NotSame(original.Pair.Plan, result.ComparisonOriginalPlan);
@@ -175,7 +177,7 @@ public class SqlRewriteComparisonTests
         {
             ExecutionTime = time,
             Origin = new PlanOrigin { Mode = PlanCaptureMode.Actual }
-        }, [], []);
+        }, [], [], new() { StatementIndex = 1 });
         Assert.Contains(expected, result.TimingSummary);
         if (!double.IsFinite(time) || time <= 0) Assert.Contains("Nincs két pozitív", result.TimingAssessment);
         Assert.DoesNotContain("localhost", result.TimingSummary);
@@ -188,7 +190,7 @@ public class SqlRewriteComparisonTests
         {
             ExecutionTime = 1,
             Origin = new PlanOrigin { Mode = PlanCaptureMode.Estimated }
-        }, [], []);
+        }, [], [], new() { StatementIndex = 1 });
         Assert.Contains("futtatás és mérés szükséges", result.TimingSummary);
         Assert.DoesNotContain("gyorsabb", result.TimingSummary);
     }

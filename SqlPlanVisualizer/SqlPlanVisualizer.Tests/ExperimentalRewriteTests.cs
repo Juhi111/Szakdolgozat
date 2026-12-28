@@ -138,7 +138,7 @@ public class ExperimentalRewriteTests
         {
             StatementIndex = 1
         }, plan), [], []);
-        var comparison = new SqlRewriteComparison(original, suggestion, plan, [], []) { Execution = new(new(ResultCheckStatus.Different, "Eltérő sorok", 1, 2), new(Enumerable.Range(1, 3).Select(i => new BenchmarkSample(i, true, 10, 1))), "", "", DateTimeOffset.UtcNow) };
+        var comparison = new SqlRewriteComparison(original, suggestion, plan, [], [], new() { StatementIndex = 1 }) { Execution = new(new(ResultCheckStatus.Different, "Eltérő sorok", 1, 2), new(Enumerable.Range(1, 3).Select(i => new BenchmarkSample(i, true, 10, 1))), "", "", DateTimeOffset.UtcNow) };
         Assert.StartsWith("Az eredmény megváltozott", comparison.EquivalenceStatus);
         Assert.Contains("Kísérleti", comparison.PerformanceAssessment);
         Assert.DoesNotContain("kedvezőbbnek", comparison.PerformanceAssessment);
@@ -155,7 +155,7 @@ public class ExperimentalRewriteTests
             StatementIndex = 1
         }, plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "X", Title = "X", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-        var comparison = new SqlRewriteComparison(original, suggestion, plan, [], []);
+        var comparison = new SqlRewriteComparison(original, suggestion, plan, [], [], new() { StatementIndex = 1 });
         Assert.DoesNotContain(comparison.HighlightedPlanChanges, c => c.Key == "Bitmap Index Scan");
         Assert.Contains(comparison.AdditionalPlanChanges, c => c.Key == "Bitmap Index Scan");
         Assert.Contains(comparison.HighlightedPlanChanges, c => c.Key == "Index Scan");

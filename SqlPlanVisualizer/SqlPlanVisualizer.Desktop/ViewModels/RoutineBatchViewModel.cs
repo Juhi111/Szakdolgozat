@@ -47,7 +47,18 @@ public sealed class RoutineBatchViewModel : ObservableObject
     public ICommand CancelCommand { get; }
     public bool IsBusy => _operation is not null;
     public bool IsApplying => _isApplying;
-    public bool CanScan => !IsBusy && _sourceSession.HasConfiguration;
+    private bool _isBlockedBySql;
+    internal bool IsBlockedBySql
+    {
+        get => _isBlockedBySql;
+        set
+        {
+            if (_isBlockedBySql == value) return;
+            _isBlockedBySql = value;
+            RefreshAvailability();
+        }
+    }
+    public bool CanScan => !IsBusy && !IsBlockedBySql && _sourceSession.HasConfiguration;
     public bool CanPrepareSelected => CanScan && Candidates.Any(item => item.IsSelected);
     public bool CanReview => CanScan && Items.Any(item => item.Plan.CanTest && item.Plan.HasChanges && !item.IsFinished);
     public bool CanSaveSelected => CanScan && Items.Any(item => item.IsSelectedForSave && item.CanSaveVerified);
@@ -164,7 +175,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         OnPropertyChanged(nameof(SelectionSummary));
         OnPropertyChanged(nameof(HasReports));
         foreach (var item in Items)
-            item.RefreshAvailability(!IsBusy && _sourceSession.HasConfiguration);
+            item.RefreshAvailability(CanScan);
         OnPropertyChanged(nameof(CanSaveSelected));
         OnPropertyChanged(nameof(SaveSummary));
     }
@@ -178,7 +189,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     private async Task OpenPlansAsync(RoutineOptimizationItemViewModel item, RoutineCaseTestReport result)
     {
         RefreshConnection();
-        if (IsBusy || !Items.Contains(item) || item.Report is null || !item.Report.Cases.Contains(result) || result.Execution is null) return;
+        if (!CanScan || !Items.Contains(item) || item.Report is null || !item.Report.Cases.Contains(result) || result.Execution is null) return;
         var change = item.Changes.FirstOrDefault(change => change.Number == result.SqlNumber);
         if (change is null || PlansRequested is null) return;
         try
@@ -197,7 +208,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     public async Task LoadSelectedAsync(RoutineSource source, IReadOnlyList<string> values)
     {
         RefreshConnection();
-        if (IsBusy || !_sourceSession.HasConfiguration) return;
+        if (!CanScan) return;
         Reset();
         var (options, password) = _sourceSession.GetConnectionDetails();
         using var cancellation = BeginOperation(out var isCurrent);
@@ -346,7 +357,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     public async Task SuggestTestCasesAsync(RoutineOptimizationItemViewModel item)
     {
         RefreshConnection();
-        if (IsBusy || !Items.Contains(item) || !item.CanSuggestTestCases) return;
+        if (!CanScan || !Items.Contains(item) || !item.CanSuggestTestCases) return;
         var source = _sourceSession.GetConnectionDetails();
         using var cancellation = BeginOperation(out var isCurrent);
         RefreshAvailability();
@@ -365,7 +376,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
             var arguments = item.Cases.FirstOrDefault()?.Parameters.Select(parameter => parameter.SqlValue).ToArray() ?? [];
             RoutineTestValueSuggestions suggestions;
             using (var progress = new OperationProgress<string>(message => { if (IsCurrent() && !token.IsCancellationRequested && item.IsSuggestingTestCases) item.Status = message; }))
-                suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, options, password, progress, token);
+                suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, options, password, progress, token, preserveExisting: fillMissing);
             token.ThrowIfCancellationRequested();
             if (!IsCurrent()) return;
             _addingSuggestedCases = true;
@@ -380,6 +391,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
                     for (int i = 0; i < first.Parameters.Count; i++)
                         if (string.IsNullOrWhiteSpace(first.Parameters[i].SqlValue)) first.Parameters[i].SqlValue = suggestion.Arguments[i];
                     added = 1;
+                }
+                else if (fillMissing)
+                {
+                    item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
+                    return;
                 }
                 else added = item.AddSuggestedCases(suggestions.Cases);
             }
@@ -485,7 +501,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     public async Task SaveSelectedAsync()
     {
         RefreshConnection();
-        if (IsBusy || !_sourceSession.HasConfiguration) return;
+        if (!CanScan) return;
         var items = Items.Where(item => item.IsSelectedForSave && item.CanSaveVerified)
             .Select(item => (Item: item, Report: item.Report!, Revision: item.Revision)).ToArray();
         if (items.Length == 0) return;

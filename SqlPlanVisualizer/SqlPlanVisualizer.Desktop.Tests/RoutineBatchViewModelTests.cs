@@ -586,7 +586,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public sealed record TestCall(RoutineOptimizationPlan Plan, IReadOnlyList<RoutineTestCase> Cases, int Pairs, DatabaseConnectionOptions Source);
     public List<RoutineSource> Prepared { get; } = [];
     public List<TestCall> Tests { get; } = [];
-    public sealed record SuggestionCall(RoutineOptimizationPlan Plan, IReadOnlyList<string> Arguments, DatabaseConnectionOptions Source);
+    public sealed record SuggestionCall(RoutineOptimizationPlan Plan, IReadOnlyList<string> Arguments, DatabaseConnectionOptions Source, bool PreserveExisting);
     public List<SuggestionCall> Suggestions { get; } = [];
     public TaskCompletionSource<RoutineTestValueSuggestions>? SuggestionReply { get; set; }
     public Func<SuggestionCall, Task<RoutineTestValueSuggestions>>? SuggestionHandler { get; set; }
@@ -638,9 +638,9 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     }
 
     public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
-        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default, bool preserveExisting = false)
     {
-        var call = new SuggestionCall(plan, currentArguments.ToArray(), sourceOptions.Copy());
+        var call = new SuggestionCall(plan, currentArguments.ToArray(), sourceOptions.Copy(), preserveExisting);
         Suggestions.Add(call);
         LastToken = token;
         progress?.Report("Tesztértékek keresése az érintett táblákban…");

@@ -42,14 +42,14 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     }
 
     public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
-        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default, bool preserveExisting = false)
     {
         token.ThrowIfCancellationRequested();
         var source = sourceOptions.Copy();
         plan = await ValidatePlanAsync(plan, source, sourcePassword, token);
         var arguments = currentArguments.ToArray();
         await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
-        var suggestions = await new RoutineParameterSuggestionService().SuggestAsync(plan, arguments, source, sourcePassword, progress, token);
+        var suggestions = await new RoutineParameterSuggestionService().SuggestAsync(plan, arguments, source, sourcePassword, progress, token, preserveExisting);
         await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
         return suggestions;
     }

@@ -62,7 +62,7 @@ public class PlanVisualizationViewTests
                 Assert.Empty(plot.Children);
                 window.Close();
                 var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-                var comparison = new SqlRewriteComparison(result, suggestion, new(1, new PlanNode { NodeType = "Index Scan", RelationName = "events" }), [], []);
+                var comparison = new SqlRewriteComparison(result, suggestion, new(1, new PlanNode { NodeType = "Index Scan", RelationName = "events" }), [], [], new() { StatementIndex = 1 });
                 var vm = new QueryPlansViewModel();
                 vm.ShowComparison(comparison);
                 var view = new QueryPlansView { DataContext = vm };

@@ -355,7 +355,7 @@ public sealed partial class PreviewIntegrationTests
             var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan", RelationName = "orders" });
             var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Index Scan", RelationName = "orders" });
             var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, originalPlan), [], []);
-            return new(result, suggestion, suggestedPlan, [], [])
+            return new(result, suggestion, suggestedPlan, [], [], new() { StatementIndex = 1 })
             {
                 Execution = new(new(ResultCheckStatus.MatchingRows, "Azonos eredmény", 1, 1),
                     DefaultBenchmark(), "", "", DateTimeOffset.UtcNow)

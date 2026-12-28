@@ -64,7 +64,8 @@ public partial class QuickOptimizationViewModel : ObservableObject
     public bool HasRewriteSuggestions => RewriteSuggestions.Count > 0;
     public IReadOnlyList<QuickOptimizationSuggestionViewModel> SuggestionCards { get; private set; } = [];
     public bool IsMeasuring => _measurementCancellation is not null;
-    public bool CanStartAnalysis => !IsRunningWorkflow && !IsMeasuring && !_isAnalyzing && _planCancellation is null && !RoutineBatch.IsBusy;
+    private bool IsSqlBusy => IsRunningWorkflow || IsMeasuring || _isAnalyzing || _planCancellation is not null;
+    public bool CanStartAnalysis => !IsSqlBusy && !RoutineBatch.IsBusy;
     public bool CanRunSqlActions => InputSourceTabIndex != InputSource.Routine && CanStartAnalysis;
     public int SelectedTabIndex
     {
@@ -187,6 +188,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
 
     private void RefreshAvailability()
     {
+        RoutineBatch.IsBlockedBySql = IsSqlBusy;
         OnPropertyChanged(nameof(IsMeasuring));
         OnPropertyChanged(nameof(IsRunningWorkflow));
         OnPropertyChanged(nameof(CanClearWorkspace));

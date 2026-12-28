@@ -243,7 +243,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
                 Mode = PlanCaptureMode.Actual,
                 CapturedAt = execution.CapturedAt
             }).Single();
-        return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings)
+        return new SqlRewriteComparison(original, suggestion, plans[0], sqlFindings, planFindings, summary.Statements[0])
         {
             MetadataCheck = metadataCheck,
             Execution = execution,

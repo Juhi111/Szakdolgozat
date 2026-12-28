@@ -149,6 +149,17 @@ public sealed class RoutineSelectSafetyTests
         await Assert.ThrowsAsync<InvalidOperationException>(() => f.CheckNames(sql, ["p_floor"]));
     }
 
+    [PostgreSqlMetadataFact]
+    public async Task CteShadowingAViewDoesNotInspectTheUnreferencedView()
+    {
+        await using var f = await Fixture.Create();
+        await f.Execute($"CREATE TABLE {f.Schema}.orders(id integer); INSERT INTO {f.Schema}.orders VALUES (1); CREATE VIEW {f.Schema}.chosen AS SELECT id FROM {f.Schema}.orders");
+        const string sql = "WITH chosen AS (SELECT id FROM orders) SELECT id FROM chosen";
+        var result = await f.Run(sql, sql);
+        Assert.Equal(ResultCheckStatus.MatchingRows, result.ResultCheck.Status);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => f.Run("SELECT id FROM chosen", "SELECT id FROM chosen"));
+    }
+
     private sealed class Fixture : IAsyncDisposable
     {
         private readonly NpgsqlConnection _setup;

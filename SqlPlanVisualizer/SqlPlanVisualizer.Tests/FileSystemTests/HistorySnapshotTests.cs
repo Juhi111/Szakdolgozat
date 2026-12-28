@@ -270,7 +270,7 @@ public sealed class HistorySnapshotTests
         var samples = new[] { new BenchmarkSample(1, true, 10, 5), new BenchmarkSample(2, false, 11, 6), new BenchmarkSample(3, true, 9, 4) };
         var execution = new RewriteExecutionReport(new(ResultCheckStatus.MatchingRows, "A sorok egyeztek.", 100, 100),
             new(samples), "secret_json_original", "secret_json_suggested", DateTimeOffset.UtcNow);
-        return new(original, suggestion, new(1, new() { NodeType = "Index Scan", ActualRows = 100 }), [], [])
+        return new(original, suggestion, new(1, new() { NodeType = "Index Scan", ActualRows = 100 }), [], [], new() { StatementIndex = 1 })
         {
             Execution = execution, MetadataCheck = new(MetadataCheckStatus.Passed, "Ellenőrizve"),
             StepMeasurements = [new(1, "Összevonás", "secret_step_before", "secret_step_after", execution with { SuggestedPlanJson = "secret_step_json_after" })]

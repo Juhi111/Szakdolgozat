@@ -202,7 +202,7 @@ public sealed partial class PreviewIntegrationTests
     {
         var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" });
         var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1, StatementType = "SELECT" }, plan), [], []);
-        return new(original, suggestion, plan, [], [])
+        return new(original, suggestion, plan, [], [], new() { StatementIndex = 1 })
         {
             Execution = new(new(suggestion.IsExperimental ? ResultCheckStatus.Different : ResultCheckStatus.MatchingRows, "", 1, suggestion.IsExperimental ? 2 : 1),
                 DefaultBenchmark(), ExperimentalPlanJson, ExperimentalPlanJson, DateTimeOffset.UtcNow)

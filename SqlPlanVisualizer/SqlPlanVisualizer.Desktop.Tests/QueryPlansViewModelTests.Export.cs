@@ -131,7 +131,7 @@ public sealed class QueryPlanJsonExportTests : IDisposable
         var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" });
         var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-        return new(original, suggestion, plan, [], []) { Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1),
+        return new(original, suggestion, plan, [], [], new() { StatementIndex = 1 }) { Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1),
             new QueryBenchmark([new(1, true, 10, 2), new(2, false, 11, 3), new(3, true, 12, 4)]), OriginalJson, SuggestedJson, DateTimeOffset.UtcNow) };
     }
     public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }

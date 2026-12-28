@@ -12,6 +12,31 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed partial class PreviewIntegrationTests
 {
     [Fact]
+    public async Task SqlPlanFetchBlocksRoutineOperationsUntilItFinishes()
+    {
+        using var f = await RoutineFixture.CreateAsync();
+        await f.OpenAndMeasureAsync();
+        var item = Assert.Single(f.Vm.RoutineBatch.Items);
+        f.Vm.InputSourceTabIndex = 0;
+        f.Vm.SqlText = Sql;
+        f.Explain.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var running = f.Vm.FetchPlanAsync();
+        Assert.True(f.Vm.IsFetchingPlan);
+        Assert.False(f.Vm.RoutineBatch.CanScan);
+        Assert.False(f.Vm.RoutineBatch.CanReview);
+        Assert.False(f.Vm.RoutineBatch.CanSaveSelected);
+        int tests = f.Service.Tests.Count;
+        await f.Vm.RoutineBatch.ReviewAsync();
+        await f.Vm.RoutineBatch.SaveSelectedAsync();
+        await f.Vm.RoutineBatch.ScanAsync();
+        Assert.Equal(tests, f.Service.Tests.Count);
+        Assert.Equal(0, f.Service.ApplyCalls);
+        f.Explain.Reply.SetResult(PlanJson);
+        await running;
+        Assert.True(f.Vm.RoutineBatch.CanScan);
+    }
+
+    [Fact]
     public async Task SelectedRoutineUsesTheSharedSelectWorkspaceAndKeepsItsSourceTab()
     {
         using var f = await RoutineFixture.CreateAsync();

@@ -22,7 +22,7 @@ internal sealed class RoutineParameterSuggestionService
     private sealed record Source(string Sql, IReadOnlyList<int> Parameters, string Description);
 
     internal async Task<RoutineTestValueSuggestions> SuggestAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
-        DatabaseConnectionOptions options, string password, IProgress<string>? progress, CancellationToken token)
+        DatabaseConnectionOptions options, string password, IProgress<string>? progress, CancellationToken token, bool preserveExisting = false)
     {
         token.ThrowIfCancellationRequested();
         if (plan.Parameters.Count == 0) return new([], "Ennek a rutinnak nincs bemeneti paramétere.");
@@ -30,6 +30,10 @@ internal sealed class RoutineParameterSuggestionService
         var changes = plan.Changes.Where(change => change.CanTest).ToArray();
         if (changes.Length == 0) return new([], "Nincs önállóan futtatható SELECT, amelyhez tesztértéket kereshetnénk.");
         var seeds = ReadSeeds(plan, currentArguments);
+        var fixedIndexes = preserveExisting
+            ? Enumerable.Range(0, currentArguments.Count).Where(i => !string.IsNullOrWhiteSpace(currentArguments[i])).ToHashSet()
+            : new HashSet<int>();
+        foreach (int index in fixedIndexes) seeds[index] = currentArguments[index];
         var sources = changes.SelectMany(change => FindSources(change, plan.Parameters))
             .DistinctBy(source => (source.Sql, string.Join(",", source.Parameters)))
             .Take(MaxSources).ToArray();
@@ -74,24 +78,24 @@ internal sealed class RoutineParameterSuggestionService
                 var sampled = choices.SelectMany(choice => choice.Keys).ToHashSet();
                 if (sources.All(candidate => candidate.Parameters.All(sampled.Contains)))
                 {
-                    var suggestion = BuildSuggestions(plan, seeds, choices, notes);
+                    var suggestion = BuildSuggestions(plan, seeds, choices, notes, fixedIndexes);
                     if (suggestion.Cases.Count > 0) { found = suggestion; break; }
                 }
             }
             await transaction.RollbackAsync(workToken);
-            return found ?? BuildSuggestions(plan, seeds, choices, notes);
+            return found ?? BuildSuggestions(plan, seeds, choices, notes, fixedIndexes);
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested)
         {
             notes.Add($"A mintakeresés {SearchTimeout.TotalSeconds:0} másodperces ideje lejárt. Az addig összegyűjtött értékeket megtartottuk.");
-            return found ?? BuildSuggestions(plan, seeds, choices, notes);
+            return found ?? BuildSuggestions(plan, seeds, choices, notes, fixedIndexes);
         }
     }
 
     private static RoutineTestValueSuggestions BuildSuggestions(RoutineOptimizationPlan plan, string?[] seeds,
-        IReadOnlyList<IReadOnlyDictionary<int, string>> choices, IReadOnlyList<string> notes)
+        IReadOnlyList<IReadOnlyDictionary<int, string>> choices, IReadOnlyList<string> notes, HashSet<int> fixedIndexes)
     {
-        foreach (var candidate in Candidates(seeds, choices))
+        foreach (var candidate in Candidates(seeds, choices, fixedIndexes))
         {
             var arguments = candidate.Select(value => value!).ToArray();
             try
@@ -334,13 +338,13 @@ internal sealed class RoutineParameterSuggestionService
 
 
     // Lusta keresés: csak az első típushelyes teljes jelöltig járjuk be az alternatívákat.
-    private static IEnumerable<string?[]> Candidates(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices)
+    internal static IEnumerable<string?[]> Candidates(string?[] seeds, IReadOnlyList<IReadOnlyDictionary<int, string>> choices, HashSet<int> fixedIndexes)
     {
         var groups = choices.GroupBy(choice => string.Join(",", choice.Keys.Order()))
             .OrderByDescending(group => group.First().Count)
             .Select(group => group.DistinctBy(choice => string.Join("\0", choice.OrderBy(pair => pair.Key).Select(pair => pair.Key + ":" + pair.Value))).ToArray()).ToArray();
         int remaining = MaxCandidates * MaxSources;
-        return Visit(0, (string?[])seeds.Clone(), []);
+        return Visit(0, (string?[])seeds.Clone(), fixedIndexes);
 
         IEnumerable<string?[]> Visit(int index, string?[] values, HashSet<int> covered)
         {

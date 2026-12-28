@@ -4,7 +4,7 @@ namespace SqlPlanVisualizer.Core.Models;
 
 /// <summary>Az eredeti elemzés és egy külön lekért, önállóan elemzett javaslat.</summary>
 public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRewriteSuggestion Suggestion,
-    ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings)
+    ExecutionPlan SuggestedPlan, IReadOnlyList<SqlAnalysisFinding> SqlFindings, IReadOnlyList<PlanAnalysisFinding> PlanFindings, SqlStatementSummary SuggestedStatement)
 {
     private const int MaximumHighlightedChanges = 5;
     private const double HighlightWorkRatio = 0.05;
@@ -40,7 +40,7 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
         }
     }
     public CombinedAnalysisResult OriginalVisualization => new(new(Original.Pair.Statement, ComparisonOriginalPlan), Original.SqlFindings, ComparisonOriginalFindings);
-    public CombinedAnalysisResult SuggestedVisualization => new(new(Original.Pair.Statement, SuggestedPlan), SqlFindings, PlanFindings);
+    public CombinedAnalysisResult SuggestedVisualization => new(new(SuggestedStatement, SuggestedPlan), SqlFindings, PlanFindings);
     public IReadOnlyList<RewriteStepMeasurement> StepMeasurements { get; init; } = Array.Empty<RewriteStepMeasurement>();
     public string PerformanceAssessment => Execution is null ? string.Empty : Execution.ResultCheck.BothEmpty
         ? Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental) : Suggestion.IsExperimental

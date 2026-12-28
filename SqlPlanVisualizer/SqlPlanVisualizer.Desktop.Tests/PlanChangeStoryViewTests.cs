@@ -29,7 +29,7 @@ public class PlanChangeStoryViewTests
                     StatementIndex = 1
                 }, new(1, a)), [], []);
                 var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-                var comparison = new SqlRewriteComparison(result, suggestion, new(1, b), [], []);
+                var comparison = new SqlRewriteComparison(result, suggestion, new(1, b), [], [], new() { StatementIndex = 1 });
                 var vm = new QueryPlansViewModel();
                 vm.ShowComparison(comparison);
                 var root = new QueryPlansView { DataContext = vm };

@@ -153,7 +153,7 @@ public sealed class RoutineEmptyResultTests
             RuleId = "test", Title = "Test", OriginalSql = "SELECT id FROM t", SuggestedSql = "SELECT id FROM t",
             Explanation = "", Preconditions = "", IsExperimental = experimental
         };
-        var comparison = new SqlRewriteComparison(analysis, suggestion, plan, [], [])
+        var comparison = new SqlRewriteComparison(analysis, suggestion, plan, [], [], new() { StatementIndex = 1 })
         {
             Execution = new(new(ResultCheckStatus.MatchingRows, "", 0, 0), Benchmark(), "", "", DateTimeOffset.UtcNow)
         };

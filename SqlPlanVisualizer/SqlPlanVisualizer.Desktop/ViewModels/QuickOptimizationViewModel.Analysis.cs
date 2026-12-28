@@ -63,7 +63,7 @@ public partial class QuickOptimizationViewModel
         ClearOfflineSuggestions();
         var original = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
         if (comparison.Original.IndexAssessment is { } assessment) original.SetIndexAssessment(assessment);
-        var suggested = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
+        var suggested = _workflow.Combine(new(comparison.SuggestedStatement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
         var current = comparison with { Original = original, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null };
         _analysis.Publish(original, comparison.Suggestion.OriginalSql, source, comparison: current, suggested: suggested);
         Plans.ShowComparison(current, original, suggested);

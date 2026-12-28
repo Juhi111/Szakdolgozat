@@ -84,7 +84,7 @@ public sealed class PlanControlPresentationTests
     {
         var original = Result();
         var suggested = Result(1);
-        var comparison = new SqlRewriteComparison(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, suggested.Pair.Plan, [], []);
+        var comparison = new SqlRewriteComparison(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, suggested.Pair.Plan, [], [], new() { StatementIndex = 1 });
         var view = new PlanComparisonView { Comparison = comparison };
         Layout(view);
         var tabs = (TabControl)view.FindName("ComparisonViews");
@@ -129,7 +129,7 @@ public sealed class PlanControlPresentationTests
         var before = new PlanNode { NodeType = "Seq Scan", RelationName = "orders" };
         var after = new PlanNode { NodeType = "Bitmap Heap Scan", RelationName = "orders" };
         var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, before)), [], []);
-        var view = new PlanComparisonView { Comparison = new(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, new(1, after), [], []) };
+        var view = new PlanComparisonView { Comparison = new(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, new(1, after), [], [], new() { StatementIndex = 1 }) };
         Layout(view);
         var tabs = (TabControl)view.FindName("ComparisonViews");
         tabs.SelectedItem = view.FindName("ChangesViewTab");
@@ -192,7 +192,7 @@ public sealed class PlanControlPresentationTests
     {
         var original = ResultWithFindings("Seq Scan", "Eredeti megfigyelés", "Eredeti SQL-kapcsolat");
         var suggested = ResultWithFindings("Bitmap Heap Scan", "Javasolt megfigyelés", "Javasolt SQL-kapcsolat");
-        var comparison = new SqlRewriteComparison(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, suggested.Pair.Plan, [], suggested.PlanFindings);
+        var comparison = new SqlRewriteComparison(original, new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" }, suggested.Pair.Plan, [], suggested.PlanFindings, new() { StatementIndex = 1 });
         var vm = new QueryPlansViewModel();
         vm.ShowComparison(comparison, original, suggested);
         var view = new QueryPlansView { DataContext = vm };
@@ -231,7 +231,7 @@ public sealed class PlanControlPresentationTests
             new(1, new PlanNode { NodeType = nodeType, RelationName = "orders", ActualLoops = 1 })), [], []);
         var comparison = new SqlRewriteComparison(withFindings,
             new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" },
-            withoutFindings.Pair.Plan, [], []);
+            withoutFindings.Pair.Plan, [], [], new() { StatementIndex = 1 });
         var view = new PlanComparisonView { Comparison = comparison, OriginalResult = withFindings, SuggestedResult = withoutFindings };
         Layout(view);
         view.FocusNode(withoutFindings, withoutFindings.Pair.Plan.Root);

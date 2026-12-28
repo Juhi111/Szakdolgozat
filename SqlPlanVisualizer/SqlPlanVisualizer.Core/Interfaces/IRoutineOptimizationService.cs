@@ -16,7 +16,7 @@ public interface IRoutineOptimizationService
         DatabaseConnectionOptions sourceOptions, string sourcePassword,
         IProgress<string>? progress = null, CancellationToken token = default);
     Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
-        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
+        DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default, bool preserveExisting = false)
         => Task.FromResult(new RoutineTestValueSuggestions([], "Ez a szolgáltatás még nem tud tesztértékeket javasolni."));
     Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions, string sourcePassword,
         CancellationToken token = default);

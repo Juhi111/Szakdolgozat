@@ -104,7 +104,7 @@ public class PdfComparisonTests
             Preconditions = "Ellenőrizd az adattípust és a túlcsordulás lehetőségét."
         };
         var finding = new PlanAnalysisFinding(root) { Title = "Teszt megállapítás", Description = string.Join(" ", Enumerable.Repeat("Hosszú magyar leírás több oldalon. Árvíztűrő tükörfúrógép.", 80)), Recommendation = "Ellenőrizd az eredményeket." };
-        return new(original, suggestion, plan, Array.Empty<SqlAnalysisFinding>(), new[] { finding })
+        return new(original, suggestion, plan, Array.Empty<SqlAnalysisFinding>(), new[] { finding }, new() { StatementIndex = 1 })
         {
             MetadataCheck = new(MetadataCheckStatus.Passed, "A típusfeltétel teljesül. A túlcsordulás nincs ellenőrizve.",
                 new("szakdoga_lab", "orders", "customer_id", "pg_catalog", "int8", "bigint", false, false),

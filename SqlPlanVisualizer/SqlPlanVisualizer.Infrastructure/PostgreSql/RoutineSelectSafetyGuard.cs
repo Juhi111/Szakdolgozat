@@ -30,7 +30,6 @@ public static class RoutineSelectSafetyGuard
     private sealed class Inspection
     {
         public HashSet<TableReference> Tables { get; } = [];
-        public HashSet<string> Ctes { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Functions { get; } = new(StringComparer.Ordinal);
     }
 
@@ -41,6 +40,7 @@ public static class RoutineSelectSafetyGuard
         new ExplainQueryValidator().Validate(sql);
         var parsed = new PostgreSqlQueryParser().Parse(sql);
         var result = new Inspection();
+        var cteRelations = SqlTableReferences.CteRelations(parsed);
         foreach (var entry in parsed.Walk())
         {
             switch (entry.Node)
@@ -66,14 +66,13 @@ public static class RoutineSelectSafetyGuard
                     break;
                 case RangeTableSample:
                     throw new InvalidOperationException("A véletlen mintavételt használó SELECT nem hasonlítható össze megbízhatóan.");
-                case RangeVar table:
+                case RangeVar table when !cteRelations.Contains(table):
                     if (!string.IsNullOrEmpty(table.Catalogname))
                         throw new InvalidOperationException("Másik adatbázisra hivatkozó SELECT nem mérhető külön.");
                     if (table.Schemaname == "pg_temp" || table.Schemaname.StartsWith("pg_temp_", StringComparison.Ordinal))
                         throw new InvalidOperationException("Az ideiglenes táblát használó SELECT a rutin futási környezetétől függ; külön nem mérjük.");
                     result.Tables.Add(new(string.IsNullOrEmpty(table.Schemaname) ? null : table.Schemaname, table.Relname));
                     break;
-                case CommonTableExpr cte: result.Ctes.Add(cte.Ctename); break;
             }
         }
         return result;
@@ -102,7 +101,6 @@ public static class RoutineSelectSafetyGuard
             {
                 if (!await reader.ReadAsync(token))
                 {
-                    if (table.Schema is null && (before.Ctes.Contains(table.Name) || after.Ctes.Contains(table.Name))) continue;
                     throw new InvalidOperationException($"A(z) {reference} tábla ezen a kapcsolaton nem érhető el. A rutin közben létrehozott táblákat nem készítjük el a méréshez.");
                 }
                 oid = reader.GetFieldValue<uint>(0);
