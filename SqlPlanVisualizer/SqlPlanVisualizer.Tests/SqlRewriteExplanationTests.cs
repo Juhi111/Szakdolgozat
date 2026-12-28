@@ -53,7 +53,9 @@ public sealed class SqlRewriteExplanationTests
         var automatic = Suggestion("SINGLETON_IN_REWRITE");
         var experimental = Suggestion("EXPERIMENTAL_REWRITE") with
         {
-            IsExperimental = true, ExperimentalBase = automatic, ExperimentalChoices = ["distinct", "case", "prefix", "columns"]
+            IsExperimental = true,
+            ExperimentalBase = automatic,
+            ExperimentalChoices = ["distinct", "case", "prefix", "columns"]
         };
         var steps = experimental.ExplanationSteps;
         Assert.Equal(5, steps.Count);
@@ -114,6 +116,11 @@ public sealed class SqlRewriteExplanationTests
 
     private static SqlRewriteSuggestion Suggestion(string id) => new()
     {
-        RuleId = id, Title = "Title", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "technical-explanation", Preconditions = "technical-precondition"
+        RuleId = id,
+        Title = "Title",
+        OriginalSql = "SELECT 1",
+        SuggestedSql = "SELECT 1",
+        Explanation = "technical-explanation",
+        Preconditions = "technical-precondition"
     };
 }

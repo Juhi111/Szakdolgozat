@@ -6,44 +6,20 @@ public sealed record IndexAssessmentItem(string Table, string Title, string Desc
 {
     public string? RelatedSqlRuleId { get; init; }
     public int? SqlSourceOffset { get; init; }
-    public string? RuleId
-    {
-        get; init;
-    }
-    public string? SuggestedSql
-    {
-        get; init;
-    }
-    public FindingAssessment? Assessment
-    {
-        get; init;
-    }
+    public string? RuleId { get; init; }
+    public string? SuggestedSql { get; init; }
+    public FindingAssessment? Assessment { get; init; }
 }
 
 /// <summary>Az adott elemzéshez lekért metaadatok megállapításainak változatlan pillanatképe.</summary>
 public sealed class IndexAssessmentSnapshot
 {
     public const string NotChecked = "Az adatbázis kiegészítő adatait nem ellenőriztük. Az indexekre vonatkozó általános javaslatok alkalmazása előtt kérd le a metaadatokat.";
-    public DateTimeOffset CapturedAt
-    {
-        get;
-    }
-    public string Source
-    {
-        get;
-    }
-    public IReadOnlyList<IndexAssessmentItem> Items
-    {
-        get;
-    }
-    public IReadOnlyList<string> Notices
-    {
-        get;
-    }
-    public IReadOnlyList<string> Evidence
-    {
-        get;
-    }
+    public DateTimeOffset CapturedAt { get; }
+    public string Source { get; }
+    public IReadOnlyList<IndexAssessmentItem> Items { get; }
+    public IReadOnlyList<string> Notices { get; }
+    public IReadOnlyList<string> Evidence { get; }
     [JsonIgnore] public string SourceText => $"{Source}; lekérve: {CapturedAt:yyyy.MM.dd. HH:mm:ss zzz}. A terv és a metaadat külön időpontban készült; az indexek azóta változhattak.";
     [JsonIgnore] public string Guidance => "Az alábbi adatbázisadatok pontosítják az általános javaslatokat. Meglévő jelölt esetén előbb annak alkalmazhatóságát vizsgáld meg. A lehetséges illeszkedés nem bizonyít indexhasználatot vagy gyorsulást.";
 
@@ -79,8 +55,11 @@ public sealed class IndexAssessmentSnapshot
     public static IndexAssessmentSnapshot Capture(IndexMetadataReport report) => new(report.CapturedAt, report.Source,
         report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description)
         {
-            RuleId = o.RuleId, SuggestedSql = o.SuggestedSql, Assessment = o.Assessment,
-            RelatedSqlRuleId = o.RelatedSqlRuleId, SqlSourceOffset = o.SqlSourceOffset
+            RuleId = o.RuleId,
+            SuggestedSql = o.SuggestedSql,
+            Assessment = o.Assessment,
+            RelatedSqlRuleId = o.RelatedSqlRuleId,
+            SqlSourceOffset = o.SqlSourceOffset
         })).ToArray(), report.Notices,
         report.Tables.SelectMany(t => t.Metadata.Indexes.Select(i => t.Metadata.DisplayName + ": " + i.Definition + " | " + i.StateText)
             .Concat(t.Metadata.Keys.Select(k => t.Metadata.DisplayName + ": " + k.Details))

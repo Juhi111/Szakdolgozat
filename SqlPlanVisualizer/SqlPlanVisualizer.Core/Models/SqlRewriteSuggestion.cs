@@ -3,31 +3,16 @@ namespace SqlPlanVisualizer.Core.Models
     /// <summary>Egy külön ellenőrizendő SQL-változat; nem igazolja az eredmények azonosságát.</summary>
     public sealed record SqlRewriteSuggestion
     {
-        public bool IsAlternative
-        {
-            get; init;
-        }
-        public int VariantNumber
-        {
-            get; init;
-        }
+        public bool IsAlternative { get; init; }
+        public int VariantNumber { get; init; }
         [System.Text.Json.Serialization.JsonIgnore]
         public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(c => c switch { "distinct" => "DISTINCT elhagyása", "case" => "LOWER/UPPER elhagyása", "prefix" => "kezdő % elhagyása", "columns" => "SELECT * cseréje oszlopokra", _ => c }))
             : IsAlternative ? $"Mérhető alternatíva — {Title}" : $"Automatikus javaslat — {(AppliedSteps.Count == 0 ? 1 : AppliedSteps.Count)} módosítás: {Title}";
-        public bool IsExperimental
-        {
-            get; init;
-        }
-        public SqlRewriteSuggestion? ExperimentalBase
-        {
-            get; init;
-        }
+        public bool IsExperimental { get; init; }
+        public SqlRewriteSuggestion? ExperimentalBase { get; init; }
         public IReadOnlyList<string> ExperimentalChoices { get; init; } = Array.Empty<string>();
         public string ExperimentalColumns { get; init; } = "";
-        public IReadOnlyList<SqlAnalysisFinding>? RemainingFindings
-        {
-            get; init;
-        }
+        public IReadOnlyList<SqlAnalysisFinding>? RemainingFindings { get; init; }
         [System.Text.Json.Serialization.JsonIgnore]
         public bool HasRemainingAnalysis => RemainingFindings is not null;
         [System.Text.Json.Serialization.JsonIgnore]
@@ -49,38 +34,14 @@ namespace SqlPlanVisualizer.Core.Models
         public IReadOnlyList<SqlRewriteSuggestion> AppliedSteps { get; init; } = Array.Empty<SqlRewriteSuggestion>();
         [System.Text.Json.Serialization.JsonIgnore]
         public string AppliedChanges => AppliedSteps.Count == 0 ? Title : string.Join("\n", AppliedSteps.Select((step, i) => $"{i + 1}. {step.Title}"));
-        public SqlPlanVisualizer.Core.Models.Database.RewriteMetadataRequirement? MetadataRequirement
-        {
-            get; init;
-        }
-        public bool RequiresRelationalMetadata
-        {
-            get; init;
-        }
-        public required string RuleId
-        {
-            get; init;
-        }
-        public required string Title
-        {
-            get; init;
-        }
-        public required string OriginalSql
-        {
-            get; init;
-        }
-        public required string SuggestedSql
-        {
-            get; init;
-        }
-        public required string Explanation
-        {
-            get; init;
-        }
-        public required string Preconditions
-        {
-            get; init;
-        }
+        public SqlPlanVisualizer.Core.Models.Database.RewriteMetadataRequirement? MetadataRequirement { get; init; }
+        public bool RequiresRelationalMetadata { get; init; }
+        public required string RuleId { get; init; }
+        public required string Title { get; init; }
+        public required string OriginalSql { get; init; }
+        public required string SuggestedSql { get; init; }
+        public required string Explanation { get; init; }
+        public required string Preconditions { get; init; }
         [System.Text.Json.Serialization.JsonIgnore]
         public IReadOnlyList<SqlRewriteExplanation> ExplanationSteps => SqlRewriteExplanations.Describe(this);
         [System.Text.Json.Serialization.JsonIgnore]

@@ -101,10 +101,7 @@ public partial class PlanGraphView : UserControl
         get => (string?)GetValue(FocusGroupProperty); set => SetValue(FocusGroupProperty, value);
     }
     // Gyakorló módban a tervadatokat mutatjuk meg, a válasz magyarázatát nem.
-    public bool IsExercise
-    {
-        get; set;
-    }
+    public bool IsExercise { get; set; }
     public PlanGraphView()
     {
         InitializeComponent();

@@ -11,10 +11,7 @@ namespace SqlPlanVisualizer.Desktop.Views;
 
 public partial class KnowledgeWindow : Window
 {
-    public KnowledgeViewModel ViewModel
-    {
-        get;
-    }
+    public KnowledgeViewModel ViewModel { get; }
     public KnowledgeWindow(string? articleId = null)
     {
         InitializeComponent();

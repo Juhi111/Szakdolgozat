@@ -11,10 +11,7 @@ public sealed class ExperimentalOptionViewModel(ExperimentalRewriteService.Candi
     public string Title => candidate.Title;
     public string AffectedSql => candidate.AffectedSql;
     public string Risk => candidate.Risk;
-    public bool IsSelected
-    {
-        get; set;
-    }
+    public bool IsSelected { get; set; }
     public bool NeedsColumns => Key == "columns";
     public string Columns { get; set; } = "";
 }
@@ -24,14 +21,8 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
     private readonly SqlRewriteSuggestion? _automatic;
     private readonly Action<SqlRewriteSuggestion> _publish;
     private string _status = "A változat készítése csak az SQL-t állítja össze. A futtatást külön indíthatod.";
-    public IReadOnlyList<ExperimentalOptionViewModel> Options
-    {
-        get;
-    }
-    public IReadOnlyList<SqlAnalysisFinding> AdviceOnly
-    {
-        get;
-    }
+    public IReadOnlyList<ExperimentalOptionViewModel> Options { get; }
+    public IReadOnlyList<SqlAnalysisFinding> AdviceOnly { get; }
     public bool HasOptions => Options.Count > 0;
     public string WildcardAdvice { get; }
     public bool HasWildcardAdvice => WildcardAdvice.Length > 0;
@@ -44,10 +35,7 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
         }
     }
     public string Baseline => _automatic is null ? "Kiindulás: az eredeti SQL." : "Kiindulás: az automatikus javaslat. A már elvégzett módosításokat megtartjuk.";
-    public ICommand CreateCommand
-    {
-        get;
-    }
+    public ICommand CreateCommand { get; }
     public ExperimentalRewriteViewModel(string original, SqlRewriteSuggestion? automatic, Action<SqlRewriteSuggestion> publish, IReadOnlyList<SqlAnalysisFinding>? findings = null)
     {
         _original = original;

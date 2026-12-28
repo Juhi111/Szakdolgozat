@@ -112,21 +112,27 @@ public static class SqlKnowledgeCatalog
         Rewrite("COMBINED_REWRITE", "Több támogatott átírás egymás után", "A változat több külön ellenőrzött szabályt alkalmaz sorrendben. A részletekben minden lépés saját indoka megtekinthető.", "A lépések hatása összefügghet. Az egész változat [eredményazonosságát és futási idejét](concept:benchmark) is ellenőrizd; a részidők nem feltétlenül adhatók össze.");
         items.Add(new("trigram-search", "Részszöveges keresés trigramindexszel", SqlObservations,
             "A szöveg belsejében is kereső LIKE/ILIKE mintához a pg_trgm bővítmény GIN vagy GiST indexe adhat keresési lehetőséget, amikor a hagyományos [B-fa](concept:btree) nem tud megfelelő tartományt kijelölni.",
-            "Ez vizsgálati javaslat, nem automatikus indexlétrehozás. A minta, a találatok száma és az index fenntartásának költsége is számít.", Rules: ["TRIGRAM_SEARCH_CANDIDATE"]) { Sections = SqlBasicKnowledgeSections.For("trigram-search") });
+            "Ez vizsgálati javaslat, nem automatikus indexlétrehozás. A minta, a találatok száma és az index fenntartásának költsége is számít.", Rules: ["TRIGRAM_SEARCH_CANDIDATE"])
+        { Sections = SqlBasicKnowledgeSections.For("trigram-search") });
         items.Add(new("foreign-key-index", "Idegen kulcs keresését segítő index", SqlObservations,
             "Az idegen kulcs hivatkozást ír elő, de a hivatkozó oszlopokra nem készít automatikusan keresési [indexet](concept:index). Egy megfelelő index segítheti a kapcsolásokat és a hivatkozott sor módosításakor szükséges ellenőrzést.",
-            "A meglévő összetett index is elég lehet. Új index csak a tényleges használat és fenntartási költség vizsgálata után indokolt.", Rules: ["FOREIGN_KEY_INDEX_CANDIDATE"]) { Sections = SqlBasicKnowledgeSections.For("foreign-key-index") });
+            "A meglévő összetett index is elég lehet. Új index csak a tényleges használat és fenntartási költség vizsgálata után indokolt.", Rules: ["FOREIGN_KEY_INDEX_CANDIDATE"])
+        { Sections = SqlBasicKnowledgeSections.For("foreign-key-index") });
 
         items.Add(new("count-case-non-null", "A COUNT és a CASE nulla értéke", SqlObservations,
             "A COUNT az összes nem NULL értéket számolja: a CASE által visszaadott 0 is beleszámít.",
             "Ha csak bizonyos sorok számát szeretnéd, FILTER vagy megfelelő NULL ág lehet szükséges. A kívánt jelentést nem változtatjuk meg automatikusan.", Rules: ["COUNT_CASE_NON_NULL"])
-        { Sections = [new("Miért félrevezető?", "A COUNT(CASE WHEN paid THEN 1 ELSE 0 END) nem a fizetett sorokat számolja, hanem minden olyan sort, amely az összesítés bemenetébe került. A 0 szám ugyanúgy jelen lévő érték, mint az 1; csak a NULL marad ki."),
-            new("Szándék és forrás", "Ha a cél a fizetett sorok száma, COUNT(*) FILTER (WHERE paid) fejezi ki. Nem választjuk ezt automatikusan, mert az eredmény megváltozik. Forrás: https://www.postgresql.org/docs/18/functions-aggregate.html")] });
+        {
+            Sections = [new("Miért félrevezető?", "A COUNT(CASE WHEN paid THEN 1 ELSE 0 END) nem a fizetett sorokat számolja, hanem minden olyan sort, amely az összesítés bemenetébe került. A 0 szám ugyanúgy jelen lévő érték, mint az 1; csak a NULL marad ki."),
+                new("Szándék és forrás", "Ha a cél a fizetett sorok száma, COUNT(*) FILTER (WHERE paid) fejezi ki. Nem választjuk ezt automatikusan, mert az eredmény megváltozik. Forrás: https://www.postgresql.org/docs/18/functions-aggregate.html")]
+        });
         items.Add(new("unordered-aggregate", "A tömbök és összefűzött szövegek sorrendje", SqlObservations,
             "Az array_agg és string_agg eredménye függ az összesítésbe érkező elemek sorrendjétől.",
             "Csak akkor kell külön rendezés, ha számít az elemek sorrendje. A kívánt sorrendet nem tudjuk az SQL-ből kitalálni.", Rules: ["UNORDERED_AGGREGATE"])
-        { Sections = [new("Hol legyen a rendezés?", "Például array_agg(id ORDER BY id), illetve string_agg(name, ', ' ORDER BY name, id) ad helyben meghatározott sorrendet. A külső SELECT ORDER BY része a kész eredménysorokat rendezi, nem a tömbön vagy szövegen belüli elemeket."),
-            new("Mikor nincs szükség javításra?", "Ha a fogyasztó számára lényegtelen a sorrend, a lekérdezés rendben lehet. A jelzés ezért szándékellenőrzés, nem automatikus hiba vagy lassulási állítás. Az ablakos hívásokat külön kell értelmezni; itt nem jelöljük őket. Forrás: https://www.postgresql.org/docs/18/functions-aggregate.html")] });
+        {
+            Sections = [new("Hol legyen a rendezés?", "Például array_agg(id ORDER BY id), illetve string_agg(name, ', ' ORDER BY name, id) ad helyben meghatározott sorrendet. A külső SELECT ORDER BY része a kész eredménysorokat rendezi, nem a tömbön vagy szövegen belüli elemeket."),
+                new("Mikor nincs szükség javításra?", "Ha a fogyasztó számára lényegtelen a sorrend, a lekérdezés rendben lehet. A jelzés ezért szándékellenőrzés, nem automatikus hiba vagy lassulási állítás. Az ablakos hívásokat külön kell értelmezni; itt nem jelöljük őket. Forrás: https://www.postgresql.org/docs/18/functions-aggregate.html")]
+        });
 
         items.Add(new("count-after-left-join", "Számlálás LEFT JOIN után", SqlObservations, "A COUNT(*) a pár nélküli bal oldali sort is megszámolhatja.", "Ha a jobb oldali találatok száma kell, vizsgáld meg egy igazoltan nem NULL jobb oldali azonosító számlálását. Nem írjuk át automatikusan.", Rules: ["COUNT_AFTER_LEFT_JOIN"])
         { Sections = [new("Példa és jelentés", "A LEFT JOIN találat nélkül is előállít egy sort NULL jobb oldali mezőkkel. Egy ügyfélcsoportban a COUNT(*) ilyenkor 1, miközben a COUNT(o.id) 0 lehet. Ez nem bizonyít hibát: az elvárt eredményt a lekérdezés célja dönti el."), new("Felismerés és korlát", "Két közvetlen tábla egyszerű LEFT JOIN-ja, bal oldali oszlopok szerinti csoportosítással. WHERE, HAVING, FILTER, ablak, összetett kimeneti kifejezés és COUNT(oszlop) nélkül. Forrás: https://www.postgresql.org/docs/18/functions-aggregate.html")] });

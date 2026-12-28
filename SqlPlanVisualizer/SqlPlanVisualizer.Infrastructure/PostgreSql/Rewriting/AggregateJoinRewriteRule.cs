@@ -17,8 +17,11 @@ public abstract class AggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata
             Column(f.Args[0], relation, table, false) is { TypeSchema: "pg_catalog", IsDomain: false, TypeName: "int2" or "int4" or "int8" or "numeric" };
     }
     protected static Node Target(Node value, string name) => new() { ResTarget = new ResTarget { Val = value, Name = name } };
-    protected static Node Derived(SelectStmt query, string alias) => new() { RangeSubselect = new RangeSubselect
-        { Subquery = new Node { SelectStmt = query }, Alias = new Alias { Aliasname = alias } } };
+    protected static Node Derived(SelectStmt query, string alias) => new()
+    {
+        RangeSubselect = new RangeSubselect
+        { Subquery = new Node { SelectStmt = query }, Alias = new Alias { Aliasname = alias } }
+    };
     protected static string FreshAlias(SelectStmt select)
     {
         var names = select.Descendants<Alias>().Select(a => a.Aliasname)

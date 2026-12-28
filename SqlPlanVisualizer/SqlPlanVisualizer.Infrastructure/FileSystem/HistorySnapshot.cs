@@ -104,21 +104,36 @@ public static class HistorySnapshot
         else root = new() { NodeType = entry.IsSqlOnly ? "SQL-elemzés (terv nélkül)" : "A terv nem került az előzménybe" };
         var plan = new ExecutionPlan(Math.Max(1, entry.PlanIndex), root)
         {
-            Origin = entry.PlanOrigin, PlanningTime = entry.PlanningTime, ExecutionTime = entry.ExecutionTime, JitTime = jit
+            Origin = entry.PlanOrigin,
+            PlanningTime = entry.PlanningTime,
+            ExecutionTime = entry.ExecutionTime,
+            JitTime = jit
         };
         var paths = IndexNodes(root);
         PlanNode FindNode(HistoryFinding finding) => finding.NodePath is { } path && paths.TryGetValue(path, out var node) ? node
             : new() { NodeType = finding.NodeType ?? "Nem mentett művelet", RelationName = finding.RelationName };
         var sqlFindings = entry.SqlFindings.Select(f => new SqlAnalysisFinding
         {
-            StatementIndex = entry.StatementIndex, SourceOffset = f.SourceOffset, RuleId = f.RuleId, Title = f.Title,
-            Description = f.Description, Recommendation = f.Recommendation, Assessment = f.Assessment
+            StatementIndex = entry.StatementIndex,
+            SourceOffset = f.SourceOffset,
+            RuleId = f.RuleId,
+            Title = f.Title,
+            Description = f.Description,
+            Recommendation = f.Recommendation,
+            Assessment = f.Assessment
         }).ToArray();
         var plansByKey = new Dictionary<string, PlanAnalysisFinding>();
         var planFindings = entry.PlanFindings.Select(f =>
         {
-            var finding = new PlanAnalysisFinding(FindNode(f)) { PlanIndex = plan.PlanIndex, RuleId = f.RuleId, Title = f.Title,
-                Description = f.Description, Recommendation = f.Recommendation, Assessment = f.Assessment };
+            var finding = new PlanAnalysisFinding(FindNode(f))
+            {
+                PlanIndex = plan.PlanIndex,
+                RuleId = f.RuleId,
+                Title = f.Title,
+                Description = f.Description,
+                Recommendation = f.Recommendation,
+                Assessment = f.Assessment
+            };
             if (f.EvidenceKey is { } key) plansByKey.TryAdd(key, finding);
             return finding;
         }).ToArray();
@@ -129,9 +144,18 @@ public static class HistorySnapshot
         {
             var related = f.RelatedPlanKey is { } key && plansByKey.TryGetValue(key, out var matching) ? matching
                 : new PlanAnalysisFinding(FindNode(f)) { PlanIndex = plan.PlanIndex, RuleId = f.RuleId, Title = f.Title };
-            result.CombinedFindings.Add(new() { RuleId = f.RuleId, Title = f.Title, Description = f.Description,
-                Recommendation = f.Recommendation, SqlObservation = f.SqlObservation ?? "", PlanObservation = f.PlanObservation ?? "",
-                RelatedSqlRuleId = f.RelatedSqlRuleId, RelatedPlanFinding = related, Assessment = f.Assessment });
+            result.CombinedFindings.Add(new()
+            {
+                RuleId = f.RuleId,
+                Title = f.Title,
+                Description = f.Description,
+                Recommendation = f.Recommendation,
+                SqlObservation = f.SqlObservation ?? "",
+                PlanObservation = f.PlanObservation ?? "",
+                RelatedSqlRuleId = f.RelatedSqlRuleId,
+                RelatedPlanFinding = related,
+                Assessment = f.Assessment
+            });
         }
         return result;
     }
@@ -156,26 +180,45 @@ public static class HistorySnapshot
 
     private static SqlRewriteSuggestion CopySuggestion(SqlRewriteSuggestion value, bool includeSources) => value with
     {
-        OriginalSql = includeSources ? value.OriginalSql : "", SuggestedSql = includeSources ? value.SuggestedSql : "",
-        ExperimentalColumns = includeSources ? value.ExperimentalColumns : "", MetadataRequirement = null,
+        OriginalSql = includeSources ? value.OriginalSql : "",
+        SuggestedSql = includeSources ? value.SuggestedSql : "",
+        ExperimentalColumns = includeSources ? value.ExperimentalColumns : "",
+        MetadataRequirement = null,
         AppliedSteps = value.AppliedSteps.Select(s => CopySuggestion(s, includeSources)).ToArray(),
         ExperimentalBase = value.ExperimentalBase is null ? null : CopySuggestion(value.ExperimentalBase, includeSources),
-        ExperimentalChoices = value.ExperimentalChoices.ToArray(), RemainingFindings = value.RemainingFindings?.Select(finding => finding.Snapshot()).ToArray()
+        ExperimentalChoices = value.ExperimentalChoices.ToArray(),
+        RemainingFindings = value.RemainingFindings?.Select(finding => finding.Snapshot()).ToArray()
     };
 
     private static HistoryPlanNode CaptureNode(PlanNode node) => new()
     {
-        NodeType = node.NodeType, RelationName = node.RelationName, PlanRows = node.PlanRows, ActualRows = node.ActualRows,
-        StartupCost = node.StartupCost, TotalCost = node.TotalCost, ActualTotalTime = node.ActualTotalTime, ActualLoops = node.ActualLoops,
+        NodeType = node.NodeType,
+        RelationName = node.RelationName,
+        PlanRows = node.PlanRows,
+        ActualRows = node.ActualRows,
+        StartupCost = node.StartupCost,
+        TotalCost = node.TotalCost,
+        ActualTotalTime = node.ActualTotalTime,
+        ActualLoops = node.ActualLoops,
         AdditionalProperties = node.AdditionalProperties.ToDictionary(p => p.Key, p => p.Value.Clone()),
-        FilterExpressionSignatures = node.FilterExpressionSignatures.ToList(), Children = node.Children.Select(CaptureNode).ToList()
+        FilterExpressionSignatures = node.FilterExpressionSignatures.ToList(),
+        Children = node.Children.Select(CaptureNode).ToList()
     };
 
     private static PlanNode RestoreNode(HistoryPlanNode node)
     {
-        var result = new PlanNode { NodeType = node.NodeType, RelationName = node.RelationName, PlanRows = node.PlanRows,
-            ActualRows = node.ActualRows, StartupCost = node.StartupCost, TotalCost = node.TotalCost,
-            ActualTotalTime = node.ActualTotalTime, ActualLoops = node.ActualLoops, Children = node.Children.Select(RestoreNode).ToList() };
+        var result = new PlanNode
+        {
+            NodeType = node.NodeType,
+            RelationName = node.RelationName,
+            PlanRows = node.PlanRows,
+            ActualRows = node.ActualRows,
+            StartupCost = node.StartupCost,
+            TotalCost = node.TotalCost,
+            ActualTotalTime = node.ActualTotalTime,
+            ActualLoops = node.ActualLoops,
+            Children = node.Children.Select(RestoreNode).ToList()
+        };
         foreach (var property in node.AdditionalProperties) result.AdditionalProperties.Add(property.Key, property.Value.Clone());
         result.FilterExpressionSignatures.UnionWith(node.FilterExpressionSignatures);
         return result;

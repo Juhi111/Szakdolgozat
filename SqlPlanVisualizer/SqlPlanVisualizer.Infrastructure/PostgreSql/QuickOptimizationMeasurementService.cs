@@ -35,10 +35,17 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
         var statement = analysis.Summary.Statements[0];
         var origin = new PlanOrigin
         {
-            Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Estimated, CapturedAt = DateTimeOffset.UtcNow,
-            SqlText = suggestion.OriginalSql, DocumentHash = PlanOriginMatcher.HashDocument(suggestion.OriginalSql),
-            StatementIndex = statement.StatementIndex, Host = snapshot.Host, Port = snapshot.Port,
-            Database = snapshot.Database, Schema = snapshot.Schema, Username = snapshot.Username
+            Source = PlanSourceKind.Database,
+            Mode = PlanCaptureMode.Estimated,
+            CapturedAt = DateTimeOffset.UtcNow,
+            SqlText = suggestion.OriginalSql,
+            DocumentHash = PlanOriginMatcher.HashDocument(suggestion.OriginalSql),
+            StatementIndex = statement.StatementIndex,
+            Host = snapshot.Host,
+            Port = snapshot.Port,
+            Database = snapshot.Database,
+            Schema = snapshot.Schema,
+            Username = snapshot.Username
         };
         var plans = workflow.ParsePlans(json, origin);
         if (plans.Count != 1)

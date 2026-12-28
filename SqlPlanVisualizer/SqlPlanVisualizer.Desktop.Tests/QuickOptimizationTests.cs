@@ -406,8 +406,11 @@ public sealed class QuickOptimizationTests
             Assert.Equal(
                 card.Comparison.Execution!.Benchmark.Samples.Select(sample => (sample.Round, sample.OriginalMilliseconds, sample.SuggestedMilliseconds)),
                 sampleGrid.Items.Cast<QuickOptimizationSuggestionViewModel.MeasurementSample>().Select(sample => (sample.Round, sample.OriginalMilliseconds, sample.SuggestedMilliseconds)));
-            ICommand[] applicationCommands = [vm.OptimizeCommand, vm.OptimizeAndMeasureCommand, vm.FetchPlanCommand,
-                card.MeasureCommand, card.CancelCommand];
+            ICommand[] applicationCommands = [vm.OptimizeCommand,
+                vm.OptimizeAndMeasureCommand,
+                vm.FetchPlanCommand,
+                card.MeasureCommand,
+                card.CancelCommand];
             // A DataGrid kijelölési parancsai elérhetők maradnak; az oldal nem indíthat alkalmazásműveletet.
             Assert.DoesNotContain(Descendants(details).OfType<Button>(), b => b.Command is not null && applicationCommands.Contains(b.Command));
             Assert.All(Descendants(details).OfType<TextBox>(), text => Assert.True(text.IsReadOnly));

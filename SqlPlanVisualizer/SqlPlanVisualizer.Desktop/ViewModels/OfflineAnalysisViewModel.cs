@@ -123,7 +123,9 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
             if (parsed.Count == 0) throw new FormatException("A JSON nem tartalmaz végrehajtási tervet.");
             Plans = parsed.Select(p => new ExecutionPlan(p.PlanIndex, p.Root)
             {
-                PlanningTime = p.PlanningTime, ExecutionTime = p.ExecutionTime, JitTime = p.JitTime,
+                PlanningTime = p.PlanningTime,
+                ExecutionTime = p.ExecutionTime,
+                JitTime = p.JitTime,
                 Origin = origin with { Mode = DetectMode(p) }
             }).ToArray();
             _selectedPlan = Plans.Count == 1 ? Plans[0] : null;

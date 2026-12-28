@@ -54,8 +54,16 @@ public sealed class ScalarAggregateJoinRewriteRule(IEnumerable<DatabaseTableMeta
             s.TargetList[item.Index].ResTarget.Val = value;
             s.TargetList[item.Index].ResTarget.Name = names[item.Index]!;
         }
-        s.FromClause[0] = new Node { JoinExpr = new JoinExpr { Jointype = JoinType.JoinLeft,
-            Larg = new Node { RangeVar = parent.Clone() }, Rarg = Derived(grouped, alias), Quals = GroupJoin(parent, pairs, alias) } };
+        s.FromClause[0] = new Node
+        {
+            JoinExpr = new JoinExpr
+            {
+                Jointype = JoinType.JoinLeft,
+                Larg = new Node { RangeVar = parent.Clone() },
+                Rarg = Derived(grouped, alias),
+                Quals = GroupJoin(parent, pairs, alias)
+            }
+        };
         return true;
     }
 }

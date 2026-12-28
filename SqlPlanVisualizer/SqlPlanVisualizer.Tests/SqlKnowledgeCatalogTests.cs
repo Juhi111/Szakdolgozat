@@ -140,10 +140,38 @@ public class SqlKnowledgeCatalogTests
     [Fact]
     public void FactoryKeepsExistingRuleTypesAndExecutionOrder()
     {
-        string[] names = ["ArithmeticEqualityRewriteRule", "CountExistenceRewriteRule", "LikeLiteralRewriteRule", "BooleanCaseRewriteRule",
-            "DateCastRangeRewriteRule", "YearRangeRewriteRule", "DateTruncRangeRewriteRule", "FormattedDateRangeRewriteRule",
-            "HavingGroupKeyRewriteRule", "OrToInRewriteRule", "SingletonInRewriteRule", "DuplicateInRewriteRule",
-            "NotInExistsRewriteRule", "LeftJoinAntiRewriteRule", "RedundantDistinctRewriteRule", "DistinctJoinExistsRewriteRule", "AggregateFilterRewriteRule", "RedundantGroupByRewriteRule", "InnerOrderByRewriteRule", "UnionAllRewriteRule", "CteInliningRewriteRule", "PreAggregateJoinRewriteRule", "ScalarAggregateJoinRewriteRule", "CoalesceFilterRewriteRule", "GroupedDistinctRewriteRule", "ExistsSimplificationRewriteRule", "MergeInRewriteRule", "LeftJoinInnerRewriteRule", "AndToNotInRewriteRule", "DuplicateOrderByRewriteRule", "CountConstantRewriteRule", "DistinctRowNumberRewriteRule"];
+        string[] names = ["ArithmeticEqualityRewriteRule",
+            "CountExistenceRewriteRule",
+            "LikeLiteralRewriteRule",
+            "BooleanCaseRewriteRule",
+            "DateCastRangeRewriteRule",
+            "YearRangeRewriteRule",
+            "DateTruncRangeRewriteRule",
+            "FormattedDateRangeRewriteRule",
+            "HavingGroupKeyRewriteRule",
+            "OrToInRewriteRule",
+            "SingletonInRewriteRule",
+            "DuplicateInRewriteRule",
+            "NotInExistsRewriteRule",
+            "LeftJoinAntiRewriteRule",
+            "RedundantDistinctRewriteRule",
+            "DistinctJoinExistsRewriteRule",
+            "AggregateFilterRewriteRule",
+            "RedundantGroupByRewriteRule",
+            "InnerOrderByRewriteRule",
+            "UnionAllRewriteRule",
+            "CteInliningRewriteRule",
+            "PreAggregateJoinRewriteRule",
+            "ScalarAggregateJoinRewriteRule",
+            "CoalesceFilterRewriteRule",
+            "GroupedDistinctRewriteRule",
+            "ExistsSimplificationRewriteRule",
+            "MergeInRewriteRule",
+            "LeftJoinInnerRewriteRule",
+            "AndToNotInRewriteRule",
+            "DuplicateOrderByRewriteRule",
+            "CountConstantRewriteRule",
+            "DistinctRowNumberRewriteRule"];
         var rules = SqlRewriteRuleFactory.CreateDefault();
         Assert.Equal(names, rules.Select(rule => rule.GetType().Name));
         Assert.Equal(RuleCatalog.EngineRewrites.Select(rule => rule.Application == RuleApplication.Alternative ? RewriteOutput.Alternative : RewriteOutput.Automatic), rules.Select(rule => rule.Output));

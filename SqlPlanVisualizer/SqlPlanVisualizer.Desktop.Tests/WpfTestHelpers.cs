@@ -74,7 +74,8 @@ internal static class WpfTestHelpers
         {
             try { action(); completion.SetResult(); }
             catch (Exception ex) { completion.SetException(ex); }
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
         return completion.Task.WaitAsync(SyncTimeout);
     }
@@ -93,7 +94,8 @@ internal static class WpfTestHelpers
                 finally { dispatcher.BeginInvokeShutdown(DispatcherPriority.Background); }
             }));
             Dispatcher.Run();
-        }) { IsBackground = true };
+        })
+        { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task.WaitAsync(AsyncTimeout);

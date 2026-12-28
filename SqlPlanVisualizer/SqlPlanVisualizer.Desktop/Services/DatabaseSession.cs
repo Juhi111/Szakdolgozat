@@ -24,13 +24,11 @@ namespace SqlPlanVisualizer.Desktop.Services
             Version++;
         }
 
-        public (DatabaseConnectionOptions Options, string Password)
-            GetConnectionDetails()
+        public (DatabaseConnectionOptions Options, string Password) GetConnectionDetails()
         {
             if (_options is null || _password is null)
             {
-                throw new InvalidOperationException(
-                    "Nincs beállított adatbázis-kapcsolat.");
+                throw new InvalidOperationException("Nincs beállított adatbázis-kapcsolat.");
             }
 
             return (_options.Copy(), _password);
@@ -42,6 +40,5 @@ namespace SqlPlanVisualizer.Desktop.Services
             _password = null;
             Version++;
         }
-
     }
 }

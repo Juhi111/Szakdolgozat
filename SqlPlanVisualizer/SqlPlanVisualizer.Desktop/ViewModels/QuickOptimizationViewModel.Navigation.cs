@@ -70,8 +70,16 @@ public partial class QuickOptimizationViewModel
 
     private static string ScreenName(int index) => index switch
     {
-        Screen.Input => "SQL és rutin", Screen.Results => "Eredmények", Screen.Plans => "Tervek", Screen.Suggestions => "Javasolt SQL", Screen.Details => "Részletek",
-        Screen.Knowledge => "Tudástár", Screen.Practice => "Gyakorlótér", Screen.Routines => "Rutinok", Screen.Offline => "Offline elemzés", Screen.History => "Előzmények",
+        Screen.Input => "SQL és rutin",
+        Screen.Results => "Eredmények",
+        Screen.Plans => "Tervek",
+        Screen.Suggestions => "Javasolt SQL",
+        Screen.Details => "Részletek",
+        Screen.Knowledge => "Tudástár",
+        Screen.Practice => "Gyakorlótér",
+        Screen.Routines => "Rutinok",
+        Screen.Offline => "Offline elemzés",
+        Screen.History => "Előzmények",
         _ => "előző oldal"
     };
 

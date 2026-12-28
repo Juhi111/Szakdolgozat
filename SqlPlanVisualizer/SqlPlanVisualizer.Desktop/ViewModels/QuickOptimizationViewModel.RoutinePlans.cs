@@ -24,9 +24,17 @@ public partial class QuickOptimizationViewModel
                 throw new InvalidOperationException("A mentett mérés SQL-je nem olvasható. Indíts új mérést.");
             PlanOrigin Origin(string sql, int index) => new()
             {
-                Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual, CapturedAt = execution.CapturedAt,
-                SqlText = sql, DocumentHash = PlanOriginMatcher.HashDocument(sql), StatementIndex = index,
-                Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username
+                Source = PlanSourceKind.Database,
+                Mode = PlanCaptureMode.Actual,
+                CapturedAt = execution.CapturedAt,
+                SqlText = sql,
+                DocumentHash = PlanOriginMatcher.HashDocument(sql),
+                StatementIndex = index,
+                Host = options.Host,
+                Port = options.Port,
+                Database = options.Database,
+                Schema = options.Schema,
+                Username = options.Username
             };
             var originalPlans = _workflow.ParsePlans(execution.OriginalPlanJson, Origin(result.OriginalSql, originalSql.Summary.Statements[0].StatementIndex));
             var suggestedPlans = _workflow.ParsePlans(execution.SuggestedPlanJson, Origin(result.SuggestedSql, suggestedSql.Summary.Statements[0].StatementIndex));

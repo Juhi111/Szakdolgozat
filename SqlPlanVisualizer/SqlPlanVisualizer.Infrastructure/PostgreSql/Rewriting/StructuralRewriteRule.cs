@@ -22,8 +22,15 @@ public abstract class StructuralRewriteRule : PostgreSqlRewriteRule
         var result = Parser.Deparse(parsed);
         if (result.Error is not null || string.IsNullOrWhiteSpace(result.Value)) return [];
         RewriteAst.Parse(result.Value);
-        return [new SqlRewriteSuggestion { RuleId = RuleId, Title = Title, Explanation = Explanation,
-            OriginalSql = sql, SuggestedSql = result.Value, IsAlternative = Output == RewriteOutput.Alternative,
-            Preconditions = "A beépített PostgreSQL-műveletek szokásos jelentését feltételezzük. Az eredményegyezést és a futásidőt külön ellenőrizd." }];
+        return [new SqlRewriteSuggestion
+        {
+            RuleId = RuleId,
+            Title = Title,
+            Explanation = Explanation,
+            OriginalSql = sql,
+            SuggestedSql = result.Value,
+            IsAlternative = Output == RewriteOutput.Alternative,
+            Preconditions = "A beépített PostgreSQL-műveletek szokásos jelentését feltételezzük. Az eredményegyezést és a futásidőt külön ellenőrizd."
+        }];
     }
 }

@@ -656,8 +656,12 @@ public sealed class RoutineOptimizationPipelineTests
             await connection.OpenAsync();
             var options = new DatabaseConnectionOptions
             {
-                Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!,
-                Schema = schema, TlsMode = DatabaseTlsMode.Disable
+                Host = builder.Host!,
+                Port = builder.Port,
+                Database = builder.Database!,
+                Username = builder.Username!,
+                Schema = schema,
+                TlsMode = DatabaseTlsMode.Disable
             };
             var fixture = new PipelineFixture(connection, options, builder.Password ?? "", schema);
             try

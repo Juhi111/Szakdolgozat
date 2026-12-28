@@ -15,3 +15,6 @@ csharp_preserve_single_line_statements = true
 [*.xaml]
 indent_style = space
 indent_size = 4
+
+# Rövid auto-propertyk és egyszerű utasítások maradhatnak egy sorban.
+# Logikai blokkok között legyen üres sor; minden részlépéshez nem szükséges.

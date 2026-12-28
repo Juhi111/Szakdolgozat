@@ -19,11 +19,16 @@ public sealed class RoutineCaseResultViewModelTests
         Task running = f.Vm.TestItemAsync(item);
         var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests));
         const string message = "Az eredeti SELECT bemelegítése időkorlát miatt leállt.";
-        report = report with { Cases = report.Cases.Select(result => result with
+        report = report with
         {
-            ResultCheck = new(ResultCheckStatus.MatchingRows, "Egyeznek.", rows, rows),
-            Benchmark = null, Execution = null, Message = message
-        }).ToArray() };
+            Cases = report.Cases.Select(result => result with
+            {
+                ResultCheck = new(ResultCheckStatus.MatchingRows, "Egyeznek.", rows, rows),
+                Benchmark = null,
+                Execution = null,
+                Message = message
+            }).ToArray()
+        };
         f.Service.TestReply.SetResult(report);
         await running;
 
@@ -58,7 +63,9 @@ public sealed class RoutineCaseResultViewModelTests
     public void OverlappingDurationsDoNotClaimAFasterSelectDespiteDifferentMedians()
     {
         var result = Present(new QueryBenchmark([
-            new(1, true, 5, 4), new(2, false, 10, 6), new(3, true, 15, 12)]));
+            new(1, true, 5, 4),
+            new(2, false, 10, 6),
+            new(3, true, 15, 12)]));
         Assert.Equal("A mérések alapján nincs egyértelmű különbség.", result.TimeChange);
     }
 
@@ -68,7 +75,9 @@ public sealed class RoutineCaseResultViewModelTests
     public void ZeroDurationDoesNotProduceAMisleadingPercentage(double original, double suggested)
     {
         var result = Present(new QueryBenchmark([
-            new(1, true, original, suggested), new(2, false, original, suggested), new(3, true, original, suggested)]));
+            new(1, true, original, suggested),
+            new(2, false, original, suggested),
+            new(3, true, original, suggested)]));
         Assert.Equal("A futásidők különbsége itt nem értékelhető.", result.TimeChange);
     }
 

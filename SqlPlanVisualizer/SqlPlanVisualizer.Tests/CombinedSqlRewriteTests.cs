@@ -222,10 +222,7 @@ public class CombinedSqlRewriteTests
     private static SqlRewriteComparisonService Service(RecordingExplainService explain, FakeMetadata metadata) => new(explain, new([]), new([]), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
-        public string? FailColumn
-        {
-            get; init;
-        }
+        public string? FailColumn { get; init; }
         public List<string> Columns { get; } = [];
         public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
         {

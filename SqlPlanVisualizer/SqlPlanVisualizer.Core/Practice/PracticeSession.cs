@@ -14,18 +14,9 @@ public sealed class PracticeSession
     private readonly Dictionary<string, PracticeAttempt> _first = new();
     private readonly Dictionary<string, PracticeAttempt> _latest = new();
     private readonly HashSet<string> _hints = new();
-    public IReadOnlyList<PracticeExercise> Exercises
-    {
-        get;
-    }
-    public PracticeMode Mode
-    {
-        get;
-    }
-    public bool IsFinished
-    {
-        get; private set;
-    }
+    public IReadOnlyList<PracticeExercise> Exercises { get; }
+    public PracticeMode Mode { get; }
+    public bool IsFinished { get; private set; }
     public int Answered => _first.Count;
     public int Score => _first.Values.Count(a => a.Correct);
     public int UnassistedScore => _first.Values.Count(a => a.Correct && !a.UsedHint);

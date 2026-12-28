@@ -21,8 +21,15 @@ public sealed partial class PreviewIntegrationTests
         var originalPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Aggregate" });
         var suggestedPlan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" });
         var original = new CombinedAnalysisResult(new(originalStatement, originalPlan), [], []);
-        var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "test", OriginalSql = before,
-            SuggestedSql = after, Explanation = "", Preconditions = "" };
+        var suggestion = new SqlRewriteSuggestion
+        {
+            RuleId = "test",
+            Title = "test",
+            OriginalSql = before,
+            SuggestedSql = after,
+            Explanation = "",
+            Preconditions = ""
+        };
         f.Vm.ViewComparison(new(original, suggestion, suggestedPlan, [], [], suggestedStatement));
         Assert.Same(originalStatement, f.Vm.Plans.Original!.Pair.Statement);
         Assert.Same(suggestedStatement, f.Vm.Plans.Suggested!.Pair.Statement);

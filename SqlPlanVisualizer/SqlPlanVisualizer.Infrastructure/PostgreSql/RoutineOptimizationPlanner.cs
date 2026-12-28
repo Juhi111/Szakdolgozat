@@ -161,15 +161,19 @@ public sealed class RoutineOptimizationPlanner
                 }
                 changes.Add(new(fragment.Number, ContextName(fragment.Context), fragment.Sql, sql, suggestion)
                 {
-                    CanTest = block.Length == 0, TestBlockReason = block,
-                    InputBindings = query.Bindings, UnqualifiedInputNames = unqualified
+                    CanTest = block.Length == 0,
+                    TestBlockReason = block,
+                    InputBindings = query.Bindings,
+                    UnqualifiedInputNames = unqualified
                 });
             }
             string replacement = changes.Count == 0 ? plan.Source.Definition : prepared.BuildReplacement(edits);
             if (changes.Count == 0) notices.Add("A jelenlegi szabályok nem találtak automatikusan átírható SELECT-et ebben a rutinban.");
             return plan with
             {
-                Changes = changes.AsReadOnly(), ReplacementDefinition = replacement, Notices = notices.Distinct().ToArray(),
+                Changes = changes.AsReadOnly(),
+                ReplacementDefinition = replacement,
+                Notices = notices.Distinct().ToArray(),
                 CanTest = changes.Any(change => change.CanTest),
                 TestBlockReason = string.Join(" ", changes.Where(change => !change.CanTest).Select(change => change.TestBlockReason).Distinct())
             };
@@ -222,7 +226,12 @@ public sealed class RoutineOptimizationPlanner
     }
     private static string ContextName(RoutineQueryContext context) => context switch
     {
-        RoutineQueryContext.ReturnQuery => "Visszaadott lekérdezés", RoutineQueryContext.SelectInto => "Változóba olvasott lekérdezés", RoutineQueryContext.ForQuery => "Ciklus lekérdezése",
-        RoutineQueryContext.Perform => "PERFORM", RoutineQueryContext.InsertSelect => "INSERT forrása", RoutineQueryContext.NestedQuery => "Beágyazott lekérdezés", _ => "SELECT"
+        RoutineQueryContext.ReturnQuery => "Visszaadott lekérdezés",
+        RoutineQueryContext.SelectInto => "Változóba olvasott lekérdezés",
+        RoutineQueryContext.ForQuery => "Ciklus lekérdezése",
+        RoutineQueryContext.Perform => "PERFORM",
+        RoutineQueryContext.InsertSelect => "INSERT forrása",
+        RoutineQueryContext.NestedQuery => "Beágyazott lekérdezés",
+        _ => "SELECT"
     };
 }

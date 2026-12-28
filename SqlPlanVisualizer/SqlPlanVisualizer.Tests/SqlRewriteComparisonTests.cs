@@ -66,10 +66,7 @@ public class SqlRewriteComparisonTests
 
     private sealed class FakeExecution : IRewriteExecutionService
     {
-        public int Calls
-        {
-            get; private set;
-        }
+        public int Calls { get; private set; }
         public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
         {
             Calls++;

@@ -39,8 +39,10 @@ public partial class RelationalTableResolutionTests
                 tables.Add((await reader.GetTableAsync(options, "", reference))!);
             Assert.Equal(schema, tables[0].Schema);
             Assert.Same(tables[0], tables[2]);
-            string[] cases = [RelationalRewriteTests.NotIn.Replace("lab.", ""), RelationalRewriteTests.Anti.Replace("lab.", ""),
-                RelationalRewriteTests.Distinct.Replace("lab.", ""), RelationalRewriteTests.Join.Replace("lab.", ""),
+            string[] cases = [RelationalRewriteTests.NotIn.Replace("lab.", ""),
+                RelationalRewriteTests.Anti.Replace("lab.", ""),
+                RelationalRewriteTests.Distinct.Replace("lab.", ""),
+                RelationalRewriteTests.Join.Replace("lab.", ""),
                 $"SELECT DISTINCT c.id FROM customers c JOIN {other}.orders o ON o.customer_id=c.id",
                 "WITH customers AS (SELECT DISTINCT c.id FROM customers c) SELECT * FROM customers",
                 "WITH first AS (SELECT DISTINCT c.id FROM customers c), customers AS (SELECT id FROM first) SELECT * FROM customers",

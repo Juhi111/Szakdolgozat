@@ -100,8 +100,11 @@ public class SqlKnowledgeViewModelTests
     [Fact]
     public void DiagnosticGroupFilterKeepsObservationsSeparateFromRewrites()
     {
-        var vm = new SqlKnowledgeViewModel { RuleFamily = RuleCatalog.FamilyName(RuleFamily.Aggregation),
-            RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Diagnostic) };
+        var vm = new SqlKnowledgeViewModel
+        {
+            RuleFamily = RuleCatalog.FamilyName(RuleFamily.Aggregation),
+            RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Diagnostic)
+        };
         Assert.NotEmpty(vm.Articles);
         Assert.Contains(vm.Articles, a => a.RuleIds.Contains("COUNT_CASE_NON_NULL"));
         Assert.Contains(vm.Articles, a => a.RuleIds.Contains("UNORDERED_AGGREGATE"));

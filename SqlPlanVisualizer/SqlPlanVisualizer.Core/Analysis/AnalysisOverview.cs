@@ -4,14 +4,8 @@ namespace SqlPlanVisualizer.Core.Analysis;
 public sealed record OverviewEvidence(string Label, string Description, string Recommendation);
 public sealed record OverviewItem(string Title, string Brief, string NextStep)
 {
-    public string? RuleId
-    {
-        get; init;
-    }
-    public bool IsSqlObservation
-    {
-        get; init;
-    }
+    public string? RuleId { get; init; }
+    public bool IsSqlObservation { get; init; }
     public List<OverviewEvidence> Evidence { get; } = new();
     public IReadOnlyList<string> DetailRecommendations => Evidence.Select(e => e.Recommendation.Trim())
         .Where(text => text.Length > 0 && text != NextStep.Trim()).Distinct().ToArray();

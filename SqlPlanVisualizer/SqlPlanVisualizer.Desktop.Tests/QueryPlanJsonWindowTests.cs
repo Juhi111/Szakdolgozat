@@ -25,8 +25,11 @@ public sealed class QueryPlanJsonWindowTests
         var plan = new ExecutionPlan(1, new PlanNode { NodeType = "Seq Scan" });
         var original = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], []);
         var suggestion = new SqlRewriteSuggestion { RuleId = "test", Title = "Test", OriginalSql = "SELECT 1", SuggestedSql = "SELECT 1", Explanation = "", Preconditions = "" };
-        vm.ShowComparison(new(original, suggestion, plan, [], [], new() { StatementIndex = 1 }) { Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1),
-            new QueryBenchmark([new(1, true, 10, 2), new(2, false, 11, 3), new(3, true, 12, 4)]), "", "[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]", DateTimeOffset.UtcNow) });
+        vm.ShowComparison(new(original, suggestion, plan, [], [], new() { StatementIndex = 1 })
+        {
+            Execution = new(new(ResultCheckStatus.MatchingRows, "", 1, 1),
+            new QueryBenchmark([new(1, true, 10, 2), new(2, false, 11, 3), new(3, true, 12, 4)]), "", "[{\"Plan\":{\"Node Type\":\"Seq Scan\"}}]", DateTimeOffset.UtcNow)
+        });
         Layout(view);
         Assert.True(suggestedButton.IsEnabled);
         Assert.Equal(Visibility.Visible, toolbar.Visibility);

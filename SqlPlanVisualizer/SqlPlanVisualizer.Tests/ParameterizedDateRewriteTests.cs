@@ -211,8 +211,13 @@ public sealed class ParameterizedDateRewriteTests
                     await ComparePrepared(connection, new DateCastRangeRewriteRule(), predicate, "date", values);
                 }
                 await ComparePrepared(connection, new DateCastRangeRewriteRule(), "date(ts) BETWEEN $1::date AND $2::date", "date,date",
-                    ["'2024-02-28','2024-02-29'", "'2024-03-31','2024-03-31'", "'2024-10-27','2024-10-27'", "'2024-03-01','2024-02-28'",
-                     "NULL,'2024-02-29'", "'2024-02-29',NULL", "'0001-01-01 BC','9999-12-31'"]);
+                    ["'2024-02-28','2024-02-29'",
+                        "'2024-03-31','2024-03-31'",
+                        "'2024-10-27','2024-10-27'",
+                        "'2024-03-01','2024-02-28'",
+                        "NULL,'2024-02-29'",
+                        "'2024-02-29',NULL",
+                        "'0001-01-01 BC','9999-12-31'"]);
             }
             await connection.ExecuteTestSqlAsync("DROP TABLE parameter_date_events");
         }

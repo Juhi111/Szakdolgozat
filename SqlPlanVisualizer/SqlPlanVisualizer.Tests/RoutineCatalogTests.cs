@@ -25,7 +25,11 @@ public sealed class RoutineCatalogTests
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         var options = new DatabaseConnectionOptions
         {
-            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, TlsMode = DatabaseTlsMode.Disable
+            Host = builder.Host!,
+            Port = builder.Port,
+            Database = builder.Database!,
+            Username = builder.Username!,
+            TlsMode = DatabaseTlsMode.Disable
         };
         string schema = "routine_demo_test_" + Guid.NewGuid().ToString("N");
         string sql = (await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "TestData", "routine-demo.sql")))
@@ -53,7 +57,10 @@ public sealed class RoutineCatalogTests
                 var plan = new RoutineOptimizationPlanner().Prepare(new(routine, definition!));
                 var values = plan.Parameters.Select(p => p.Name switch
                 {
-                    "p_customer_id" => "42", "p_from_date" => "'2025-01-01'", "p_year" => "2024", _ => throw new InvalidOperationException()
+                    "p_customer_id" => "42",
+                    "p_from_date" => "'2025-01-01'",
+                    "p_year" => "2024",
+                    _ => throw new InvalidOperationException()
                 }).ToArray();
                 // Az át nem írandó mintarutinokat is az aktív SELECT-kötővel ellenőrizzük.
                 var function = Parser.Parse(definition!).Value!.Stmts[0].Stmt.CreateFunctionStmt;
@@ -98,7 +105,11 @@ public sealed class RoutineCatalogTests
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         var options = new DatabaseConnectionOptions
         {
-            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, TlsMode = DatabaseTlsMode.Disable
+            Host = builder.Host!,
+            Port = builder.Port,
+            Database = builder.Database!,
+            Username = builder.Username!,
+            TlsMode = DatabaseTlsMode.Disable
         };
         string schema = "routine_test_" + Guid.NewGuid().ToString("N");
         await using var connection = new NpgsqlConnection(connectionString);

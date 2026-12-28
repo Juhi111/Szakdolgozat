@@ -24,8 +24,12 @@ public sealed partial class PreviewIntegrationTests
             Execution = measured.Execution! with
             {
                 Benchmark = new QueryBenchmark([
-                    new(1, true, 10, 4), new(2, false, 10, 10), new(3, true, 10, 12),
-                    new(4, false, 0, 0), new(5, true, 10, 0), new(6, false, 0, 1)])
+                    new(1, true, 10, 4),
+                    new(2, false, 10, 10),
+                    new(3, true, 10, 12),
+                    new(4, false, 0, 0),
+                    new(5, true, 10, 0),
+                    new(6, false, 0, 1)])
             }
         });
         await measuring;

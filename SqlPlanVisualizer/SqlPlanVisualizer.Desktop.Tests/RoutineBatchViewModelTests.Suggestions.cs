@@ -365,10 +365,13 @@ public sealed class RoutineParameterSuggestionViewModelTests
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task running = f.Vm.TestItemAsync(item);
         var report = RoutineWorkflowFake.Result(Assert.Single(f.Service.Tests));
-        f.Service.TestReply.SetResult(report with { Cases = report.Cases.Select(row => row with
+        f.Service.TestReply.SetResult(report with
         {
-            ResultCheck = new(ResultCheckStatus.MatchingRows, "Üres.", 0, 0)
-        }).ToArray() });
+            Cases = report.Cases.Select(row => row with
+            {
+                ResultCheck = new(ResultCheckStatus.MatchingRows, "Üres.", 0, 0)
+            }).ToArray()
+        });
         await running;
 
         Assert.True(item.Report!.NeedsNonEmptyCase);

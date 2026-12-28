@@ -16,18 +16,9 @@ public sealed record SqlRewriteComparison(CombinedAnalysisResult Original, SqlRe
         ? Execution.Benchmark.BriefAssessment(Execution.ResultCheck, Suggestion.IsExperimental) : Suggestion.IsExperimental
         ? "Kísérleti változat — a gyorsulás nem dönti el, hogy megfelel-e az eredeti feladatnak. " + Execution.Benchmark.Summary
         : Execution.Benchmark.Assess(Execution.ResultCheck);
-    public RewriteExecutionReport? Execution
-    {
-        get; init;
-    }
-    public ExecutionPlan? MeasuredOriginalPlan
-    {
-        get; init;
-    }
-    public IReadOnlyList<PlanAnalysisFinding>? MeasuredOriginalFindings
-    {
-        get; init;
-    }
+    public RewriteExecutionReport? Execution { get; init; }
+    public ExecutionPlan? MeasuredOriginalPlan { get; init; }
+    public IReadOnlyList<PlanAnalysisFinding>? MeasuredOriginalFindings { get; init; }
     public ExecutionPlan ComparisonOriginalPlan => MeasuredOriginalPlan ?? Original.Pair.Plan;
     public IReadOnlyList<PlanAnalysisFinding> ComparisonOriginalFindings => MeasuredOriginalFindings ?? Original.PlanFindings;
     public string BenchmarkMethod => Execution?.Benchmark.Method ?? string.Empty;

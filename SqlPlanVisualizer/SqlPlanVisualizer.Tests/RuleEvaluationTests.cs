@@ -30,7 +30,10 @@ public sealed class RuleEvaluationTests
         string schema = "spv_eval_" + Guid.NewGuid().ToString("N");
         var options = new DatabaseConnectionOptions
         {
-            Host = source.Host!, Port = source.Port, Database = source.Database!, Username = source.Username!,
+            Host = source.Host!,
+            Port = source.Port,
+            Database = source.Database!,
+            Username = source.Username!,
             Schema = schema,
             TlsMode = source.SslMode switch
             {

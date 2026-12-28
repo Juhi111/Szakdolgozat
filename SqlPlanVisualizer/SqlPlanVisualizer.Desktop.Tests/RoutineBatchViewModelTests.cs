@@ -578,7 +578,7 @@ internal sealed class RoutineWorkflowCatalog : IRoutineCatalogService
         return sources.Select(source => source.Routine).ToArray();
     }
     public Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
-        { DefinitionCalls++; return Task.FromResult((Sources ?? [Source]).FirstOrDefault(source => source.Routine == routine)?.Definition); }
+    { DefinitionCalls++; return Task.FromResult((Sources ?? [Source]).FirstOrDefault(source => source.Routine == routine)?.Definition); }
 }
 
 internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
@@ -616,8 +616,9 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         var suggestion = new SqlRewriteSuggestion { RuleId = "SINGLETON_IN_REWRITE", Title = "Egyszerűbb feltétel", OriginalSql = "SELECT id FROM public.items WHERE id=p_id AND status IN ('paid','paid')", SuggestedSql = "SELECT id FROM public.items WHERE id=p_id AND status = 'paid'", Explanation = "Az ismétlődő értékeket elhagyjuk.", Preconditions = "" };
         IReadOnlyList<RoutineSqlChange> changes = ProduceChanges ? [new(1, "RETURN QUERY", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)] : [];
         if (IncludeBlockedSelect && ProduceChanges)
-            changes = [.. changes, new RoutineSqlChange(2, "SELECT INTO", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)
-            { CanTest = false, TestBlockReason = "A SELECT helyi változó értékét használja." }];
+            changes = [.. changes,
+                new RoutineSqlChange(2, "SELECT INTO", suggestion.OriginalSql, suggestion.SuggestedSql, suggestion)
+                { CanTest = false, TestBlockReason = "A SELECT helyi változó értékét használja." }];
         return new(source, "plpgsql", InputParameters ?? [new("p_id", "integer")], changes,
             ProduceChanges ? source.Definition.Replace("status IN ('paid','paid')", "status = 'paid'") : source.Definition,
             [], AllowTesting && ProduceChanges, ProduceChanges ? "Ez a SELECT önállóan nem mérhető." : "Nincs alkalmazható átírás.");
@@ -677,7 +678,9 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
             var benchmark = new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8)));
             return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}", check, benchmark, "A SELECT-ek ellenőrzése elkészült.", observable)
             {
-                SqlNumber = change.Number, OriginalSql = change.OriginalSql, SuggestedSql = change.SuggestedSql,
+                SqlNumber = change.Number,
+                OriginalSql = change.OriginalSql,
+                SuggestedSql = change.SuggestedSql,
                 Execution = new(check, benchmark,
                     "[{\"Plan\":{\"Node Type\":\"Seq Scan\",\"Relation Name\":\"items\",\"Actual Rows\":2,\"Actual Loops\":1,\"Actual Total Time\":12},\"Execution Time\":12}]",
                     "[{\"Plan\":{\"Node Type\":\"Index Scan\",\"Relation Name\":\"items\",\"Actual Rows\":2,\"Actual Loops\":1,\"Actual Total Time\":8},\"Execution Time\":8}]", DateTimeOffset.UtcNow)

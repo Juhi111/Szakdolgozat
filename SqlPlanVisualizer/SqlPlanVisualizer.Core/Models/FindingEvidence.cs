@@ -14,23 +14,17 @@ public sealed class FindingAssessment
 {
     public FindingAssessment Snapshot() => new()
     {
-        Confidence = Confidence, NodePath = NodePath, SourceOffset = SourceOffset,
-        InclusiveTimePerLoopMs = InclusiveTimePerLoopMs, Evidence = Evidence.ToList()
+        Confidence = Confidence,
+        NodePath = NodePath,
+        SourceOffset = SourceOffset,
+        InclusiveTimePerLoopMs = InclusiveTimePerLoopMs,
+        Evidence = Evidence.ToList()
     };
 
     public EvidenceConfidence Confidence { get; init; } = EvidenceConfidence.Observation;
-    public string? NodePath
-    {
-        get; set;
-    }
-    public int? SourceOffset
-    {
-        get; init;
-    }
+    public string? NodePath { get; set; }
+    public int? SourceOffset { get; init; }
     // Végrehajtásonkénti, a gyermekműveleteket is tartalmazó idő; nem önálló hozzájárulás a teljes futásidőhöz.
-    public double? InclusiveTimePerLoopMs
-    {
-        get; init;
-    }
+    public double? InclusiveTimePerLoopMs { get; init; }
     public List<FindingEvidence> Evidence { get; init; } = new();
 }

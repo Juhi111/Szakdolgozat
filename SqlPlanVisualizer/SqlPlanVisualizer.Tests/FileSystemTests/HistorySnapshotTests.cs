@@ -157,8 +157,11 @@ public sealed class HistorySnapshotTests
         var original = Analysis();
         var measuredNode = new PlanNode { NodeType = "Index Only Scan", ActualRows = 9 };
         var measuredPlan = new ExecutionPlan(1, measuredNode) { ExecutionTime = 8 };
-        var comparison = Comparison(original) with { MeasuredOriginalPlan = measuredPlan,
-            MeasuredOriginalFindings = [new(measuredNode) { RuleId = "MEASURED", Title = "Mért találat" }] };
+        var comparison = Comparison(original) with
+        {
+            MeasuredOriginalPlan = measuredPlan,
+            MeasuredOriginalFindings = [new(measuredNode) { RuleId = "MEASURED", Title = "Mért találat" }]
+        };
         var entry = HistorySnapshot.Capture(original, "select 1", false, comparison);
         var restored = HistorySnapshot.Restore(entry);
         Assert.Equal("Aggregate", restored.Analysis.Pair.Plan.Root.NodeType);
@@ -202,8 +205,13 @@ public sealed class HistorySnapshotTests
         await WithDirectory(async directory =>
         {
             var service = new AnalysisHistoryService();
-            var entry = new AnalysisHistoryEntry { StatementIndex = 1, PlanIndex = 1,
-                ExplainJson = "[{\"Plan\":{\"Node Type\":\"Result\"}}]", SqlText = "select 1" };
+            var entry = new AnalysisHistoryEntry
+            {
+                StatementIndex = 1,
+                PlanIndex = 1,
+                ExplainJson = "[{\"Plan\":{\"Node Type\":\"Result\"}}]",
+                SqlText = "select 1"
+            };
             var restored = HistorySnapshot.Restore(await service.LoadAsync(await service.SaveAsync(entry, directory)));
             Assert.Equal("Result", restored.Analysis.Pair.Plan.Root.NodeType);
             Assert.Null(restored.Comparison);
@@ -251,28 +259,60 @@ public sealed class HistorySnapshotTests
         root.AdditionalProperties["Shared Hit Blocks"] = JsonSerializer.SerializeToElement(101);
         root.AdditionalProperties["Filter"] = JsonSerializer.SerializeToElement("secret_filter");
         root.FilterExpressionSignatures.Add("secret_signature");
-        var plan = new ExecutionPlan(1, root) { ExecutionTime = 12, PlanningTime = 1, JitTime = 2,
-            Origin = new() { Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual, CapturedAt = DateTimeOffset.UtcNow, SqlText = "secret_origin" } };
-        var finding = new PlanAnalysisFinding(scan) { PlanIndex = 1, RuleId = "SCAN", Title = "Tervtalálat",
-            Assessment = new() { Evidence = [new(EvidenceSource.MeasuredPlan, "Mért adat", 100)] } };
+        var plan = new ExecutionPlan(1, root)
+        {
+            ExecutionTime = 12,
+            PlanningTime = 1,
+            JitTime = 2,
+            Origin = new() { Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual, CapturedAt = DateTimeOffset.UtcNow, SqlText = "secret_origin" }
+        };
+        var finding = new PlanAnalysisFinding(scan)
+        {
+            PlanIndex = 1,
+            RuleId = "SCAN",
+            Title = "Tervtalálat",
+            Assessment = new() { Evidence = [new(EvidenceSource.MeasuredPlan, "Mért adat", 100)] }
+        };
         var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, plan), [], [finding]);
-        result.CombinedFindings.Add(new() { RuleId = "COMBINED", Title = "Kapcsolt", Description = "Leírás", Recommendation = "Javaslat",
-            SqlObservation = "SQL-megfigyelés", PlanObservation = "Tervmegfigyelés", RelatedPlanFinding = finding });
+        result.CombinedFindings.Add(new()
+        {
+            RuleId = "COMBINED",
+            Title = "Kapcsolt",
+            Description = "Leírás",
+            Recommendation = "Javaslat",
+            SqlObservation = "SQL-megfigyelés",
+            PlanObservation = "Tervmegfigyelés",
+            RelatedPlanFinding = finding
+        });
         return result;
     }
 
     private static SqlRewriteComparison Comparison(CombinedAnalysisResult original)
     {
-        var step = new SqlRewriteSuggestion { RuleId = "OR_TO_IN_REWRITE", Title = "Összevonás", OriginalSql = "secret_step_original",
-            SuggestedSql = "secret_step_suggested", Explanation = "Magyarázat", Preconditions = "Feltételek" };
-        var suggestion = step with { OriginalSql = "secret_original", SuggestedSql = "secret_suggested", AppliedSteps = [step],
-            ExperimentalBase = step, ExperimentalColumns = "secret_columns" };
+        var step = new SqlRewriteSuggestion
+        {
+            RuleId = "OR_TO_IN_REWRITE",
+            Title = "Összevonás",
+            OriginalSql = "secret_step_original",
+            SuggestedSql = "secret_step_suggested",
+            Explanation = "Magyarázat",
+            Preconditions = "Feltételek"
+        };
+        var suggestion = step with
+        {
+            OriginalSql = "secret_original",
+            SuggestedSql = "secret_suggested",
+            AppliedSteps = [step],
+            ExperimentalBase = step,
+            ExperimentalColumns = "secret_columns"
+        };
         var samples = new[] { new BenchmarkSample(1, true, 10, 5), new BenchmarkSample(2, false, 11, 6), new BenchmarkSample(3, true, 9, 4) };
         var execution = new RewriteExecutionReport(new(ResultCheckStatus.MatchingRows, "A sorok egyeztek.", 100, 100),
             new(samples), "secret_json_original", "secret_json_suggested", DateTimeOffset.UtcNow);
         return new(original, suggestion, new(1, new() { NodeType = "Index Scan", ActualRows = 100 }), [], [], new() { StatementIndex = 1 })
         {
-            Execution = execution, MetadataCheck = new(MetadataCheckStatus.Passed, "Ellenőrizve"),
+            Execution = execution,
+            MetadataCheck = new(MetadataCheckStatus.Passed, "Ellenőrizve"),
             StepMeasurements = [new(1, "Összevonás", "secret_step_before", "secret_step_after", execution with { SuggestedPlanJson = "secret_step_json_after" })]
         };
     }

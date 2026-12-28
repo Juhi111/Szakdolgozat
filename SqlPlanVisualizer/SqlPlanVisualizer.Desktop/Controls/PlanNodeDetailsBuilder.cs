@@ -17,7 +17,9 @@ internal static class PlanNodeDetailsBuilder
     private static string Rows(double? value) => value is double n && double.IsFinite(n) ? n.ToString("#,0.###", Hu) : "nincs adat";
     private static TextBlock Text(string text, bool heading = false) => new()
     {
-        Text = text, TextWrapping = TextWrapping.Wrap, Foreground = Ink,
+        Text = text,
+        TextWrapping = TextWrapping.Wrap,
+        Foreground = Ink,
         FontWeight = heading ? FontWeights.SemiBold : FontWeights.Normal,
         Margin = new Thickness(0, heading ? 10 : 4, 0, 4)
     };

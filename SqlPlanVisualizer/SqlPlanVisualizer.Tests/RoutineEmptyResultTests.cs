@@ -150,8 +150,13 @@ public sealed class RoutineEmptyResultTests
         var analysis = new CombinedAnalysisResult(new(new SqlStatementSummary(), plan), [], []);
         var suggestion = new SqlRewriteSuggestion
         {
-            RuleId = "test", Title = "Test", OriginalSql = "SELECT id FROM t", SuggestedSql = "SELECT id FROM t",
-            Explanation = "", Preconditions = "", IsExperimental = experimental
+            RuleId = "test",
+            Title = "Test",
+            OriginalSql = "SELECT id FROM t",
+            SuggestedSql = "SELECT id FROM t",
+            Explanation = "",
+            Preconditions = "",
+            IsExperimental = experimental
         };
         var comparison = new SqlRewriteComparison(analysis, suggestion, plan, [], [], new() { StatementIndex = 1 })
         {

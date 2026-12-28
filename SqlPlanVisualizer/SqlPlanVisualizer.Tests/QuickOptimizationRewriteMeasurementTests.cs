@@ -184,8 +184,12 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         var builder = new NpgsqlConnectionStringBuilder(Environment.GetEnvironmentVariable("SQLPLAN_METADATA_TEST_CONNECTION")!);
         var options = new DatabaseConnectionOptions
         {
-            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!,
-            Schema = "public", TlsMode = DatabaseTlsMode.Disable
+            Host = builder.Host!,
+            Port = builder.Port,
+            Database = builder.Database!,
+            Username = builder.Username!,
+            Schema = "public",
+            TlsMode = DatabaseTlsMode.Disable
         };
         var result = await Create(new PostgreSqlExplainService(), new PostgreSqlRewriteExecutionService(), new PostgreSqlMetadataService())
             .MeasureAsync(Suggestion(), options, builder.Password ?? "", 5);
@@ -252,7 +256,8 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         public Exception? Failure { get; init; }
         public DatabaseTableMetadata Table { get; } = new()
         {
-            Schema = "lab", Table = "customers",
+            Schema = "lab",
+            Table = "customers",
             Indexes = [new() { Name = "idx_lower", IsValid = true, IsReady = true, IsLive = true, Method = "btree", Elements = [new() { Position = 1, Definition = "lower(name)" }] }]
         };
         public Task<DatabaseTableMetadata?> GetTableAsync(DatabaseConnectionOptions options, string password, DatabaseTableReference table, CancellationToken cancellationToken = default)

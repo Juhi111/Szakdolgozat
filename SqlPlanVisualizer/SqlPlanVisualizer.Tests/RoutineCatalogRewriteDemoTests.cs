@@ -60,7 +60,11 @@ public sealed class RoutineCatalogRewriteDemoTests
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         var options = new DatabaseConnectionOptions
         {
-            Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, TlsMode = DatabaseTlsMode.Disable
+            Host = builder.Host!,
+            Port = builder.Port,
+            Database = builder.Database!,
+            Username = builder.Username!,
+            TlsMode = DatabaseTlsMode.Disable
         };
         string schema = "routine_rewrite_test_" + Guid.NewGuid().ToString("N");
         options.Schema = schema;

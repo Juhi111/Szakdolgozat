@@ -142,18 +142,9 @@ public class RewriteMetadataTests
         new SqlAnalysisService(Array.Empty<ISqlAnalysisRule>()), new PlanAnalysisService(Array.Empty<IPlanAnalysisRule>()), metadata);
     private sealed class FakeMetadata : IDatabaseMetadataService
     {
-        public DatabaseColumnMetadata? Value
-        {
-            get; set;
-        }
-        public Exception? Error
-        {
-            get; set;
-        }
-        public int Calls
-        {
-            get; private set;
-        }
+        public DatabaseColumnMetadata? Value { get; set; }
+        public Exception? Error { get; set; }
+        public int Calls { get; private set; }
         public Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password, DatabaseColumnReference column, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -10,18 +10,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : PostgreSqlRewriteRule
 {
     private readonly IReadOnlyList<DatabaseTableMetadata> _tables = tables?.Distinct().ToArray() ?? Array.Empty<DatabaseTableMetadata>();
-    protected abstract string RuleId
-    {
-        get;
-    }
-    protected abstract string Title
-    {
-        get;
-    }
-    protected abstract string Explanation
-    {
-        get;
-    }
+    protected abstract string RuleId { get; }
+    protected abstract string Title { get; }
+    protected abstract string Explanation { get; }
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
     public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;

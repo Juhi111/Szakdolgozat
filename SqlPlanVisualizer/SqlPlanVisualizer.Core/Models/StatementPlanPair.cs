@@ -14,13 +14,7 @@ namespace SqlPlanVisualizer.Core.Models
             Plan = plan;
         }
 
-        public SqlStatementSummary Statement
-        {
-            get;
-        }
-        public ExecutionPlan Plan
-        {
-            get;
-        }
+        public SqlStatementSummary Statement { get; }
+        public ExecutionPlan Plan { get; }
     }
 }

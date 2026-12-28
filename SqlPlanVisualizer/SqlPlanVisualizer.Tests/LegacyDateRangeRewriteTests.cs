@@ -153,23 +153,23 @@ public sealed class LegacyDateRangeRewriteTests
                 ('2024-02-29 23:59:59.999999'), ('2024-03-01'), ('9999-12-31');
             """);
         foreach (string op in new[] { "=", "<>", "<", "<=", ">", ">=" })
-        foreach (bool negate in new[] { false, true })
-        {
-            string predicate = LegacyComparison("ts", "$1::pg_catalog.date", op);
-            string original = "SELECT id FROM legacy_date_events WHERE " + (negate ? "NOT (" + predicate + ")" : predicate);
-            string rewritten = Assert.Single(new DateCastRangeRewriteRule().Suggest(original)).SuggestedSql;
-            await connection.ExecuteTestSqlAsync($"PREPARE legacy_date_check(date) AS " + PostgreSqlTestSql.RowDifferenceSql(original, rewritten));
-            foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
+            foreach (bool negate in new[] { false, true })
             {
-                await connection.ExecuteTestSqlAsync("SET plan_cache_mode = " + mode);
-                foreach (string argument in new[] { "NULL", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-01'", "'9999-12-31'" })
+                string predicate = LegacyComparison("ts", "$1::pg_catalog.date", op);
+                string original = "SELECT id FROM legacy_date_events WHERE " + (negate ? "NOT (" + predicate + ")" : predicate);
+                string rewritten = Assert.Single(new DateCastRangeRewriteRule().Suggest(original)).SuggestedSql;
+                await connection.ExecuteTestSqlAsync($"PREPARE legacy_date_check(date) AS " + PostgreSqlTestSql.RowDifferenceSql(original, rewritten));
+                foreach (string mode in new[] { "force_custom_plan", "force_generic_plan" })
                 {
-                    await using var comparison = new NpgsqlCommand($"EXECUTE legacy_date_check({argument})", connection);
-                    Assert.Equal(0L, (long)(await comparison.ExecuteScalarAsync())!);
+                    await connection.ExecuteTestSqlAsync("SET plan_cache_mode = " + mode);
+                    foreach (string argument in new[] { "NULL", "'0001-01-01 BC'", "'2024-02-29'", "'2024-03-01'", "'9999-12-31'" })
+                    {
+                        await using var comparison = new NpgsqlCommand($"EXECUTE legacy_date_check({argument})", connection);
+                        Assert.Equal(0L, (long)(await comparison.ExecuteScalarAsync())!);
+                    }
                 }
+                await connection.ExecuteTestSqlAsync("DEALLOCATE legacy_date_check");
             }
-            await connection.ExecuteTestSqlAsync("DEALLOCATE legacy_date_check");
-        }
     }
 
     // A tesztadatok a korábbi generátor kimenetét követik; nem általános CASE-egyszerűsítést vizsgálunk.

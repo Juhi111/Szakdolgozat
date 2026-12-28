@@ -119,8 +119,13 @@ public sealed class QuickOptimizationSuggestionExportTests : IDisposable
         new(Suggestion(sql, experimental), _ => throw new InvalidOperationException(), () => { });
     private static SqlRewriteSuggestion Suggestion(string sql, bool experimental = false) => new()
     {
-        RuleId = "test", Title = "Javaslat", OriginalSql = "SELECT * FROM orders", SuggestedSql = sql,
-        Explanation = "", Preconditions = "", IsExperimental = experimental
+        RuleId = "test",
+        Title = "Javaslat",
+        OriginalSql = "SELECT * FROM orders",
+        SuggestedSql = sql,
+        Explanation = "",
+        Preconditions = "",
+        IsExperimental = experimental
     };
     public void Dispose() => Directory.Delete(_directory, true);
 }

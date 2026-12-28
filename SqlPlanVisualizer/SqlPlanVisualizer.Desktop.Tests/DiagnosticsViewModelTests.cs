@@ -12,8 +12,8 @@ public sealed class DiagnosticsViewModelTests
     {
         var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, new())),
             [new() { StatementIndex = 1, RuleId = "FUNCTION_ON_COLUMN", SourceOffset = 10 },
-             new() { StatementIndex = 1, RuleId = "FUNCTION_ON_COLUMN", SourceOffset = 40 },
-             new() { StatementIndex = 1, RuleId = "DISTINCT_USAGE", SourceOffset = 7 }], []);
+                new() { StatementIndex = 1, RuleId = "FUNCTION_ON_COLUMN", SourceOffset = 40 },
+                new() { StatementIndex = 1, RuleId = "DISTINCT_USAGE", SourceOffset = 7 }], []);
         result.SetIndexAssessment(new(DateTimeOffset.UtcNow, "teszt", [new("lab.customers", "Meglévő jelölt", "idx_lower")
         { RelatedSqlRuleId = "FUNCTION_ON_COLUMN", SqlSourceOffset = 10 }], []));
         var vm = new DiagnosticsViewModel();
@@ -97,8 +97,13 @@ public sealed class DiagnosticsViewModelTests
             [new() { StatementIndex = 1, RuleId = "SELECT_STAR", Title = "Minden oszlop" }], [planFinding]);
         result.CombinedFindings.Add(new()
         {
-            RuleId = "LINKED", Title = "Összekapcsolt", Description = "Leírás", Recommendation = "Javaslat",
-            SqlObservation = "SQL megfigyelés", PlanObservation = "Terv megfigyelés", RelatedPlanFinding = planFinding
+            RuleId = "LINKED",
+            Title = "Összekapcsolt",
+            Description = "Leírás",
+            Recommendation = "Javaslat",
+            SqlObservation = "SQL megfigyelés",
+            PlanObservation = "Terv megfigyelés",
+            RelatedPlanFinding = planFinding
         });
         return result;
     }

@@ -3,9 +3,6 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
     public class RandomOrderingOccurrence
     {
         public string Location { get; set; } = string.Empty;
-        public int? SourceOffset
-        {
-            get; set;
-        }
+        public int? SourceOffset { get; set; }
     }
 }

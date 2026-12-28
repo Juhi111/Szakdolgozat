@@ -59,9 +59,16 @@ public partial class OptimizationPreviewWindow : Window
     {
         ScreenTabs.SelectedItem = target switch
         {
-            "results" => ResultsTab, "suggestions" => SuggestedSqlTab, "details" => DetailsTab, "plans" => PlansTab,
-            "knowledge" => KnowledgeTab, "practice" => PracticeTab,
-            "batch" => RoutineBatchTab, "offline" => OfflineTab, "history" => HistoryTab, _ => QuickTab
+            "results" => ResultsTab,
+            "suggestions" => SuggestedSqlTab,
+            "details" => DetailsTab,
+            "plans" => PlansTab,
+            "knowledge" => KnowledgeTab,
+            "practice" => PracticeTab,
+            "batch" => RoutineBatchTab,
+            "offline" => OfflineTab,
+            "history" => HistoryTab,
+            _ => QuickTab
         };
     }
 

@@ -4,35 +4,14 @@ public sealed record DatabaseTableReference(string? Schema, string Table);
 
 public sealed class DatabaseIndexElement
 {
-    public int Position
-    {
-        get; init;
-    }
-    public string? Column
-    {
-        get; init;
-    }
-    public string? OperatorClassName
-    {
-        get; init;
-    }
-    public string? OperatorClassExtension
-    {
-        get; init;
-    }
+    public int Position { get; init; }
+    public string? Column { get; init; }
+    public string? OperatorClassName { get; init; }
+    public string? OperatorClassExtension { get; init; }
     public string Definition { get; init; } = "";
-    public bool Included
-    {
-        get; init;
-    }
-    public bool Descending
-    {
-        get; init;
-    }
-    public bool NullsFirst
-    {
-        get; init;
-    }
+    public bool Included { get; init; }
+    public bool Descending { get; init; }
+    public bool NullsFirst { get; init; }
 }
 
 public sealed class DatabaseIndexMetadata
@@ -40,38 +19,14 @@ public sealed class DatabaseIndexMetadata
     public string Name { get; init; } = "";
     public string Method { get; init; } = "";
     public string Definition { get; init; } = "";
-    public string? Predicate
-    {
-        get; init;
-    }
-    public bool HasDefaultOperatorClasses
-    {
-        get; init;
-    }
-    public bool IsUnique
-    {
-        get; init;
-    }
-    public bool IsPrimary
-    {
-        get; init;
-    }
-    public bool IsValid
-    {
-        get; init;
-    }
-    public bool IsReady
-    {
-        get; init;
-    }
-    public bool IsLive
-    {
-        get; init;
-    }
-    public bool NullsNotDistinct
-    {
-        get; init;
-    }
+    public string? Predicate { get; init; }
+    public bool HasDefaultOperatorClasses { get; init; }
+    public bool IsUnique { get; init; }
+    public bool IsPrimary { get; init; }
+    public bool IsValid { get; init; }
+    public bool IsReady { get; init; }
+    public bool IsLive { get; init; }
+    public bool NullsNotDistinct { get; init; }
     public List<DatabaseIndexElement> Elements { get; init; } = new();
     public bool IsUsable => IsValid && IsReady && IsLive;
     public string StateText => $"{Method}; {(IsPrimary ? "elsődleges kulcs" : IsUnique ? "egyedi index" : "nem egyedi index")}; " +
@@ -83,22 +38,10 @@ public sealed class DatabaseKeyMetadata
     public string Name { get; init; } = "";
     public string Kind { get; init; } = "";
     public string Definition { get; init; } = "";
-    public string? IndexName
-    {
-        get; init;
-    }
-    public bool Deferrable
-    {
-        get; init;
-    }
-    public bool InitiallyDeferred
-    {
-        get; init;
-    }
-    public bool Validated
-    {
-        get; init;
-    }
+    public string? IndexName { get; init; }
+    public bool Deferrable { get; init; }
+    public bool InitiallyDeferred { get; init; }
+    public bool Validated { get; init; }
     public List<string> Columns { get; init; } = new();
     public string Details => $"{Name}: {Definition}; validált: {(Validated ? "igen" : "nem")}; halasztható: {(Deferrable ? "igen" : "nem")}; kezdetben halasztott: {(InitiallyDeferred ? "igen" : "nem")}";
 }
@@ -116,19 +59,10 @@ public sealed class DatabaseTableMetadata
         return copy;
     }
 
-    public int? TotalColumnCount
-    {
-        get; init;
-    }
+    public int? TotalColumnCount { get; init; }
     public string RelationKind { get; init; } = "";
-    public bool? HasDescendants
-    {
-        get; init;
-    }
-    public bool? RowSecurity
-    {
-        get; init;
-    }
+    public bool? HasDescendants { get; init; }
+    public bool? RowSecurity { get; init; }
     public string Schema { get; init; } = "";
     public string Table { get; init; } = "";
     public List<DatabaseIndexMetadata> Indexes { get; init; } = new();
@@ -146,18 +80,9 @@ public sealed record IndexObservation(string Title, string Description)
 {
     public string? RelatedSqlRuleId { get; init; }
     public int? SqlSourceOffset { get; init; }
-    public string? RuleId
-    {
-        get; init;
-    }
-    public string? SuggestedSql
-    {
-        get; init;
-    }
-    public FindingAssessment? Assessment
-    {
-        get; init;
-    }
+    public string? RuleId { get; init; }
+    public string? SuggestedSql { get; init; }
+    public FindingAssessment? Assessment { get; init; }
 }
 public sealed record TableIndexReport(DatabaseTableMetadata Metadata, IReadOnlyList<IndexObservation> Observations);
 public sealed record IndexMetadataReport(DateTimeOffset CapturedAt, string Source, IReadOnlyList<TableIndexReport> Tables, IReadOnlyList<string> Notices)

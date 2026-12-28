@@ -188,11 +188,16 @@ public sealed class QuickHistoryViewModelTests : IDisposable
     private QuickHistoryViewModel NewModel() => new(_settings, _history);
     private Task SaveSettingsAsync(bool automatic = false, bool sources = true) => _settings.SaveAsync(new UserSettings
     {
-        HistoryDirectory = HistoryDirectory, SaveAnalysisHistory = automatic, IncludeSourceFiles = sources
+        HistoryDirectory = HistoryDirectory,
+        SaveAnalysisHistory = automatic,
+        IncludeSourceFiles = sources
     });
     private static AnalysisHistoryEntry Entry(string? sql = null) => new()
     {
-        StatementIndex = 1, PlanIndex = 1, SqlText = sql, ExplainJson = sql is null ? null : "[{\"Plan\":{\"Node Type\":\"Result\"}}]"
+        StatementIndex = 1,
+        PlanIndex = 1,
+        SqlText = sql,
+        ExplainJson = sql is null ? null : "[{\"Plan\":{\"Node Type\":\"Result\"}}]"
     };
     public void Dispose() { if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true); }
 }

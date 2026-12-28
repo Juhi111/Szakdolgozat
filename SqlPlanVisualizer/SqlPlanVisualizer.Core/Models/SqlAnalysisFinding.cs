@@ -9,14 +9,16 @@ namespace SqlPlanVisualizer.Core.Models
     {
         public SqlAnalysisFinding Snapshot() => new()
         {
-            StatementIndex = StatementIndex, RuleId = RuleId, Title = Title, Description = Description,
-            Recommendation = Recommendation, SourceOffset = SourceOffset, Assessment = Assessment?.Snapshot()
+            StatementIndex = StatementIndex,
+            RuleId = RuleId,
+            Title = Title,
+            Description = Description,
+            Recommendation = Recommendation,
+            SourceOffset = SourceOffset,
+            Assessment = Assessment?.Snapshot()
         };
 
-        public FindingAssessment? Assessment
-        {
-            get; set;
-        }
+        public FindingAssessment? Assessment { get; set; }
         [System.Text.Json.Serialization.JsonIgnore]
         public SqlPlanVisualizer.Core.Analysis.RuleDescriptor? RuleDefinition => SqlPlanVisualizer.Core.Analysis.RuleCatalog.Find(RuleId);
 
@@ -25,17 +27,11 @@ namespace SqlPlanVisualizer.Core.Models
         [System.Text.Json.Serialization.JsonIgnore]
         public string NextStep => SqlPlanVisualizer.Core.Analysis.FindingTextCatalog.Get(RuleId, Description, Recommendation).NextStep;
 
-        public int StatementIndex
-        {
-            get; set;
-        }
+        public int StatementIndex { get; set; }
         public string RuleId { get; set; } = string.Empty;
         public string Title { get; set; } = string.Empty;
         public string Description { get; set; } = string.Empty;
         public string Recommendation { get; set; } = string.Empty;
-        public int? SourceOffset
-        {
-            get; set;
-        }
+        public int? SourceOffset { get; set; }
     }
 }

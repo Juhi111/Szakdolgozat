@@ -210,10 +210,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
         {
             public int Calls { get; private set; }
             public Exception? Failure { get; set; }
-            public string? LastPassword
-            {
-                get; private set;
-            }
+            public string? LastPassword { get; private set; }
             public Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
             {
                 Calls++;

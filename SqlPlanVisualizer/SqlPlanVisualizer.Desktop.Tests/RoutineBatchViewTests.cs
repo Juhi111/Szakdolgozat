@@ -285,7 +285,11 @@ public sealed class RoutineBatchViewTests
             var heading = Assert.IsType<TextBlock>(view.FindName("RoutineSqlChangesHeading"));
             Assert.Same(heading, expander.Header);
             (object? Workspace, int? Count)[] contexts = [
-                (changed.Vm, 1), (null, null), (empty.Vm, null), (unchanged.Vm, 0), (changed.Vm, 1)];
+                (changed.Vm, 1),
+                (null, null),
+                (empty.Vm, null),
+                (unchanged.Vm, 0),
+                (changed.Vm, 1)];
             foreach (var context in contexts)
             {
                 // A DataContext öröklése a fejléc gyermekelemének cseréje nélkül frissítse a szöveget.

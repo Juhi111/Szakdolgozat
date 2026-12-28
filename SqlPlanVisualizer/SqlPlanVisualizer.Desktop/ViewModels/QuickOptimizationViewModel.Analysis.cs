@@ -93,8 +93,20 @@ public partial class QuickOptimizationViewModel
             var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
             if (!analysis.Summary.IsSuccess || analysis.Summary.Statements.Count != 1) throw new InvalidOperationException("Egyetlen érvényes SELECT lekérdezést adj meg.");
             string json = await _explainService.GetActualPlanAsync(options, password, sql, token);
-            var origin = new PlanOrigin { Source = PlanSourceKind.Database, Mode = PlanCaptureMode.Actual, CapturedAt = DateTimeOffset.UtcNow,
-                SqlText = sql, DocumentHash = PlanOriginMatcher.HashDocument(sql), StatementIndex = analysis.Summary.Statements[0].StatementIndex, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username };
+            var origin = new PlanOrigin
+            {
+                Source = PlanSourceKind.Database,
+                Mode = PlanCaptureMode.Actual,
+                CapturedAt = DateTimeOffset.UtcNow,
+                SqlText = sql,
+                DocumentHash = PlanOriginMatcher.HashDocument(sql),
+                StatementIndex = analysis.Summary.Statements[0].StatementIndex,
+                Host = options.Host,
+                Port = options.Port,
+                Database = options.Database,
+                Schema = options.Schema,
+                Username = options.Username
+            };
             var plans = _workflow.ParsePlans(json, origin);
             if (plans.Count != 1) throw new InvalidOperationException("A lekérés nem pontosan egy tervet adott vissza.");
             var findings = await _workflow.AnalyzePlansAsync(plans, token);

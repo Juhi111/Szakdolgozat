@@ -676,7 +676,12 @@ public sealed class RoutineParameterSuggestionTests
             string schema = "routine_values_" + Guid.NewGuid().ToString("N");
             var options = new DatabaseConnectionOptions
             {
-                Host = builder.Host!, Port = builder.Port, Database = builder.Database!, Username = builder.Username!, Schema = schema, TlsMode = DatabaseTlsMode.Disable
+                Host = builder.Host!,
+                Port = builder.Port,
+                Database = builder.Database!,
+                Username = builder.Username!,
+                Schema = schema,
+                TlsMode = DatabaseTlsMode.Disable
             };
             var fixture = new Fixture(connection, options, builder.Password ?? "", schema);
             try

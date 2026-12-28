@@ -10,10 +10,7 @@ public sealed record RuleDescriptor(string RuleId, RuleCategory Category, string
 /// <summary>Az új szabálycsomag ellenőrizhető szerződései. A régi szabályok leírása fokozatosan migrálható ide.</summary>
 public static partial class RuleCatalog
 {
-    public static IReadOnlyList<RuleDescriptor> Entries
-    {
-        get;
-    } = Array.AsReadOnly(new RuleDescriptor[]
+    public static IReadOnlyList<RuleDescriptor> Entries { get; } = Array.AsReadOnly(new RuleDescriptor[]
     {
         new("AGGREGATE_FILTER_REWRITE", RuleCategory.PerformanceOpportunity,
             "A NULL-t eredményező CASE helyett az összesítés FILTER feltételt kap.", "Csak egy WHEN ág, hiányzó vagy NULL ELSE ág, közvetlen oszlop vagy egész konstans, támogatott beépített aggregátum. ELSE 0 és ablakfüggvény nem cserélhető.",

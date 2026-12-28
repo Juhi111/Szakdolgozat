@@ -142,14 +142,8 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
 
         private sealed class ProfileFile
         {
-            public required int FormatVersion
-            {
-                get; set;
-            }
-            public required List<DatabaseConnectionProfile> Profiles
-            {
-                get; set;
-            }
+            public required int FormatVersion { get; set; }
+            public required List<DatabaseConnectionProfile> Profiles { get; set; }
         }
     }
 }

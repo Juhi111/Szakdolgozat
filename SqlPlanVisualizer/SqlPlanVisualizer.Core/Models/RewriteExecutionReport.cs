@@ -43,10 +43,7 @@ public sealed class QueryBenchmark
         SuggestedMedian = Median(suggested);
         _overlappingRanges = original[0] <= suggested[^1] && suggested[0] <= original[^1];
     }
-    public IReadOnlyList<BenchmarkSample> Samples
-    {
-        get;
-    }
+    public IReadOnlyList<BenchmarkSample> Samples { get; }
     public double OriginalMedian { get; }
     public double SuggestedMedian { get; }
     public string Summary => $"{Samples.Count} mérési pár mediánja: eredeti {OriginalMedian:N3} ms, javasolt {SuggestedMedian:N3} ms. " +

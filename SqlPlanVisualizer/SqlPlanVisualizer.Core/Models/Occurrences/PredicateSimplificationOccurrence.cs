@@ -8,13 +8,7 @@ public enum PredicateSimplificationKind
 /// <summary>Egyszerűsíthető, literálokat összehasonlító szűrés helye.</summary>
 public sealed class PredicateSimplificationOccurrence
 {
-    public PredicateSimplificationKind Kind
-    {
-        get; set;
-    }
+    public PredicateSimplificationKind Kind { get; set; }
     public string Location { get; set; } = string.Empty;
-    public int? SourceOffset
-    {
-        get; set;
-    }
+    public int? SourceOffset { get; set; }
 }

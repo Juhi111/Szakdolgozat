@@ -10,14 +10,8 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
 {
     private const int MaximumBarWidth = 300;
     public string Key { get; init; } = "";
-    public double WorkWeight
-    {
-        get; init;
-    }
-    public bool IsStructuralChange
-    {
-        get; init;
-    }
+    public double WorkWeight { get; init; }
+    public bool IsStructuralChange { get; init; }
     private static double Work(PlanNode n) => Time(n) is double t && n.ActualLoops is double loops && loops >= 0 && double.IsFinite(t * loops) ? t * loops : 0;
     private static string N(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
     private static double? Time(PlanNode node) => node.ActualTotalTime is double t && double.IsFinite(t) && t >= 0 ? t : null;

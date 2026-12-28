@@ -28,8 +28,15 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         part = part.ToLowerInvariant();
         string? interval = part switch
         {
-            "second" => "1 second", "minute" => "1 minute", "hour" => "1 hour", "day" => "1 day", "week" => "7 days",
-            "month" => "1 month", "quarter" => "3 months", "year" => "1 year", _ => null
+            "second" => "1 second",
+            "minute" => "1 minute",
+            "hour" => "1 hour",
+            "day" => "1 day",
+            "week" => "7 days",
+            "month" => "1 month",
+            "quarter" => "3 months",
+            "year" => "1 year",
+            _ => null
         };
         if (interval is null)
             return null;

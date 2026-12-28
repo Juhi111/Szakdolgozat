@@ -6,13 +6,7 @@ namespace SqlPlanVisualizer.Core.Models
     public class SqlRelationSummary
     {
         public string RelationName { get; init; } = string.Empty;
-        public string? SchemaName
-        {
-            get; init;
-        }
-        public string? Alias
-        {
-            get; init;
-        }
+        public string? SchemaName { get; init; }
+        public string? Alias { get; init; }
     }
 }

@@ -8,14 +8,8 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
 {
     private readonly DatabaseConnectionOptions _source;
     private readonly IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> _tables;
-    public IReadOnlyList<string> Errors
-    {
-        get;
-    }
-    public DateTimeOffset CapturedAt
-    {
-        get;
-    }
+    public IReadOnlyList<string> Errors { get; }
+    public DateTimeOffset CapturedAt { get; }
     public AnalysisMetadataSnapshotReader(DatabaseConnectionOptions source, IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> tables, IReadOnlyList<string>? errors = null, DateTimeOffset? capturedAt = null)
     {
         CapturedAt = capturedAt ?? DateTimeOffset.Now;
