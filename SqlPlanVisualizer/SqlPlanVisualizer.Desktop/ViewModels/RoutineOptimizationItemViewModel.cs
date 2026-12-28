@@ -200,14 +200,13 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         NotifyCaseAvailability();
         if (notify) InputsChanged();
     }
-    internal int AddSuggestedCases(IReadOnlyList<RoutineSuggestedTestCase> suggestions)
+    internal bool TryAddSuggestedCase(IReadOnlyList<RoutineSuggestedTestCase> suggestions)
     {
-        int added = 0;
         var emptyPlaceholder = Cases.Count == 1 && Cases[0].Name == "1. eset" && Cases[0].Parameters.Count > 0 &&
             Cases[0].Parameters.All(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)) ? Cases[0] : null;
         foreach (var suggestion in suggestions)
         {
-            if (Cases.Count >= RoutineTestRequest.MaximumCases) break;
+            if (Cases.Count >= RoutineTestRequest.MaximumCases) return false;
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
                 Cases.Any(test => test.Parameters.Select(parameter => parameter.SqlValue).SequenceEqual(suggestion.Arguments))) continue;
             if (emptyPlaceholder is not null)
@@ -217,14 +216,13 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             }
             AddCase(false);
             var test = Cases[^1];
-            test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? $"Javasolt {added + 1}. eset" : suggestion.Name;
+            test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? "Javasolt 1. eset" : suggestion.Name;
             for (int i = 0; i < suggestion.Arguments.Count; i++)
                 test.Parameters[i].SqlValue = suggestion.Arguments[i];
-            added++;
-            break;
+            InputsChanged();
+            return true;
         }
-        if (added > 0) InputsChanged();
-        return added;
+        return false;
     }
     private void NotifyCaseAvailability()
     {

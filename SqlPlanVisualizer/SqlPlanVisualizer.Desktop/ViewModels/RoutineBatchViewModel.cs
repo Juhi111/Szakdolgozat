@@ -399,29 +399,34 @@ public sealed class RoutineBatchViewModel : ObservableObject
             return;
         }
         _addingSuggestedCases = true;
-        int added;
+        bool applied;
         try
         {
-            var first = targetCase;
-            var suggestion = suggestions.Cases.FirstOrDefault();
-            if (first is not null && suggestion is not null && first.Parameters.Count == suggestion.Arguments.Count &&
-                first.Parameters.Select((p, i) => string.IsNullOrWhiteSpace(p.SqlValue) || p.SqlValue == suggestion.Arguments[i]).All(match => match))
+            if (targetCase is not null)
             {
-                for (int i = 0; i < first.Parameters.Count; i++)
-                    if (string.IsNullOrWhiteSpace(first.Parameters[i].SqlValue)) first.Parameters[i].SqlValue = suggestion.Arguments[i];
-                added = 1;
+                applied = TryFillMissingValues(targetCase, suggestions.Cases[0]);
+                if (!applied)
+                {
+                    item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
+                    return;
+                }
             }
-            else if (targetCase is not null)
-            {
-                item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
-                return;
-            }
-            else added = item.AddSuggestedCases(suggestions.Cases);
+            else applied = item.TryAddSuggestedCase(suggestions.Cases);
         }
         finally { _addingSuggestedCases = false; }
         item.Status = suggestions.Message;
-        if (suggestions.Cases.Count > 0 && added == 0) item.Status = "A javasolt értékek már szerepelnek a tesztesetek között.";
-        if (suggestions.Cases.Count > 0 && !item.InputsReady) item.Status = "A hiányzó tesztértékeket töltsd ki, vagy töröld a hiányos esetet.";
+        if (!applied) item.Status = "A javasolt értékek már szerepelnek a tesztesetek között.";
+        if (!item.InputsReady) item.Status = "A hiányzó tesztértékeket töltsd ki, vagy töröld a hiányos esetet.";
+    }
+
+    private static bool TryFillMissingValues(RoutineTestCaseViewModel testCase, RoutineSuggestedTestCase suggestion)
+    {
+        if (testCase.Parameters.Count != suggestion.Arguments.Count ||
+            testCase.Parameters.Where((p, i) => !string.IsNullOrWhiteSpace(p.SqlValue) && p.SqlValue != suggestion.Arguments[i]).Any())
+            return false;
+        for (int i = 0; i < testCase.Parameters.Count; i++)
+            if (string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue)) testCase.Parameters[i].SqlValue = suggestion.Arguments[i];
+        return true;
     }
 
     public Task ReviewAsync() => TestItemsAsync(null);
