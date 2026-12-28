@@ -367,20 +367,20 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally { EndOperation(cancellation); }
     }
 
-    private async Task SuggestItemAsync(RoutineOptimizationItemViewModel item, DatabaseConnectionOptions options, string password, Func<bool> isCurrent, CancellationToken token, bool fillMissing = false)
+    private async Task SuggestItemAsync(RoutineOptimizationItemViewModel item, DatabaseConnectionOptions options, string password, Func<bool> isCurrent, CancellationToken token, RoutineTestCaseViewModel? targetCase = null)
     {
         long revision = item.Revision;
-        bool IsCurrent() => isCurrent() && Items.Contains(item) && item.Revision == revision;
+        bool IsCurrent() => isCurrent() && Items.Contains(item) && item.Revision == revision && (targetCase is null || item.Cases.Contains(targetCase));
         item.IsSuggestingTestCases = true;
         try
         {
-            var arguments = item.Cases.FirstOrDefault()?.Parameters.Select(parameter => parameter.SqlValue).ToArray() ?? [];
+            var arguments = (targetCase ?? item.Cases.FirstOrDefault())?.Parameters.Select(parameter => parameter.SqlValue).ToArray() ?? [];
             RoutineTestValueSuggestions suggestions;
             using (var progress = new OperationProgress<string>(message => { if (IsCurrent() && !token.IsCancellationRequested && item.IsSuggestingTestCases) item.Status = message; }))
-                suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, options, password, progress, token, preserveExisting: fillMissing);
+                suggestions = await _service.SuggestTestCasesAsync(item.Plan, arguments, options, password, progress, token, preserveExisting: targetCase is not null);
             token.ThrowIfCancellationRequested();
             if (!IsCurrent()) return;
-            ApplySuggestions(item, suggestions, fillMissing);
+            ApplySuggestions(item, suggestions, targetCase);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
         catch (Exception ex)
@@ -391,7 +391,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally { item.IsSuggestingTestCases = false; }
     }
 
-    private void ApplySuggestions(RoutineOptimizationItemViewModel item, RoutineTestValueSuggestions suggestions, bool fillMissing)
+    private void ApplySuggestions(RoutineOptimizationItemViewModel item, RoutineTestValueSuggestions suggestions, RoutineTestCaseViewModel? targetCase)
     {
         if (suggestions.Cases.Count == 0)
         {
@@ -402,16 +402,16 @@ public sealed class RoutineBatchViewModel : ObservableObject
         int added;
         try
         {
-            var first = item.Cases.FirstOrDefault();
+            var first = targetCase;
             var suggestion = suggestions.Cases.FirstOrDefault();
-            if (fillMissing && first is not null && suggestion is not null && first.Parameters.Count == suggestion.Arguments.Count &&
+            if (first is not null && suggestion is not null && first.Parameters.Count == suggestion.Arguments.Count &&
                 first.Parameters.Select((p, i) => string.IsNullOrWhiteSpace(p.SqlValue) || p.SqlValue == suggestion.Arguments[i]).All(match => match))
             {
                 for (int i = 0; i < first.Parameters.Count; i++)
                     if (string.IsNullOrWhiteSpace(first.Parameters[i].SqlValue)) first.Parameters[i].SqlValue = suggestion.Arguments[i];
                 added = 1;
             }
-            else if (fillMissing)
+            else if (targetCase is not null)
             {
                 item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
                 return;
@@ -445,8 +445,15 @@ public sealed class RoutineBatchViewModel : ObservableObject
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return;
                 Status = $"{Array.IndexOf(items, item) + 1}/{items.Length} · {item.ListTitle}: vizsgálat…";
-                if (!item.InputsReady && item.Plan.Parameters.Count > 0)
-                    await SuggestItemAsync(item, source.Options, source.Password, isCurrent, cancellation.Token, fillMissing: true);
+                string? suggestionFailure = null;
+                foreach (var testCase in item.Cases.Where(test => test.Parameters.Any(p => string.IsNullOrWhiteSpace(p.SqlValue))).ToArray())
+                {
+                    cancellation.Token.ThrowIfCancellationRequested();
+                    if (!isCurrent()) return;
+                    await SuggestItemAsync(item, source.Options, source.Password, isCurrent, cancellation.Token, testCase);
+                    if (testCase.Parameters.Any(p => string.IsNullOrWhiteSpace(p.SqlValue))) suggestionFailure ??= item.Status;
+                }
+                if (suggestionFailure is not null) item.Status = suggestionFailure;
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return;
                 if (!item.InputsReady) { incomplete++; continue; }

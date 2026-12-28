@@ -70,6 +70,77 @@ public sealed class RoutineSelectionWorkflowTests
         Assert.Single(f.Service.Suggestions); // A kész értékeket nem mintázzuk újra.
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReviewFillsEachIncompleteCaseUsingItsOwnValues(bool firstCaseComplete)
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", firstCaseComplete ? "'2025-01-01'" : ""]);
+        var item = Assert.Single(f.Vm.Items);
+        item.AddCase();
+        item.Cases[1].Name = "Második eset";
+        item.Cases[1].Parameters[0].SqlValue = "99";
+        f.Service.SuggestionHandler = call => Task.FromResult(new RoutineTestValueSuggestions(
+            [new("Javaslat", [call.Arguments[0], "'2025-01-01'"])], ""));
+
+        await f.Vm.ReviewAsync();
+
+        Assert.Equal(firstCaseComplete ? new[] { "99" } : new[] { "42", "99" }, f.Service.Suggestions.Select(call => call.Arguments[0]));
+        Assert.All(f.Service.Suggestions, call => Assert.True(call.PreserveExisting));
+        var cases = Assert.Single(f.Service.Tests).Cases;
+        Assert.Equal(2, cases.Count);
+        Assert.Equal(new[] { "42", "'2025-01-01'" }, cases[0].Arguments);
+        Assert.Equal(new[] { "99", "'2025-01-01'" }, cases[1].Arguments);
+        Assert.Equal("Második eset", cases[1].Name);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.True(item.CanSaveVerified);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedFillDoesNotPreventFillingAnotherCaseOrOverwriteItsFailureReason(bool conflicting)
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        var item = Assert.Single(f.Vm.Items);
+        item.AddCase();
+        item.Cases[1].Parameters[0].SqlValue = "99";
+        f.Service.SuggestionHandler = call => Task.FromResult(call.Arguments[0] == "42"
+            ? new RoutineTestValueSuggestions(conflicting ? [new("Hibás", ["7", "'2025-01-01'"])] : [], "Nincs adatminta.")
+            : new RoutineTestValueSuggestions([new("Javaslat", ["99", "'2025-01-01'"])], ""));
+
+        await f.Vm.ReviewAsync();
+
+        Assert.Equal(2, f.Service.Suggestions.Count);
+        Assert.Equal(2, item.Cases.Count);
+        Assert.Equal(new[] { "42", "" }, item.Cases[0].Parameters.Select(p => p.SqlValue));
+        Assert.Equal(new[] { "99", "'2025-01-01'" }, item.Cases[1].Parameters.Select(p => p.SqlValue));
+        Assert.Contains(conflicting ? "megtartásával" : "Nincs adatminta", item.Status);
+        Assert.Empty(f.Service.Tests);
+    }
+
+    [Fact]
+    public async Task EditingALaterCaseDuringAutomaticFillDiscardsThePendingSuggestion()
+    {
+        var f = new RoutineWorkspaceFixture();
+        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        var item = Assert.Single(f.Vm.Items);
+        item.AddCase();
+        f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        var review = f.Vm.ReviewAsync();
+        Assert.Single(f.Service.Suggestions);
+        item.Cases[1].Parameters[0].SqlValue = "99";
+        f.Service.SuggestionReply.SetResult(f.Service.SuggestedValues);
+        await review;
+        Assert.Equal("99", item.Cases[1].Parameters[0].SqlValue);
+        Assert.Empty(f.Service.Tests);
+        Assert.False(f.Vm.IsBusy);
+    }
+
     [Fact]
     public async Task FailedSuggestionSkipsOnlyThatRoutineAndSaveUsesOnlyCheckedVerifiedResults()
     {
