@@ -64,11 +64,11 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             return Invalid();
         string current = suggestion.OriginalSql;
         var checks = new List<RewriteMetadataCheck>();
-        var rules = Rewriting.SqlRewriteRuleFactory.CreateDefault();
         foreach (var step in suggestion.AppliedSteps)
         {
             token.ThrowIfCancellationRequested();
-            if (step.OriginalSql != current || step.AppliedSteps.Count != 0 || step.SuggestedSql == current)
+            if (step.OriginalSql != current || step.AppliedSteps.Count != 0 || step.SuggestedSql == current ||
+                !RuleCatalog.EngineRewrites.Any(rule => rule.RuleId == step.RuleId))
                 return Invalid();
             SqlRewriteSuggestion verified = step;
             // A kapcsolati szabályt a friss katalógusos ellenőrzés generálja újra.
@@ -76,7 +76,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             {
                 try
                 {
-                    var match = rules.SelectMany(r => r.Suggest(current))
+                    var match = Rewriting.SqlRewriteRuleFactory.Create(step.RuleId).Suggest(current)
                         .FirstOrDefault(s => s.RuleId == step.RuleId && s.SuggestedSql == step.SuggestedSql);
                     if (match is null)
                         return Invalid();

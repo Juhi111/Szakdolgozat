@@ -178,6 +178,28 @@ public class CombinedSqlRewriteTests
         Assert.Equal(0, explain.Calls);
     }
 
+    [Theory]
+    [InlineData("UNKNOWN_REWRITE")]
+    [InlineData("LIKE_LITERAL_REWRITE")]
+    [InlineData(SqlRewriteSuggestion.CombinedRuleId)]
+    public async Task UnknownOrUnrelatedStepRuleCannotAuthorizeTheFinalSql(string ruleId)
+    {
+        var suggestion = Engine().SuggestCombined("SELECT x FROM lab.t WHERE x + 1 = 2 AND y + 2 = 3")!;
+        suggestion = suggestion with
+        {
+            AppliedSteps = [suggestion.AppliedSteps[0] with { RuleId = ruleId }, suggestion.AppliedSteps[1]]
+        };
+        var explain = new RecordingExplainService();
+        var metadata = new FakeMetadata();
+
+        var error = await Assert.ThrowsAsync<RewriteMetadataException>(() =>
+            Service(explain, metadata).CompareAsync(Original(suggestion), suggestion, Options(), "", false));
+
+        Assert.Equal(MetadataCheckStatus.Failed, error.Check.Status);
+        Assert.Empty(metadata.Columns);
+        Assert.Equal(0, explain.Calls);
+    }
+
     [Fact]
     public void CancellationDuringARuleStopsBeforeTheNextRule()
     {
