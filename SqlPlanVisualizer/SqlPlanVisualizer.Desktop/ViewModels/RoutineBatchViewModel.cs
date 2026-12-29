@@ -430,11 +430,12 @@ public sealed class RoutineBatchViewModel : ObservableObject
         _hasReviewed = true;
         try
         {
-            foreach (var item in items)
+            for (int itemIndex = 0; itemIndex < items.Length; itemIndex++)
             {
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return;
-                Status = $"{Array.IndexOf(items, item) + 1}/{items.Length} · {item.ListTitle}: vizsgálat…";
+                var item = items[itemIndex];
+                Status = $"{itemIndex + 1}/{items.Length} · {item.ListTitle}: vizsgálat…";
                 string? suggestionFailure = null;
                 foreach (var testCase in item.Cases.Where(test => test.Parameters.Any(p => string.IsNullOrWhiteSpace(p.SqlValue))).ToArray())
                 {

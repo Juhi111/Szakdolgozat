@@ -180,10 +180,11 @@ public partial class PlanGraphView : UserControl
             });
             GraphCanvas.Children.Add(new Polygon { Fill = Color("#648299"), Points = new PointCollection { new(x1, y1), new(x1 - 5, y1 + 9), new(x1 + 5, y1 + 9) } });
         }
+        var findingsByNode = _result.PlanFindings.ToLookup(finding => finding.Node, ReferenceEqualityComparer.Instance);
         foreach (var item in _graph.Nodes)
         {
             var node = item.Node;
-            int count = _result.PlanFindings.Count(f => ReferenceEquals(f.Node, node));
+            int count = findingsByNode[node].Count();
             var content = new StackPanel();
             content.Children.Add(new TextBlock { Text = node.NodeType, FontSize = 16, FontWeight = FontWeights.SemiBold });
             content.Children.Add(new TextBlock { Text = node.RelationName ?? "", TextTrimming = TextTrimming.CharacterEllipsis });

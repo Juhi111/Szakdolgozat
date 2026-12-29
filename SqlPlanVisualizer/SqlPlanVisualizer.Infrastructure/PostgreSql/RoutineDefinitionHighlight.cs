@@ -1,5 +1,3 @@
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
-
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 public sealed record SqlHighlightSpan(int Start, int Length);
