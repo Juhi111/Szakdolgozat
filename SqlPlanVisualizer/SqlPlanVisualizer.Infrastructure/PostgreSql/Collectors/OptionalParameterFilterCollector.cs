@@ -8,14 +8,12 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class OptionalParameterFilterCollector : CollectorBase<BoolExpr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(BoolExpr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Boolop != BoolExprType.OrExpr || expression.Args.Count != 2)
                 return;
-
 
             AstClause clause = contextResolver.GetClause(context);
 
@@ -26,14 +24,12 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 !TryMatch(expression.Args[1], expression.Args[0], out parameterNumber, out columnName, out qualifier))
                 return;
 
-
             summary.OptionalParameterFilters.Add(
                 new OptionalParameterFilterOccurrence
                 {
                     ParameterNumber = parameterNumber,
                     ColumnName = columnName,
                     Qualifier = qualifier,
-                    Location = pathFormatter.Format(context),
                     SourceOffset = expression.Location >= 0 ? expression.Location
                         : null
                 });

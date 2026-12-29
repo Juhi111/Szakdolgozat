@@ -400,7 +400,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
 
             PublishRewriteSuggestions(suggestions);
             ShowSqlAnalysis(analysis, sql, AnalysisSource.Live);
-            RefreshExperimental(analysis, sql);
+            RefreshExperimental(sql);
             _lastAnalyzedVersion = version;
             StatusMessage = suggestions.Count == 0
                 ? Experimental?.HasOptions == true

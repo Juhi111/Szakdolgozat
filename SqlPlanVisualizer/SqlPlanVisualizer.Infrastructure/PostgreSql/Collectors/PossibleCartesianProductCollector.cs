@@ -7,7 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
 public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
 {
-    private readonly AstPathFormatter pathFormatter = new();
 
     protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
     {
@@ -27,7 +26,6 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
             Relations = relations,
             DisconnectedGroups = Enumerable.Range(0, tables.Length).GroupBy(i => groups[i])
                 .Select(group => group.Select(i => relations[i]).ToList()).ToList(),
-            Location = pathFormatter.Format(context),
             SourceOffset = tables.FirstOrDefault(table => table.Location >= 0)?.Location
         });
     }

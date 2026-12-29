@@ -6,6 +6,9 @@ namespace SqlPlanVisualizer.Tests;
 public sealed class PlanOperatorGuideTests
 {
     [Theory]
+    [InlineData("BitmapAnd")]
+    [InlineData("BitmapOr")]
+    [InlineData("Parallel Seq Scan")]
     [InlineData("Limit")]
     [InlineData("Unique")]
     [InlineData("Incremental Sort")]
@@ -20,6 +23,7 @@ public sealed class PlanOperatorGuideTests
         Assert.False(string.IsNullOrWhiteSpace(guide.WhenGood));
         Assert.False(string.IsNullOrWhiteSpace(guide.WhenSlow));
         Assert.DoesNotContain("még nincs", guide.What);
+        Assert.DoesNotContain("még nincs", PlanOperatorGuide.Describe(type));
     }
 
     [Fact]
@@ -28,6 +32,8 @@ public sealed class PlanOperatorGuideTests
         Assert.Equal(PlanOperatorGuide.For("Seq Scan"), PlanOperatorGuide.For("Parallel Seq Scan"));
         Assert.Equal(PlanOperatorGuide.For("Bitmap Heap Scan"), PlanOperatorGuide.For("Parallel Bitmap Heap Scan"));
         Assert.Contains("még nincs", PlanOperatorGuide.For("Future Operator").What);
+        Assert.Contains("még nincs", PlanOperatorGuide.Describe("Future Operator"));
+        Assert.Equal(PlanOperatorGuide.Describe("Seq Scan"), PlanOperatorGuide.Describe("Parallel Seq Scan"));
     }
 
     [Fact]

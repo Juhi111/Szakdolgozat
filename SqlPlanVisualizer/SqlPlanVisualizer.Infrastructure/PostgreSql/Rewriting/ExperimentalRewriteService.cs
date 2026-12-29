@@ -76,8 +76,7 @@ public static class ExperimentalRewriteService
         if (automatic is not null && (automatic.IsExperimental || automatic.OriginalSql != originalSql))
             throw new ArgumentException("A kiinduló automatikus javaslat nem ehhez az SQL-hez tartozik.");
         string source = automatic?.SuggestedSql ?? originalSql;
-        new ExplainQueryValidator().Validate(source);
-        return RewriteAst.Parse(source);
+        return new ExplainQueryValidator().ParseValidated(source);
     }
 
     private static string? ApplyChoice(ParseResult parsed, string choice, string? columns, List<string>? affected) => choice switch

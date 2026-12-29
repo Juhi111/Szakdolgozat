@@ -1,4 +1,3 @@
-using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
@@ -18,7 +17,7 @@ public partial class QuickOptimizationViewModel
         OnPropertyChanged(nameof(HasExperimental));
     }
 
-    private void RefreshExperimental(SqlDocumentAnalysis analysis, string sql)
+    private void RefreshExperimental(string sql)
     {
         int revision = ++_experimentalRevision;
         int sqlVersion = _sqlVersion;
@@ -50,7 +49,7 @@ public partial class QuickOptimizationViewModel
             RefreshAvailability();
             StatusMessage = "Az opcionális SQL-változat elkészült. Nézd át a változást; a mérést külön indíthatod.";
             SelectedScreen = Screen.Suggestions;
-        }, automatic?.RemainingFindings ?? analysis.Findings);
+        });
         Experimental = panel;
         OnPropertyChanged(nameof(Experimental));
         OnPropertyChanged(nameof(HasExperimental));

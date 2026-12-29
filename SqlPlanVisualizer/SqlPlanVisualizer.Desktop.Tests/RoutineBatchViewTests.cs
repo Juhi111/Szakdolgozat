@@ -129,13 +129,13 @@ public sealed class RoutineBatchViewTests
             Assert.Empty(f.Service.Prepared);
             SaveSnapshot((FrameworkElement)window.Content, "routine-three-step-selection");
             f.Vm.Candidates[1].IsSelected = true;
-            await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutinePrepareSelectedButton").Command);
+            await WpfTestHelpers.ExecuteAsync(Named<Button>(view, "RoutinePrepareSelectedButton").Command);
             Layout(window);
             Assert.Equal(1, f.Vm.Stage);
             Assert.Single(f.Vm.Items);
             Assert.Empty(f.Service.Tests);
             SaveSnapshot((FrameworkElement)window.Content, "routine-three-step-review");
-            await RoutineWorkflowFake.ExecuteAsync(Named<Button>(view, "RoutineReviewButton").Command);
+            await WpfTestHelpers.ExecuteAsync(Named<Button>(view, "RoutineReviewButton").Command);
             Layout(window);
             Assert.Equal(2, f.Vm.Stage);
             Assert.Single(f.Service.Tests);
@@ -169,7 +169,7 @@ public sealed class RoutineBatchViewTests
             Assert.True(button.IsEnabled);
 
             Assert.Equal(0, f.Service.ApplyCalls);
-            await RoutineWorkflowFake.ExecuteAsync(button.Command);
+            await WpfTestHelpers.ExecuteAsync(button.Command);
             Layout(window);
             Assert.True(item.IsApplied);
             Assert.False(button.IsEnabled);
@@ -221,7 +221,7 @@ public sealed class RoutineBatchViewTests
             Assert.True(apply.IsEnabled);
             Assert.Equal(0, service.ApplyCalls);
             SaveSnapshot((FrameworkElement)window.Content, "routine-save-review");
-            await RoutineWorkflowFake.ExecuteAsync(apply.Command);
+            await WpfTestHelpers.ExecuteAsync(apply.Command);
             Layout(window);
             Assert.True(item.IsApplied);
             Assert.False(apply.IsEnabled);
@@ -253,7 +253,7 @@ public sealed class RoutineBatchViewTests
             view.DataContext = vm; vm.Stage = 1; Layout(window);
             await item.PrepareDefinitionDisplayAsync();
             Assert.True(item.CanSaveVerified);
-            await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
+            await WpfTestHelpers.ExecuteAsync(item.AddCaseCommand);
             Layout(window);
             Assert.Equal(2, item.Cases.Count);
             Assert.Null(item.Report);
@@ -333,7 +333,7 @@ public sealed class RoutineBatchViewTests
             panel.BringIntoView(); Layout(window);
             SaveSnapshot((FrameworkElement)window.Content, "routine-empty-results");
 
-            await RoutineWorkflowFake.ExecuteAsync(suggestEmpty.Command);
+            await WpfTestHelpers.ExecuteAsync(suggestEmpty.Command);
             Layout(window);
             Assert.Equal(2, item.Cases.Count);
             Assert.Equal("42", item.Cases[0].Parameters[0].SqlValue);

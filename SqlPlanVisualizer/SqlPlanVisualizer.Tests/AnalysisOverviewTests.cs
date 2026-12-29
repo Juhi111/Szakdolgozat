@@ -60,8 +60,6 @@ public class AnalysisOverviewTests
         });
         var cards = AnalysisOverview.Create(new AnalysisHistoryMapper().Map(result, false, null, null));
         Assert.Equal(2, cards.Count);
-        Assert.True(cards[0].IsSqlObservation);
-        Assert.False(cards[1].IsSqlObservation);
         Assert.Equal(2, cards[0].Evidence.Count);
         Assert.Contains(cards[0].Evidence, e => e.Description.Contains("A teljes szűrésre vonatkozik."));
         Assert.Contains("b", Assert.Single(cards[1].Evidence).Label);

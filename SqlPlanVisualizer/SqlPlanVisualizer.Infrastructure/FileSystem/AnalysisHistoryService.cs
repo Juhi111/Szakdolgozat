@@ -156,32 +156,6 @@ public class AnalysisHistoryService
         return true;
     }
 
-    public async Task<(
-        int DeletedCount,
-        List<string> Errors)> DeleteAllAsync(string directory)
-    {
-        int deletedCount = 0;
-        var errors = new List<string>();
-
-        foreach (string path in GetHistoryPaths(directory))
-        {
-            try
-            {
-                // Csak ellenőrzött előzményfájlt törlünk.
-                await LoadAsync(path);
-
-                File.Delete(path);
-                deletedCount++;
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-            {
-                errors.Add($"{Path.GetFileName(path)}: {ex.Message}");
-            }
-        }
-
-        return (deletedCount, errors);
-    }
-
     private static string[] GetHistoryPaths(string directory)
     {
         ValidateDirectory(directory);

@@ -14,7 +14,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         private readonly IDatabaseConnectionService _databaseConnectionService;
         [ObservableProperty]
         private string _statusMessage = string.Empty;
-        private string _lastTestSummary = "Ebben az ablakban még nem történt kapcsolatteszt.";
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CanManageProfiles), nameof(CanDeleteProfile), nameof(CanUseConnection))]
         private bool _isBusy;
@@ -45,12 +44,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public string ActiveConnectionState => HasActiveConnection
             ? "Használatra kijelölve. A lekérdezések ezt a kapcsolatot használják."
             : "Válassz kapcsolatot, majd kattints a Kapcsolat használata gombra.";
-        public string LastTestSummary
-        {
-            get => _lastTestSummary;
-            private set { SetProperty(ref _lastTestSummary, value); }
-        }
-
         public ObservableCollection<DatabaseConnectionProfile> Profiles { get; } = new();
         public bool CanManageProfiles => _profilesLoaded && !IsBusy;
         public bool CanDeleteProfile => CanManageProfiles && SelectedProfile is not null;
@@ -237,7 +230,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             // Pontosan azokat az adatokat tároljuk majd, amelyeket ellenőriztünk.
             var options = Options.Copy();
             StatusMessage = "Kapcsolat ellenőrzése…";
-            LastTestSummary = "Teszt folyamatban: " + Describe(options);
 
             try
             {
@@ -253,7 +245,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                     NotifyActiveConnection();
                 }
 
-                LastTestSummary = $"Legutóbbi sikeres teszt: {DateTimeOffset.Now:HH:mm:ss} · {Describe(options)}. A szerver a teszt idején elérhető volt.";
                 StatusMessage = $"Sikeres kapcsolódás: {info.DatabaseName}." +
                     (useConnection ? " A kapcsolat használatra kijelölve." : "");
 
@@ -263,19 +254,16 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 when (cancellationToken.IsCancellationRequested)
             {
                 StatusMessage = "A kapcsolatteszt megszakítva.";
-                LastTestSummary = "Megszakított teszt: " + Describe(options);
             }
             catch (SqlPlanVisualizer.Core.Models.Database.DatabaseOperationException ex)
             {
                 DiagnosticLog.Default.Write("ConnectionTest", ex);
                 StatusMessage = ex.Message;
-                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             catch (ArgumentException ex)
             {
                 DiagnosticLog.Default.Write("DatabaseConnectionViewModel", ex);
                 StatusMessage = $"Hibás kapcsolati beállítás: {ex.Message}";
-                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             catch (Exception ex)
             {
@@ -283,7 +271,6 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
                 StatusMessage =
                     "Nem sikerült kapcsolódni. Ellenőrizd a szerver elérhetőségét, " +
                     "a bejelentkezési adatokat és a TLS-beállítást.";
-                LastTestSummary = "Sikertelen teszt: " + Describe(options);
             }
             finally
             {

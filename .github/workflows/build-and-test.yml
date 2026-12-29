@@ -18,12 +18,16 @@ env:
 
 jobs:
   core-tests:
-    name: Linux - Core and Infrastructure
+    name: Linux - PostgreSQL ${{ matrix.postgres }}
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: [16, 18]
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:${{ matrix.postgres }}
         env:
           POSTGRES_PASSWORD: local_ci_only
           POSTGRES_DB: rewrite_tests
@@ -57,7 +61,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: linux-test-results
+          name: linux-test-results-pg${{ matrix.postgres }}
           path: |
             TestResults/Linux/**/*.trx
             TestResults/Linux/**/coverage.json

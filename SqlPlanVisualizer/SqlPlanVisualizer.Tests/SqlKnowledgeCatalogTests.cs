@@ -176,7 +176,7 @@ public class SqlKnowledgeCatalogTests
         Assert.Equal(names, rules.Select(rule => rule.GetType().Name));
         Assert.Equal(RuleCatalog.EngineRewrites.Select(rule => rule.Application == RuleApplication.Alternative ? RewriteOutput.Alternative : RewriteOutput.Automatic), rules.Select(rule => rule.Output));
         Assert.Equal(32, RuleCatalog.EngineRewrites.Count);
-        Assert.Equal(RuleCatalog.Classifications.Where(r => r.IsEngineRule), RuleCatalog.EngineRewrites);
+        Assert.Equal(RuleCatalog.Classifications.Where(r => r.Application is RuleApplication.Automatic or RuleApplication.Conditional or RuleApplication.Alternative), RuleCatalog.EngineRewrites);
         Assert.Equal(4, RuleCatalog.EngineRewrites.Count(r => r.Application == RuleApplication.Alternative));
     }
 

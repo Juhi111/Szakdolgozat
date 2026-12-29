@@ -12,8 +12,10 @@ public sealed class AndToNotInRewriteRule : PredicateRewriteRule
     protected override Node? Rewrite(Node predicate)
     {
         if (predicate.BoolExpr is not { Boolop: BoolExprType.AndExpr } conjunction) return null;
-        var candidates = conjunction.Args.Where(n => ListPredicatePattern.Comparison(n, "<>", out _, out _))
-            .Select(n => { ListPredicatePattern.Comparison(n, "<>", out var column, out var value); return (Node: n, Column: column, Value: value); });
+        var candidates = new List<(Node Node, Node Column, Node Value)>();
+        foreach (var node in conjunction.Args)
+            if (ListPredicatePattern.Comparison(node, "<>", out var column, out var value))
+                candidates.Add((node, column, value));
         var group = candidates.GroupBy(item => string.Join("\0", item.Column.ColumnRef.Fields.Select(f => f.String.Sval)))
             .FirstOrDefault(g => g.Count() > 1 && RewriteAst.Homogeneous(g.Select(item => item.Value)))?.ToArray();
         if (group is null) return null;

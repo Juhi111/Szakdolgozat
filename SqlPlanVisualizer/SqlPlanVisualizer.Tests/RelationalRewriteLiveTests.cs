@@ -81,7 +81,7 @@ public class RelationalRewriteLiveTests
                 var pending = await Metadata("customers", "orders");
                 Assert.Null(pending[1].Columns.Single(c => c.Name == "customer_id").IsNullable);
                 Assert.Empty(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault(pending)).Suggest(cases[0]));
-                var column = await new PostgreSqlMetadataService().GetColumnAsync(options, "", new(schema, "orders", "customer_id"));
+                var column = await new PostgreSqlMetadataService().GetColumnAsync(options, builder.Password ?? "", new(schema, "orders", "customer_id"));
                 Assert.Null(column!.IsNullable);
             }
             await connection.ExecuteTestSqlAsync($"CREATE TABLE {schema}.child() INHERITS ({schema}.customers)");

@@ -20,7 +20,6 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
             {
                 RowLimit = 20,
                 HasOrderBy = false,
-                Location = "select_stmt",
                 SourceOffset = 45
             });
 
@@ -28,7 +27,6 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
             {
                 RowLimit = 10,
                 HasOrderBy = true,
-                Location = "select_stmt",
                 SourceOffset = 90
             });
 

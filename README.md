@@ -104,10 +104,6 @@ A választható DISTINCT → ROW_NUMBER átírás az EXTRACT kimenetéhez explic
 
 Az új aggregálási, GROUP BY-, belső rendezési, UNION ALL- és CTE-szabályok pontos feltételei, a külön mérhető JOIN-alternatívák és a manuális minták: [további átírások](docs/additional-rewrites.md).
 
-## A szabályok mért értékelése
-
-A [reprodukálható értékelési összeállítás](docs/evaluation/README.md) hét szabály pozitív és negatív kontrollját futtatja, eredményegyezést ellenőriz és ismételt futásidőket exportál. Nem követeli meg, hogy minden átírás gyorsulást adjon. A [mérési jelentés](docs/evaluation/results/report.md) a konkrét adatokra és környezetre vonatkozik; nem az összes szabály általános pontosságát méri.
-
 ## Kódszerkezet
 
 | Projekt | Feladat |
@@ -132,7 +128,7 @@ dotnet test SqlPlanVisualizer/SqlPlanVisualizer.Desktop.Tests/SqlPlanVisualizer.
 
 A PostgreSQL-integrációkhoz a `SQLPLAN_METADATA_TEST_CONNECTION` környezeti változóban külön, tesztelésre használható adatbázis-kapcsolatot kell megadni. Ez a fejlesztői tesztcsomag feltétele, nem az alkalmazás rutinméréséé. A tesztek saját tesztobjektumokat hoznak létre és törölnek; ne éles adatbázison futtasd őket.
 
-A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon egyszer futtatja a teljes Core/Infrastructure csomagot tesztadatbázissal, Windowson a teljes WPF- és ViewModel-csomagot, valamint a platformfüggő UTF-8/PLpgSQL regressziókat. A felületi logika és a WPF-vezérlők tesztjei ugyanabban a Windows-projektben találhatók. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
+A [GitHub Actions folyamat](.github/workflows/build-and-test.yml) Linuxon PostgreSQL 16 és 18 tesztadatbázissal futtatja a teljes Core/Infrastructure csomagot, Windowson a teljes WPF- és ViewModel-csomagot, valamint a platformfüggő UTF-8/PLpgSQL regressziókat. A felületi logika és a WPF-vezérlők tesztjei ugyanabban a Windows-projektben találhatók. A felületi tesztek képernyőképei és az eredményfájlok a futás mellékleteiben találhatók.
 
 [2026. decemberi kódáttekintés és egyszerűsítések](CODE_REVIEW.md)
 
@@ -146,7 +142,7 @@ A Core közös `RuleCatalog` katalógusa a szabályazonosítóhoz funkcionális 
 - A felhasználói döntést igénylő kísérleti változatok külön maradnak; offline nem kínáljuk őket. A diagnosztikai találat megfigyelés, nem önálló átírási szabály.
 - Az összevont variáns a tényleges lépések feltételeit örökli.
 
-A `SqlRewriteRuleFactory` a katalógusban rögzített, korábbi sorrendben regisztrálja a 17 meglévő szabályt. A típusellenőrzések és a relációs metaadatot igénylő szabályok listája ugyanebből a katalógusból származik. Sem új átírás, sem új automatikus végrehajtás nem került be.
+A `SqlRewriteRuleFactory` a katalógusban rögzített, korábbi sorrendben regisztrálja a katalógus átíró szabályait. A típusellenőrzések és a relációs metaadatot igénylő szabályok listája ugyanebből a katalógusból származik.
 
 ## Kódkarbantartás és külső megoldások
 

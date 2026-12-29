@@ -39,6 +39,7 @@ public sealed partial class PracticeViewModel : ObservableObject
     public string ProgressHint => Guided ? "A pontszám az első választ méri; az újrapróbálkozás tanulásra szolgál." : "Visszajelzés a feladatsor végén; a rögzített válasz nem módosítható.";
     public bool HasUnanswered => Session.Answered < Session.Exercises.Count;
     public bool IsNodeQuestion => Current?.Kind == "node";
+    public PlanNode? DraftNode => Draft is { } path ? _nodes.GetValueOrDefault(path) : null;
     public string NodeAnswerText => Draft is { } path && _nodes.TryGetValue(path, out var node)
         ? "Kijelölt válasz: " + node.NodeType : "Válaszhoz kattints egy csomópontra a Mintatervben, majd ellenőrizd!";
     public string SubmitText => Guided ? "Válasz ellenőrzése" : "Válasz rögzítése";

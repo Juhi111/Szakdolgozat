@@ -7,7 +7,6 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
         public string Operator { get; set; } = string.Empty;
         public long ConstantValue { get; set; }
         public bool IsColumnOnLeft { get; set; }
-        public string Location { get; set; } = string.Empty;
         public int? SourceOffset { get; set; }
     }
 }

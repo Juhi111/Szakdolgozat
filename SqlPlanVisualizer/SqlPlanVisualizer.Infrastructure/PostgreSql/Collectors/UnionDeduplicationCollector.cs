@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class UnionDeduplicationCollector : CollectorBase<SelectStmt>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
         {
             if (select.Op != SetOperation.SetopUnion || select.All)
@@ -16,7 +14,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             summary.UnionDeduplications.Add(new UnionDeduplicationOccurrence
             {
-                Location = pathFormatter.Format(context),
                 SourceOffset = FindLeftTargetOffset(select)
             });
         }

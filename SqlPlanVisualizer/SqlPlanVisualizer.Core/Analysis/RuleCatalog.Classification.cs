@@ -35,7 +35,6 @@ public sealed record RuleClassification(string RuleId, RuleFamily Family, RuleAp
             : Application == RuleApplication.Composite ? "A lépések feltételei külön érvényesek."
             : "Az offline felület nem kínálja ezt a felhasználói választást."
     };
-    public bool IsEngineRule => Application is RuleApplication.Automatic or RuleApplication.Conditional or RuleApplication.Alternative;
 }
 
 /// <summary>A közös szabálykatalógus besorolásai. A motor sorrendje változatlan; a mérési feltételeket nem helyettesítjük címkékkel.</summary>

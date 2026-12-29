@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class WildcardProjectionCollector : CollectorBase<SelectStmt>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (IsDirectSimpleExistsQuery(selectStatement, context))
@@ -33,7 +31,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
                     summary.WildcardProjections.Add(new WildcardProjectionOccurrence
                     {
-                        Location = pathFormatter.Format(context),
                         Qualifier = qualifierParts.Count > 0 ? string.Join(".", qualifierParts) : null,
                         SourceOffset = columnRef.Location >= 0 ? columnRef.Location : null
                     });

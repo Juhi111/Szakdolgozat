@@ -9,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
 public class YearExtractionCollector : CollectorBase<FuncCall>
 {
-    private readonly AstPathFormatter pathFormatter = new();
     private readonly AstContextResolver contextResolver = new();
 
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
@@ -43,8 +42,6 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
             ColumnName = columnName,
             Qualifier = qualifier,
             ComparisonOperator = comparisonOperator,
-            IsExtractionOnLeft = isExtractionOnLeft,
-            Location = pathFormatter.Format(context),
             SourceOffset = function.Location >= 0 ? function.Location : null
         });
     }

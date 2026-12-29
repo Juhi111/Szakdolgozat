@@ -9,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
 public class FunctionOnColumnCollector : CollectorBase<FuncCall>
 {
-    private readonly AstPathFormatter pathFormatter = new();
     private readonly AstContextResolver contextResolver = new();
 
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
@@ -25,7 +24,6 @@ public class FunctionOnColumnCollector : CollectorBase<FuncCall>
             FunctionName = name,
             ColumnName = columnName,
             Qualifier = qualifier,
-            Location = pathFormatter.Format(context),
             SourceOffset = function.Location >= 0 ? function.Location : null
         });
     }

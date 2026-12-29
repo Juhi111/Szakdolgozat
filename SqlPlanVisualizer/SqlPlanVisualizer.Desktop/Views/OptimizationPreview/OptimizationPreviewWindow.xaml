@@ -285,7 +285,7 @@
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Bottom">
                                             <Button x:Name="SearchRoutinesButton" Content="Keresés" Command="{Binding SearchCommand}"
                                                 IsEnabled="{Binding CanSearch}" Style="{StaticResource Primary}"
-                                                ToolTip="Üres névvel azokat a rutinokat listázza, amelyekben átírható, külön vizsgálatra előkészíthető SELECT-et találtunk. Névvel vagy névrészlettel minden egyező rutin kereshető."/>
+                                                ToolTip="Név vagy névrészlet alapján keres. Üres névvel a kiválasztott séma rutinjait listázza; az átírhatóságot a rutin kiválasztása után ellenőrizzük."/>
                                             <Button Content="Megszakítás" Command="{Binding CancelCommand}"
                                                 Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}"/>
                                         </StackPanel>

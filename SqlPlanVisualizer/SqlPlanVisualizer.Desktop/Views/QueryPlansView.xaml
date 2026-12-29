@@ -12,7 +12,13 @@
    <TextBlock Text="{Binding ExportStatus}" TextWrapping="Wrap" Foreground="#435466"/>
   </StackPanel>
   <TextBlock Grid.Row="1" Text="Még nincs terv. Kérj le tervet, vagy indítsd el az optimalizálást és összehasonlítást." TextWrapping="Wrap" Margin="20" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Style.Triggers><DataTrigger Binding="{Binding HasPlan}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-  <controls:PlanGraphView x:Name="SingleGraph" Grid.Row="1" Result="{Binding Original}" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}"/>
+  <controls:PlanGraphView x:Name="SingleGraph" Grid.Row="1" Visibility="{Binding HasSinglePlan, Converter={StaticResource BoolVisibility}}">
+   <controls:PlanGraphView.Style>
+    <Style TargetType="controls:PlanGraphView">
+     <Style.Triggers><DataTrigger Binding="{Binding HasSinglePlan}" Value="True"><Setter Property="Result" Value="{Binding Original}"/></DataTrigger></Style.Triggers>
+    </Style>
+   </controls:PlanGraphView.Style>
+  </controls:PlanGraphView>
   <views:PlanComparisonView x:Name="ComparisonGraph" Grid.Row="1" Comparison="{Binding Comparison}" OriginalResult="{Binding Original}" SuggestedResult="{Binding Suggested}" Visibility="{Binding HasComparison, Converter={StaticResource BoolVisibility}}"/>
  </Grid>
 </UserControl>

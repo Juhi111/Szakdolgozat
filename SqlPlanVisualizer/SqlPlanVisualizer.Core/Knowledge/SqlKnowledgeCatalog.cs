@@ -1,5 +1,3 @@
-using System.Globalization;
-using System.Text;
 using SqlPlanVisualizer.Core.Analysis;
 
 namespace SqlPlanVisualizer.Core.Knowledge;
@@ -30,16 +28,14 @@ public static class SqlKnowledgeCatalog
     public static SqlKnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
     public static IEnumerable<SqlKnowledgeArticle> Search(string? text)
     {
-        var words = Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var words = KnowledgeSearch.Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
         if (words.Length == 0) return Articles;
         return Articles.Where(a =>
         {
-            string searchable = Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)} {a.RuleClassificationSummary} {string.Join(" ", a.Sections.Select(section => section.Title + " " + section.Text))}");
+            string searchable = KnowledgeSearch.Fold($"{a.Title} {a.Category} {a.Explanation} {a.Caution} {a.BeforeSql} {a.AfterSql} {string.Join(" ", a.RuleIds)} {a.RuleClassificationSummary} {string.Join(" ", a.Sections.Select(section => section.Title + " " + section.Text))}");
             return words.All(word => searchable.Contains(word, StringComparison.Ordinal));
         });
     }
-    private static string Fold(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
-        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
     private static IReadOnlyList<SqlKnowledgeArticle> Build()
     {
         var items = new List<SqlKnowledgeArticle>();

@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class NullComparisonCollector : CollectorBase<A_Expr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp)
@@ -31,7 +29,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             summary.NullComparisons.Add(new NullComparisonOccurrence
             {
-                Location = pathFormatter.Format(context),
                 Operator = operatorName,
                 SourceOffset = expression.Location >= 0 ? expression.Location : null
             });

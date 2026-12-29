@@ -24,7 +24,9 @@ public partial class PracticeView : UserControl
             if (e.PropertyName != nameof(ViewModel.Current)) return;
             QuestionScroll.ScrollToTop();
             PlanTabs.SelectedIndex = 0;
-            UpdateRaw(null, false);
+            Graph.SetCurrentValue(PlanGraphView.ResultProperty, ViewModel.Plan);
+            if (ViewModel.DraftNode is { } node) Graph.SelectedNode = node;
+            UpdateRaw(ViewModel.DraftNode, false);
         };
         Graph.NodeChosen += (_, _) => ChooseNode(Graph.SelectedNode, false);
         OtherGraph.NodeChosen += (_, _) => ChooseNode(OtherGraph.SelectedNode, true);

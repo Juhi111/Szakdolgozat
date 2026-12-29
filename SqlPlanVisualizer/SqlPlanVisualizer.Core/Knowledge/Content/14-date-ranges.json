@@ -93,7 +93,7 @@
     },
     {
       "Title": "Ha a dátumot paraméterben kapjuk",
-      "Text": "A p_date_from és p_date_to dátumparamétereket, valamint a p_year egész évszámot is felismerjük. A rutinban megmaradnak a paraméternevek. A BETWEEN utolsó napját teljes egészében megtartjuk. A javaslat CASE része a szokatlan értékeknél az eredeti feltételt használja; date_trunc esetén azt is ellenőrzi, hogy a paraméter tényleg az időszak eleje-e. Különböző paraméterekkel más terv és más futási idő adódhat."
+      "Text": "A p_date_from és p_date_to dátumparamétereket, valamint a p_year egész évszámot is felismerjük. A rutinban megmaradnak a paraméternevek. A BETWEEN utolsó napját teljes egészében megtartjuk. A dátumcast egyszerű tartománya véges dátumot igényel, amelyhez még hozzáadható egy nap. Az éves tartomány támogatott évszáma 1–9998, illetve NULL. Ezekben nincs CASE-es visszaállás az eredeti feltételre. A date_trunc paraméteres átírásának CASE védelme viszont megmarad: ellenőrzi többek között, hogy a paraméter az időszak eleje-e. Különböző paraméterekkel más terv és más futási idő adódhat."
     },
     {
       "Title": "Szöveggé alakított dátumok",

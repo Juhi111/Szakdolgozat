@@ -6,7 +6,6 @@ using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.Diagnostics;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
@@ -145,8 +144,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
 
     private static string Normalize(string sql)
     {
-        new ExplainQueryValidator().Validate(sql);
-        var parsed = new PostgreSqlQueryParser().Parse(sql);
+        var parsed = new ExplainQueryValidator().ParseValidated(sql);
         var result = Parser.Deparse(parsed);
         if (result.Error is not null || string.IsNullOrWhiteSpace(result.Value))
             throw new InvalidOperationException("Az SQL nem készíthető elő az összehasonlításhoz.");

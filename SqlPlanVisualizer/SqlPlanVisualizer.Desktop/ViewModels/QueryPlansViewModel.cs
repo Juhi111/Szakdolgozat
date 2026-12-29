@@ -15,7 +15,6 @@ public sealed partial class QueryPlansViewModel : ObservableObject
     public bool HasPlan => Original is not null;
     public bool HasComparison => Comparison is not null;
     public bool HasSinglePlan => HasPlan && !HasComparison;
-    public string SourceDescription { get; private set; } = "Még nincs terv. Kérj le tervet, végezz mérést, vagy tölts be egy EXPLAIN JSON-fájlt.";
     public PlanNode? SelectedNode { get; private set; }
     public CombinedAnalysisResult? SelectedResult { get; private set; }
     public event Action<CombinedAnalysisResult, PlanNode>? NodeFocusRequested;
@@ -36,7 +35,6 @@ public sealed partial class QueryPlansViewModel : ObservableObject
         Comparison = null;
         SelectedNode = null;
         IsHistory = IsOfflineFile = false;
-        SourceDescription = "Még nincs terv. Kérj le tervet, végezz mérést, vagy tölts be egy EXPLAIN JSON-fájlt.";
         Notify();
     }
 
@@ -64,15 +62,12 @@ public sealed partial class QueryPlansViewModel : ObservableObject
         IsOfflineFile = offlineFile;
         SelectedResult = null;
         SelectedNode = null;
-        string prefix = history ? "Mentett előzmény. " : offlineFile ? "Offline elemzés. " : "";
-        SourceDescription = prefix + (original.Pair.Plan.Origin?.Description ?? "A terv eredete nem ismert.");
-        if (comparison is not null) SourceDescription += " Eredeti és javasolt változat összehasonlítása.";
         Notify();
     }
 
     private void Notify()
     {
-        foreach (var name in new[] { nameof(Original), nameof(Suggested), nameof(Comparison), nameof(IsHistory), nameof(IsOfflineFile), nameof(IsOffline), nameof(HasPlan), nameof(HasComparison), nameof(HasSinglePlan), nameof(SourceDescription), nameof(SelectedResult), nameof(SelectedNode) })
+        foreach (var name in new[] { nameof(Original), nameof(Suggested), nameof(Comparison), nameof(IsHistory), nameof(IsOfflineFile), nameof(IsOffline), nameof(HasPlan), nameof(HasComparison), nameof(HasSinglePlan), nameof(SelectedResult), nameof(SelectedNode) })
             OnPropertyChanged(name);
         NotifyJsonExport();
     }

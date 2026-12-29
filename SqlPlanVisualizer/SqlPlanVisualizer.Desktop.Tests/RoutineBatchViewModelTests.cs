@@ -149,12 +149,12 @@ public sealed class RoutineBatchViewModelTests
         await f.Vm.TestItemAsync(item);
         var row = Assert.Single(item.TestResults);
         Assert.True(row.HasPlans);
-        await RoutineWorkflowFake.ExecuteAsync(row.OpenPlansCommand);
+        await WpfTestHelpers.ExecuteAsync(row.OpenPlansCommand);
         Assert.Same(Assert.Single(item.Changes), openedChange);
         Assert.Same(Assert.Single(item.Report!.Cases), openedResult);
         openedResult = null;
         item.Cases[0].Parameters[0].SqlValue = "7";
-        await RoutineWorkflowFake.ExecuteAsync(row.OpenPlansCommand);
+        await WpfTestHelpers.ExecuteAsync(row.OpenPlansCommand);
         Assert.Null(openedResult);
     }
 
@@ -168,7 +168,7 @@ public sealed class RoutineBatchViewModelTests
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         var report = item.Report;
-        await RoutineWorkflowFake.ExecuteAsync(Assert.Single(item.TestResults).OpenPlansCommand);
+        await WpfTestHelpers.ExecuteAsync(Assert.Single(item.TestResults).OpenPlansCommand);
         Assert.Equal(message, f.Vm.Status);
         Assert.Equal(message, item.Status);
         Assert.Same(report, item.Report);
@@ -203,7 +203,7 @@ public sealed class RoutineBatchViewModelTests
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
+        await WpfTestHelpers.ExecuteAsync(item.AddCaseCommand);
         Assert.Equal(2, item.Cases.Count);
         item.Cases[1].Name = "Másik ág";
         item.Cases[1].Parameters[0].SqlValue = "7";
@@ -361,7 +361,7 @@ public sealed class RoutineBatchViewModelTests
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        var queued = new QueuedProgressContext();
+        var queued = new QueuedSynchronizationContext();
         var previous = SynchronizationContext.Current;
         try
         {
@@ -382,7 +382,7 @@ public sealed class RoutineBatchViewModelTests
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        var queued = new QueuedProgressContext();
+        var queued = new QueuedSynchronizationContext();
         bool delivered = false;
         item.PropertyChanged += (_, args) =>
         {
@@ -402,15 +402,6 @@ public sealed class RoutineBatchViewModelTests
         Assert.False(item.IsTesting);
     }
 
-    private sealed class QueuedProgressContext : SynchronizationContext
-    {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
-        public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
-        public void Deliver()
-        {
-            while (_pending.TryDequeue(out var pending)) pending.Callback(pending.State);
-        }
-    }
 
     [Fact]
     public async Task AReportForDifferentInputsIsRejectedBeforeApplication()
@@ -687,5 +678,4 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         return new(request.Fingerprint, results, DateTimeOffset.UtcNow, call.Source.Database, "A SELECT-ek ellenőrzése és mérése elkészült.");
     }
 
-    public static Task ExecuteAsync(ICommand command) => WpfTestHelpers.ExecuteAsync(command);
 }

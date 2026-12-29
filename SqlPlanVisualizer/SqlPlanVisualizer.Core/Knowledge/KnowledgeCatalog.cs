@@ -1,6 +1,5 @@
-using System.Globalization;
 using System.Text.Json;
-using System.Text;
+
 namespace SqlPlanVisualizer.Core.Knowledge;
 
 /// <summary>Csak beágyazott, verziózott tananyag. Nincs adatbázis- vagy hálózati elérés.</summary>
@@ -12,19 +11,15 @@ public static class KnowledgeCatalog
     public static KnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
     public static IEnumerable<KnowledgeArticle> Search(string? query)
     {
-        var words = Fold(query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var words = KnowledgeSearch.Fold(query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         return Articles.Where(a =>
         {
-            var searchable = Fold(string.Join(" ", new[] { a.Title, a.Category, a.Summary }.Concat(a.Keywords)
+            var searchable = KnowledgeSearch.Fold(string.Join(" ", new[] { a.Title, a.Category, a.Summary }.Concat(a.Keywords)
                 .Concat(a.Sections.Select(s => s.Title + " " + s.Text)).Concat(a.RuleIds)
                 .Concat(a.Examples.Select(e => e.Title + " " + e.Sql + " " + e.Explanation))));
             return words.All(w => searchable.Contains(w, StringComparison.Ordinal));
         });
     }
-    // A magyar ö/ő/ü/ű a nyelvi összehasonlításban külön betű. Az ékezetek eltávolítása
-    // egységessé teszi az ékezet nélküli keresést Windows NLS és Linux ICU használatakor.
-    private static string Fold(string value) => string.Concat(value.Normalize(NormalizationForm.FormD)
-        .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)).ToUpperInvariant();
 
     private static IReadOnlyList<KnowledgeArticle> Load()
     {
@@ -35,12 +30,8 @@ public static class KnowledgeCatalog
             using var stream = assembly.GetManifestResourceStream(name)!;
             var article = JsonSerializer.Deserialize<KnowledgeArticle>(stream) ?? throw new InvalidDataException(name);
             if (string.IsNullOrWhiteSpace(article.Id) || article.Examples.Length == 0 || article.Sources.Length == 0 ||
-                article.Examples.Any(e => e.Visual is not ("table" or "timeline" or "estimate" or "plan") || !double.IsFinite(e.EstimatedRows) || !double.IsFinite(e.ActualRows) || e.EstimatedRows < 0 || e.ActualRows < 0 ||
-                    string.IsNullOrWhiteSpace(e.Title) || string.IsNullOrWhiteSpace(e.Sql) || string.IsNullOrWhiteSpace(e.Explanation) || string.IsNullOrWhiteSpace(e.Change) ||
-                    e.Metrics.Any(m => string.IsNullOrWhiteSpace(m.Label) || !double.IsFinite(m.Value) || m.Value < 0) ||
-                    e.Visual == "plan" && (e.Metrics.Length == 0 || string.IsNullOrWhiteSpace(e.MetricTitle) || string.IsNullOrWhiteSpace(e.MetricUnit))) ||
-                article.Inputs.Concat(article.Examples.Select(e => e.Result)).Any(t => t.Rows.Any(row => row.Values.Length != t.Columns.Length)) ||
-                article.Sources.Any(s => !Uri.TryCreate(s.Url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps))
+                !article.Examples.All(ValidExample) || !article.Inputs.Concat(article.Examples.Select(e => e.Result)).All(ValidTable) ||
+                !article.Sources.All(ValidSource))
                 throw new InvalidDataException($"Hiányos tudástári cikk: {name}");
             list.Add(article);
         }
@@ -49,4 +40,17 @@ public static class KnowledgeCatalog
             throw new InvalidDataException("Hiányzó vagy ismétlődő tudástári azonosítók.");
         return list.AsReadOnly();
     }
+
+    private static bool ValidExample(KnowledgeExample example) =>
+        example.Visual is "table" or "timeline" or "estimate" or "plan" &&
+        double.IsFinite(example.EstimatedRows) && example.EstimatedRows >= 0 &&
+        double.IsFinite(example.ActualRows) && example.ActualRows >= 0 &&
+        !string.IsNullOrWhiteSpace(example.Title) && !string.IsNullOrWhiteSpace(example.Sql) &&
+        !string.IsNullOrWhiteSpace(example.Explanation) && !string.IsNullOrWhiteSpace(example.Change) &&
+        example.Metrics.All(metric => !string.IsNullOrWhiteSpace(metric.Label) && double.IsFinite(metric.Value) && metric.Value >= 0) &&
+        (example.Visual != "plan" || example.Metrics.Length > 0 &&
+            !string.IsNullOrWhiteSpace(example.MetricTitle) && !string.IsNullOrWhiteSpace(example.MetricUnit));
+
+    private static bool ValidTable(KnowledgeTable table) => table.Rows.All(row => row.Values.Length == table.Columns.Length);
+    private static bool ValidSource(KnowledgeSource source) => Uri.TryCreate(source.Url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }

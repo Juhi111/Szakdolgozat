@@ -9,6 +9,5 @@ public enum PredicateSimplificationKind
 public sealed class PredicateSimplificationOccurrence
 {
     public PredicateSimplificationKind Kind { get; set; }
-    public string Location { get; set; } = string.Empty;
     public int? SourceOffset { get; set; }
 }

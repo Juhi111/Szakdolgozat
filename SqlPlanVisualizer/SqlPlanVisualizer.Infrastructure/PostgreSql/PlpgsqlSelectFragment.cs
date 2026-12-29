@@ -91,8 +91,7 @@ public sealed class PlpgsqlSelectFragment
 
     public string RestoreBindings(string rewrittenSql)
     {
-        var parsed = new PostgreSqlQueryParser().Parse(rewrittenSql);
-        new ExplainQueryValidator().Validate(rewrittenSql);
+        var parsed = new ExplainQueryValidator().ParseValidated(rewrittenSql);
         parsed.Rewrite(visit =>
         {
             if (visit.Node is not ParamRef { Number: >= ReservedParameterStart } parameter) return NodeEdit.Keep;

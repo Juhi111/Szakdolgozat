@@ -62,10 +62,4 @@ public sealed class RoutineBatchAnalysisTests
         Assert.Equal(250, plans.Count(plan => plan.HasChanges));
     }
 
-    [Fact]
-    public async Task CancelledCatalogScanDoesNotOpenConnection()
-    {
-        using var cts = new CancellationTokenSource(); cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => new PostgreSqlRoutineCatalogService().SearchAsync(new(), "", "", "", cts.Token));
-    }
 }

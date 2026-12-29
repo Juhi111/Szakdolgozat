@@ -10,7 +10,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 public sealed class PredicateSimplificationCollector : CollectorBase<Google.Protobuf.IMessage>
 {
     private readonly AstContextResolver _resolver = new();
-    private readonly AstPathFormatter _formatter = new();
     protected override void CollectNode(Google.Protobuf.IMessage message, NodeVisit context, SqlStatementSummary summary)
     {
         if (_resolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn))
@@ -32,7 +31,6 @@ public sealed class PredicateSimplificationCollector : CollectorBase<Google.Prot
         summary.PredicateSimplifications.Add(new PredicateSimplificationOccurrence
         {
             Kind = kind.Value,
-            Location = _formatter.Format(context),
             SourceOffset = ListPredicatePattern.Offset(node)
         });
     }

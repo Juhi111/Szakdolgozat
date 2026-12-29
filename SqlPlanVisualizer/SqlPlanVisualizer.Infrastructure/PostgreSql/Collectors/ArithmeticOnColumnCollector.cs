@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Enums;
@@ -8,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class ArithmeticOnColumnCollector : CollectorBase<A_Expr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
@@ -30,16 +30,16 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 return;
 
             ColumnRef column;
-            long constantValue;
+            int constantValue;
             bool isColumnOnLeft;
 
-            if (expression.Lexpr?.ColumnRef is ColumnRef leftColumn && TryReadIntegerConstant(expression.Rexpr, out constantValue))
+            if (expression.Lexpr?.ColumnRef is ColumnRef leftColumn && RewriteAst.Integer(expression.Rexpr, out constantValue))
             {
                 column = leftColumn;
                 isColumnOnLeft = true;
             }
             else if (
-                expression.Rexpr?.ColumnRef is ColumnRef rightColumn && TryReadIntegerConstant(expression.Lexpr, out constantValue))
+                expression.Rexpr?.ColumnRef is ColumnRef rightColumn && RewriteAst.Integer(expression.Lexpr, out constantValue))
             {
                 column = rightColumn;
                 isColumnOnLeft = false;
@@ -60,26 +60,8 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                     Operator = operatorName,
                     ConstantValue = constantValue,
                     IsColumnOnLeft = isColumnOnLeft,
-                    Location = pathFormatter.Format(context),
                     SourceOffset = expression.Location >= 0 ? expression.Location : null
                 });
-        }
-
-        private static bool TryReadIntegerConstant(Node? node, out long value)
-        {
-            value = 0;
-
-            var constant = node?.AConst;
-
-            if (constant is null ||
-                constant.Isnull ||
-                constant.Ival is null)
-            {
-                return false;
-            }
-
-            value = constant.Ival.Ival;
-            return true;
         }
     }
 }

@@ -106,7 +106,6 @@ public class DistinctRowNumberRewriteTests
         await using (var setup = new NpgsqlCommand($"CREATE SCHEMA {schema}; CREATE TABLE {schema}.customers(id bigint, customer_id bigint, name text); " +
             $"INSERT INTO {schema}.customers VALUES (1,1,'A'),(2,1,'A'),(3,NULL,NULL),(4,NULL,NULL),(5,2,'A'),(6,1,NULL),(7,1,'a');", connection, transaction))
             await setup.ExecuteNonQueryAsync();
-        var table = RelationalRewriteTests.Table("customers", schema: schema);
         var rule = new DistinctRowNumberRewriteRule();
         foreach (var projection in new[] { "c.name, c.customer_id", "c.name AS rn, c.customer_id AS rn", "c.name AS \"A B\", c.name AS \"__spv_rn\"", "c.name AS \"a\"\"b\"",
             "c.customer_id::text, 'x'::text", "CASE WHEN c.name IS NULL THEN 'empty' ELSE c.name END",

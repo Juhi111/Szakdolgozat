@@ -7,7 +7,7 @@
         ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner"
         Loaded="SettingsWindow_Loaded">
-<Window.Resources><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></Window.Resources>
+    <Window.Resources><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></Window.Resources>
 
     <Grid Margin="20">
         <Grid.RowDefinitions>
@@ -51,15 +51,15 @@
                     </Grid.ColumnDefinitions>
 
                     <TextBox x:Name="HistoryDirectoryTextBox"
-             Text="{Binding HistoryDirectory, UpdateSourceTrigger=PropertyChanged}"
-             Padding="6"
-             VerticalContentAlignment="Center"/>
+                             Text="{Binding HistoryDirectory, UpdateSourceTrigger=PropertyChanged}"
+                             Padding="6"
+                             VerticalContentAlignment="Center"/>
 
                     <Button Grid.Column="1"
-            Content="Tallózás..."
-            Padding="12,6"
-            Margin="8,0,0,0"
-            Click="BrowseHistoryDirectory_Click"/>
+                            Content="Tallózás..."
+                            Padding="12,6"
+                            Margin="8,0,0,0"
+                            Click="BrowseHistoryDirectory_Click"/>
                 </Grid>
 
                 <TextBlock Text="Mentési formátum: JSON"

@@ -268,14 +268,12 @@ public sealed class PlanControlPresentationTests
     });
 
     [Fact]
-    public Task PlansViewOmitsProvenanceStripButKeepsSourceMetadata() => OnSta(() =>
+    public Task SinglePlanUsesAvailableSpace() => OnSta(() =>
     {
         var vm = new QueryPlansViewModel();
         vm.ShowAnalysis(Result());
         var view = new QueryPlansView { DataContext = vm };
         Layout(view);
-        Assert.DoesNotContain(Descendants(view).OfType<TextBlock>(), text => text.Text == vm.SourceDescription);
-        Assert.False(string.IsNullOrWhiteSpace(vm.SourceDescription));
         var graph = (PlanGraphView)view.FindName("SingleGraph");
         Assert.Equal(Visibility.Visible, graph.Visibility);
         Assert.True(graph.ActualHeight > 400);

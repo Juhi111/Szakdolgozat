@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class DistinctCollector : CollectorBase<SelectStmt>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (selectStatement.DistinctClause.Count == 0)
@@ -24,7 +22,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             summary.DistinctOccurrences.Add(new DistinctOccurrence
             {
-                Location = pathFormatter.Format(context),
                 IsDistinctOn = selectStatement.DistinctClause[0].NodeCase != Node.NodeOneofCase.None,
                 HasJoin = selectStatement.FromClause.Any(fromItem => fromItem.JoinExpr != null),
                 SourceOffset = sourceOffset

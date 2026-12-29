@@ -71,8 +71,7 @@ public sealed class RoutineCatalogTests
                 string prepared = RoutineSelectPreparation.Bind(symbolicSql,
                     bindings, RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", values)})";
-                Assert.Equal(false, await Scalar($"SELECT EXISTS (({call}) EXCEPT ALL ({prepared}))"));
-                Assert.Equal(false, await Scalar($"SELECT EXISTS (({prepared}) EXCEPT ALL ({call}))"));
+                await connection.AssertEquivalentRowsAsync(call, prepared);
             }
             Assert.Equal(50L, await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42)"));
             long recent = (long)(await Scalar($"SELECT count(*) FROM {schema}.customer_orders(42, DATE '2025-01-01')"))!;

@@ -17,18 +17,20 @@ public partial class PlanGraphView : UserControl
     private readonly HashSet<PlanNode> _comparisonNodes = new();
     public void FocusComparisonNodes(IEnumerable<PlanNode> nodes)
     {
+        var targets = nodes.ToHashSet();
+        if (_comparisonNodes.Count == 0 && targets.Count == 0) return;
         _comparisonNodes.Clear();
-        foreach (var node in nodes)
-            _comparisonNodes.Add(node);
+        _comparisonNodes.UnionWith(targets);
         if (Result is null)
             return;
+        bool layoutChanged = false;
         bool Reveal(PlanNode node)
         {
             bool hasTarget = _comparisonNodes.Contains(node);
             foreach (var child in node.Children)
                 if (Reveal(child))
                 {
-                    _collapsed.Remove(node);
+                    layoutChanged |= _collapsed.Remove(node);
                     hasTarget = true;
                 }
             return hasTarget;
@@ -36,7 +38,8 @@ public partial class PlanGraphView : UserControl
         Reveal(Result.Pair.Plan.Root);
         if (_comparisonNodes.FirstOrDefault() is { } first)
             _selected = first;
-        Draw();
+        if (layoutChanged) Draw();
+        else Select(_selected);
         if (_graph.Nodes.FirstOrDefault(n => ReferenceEquals(n.Node, _selected)) is { } item && _comparisonNodes.Count > 0)
             Dispatcher.BeginInvoke(new Action(() => { GraphScroll.ScrollToHorizontalOffset(Math.Max(0, item.X * GraphScale.ScaleX - GraphScroll.ViewportWidth / 3)); GraphScroll.ScrollToVerticalOffset(Math.Max(0, item.Y * GraphScale.ScaleY - 40)); }));
     }
@@ -56,6 +59,7 @@ public partial class PlanGraphView : UserControl
     private readonly Dictionary<PlanNode, Border> _cards = new();
     private PlanGraph _graph = null!;
     private PlanNode _selected = null!;
+    private HashSet<string> _changedKeys = new();
     private static readonly CultureInfo Hu = CultureInfo.GetCultureInfo("hu-HU");
     private static readonly IReadOnlyDictionary<string, Brush> Palette = new[]
     {
@@ -90,7 +94,7 @@ public partial class PlanGraphView : UserControl
     {
         get => (bool)GetValue(ShowDetailsProperty); set => SetValue(ShowDetailsProperty, value);
     }
-    public static readonly DependencyProperty CounterpartRootProperty = DependencyProperty.Register(nameof(CounterpartRoot), typeof(PlanNode), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; if (view.Result is not null) view.Select(view._selected); }));
+    public static readonly DependencyProperty CounterpartRootProperty = DependencyProperty.Register(nameof(CounterpartRoot), typeof(PlanNode), typeof(PlanGraphView), new PropertyMetadata(null, (d, _) => { var view = (PlanGraphView)d; view.UpdateChangedKeys(); if (view.Result is not null) view.Select(view._selected); }));
     public PlanNode? CounterpartRoot
     {
         get => (PlanNode?)GetValue(CounterpartRootProperty); set => SetValue(CounterpartRootProperty, value);
@@ -115,6 +119,7 @@ public partial class PlanGraphView : UserControl
         DetailsBorder.Visibility = ShowDetails ? Visibility.Visible : Visibility.Collapsed;
         DetailColumn.Width = ShowDetails ? new GridLength(260) : new GridLength(0);
         DetailsSplitter.Visibility = ShowDetails ? Visibility.Visible : Visibility.Collapsed;
+        FillDetails();
     }
     private void Refresh()
     {
@@ -139,6 +144,7 @@ public partial class PlanGraphView : UserControl
             return;
         }
         _result = Result;
+        UpdateChangedKeys();
         _viewStates.TryGetValue(_result.Pair.Plan, out var saved);
         _selected = saved?.Selected ?? _result.Pair.Plan.Root;
         if (saved is not null)
@@ -209,12 +215,11 @@ public partial class PlanGraphView : UserControl
     {
         _selected = node;
         SetCurrentValue(SelectedNodeProperty, node);
-        var changed = CounterpartRoot is null ? new HashSet<string>() : PlanStructureComparison.ChangedKeys(_result.Pair.Plan.Root, CounterpartRoot);
+
         foreach (var pair in _cards)
             pair.Value.BorderThickness = new Thickness(2);
         foreach (var pair in _cards)
-            pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : changed.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
-        Details.Children.Clear();
+            pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : _changedKeys.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
         foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup))
         {
             card.Value.BorderBrush = Brushes.DarkGoldenrod;
@@ -225,8 +230,16 @@ public partial class PlanGraphView : UserControl
             card.Value.BorderBrush = Brushes.DarkGoldenrod;
             card.Value.BorderThickness = new Thickness(4);
         }
-        if (IsExercise)
-            return;
+        FillDetails();
+    }
+    private void UpdateChangedKeys() => _changedKeys = Result is null || CounterpartRoot is null
+        ? new() : PlanStructureComparison.ChangedKeys(Result.Pair.Plan.Root, CounterpartRoot);
+
+    private void FillDetails()
+    {
+        Details.Children.Clear();
+        if (!ShowDetails || IsExercise || _result is null || _selected is null) return;
+        var node = _selected;
         PlanNodeDetailsBuilder.Fill(Details, _result, node);
         Details.Children.Insert(0, new TextBlock { Text = node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), Foreground = Color("#171D2D"), FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
     }

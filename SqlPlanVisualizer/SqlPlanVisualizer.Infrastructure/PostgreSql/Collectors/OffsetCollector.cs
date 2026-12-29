@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class OffsetCollector : CollectorBase<SelectStmt>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
         {
             var constant = select.LimitOffset?.AConst;
@@ -24,7 +22,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             summary.OffsetOccurrences.Add(new OffsetOccurrence
             {
                 RowOffset = rowOffset,
-                Location = pathFormatter.Format(context),
                 SourceOffset = constant.Location >= 0 ? constant.Location : null
             });
         }

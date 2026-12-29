@@ -91,8 +91,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
             Assert.Contains("szakdoga_lab", vm.ActiveConnectionSummary);
             Assert.Contains("adam", vm.ActiveConnectionSummary);
             Assert.Empty(vm.StatusMessage);
-            Assert.DoesNotContain("memory-only-secret", vm.ActiveConnectionSummary + vm.ActiveConnectionState + vm.StatusMessage + vm.LastTestSummary);
-            Assert.Contains("még nem történt", vm.LastTestSummary);
+            Assert.DoesNotContain("memory-only-secret", vm.ActiveConnectionSummary + vm.ActiveConnectionState + vm.StatusMessage);
             Assert.Equal(0, service.Calls);
             vm.Options.Database = "edited";
             Assert.Equal("lab", vm.SelectedProfile.Options.Database);
@@ -150,8 +149,6 @@ namespace SqlPlanVisualizer.Desktop.Tests
             Assert.True(await vm.TestConnectionAsync("other-secret"));
             Assert.Equal("Sikeres kapcsolódás: other.", vm.StatusMessage);
             Assert.Contains("/ active", vm.ActiveConnectionSummary);
-            Assert.Contains("/ other", vm.LastTestSummary);
-            Assert.Contains("teszt idején", vm.LastTestSummary);
             Assert.Equal("active", session.GetConnectionDetails().Options.Database);
             Assert.True(await vm.UseConnectionAsync("other-secret"));
             Assert.Contains("Másik", vm.ActiveConnectionSummary);
@@ -171,8 +168,6 @@ namespace SqlPlanVisualizer.Desktop.Tests
             Assert.False(string.IsNullOrWhiteSpace(vm.StatusMessage));
             Assert.True(vm.HasActiveConnection);
             Assert.Contains("/ active", vm.ActiveConnectionSummary);
-            Assert.Contains("Sikertelen", vm.LastTestSummary);
-            Assert.DoesNotContain("elérhető volt", vm.LastTestSummary);
             Assert.Equal("active", session.GetConnectionDetails().Options.Database);
         }
 

@@ -54,7 +54,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanSuggestTestCases);
-        await RoutineWorkflowFake.ExecuteAsync(item.SuggestTestCasesCommand);
+        await WpfTestHelpers.ExecuteAsync(item.SuggestTestCasesCommand);
 
         var call = Assert.Single(f.Service.Suggestions);
         Assert.Same(item.Plan, call.Plan);
@@ -290,7 +290,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
-        var queued = new QueuedSuggestionContext();
+        var queued = new QueuedSynchronizationContext();
         var previous = SynchronizationContext.Current;
         try
         {
@@ -316,7 +316,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         string outcome = failure ? "A rutin megváltozott." : "Nem találtunk javaslatot.";
         f.Service.SuggestedValues = new([], outcome);
         if (failure) f.Service.SuggestionHandler = _ => Task.FromException<RoutineTestValueSuggestions>(new InvalidOperationException(outcome));
-        var queued = new QueuedSuggestionContext();
+        var queued = new QueuedSynchronizationContext();
         bool delivered = false;
         item.PropertyChanged += (_, args) =>
         {
@@ -339,15 +339,6 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.False(item.IsSuggestingTestCases);
     }
 
-    private sealed class QueuedSuggestionContext : SynchronizationContext
-    {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
-        public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
-        public void Deliver()
-        {
-            while (_pending.TryDequeue(out var pending)) pending.Callback(pending.State);
-        }
-    }
 
     [Fact]
     public async Task EmptyResultIsNotEnoughToApplyButMatchingNonemptyCaseCanSupplyEvidence()

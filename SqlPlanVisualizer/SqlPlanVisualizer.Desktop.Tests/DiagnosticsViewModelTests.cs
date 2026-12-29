@@ -83,7 +83,7 @@ public sealed class DiagnosticsViewModelTests
         rule = null;
         item.OpenKnowledgeCommand.Execute(null);
         Assert.Null(rule);
-        Assert.False(vm.HasFindings);
+        Assert.Empty(vm.Items);
         Assert.Contains("Még nincs", vm.Summary);
         vm.ShowSql(new(new(), []));
         Assert.Contains("nem bizonyít", vm.Summary);

@@ -45,7 +45,7 @@ internal static class WpfTestHelpers
     internal static void SaveSnapshot(Window window, string name) =>
         SaveSnapshot((FrameworkElement)window.Content, name, window.Background);
 
-    internal static void SaveSnapshot(FrameworkElement element, string name, Brush background)
+    internal static void SaveSnapshot(FrameworkElement element, string name, Brush background, string folder = "preview")
     {
         if (Environment.GetEnvironmentVariable("GITHUB_WORKSPACE") is not { Length: > 0 } workspace) return;
         int width = (int)element.ActualWidth, height = (int)element.ActualHeight;
@@ -61,7 +61,7 @@ internal static class WpfTestHelpers
         var composed = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
         composed.Render(visual);
         var encoder = new PngBitmapEncoder(); encoder.Frames.Add(BitmapFrame.Create(composed));
-        string directory = Path.Combine(workspace, "TestResults", "Windows", "preview");
+        string directory = Path.Combine(workspace, "TestResults", "Windows", folder);
         Directory.CreateDirectory(directory);
         using var output = File.Create(Path.Combine(directory, name + ".png"));
         encoder.Save(output);

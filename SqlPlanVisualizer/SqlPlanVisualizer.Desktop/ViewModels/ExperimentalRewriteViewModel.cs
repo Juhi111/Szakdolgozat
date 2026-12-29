@@ -22,7 +22,6 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
     private readonly Action<SqlRewriteSuggestion> _publish;
     private string _status = "A változat készítése csak az SQL-t állítja össze. A futtatást külön indíthatod.";
     public IReadOnlyList<ExperimentalOptionViewModel> Options { get; }
-    public IReadOnlyList<SqlAnalysisFinding> AdviceOnly { get; }
     public bool HasOptions => Options.Count > 0;
     public string WildcardAdvice { get; }
     public bool HasWildcardAdvice => WildcardAdvice.Length > 0;
@@ -36,15 +35,13 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
     }
     public string Baseline => _automatic is null ? "Kiindulás: az eredeti SQL." : "Kiindulás: az automatikus javaslat. A már elvégzett módosításokat megtartjuk.";
     public ICommand CreateCommand { get; }
-    public ExperimentalRewriteViewModel(string original, SqlRewriteSuggestion? automatic, Action<SqlRewriteSuggestion> publish, IReadOnlyList<SqlAnalysisFinding>? findings = null)
+    public ExperimentalRewriteViewModel(string original, SqlRewriteSuggestion? automatic, Action<SqlRewriteSuggestion> publish)
     {
         _original = original;
         _automatic = automatic;
         _publish = publish;
         Options = ExperimentalRewriteService.Discover(original, automatic).Select(c => new ExperimentalOptionViewModel(c)).ToArray();
         WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
-        // A többi megfigyelés akkor is maradjon látható, ha egy kategória nem minden alakot támogat.
-        AdviceOnly = (findings ?? automatic?.RemainingFindings ?? Array.Empty<SqlAnalysisFinding>()).ToArray();
         CreateCommand = new RelayCommand(Create);
     }
     public void Create()

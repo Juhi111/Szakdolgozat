@@ -36,12 +36,6 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         catch (FormatException) { notices.Add("Az SQL egy részéhez nem tudtuk feloldani az oszlopadatokat."); }
         var reader = await MetadataSnapshotLoader.LoadAsync(service, snapshot, password, references, token);
         notices.AddRange(reader.Errors);
-        if (references.Count > 0 && service is PostgreSqlIndexMetadataService postgres)
-        {
-            var loaded = await postgres.LoadSnapshotAsync(snapshot, password, references, token);
-            reader = loaded;
-            notices.AddRange(loaded.Errors);
-        }
         if (references.Count > PostgreSqlIndexMetadataService.MaximumTables)
             notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla metaadatait kérjük le.");
         foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))

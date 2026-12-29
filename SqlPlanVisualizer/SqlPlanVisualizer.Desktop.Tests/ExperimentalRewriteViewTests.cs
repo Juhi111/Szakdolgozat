@@ -13,13 +13,11 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class ExperimentalRewriteViewTests
 {
     [Fact]
-    public void ExperimentalPanelHasNoUnrelatedOptionsAndKeepsManualAdvice()
+    public void ExperimentalPanelHasNoUnrelatedOptions()
     {
-        var finding = new SqlAnalysisFinding { RuleId = "LIMIT_WITHOUT_ORDER", Title = "Sorrend", Recommendation = "Válassz rendezést." };
-        var vm = new ExperimentalRewriteViewModel("SELECT id FROM customers LIMIT 10", null, _ => throw new Exception("Must not publish"), [finding]);
+        var vm = new ExperimentalRewriteViewModel("SELECT id FROM customers LIMIT 10", null, _ => throw new Exception("Must not publish"));
         Assert.Empty(vm.Options);
         Assert.False(vm.HasOptions);
-        Assert.Same(finding, Assert.Single(vm.AdviceOnly));
         vm.Create();
         Assert.Contains("Válassz", vm.Status);
     }

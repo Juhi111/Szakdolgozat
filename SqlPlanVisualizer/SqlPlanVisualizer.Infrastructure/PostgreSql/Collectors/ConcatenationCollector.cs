@@ -9,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class ConcatenationCollector : CollectorBase<A_Expr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
@@ -32,7 +31,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 new ConcatenationOccurrence
                 {
                     ColumnReferences = columns,
-                    Location = pathFormatter.Format(context),
                     SourceOffset = expression.Location >= 0 ? expression.Location : null
                 });
         }

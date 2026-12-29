@@ -67,30 +67,5 @@ namespace SqlPlanVisualizer.Tests.FileSystemTests
             }
         }
 
-        [Fact]
-        public async Task DeleteAllAsync_PreservesInvalidFilesAndReturnsSameErrorAsReload()
-        {
-            string directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
-            try
-            {
-                var service = new AnalysisHistoryService();
-                await service.SaveAsync(new AnalysisHistoryEntry { StatementIndex = 1, PlanIndex = 1 }, directory);
-                string invalid = Path.Combine(directory, "invalid.json");
-                await File.WriteAllTextAsync(invalid, "{}");
-
-                var deleted = await service.DeleteAllAsync(directory);
-                var reloaded = await service.LoadAllAsync(directory);
-
-                Assert.Equal(1, deleted.DeletedCount);
-                Assert.Empty(reloaded.Entries);
-                Assert.Equal(Assert.Single(deleted.Errors), Assert.Single(reloaded.Errors));
-                Assert.Equal("{}", await File.ReadAllTextAsync(invalid));
-            }
-            finally
-            {
-                if (Directory.Exists(directory))
-                    Directory.Delete(directory, recursive: true);
-            }
-        }
     }
 }

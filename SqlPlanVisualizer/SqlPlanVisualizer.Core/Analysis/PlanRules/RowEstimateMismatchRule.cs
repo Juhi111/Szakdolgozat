@@ -79,9 +79,6 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
                     findings[0].Recommendation;
             }
 
-
-
-
             return findings;
         }
 
@@ -119,7 +116,6 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 
             return false;
         }
-
 
     }
 }

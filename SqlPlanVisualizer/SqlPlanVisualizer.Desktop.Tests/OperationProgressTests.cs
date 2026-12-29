@@ -8,7 +8,7 @@ public sealed class OperationProgressTests
     [Fact]
     public void UpdatesUseTheCapturedContextAndDisposedOperationsIgnoreQueuedMessages()
     {
-        var context = new QueuedContext();
+        var context = new QueuedSynchronizationContext();
         var updates = new List<string>();
         var previous = SynchronizationContext.Current;
         OperationProgress<string> progress;
@@ -33,7 +33,7 @@ public sealed class OperationProgressTests
     [Fact]
     public async Task ExceptionClosesProgressBeforePublishingTheError()
     {
-        var context = new QueuedContext();
+        var context = new QueuedSynchronizationContext();
         string status = "indul";
         var previous = SynchronizationContext.Current;
         try
@@ -55,7 +55,7 @@ public sealed class OperationProgressTests
     [Fact]
     public void AHandlerMayCloseItsOwnOperationWithoutAcceptingLaterUpdates()
     {
-        var context = new QueuedContext();
+        var context = new QueuedSynchronizationContext();
         var previous = SynchronizationContext.Current;
         int received = 0;
         OperationProgress<int>? progress = null;
@@ -71,10 +71,4 @@ public sealed class OperationProgressTests
         Assert.Equal(1, received);
     }
 
-    private sealed class QueuedContext : SynchronizationContext
-    {
-        private readonly Queue<(SendOrPostCallback Callback, object? State)> _pending = new();
-        public override void Post(SendOrPostCallback callback, object? state) => _pending.Enqueue((callback, state));
-        public void Deliver() { while (_pending.TryDequeue(out var pending)) pending.Callback(pending.State); }
-    }
 }

@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using System.Linq;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models;
@@ -8,8 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class RowFilterInHavingCollector : CollectorBase<A_Expr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp || expression.Name.Count != 1)
@@ -29,17 +28,17 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 return;
 
             ColumnRef column;
-            long constantValue;
+            int constantValue;
             bool isColumnOnLeft;
 
             if (expression.Lexpr?.ColumnRef is ColumnRef leftColumn &&
-                TryReadInteger(expression.Rexpr, out constantValue))
+                RewriteAst.Integer(expression.Rexpr, out constantValue))
             {
                 column = leftColumn;
                 isColumnOnLeft = true;
             }
             else if (expression.Rexpr?.ColumnRef is ColumnRef rightColumn &&
-                     TryReadInteger(expression.Lexpr, out constantValue))
+                     RewriteAst.Integer(expression.Lexpr, out constantValue))
             {
                 column = rightColumn;
                 isColumnOnLeft = false;
@@ -62,7 +61,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 Operator = operatorName,
                 ConstantValue = constantValue,
                 IsColumnOnLeft = isColumnOnLeft,
-                Location = pathFormatter.Format(context),
                 SourceOffset = expression.Location >= 0 ? expression.Location : null
             });
         }
@@ -76,18 +74,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 if (parent is not BoolExpr { Boolop: BoolExprType.AndExpr }) return null;
             }
             return null;
-        }
-
-        private static bool TryReadInteger(Node? node, out long value)
-        {
-            value = 0;
-            var constant = node?.AConst;
-
-            if (constant is null || constant.Isnull || constant.Ival is null)
-                return false;
-
-            value = constant.Ival.Ival;
-            return true;
         }
 
         private static bool SameColumnReference(ColumnRef first, ColumnRef second)

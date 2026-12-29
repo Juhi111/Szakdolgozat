@@ -9,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
 public class CountForExistenceCollector : CollectorBase<A_Expr>
 {
-    private readonly AstPathFormatter _pathFormatter = new();
     private readonly AstContextResolver _contextResolver = new();
     protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
     {
@@ -19,7 +18,6 @@ public class CountForExistenceCollector : CollectorBase<A_Expr>
         int location = select.TargetList[0].ResTarget.Val.FuncCall.Location;
         summary.CountForExistenceOccurrences.Add(new CountForExistenceOccurrence
         {
-            Location = _pathFormatter.Format(context),
             SourceOffset = location >= 0 ? location : expression.Location >= 0 ? expression.Location : null
         });
     }

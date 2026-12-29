@@ -14,7 +14,6 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
         public bool HasWildcard { get; set; }
         public bool HasLeadingWildcard { get; set; }
 
-        public string Location { get; set; } = string.Empty;
         public int? SourceOffset { get; set; }
     }
 }

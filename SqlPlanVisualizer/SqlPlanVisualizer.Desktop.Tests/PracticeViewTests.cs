@@ -15,6 +15,37 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 
 public class PracticeViewTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public void ReturningToNodeQuestionRestoresDraftSelectionAndDetails(bool testMode, bool submit)
+    {
+        OnSta(window =>
+        {
+            if (testMode) Click(window, "TestButton");
+            var view = window.PracticeContent;
+            var picker = (ComboBox)view.FindName("ExercisePicker");
+            var question = window.Session.Exercises.First(q => q.Title == "Rendezés lemezen");
+            picker.SelectedItem = question;
+            Layout(window);
+            var graph = (PlanGraphView)view.FindName("Graph");
+            var target = PlanGraph.Build(graph.Result!.Pair.Plan.Root).Nodes.Single(n => n.Path == question.Answer).Node;
+            view.ViewModel.ChooseNode(target);
+            if (submit) Click(window, "SubmitButton");
+            int answered = window.Session.Answered, score = window.Session.Score;
+            picker.SelectedItem = window.Session.Exercises.First(q => q != question);
+            picker.SelectedItem = question;
+            Layout(window);
+            Assert.Same(view.ViewModel.DraftNode, graph.SelectedNode);
+            Assert.Equal("Sort", graph.SelectedNode!.NodeType);
+            Assert.Contains("Sort Method", ((TextBox)view.FindName("RawData")).Text);
+            Assert.Equal(answered, window.Session.Answered);
+            Assert.Equal(score, window.Session.Score);
+            Assert.Equal(!testMode, view.ViewModel.CanSubmit);
+        });
+    }
+
     [Fact]
     public void SortQuestionShowsDiskEvidenceAndCompactFeedbackWithoutRevealingTheAnswerInAdvance()
     {

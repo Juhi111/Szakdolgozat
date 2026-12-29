@@ -7,7 +7,9 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
     {
         private readonly PostgreSqlQueryParser _parser = new();
 
-        public void Validate(string sql)
+        public void Validate(string sql) => ParseValidated(sql);
+
+        internal ParseResult ParseValidated(string sql)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sql);
 
@@ -35,6 +37,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                 if (entry.Node is CommonTableExpr cte && cte.Ctequery?.SelectStmt is null)
                     throw new ArgumentException("A WITH részben csak SELECT lekérdezés szerepelhet.", nameof(sql));
             }
+            return result;
         }
     }
 }

@@ -10,10 +10,6 @@ namespace SqlPlanVisualizer.Core.Models.Occurrences
 
         public string ComparisonOperator { get; set; } = string.Empty;
 
-        public bool IsExtractionOnLeft { get; set; }
-
-        public string Location { get; set; } = string.Empty;
-
         public int? SourceOffset { get; set; }
     }
 }

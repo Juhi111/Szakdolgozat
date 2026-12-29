@@ -18,7 +18,7 @@ public sealed class RoutineBulkApplyViewModelTests
         var firstSave = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         f.Service.ApplyHandler = call => call.Plan.Source.Routine.Oid == 1 ? firstSave.Task : Task.CompletedTask;
 
-        var running = RoutineWorkflowFake.ExecuteAsync(f.Vm.SaveSelectedCommand);
+        var running = WpfTestHelpers.ExecuteAsync(f.Vm.SaveSelectedCommand);
 
         Assert.Single(f.Service.Applications);
         Assert.True(f.Vm.IsApplying);

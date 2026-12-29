@@ -19,13 +19,11 @@ namespace SqlPlanVisualizer.Tests.AnalysisRuleTest
 
             statement.DistinctOccurrences.Add(new DistinctOccurrence
             {
-                Location = "outer",
                 IsDistinctOn = true
             });
 
             statement.DistinctOccurrences.Add(new DistinctOccurrence
             {
-                Location = "inner",
                 IsDistinctOn = false,
                 HasJoin = true
             });

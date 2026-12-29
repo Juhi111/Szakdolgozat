@@ -17,7 +17,6 @@ public sealed class DiagnosticsViewModel : ObservableObject
     public IReadOnlyList<DiagnosticFindingItem> Items => _items;
     public IReadOnlyList<string> Categories { get; } = ["Összes", "SQL", "Terv", "Összekapcsolt"];
     public IEnumerable<DiagnosticFindingItem> VisibleItems => CategoryFilter == "Összes" ? Items : Items.Where(item => item.Category == CategoryFilter);
-    public bool HasFindings => Items.Count > 0;
     public string Summary => !_hasAnalysis ? "Még nincs elemzés. Elemezz egy SQL-t vagy tölts be egy végrehajtási tervet."
         : Items.Count == 0 ? "A jelenlegi szabályok nem jeleztek megállapítást. Ez önmagában nem bizonyít optimális lekérdezést."
         : $"{Items.Count} megállapítás: {Items.Count(i => i.Category == "SQL")} SQL, {Items.Count(i => i.Category == "Terv")} terv és {Items.Count(i => i.Category == "Összekapcsolt")} összekapcsolt megfigyelés.";
@@ -86,7 +85,6 @@ public sealed class DiagnosticsViewModel : ObservableObject
         _categoryFilter = "Összes";
         OnPropertyChanged(nameof(Items));
         OnPropertyChanged(nameof(VisibleItems));
-        OnPropertyChanged(nameof(HasFindings));
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(CategoryFilter));
     }

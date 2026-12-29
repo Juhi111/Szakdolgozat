@@ -9,7 +9,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class CastOnColumnCollector : CollectorBase<TypeCast>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(TypeCast typeCast, NodeVisit context, SqlStatementSummary summary)
@@ -40,7 +39,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                     Qualifier = qualifier,
                     TargetTypeName = targetTypeName,
                     IsDateCast = (targetTypeName == "date" || targetTypeName == "pg_catalog.date") && typeCast.TypeName.ArrayBounds.Count == 0 && !typeCast.TypeName.PctType && !typeCast.TypeName.Setof,
-                    Location = pathFormatter.Format(context),
                     SourceOffset = typeCast.Location >= 0 ? typeCast.Location : null,
                     IsTextCast = (targetTypeName == "text" || targetTypeName == "pg_catalog.text") && typeCast.TypeName.ArrayBounds.Count == 0 && !typeCast.TypeName.PctType && !typeCast.TypeName.Setof,
                 }

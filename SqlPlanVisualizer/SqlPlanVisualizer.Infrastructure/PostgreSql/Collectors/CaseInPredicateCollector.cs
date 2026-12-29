@@ -8,7 +8,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class CaseInPredicateCollector : CollectorBase<CaseExpr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(
@@ -91,7 +90,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                     ComparisonParameterNumber = comparisonParameter.Number,
                     ThenColumn = thenColumn,
                     ElseColumn = elseColumn,
-                    Location = pathFormatter.Format(context),
 
                     SourceOffset = expression.Location >= 0
                         ? expression.Location

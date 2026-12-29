@@ -18,13 +18,11 @@ public partial class QuickOptimizationViewModel
     public bool IsFetchingPlan => _planCancellation is not null;
     public bool CanFetchPlan => CanRunSqlActions && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
     public ICommand FetchPlanCommand { get; private set; } = null!;
-    public ICommand CancelPlanCommand { get; private set; } = null!;
 
     private void InitializePlanAnalysis(IDatabaseExplainService explainService)
     {
         _planAnalysis = new(_workflow, explainService);
         FetchPlanCommand = new AsyncRelayCommand(FetchPlanAsync);
-        CancelPlanCommand = new RelayCommand(CancelPlan);
         Diagnostics.RuleRequested += OpenKnowledge;
         Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke(Screen.Plans); };
     }

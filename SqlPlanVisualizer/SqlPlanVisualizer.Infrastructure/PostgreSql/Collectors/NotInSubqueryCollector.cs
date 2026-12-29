@@ -8,7 +8,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class NotInSubqueryCollector : CollectorBase<BoolExpr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
         private readonly AstContextResolver contextResolver = new();
 
         protected override void CollectNode(
@@ -50,7 +49,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 {
                     ColumnName = columnName,
                     Qualifier = qualifier,
-                    Location = pathFormatter.Format(context),
                     SourceOffset = sourceOffset
                 }
             );

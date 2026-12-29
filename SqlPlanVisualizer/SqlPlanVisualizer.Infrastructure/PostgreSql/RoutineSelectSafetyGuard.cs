@@ -2,7 +2,6 @@ using Npgsql;
 using NpgsqlTypes;
 using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
@@ -37,8 +36,7 @@ public static class RoutineSelectSafetyGuard
 
     private static Inspection Inspect(string sql)
     {
-        new ExplainQueryValidator().Validate(sql);
-        var parsed = new PostgreSqlQueryParser().Parse(sql);
+        var parsed = new ExplainQueryValidator().ParseValidated(sql);
         var result = new Inspection();
         var cteRelations = SqlTableReferences.CteRelations(parsed);
         foreach (var entry in parsed.Walk())

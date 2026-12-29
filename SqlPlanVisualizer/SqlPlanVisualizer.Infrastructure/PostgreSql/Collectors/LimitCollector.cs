@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class LimitCollector : CollectorBase<SelectStmt>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (context.FindAncestor<SelectStmt>() is not null || context.Parent is not null)
@@ -28,7 +26,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             {
                 RowLimit = rowLimit,
                 HasOrderBy = selectStatement.SortClause.Count > 0,
-                Location = pathFormatter.Format(context),
                 SourceOffset = limitConstant.Location >= 0 ? limitConstant.Location : null
             });
         }

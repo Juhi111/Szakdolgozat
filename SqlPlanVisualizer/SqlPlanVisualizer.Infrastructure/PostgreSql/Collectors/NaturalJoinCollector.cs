@@ -7,8 +7,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
     public class NaturalJoinCollector : CollectorBase<JoinExpr>
     {
-        private readonly AstPathFormatter pathFormatter = new();
-
         protected override void CollectNode(JoinExpr join, NodeVisit context, SqlStatementSummary summary)
         {
             if (!join.IsNatural)
@@ -18,7 +16,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 
             summary.NaturalJoins.Add(new NaturalJoinOccurrence
             {
-                Location = pathFormatter.Format(context),
                 SourceOffset = sourceOffset
             });
         }

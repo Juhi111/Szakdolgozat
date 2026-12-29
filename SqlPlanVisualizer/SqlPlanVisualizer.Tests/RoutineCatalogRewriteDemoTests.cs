@@ -71,19 +71,11 @@ public sealed class RoutineCatalogRewriteDemoTests
         string script = Script().Replace("szakdoga_lab", schema);
         await using var connection = new NpgsqlConnection(connectionString);
         await connection.OpenAsync();
-        async Task Execute(string text) { await using var command = new NpgsqlCommand(text, connection); await command.ExecuteNonQueryAsync(); }
         async Task<object?> Scalar(string text) { await using var command = new NpgsqlCommand(text, connection); return await command.ExecuteScalarAsync(); }
-        async Task AssertSameRows(string left, string right)
-        {
-            left = left.TrimEnd().TrimEnd(';');
-            right = right.TrimEnd().TrimEnd(';');
-            Assert.Equal(false, await Scalar($"SELECT EXISTS (({left}) EXCEPT ALL ({right}))"));
-            Assert.Equal(false, await Scalar($"SELECT EXISTS (({right}) EXCEPT ALL ({left}))"));
-        }
         try
         {
-            await Execute(script);
-            await Execute(script);
+            await connection.ExecuteTestSqlAsync(script);
+            await connection.ExecuteTestSqlAsync(script);
             Assert.Equal(40000L, await Scalar($"SELECT count(*) FROM {schema}.spv_demo_orders"));
             var service = new PostgreSqlRoutineCatalogService();
             var routines = await service.SearchAsync(options, builder.Password ?? "", "spv_demo_", schema);
@@ -99,16 +91,16 @@ public sealed class RoutineCatalogRewriteDemoTests
                 var result = Assert.Single(report.Cases);
                 string call = $"SELECT * FROM {schema}.{routine.Name}({string.Join(", ", example.Values)})";
                 Assert.True((long)(await Scalar($"SELECT count(*) FROM ({call}) AS result"))! > 0);
-                await AssertSameRows(call, result.OriginalSql);
-                await AssertSameRows(result.OriginalSql, result.SuggestedSql);
+                await connection.AssertEquivalentRowsAsync(call.Trim().TrimEnd(';'), result.OriginalSql.Trim().TrimEnd(';'));
+                await connection.AssertEquivalentRowsAsync(result.OriginalSql.Trim().TrimEnd(';'), result.SuggestedSql.Trim().TrimEnd(';'));
                 Assert.NotNull(result.Execution);
                 Assert.Contains("Actual Rows", result.Execution.SuggestedPlanJson);
             }
         }
         finally
         {
-            await Execute("ROLLBACK");
-            await Execute($"DROP SCHEMA IF EXISTS {schema} CASCADE");
+            await connection.ExecuteTestSqlAsync("ROLLBACK");
+            await connection.ExecuteTestSqlAsync($"DROP SCHEMA IF EXISTS {schema} CASCADE");
         }
     }
 }
