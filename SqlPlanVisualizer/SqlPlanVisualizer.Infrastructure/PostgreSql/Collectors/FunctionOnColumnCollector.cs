@@ -3,77 +3,30 @@ using SqlPlanVisualizer.Core.Enums;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Occurrences;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
+using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
+namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
+
+public class FunctionOnColumnCollector : CollectorBase<FuncCall>
 {
-    public class FunctionOnColumnCollector : CollectorBase<FuncCall>
+    private readonly AstPathFormatter pathFormatter = new();
+    private readonly AstContextResolver contextResolver = new();
+
+    protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
     {
-        private readonly AstPathFormatter pathFormatter = new();
-        private readonly AstContextResolver contextResolver = new();
+        if (contextResolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn)) return;
+        string name = RewriteAst.Name(function);
+        if (name is not ("lower" or "upper") || function.Args.Count != 1) return;
+        var column = function.Args[0].ColumnRef;
+        if (column is null || !AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier)) return;
 
-        protected override void CollectNode(
-            FuncCall function,
-            NodeVisit context,
-            SqlStatementSummary summary)
+        summary.FunctionOnColumnOccurrences.Add(new FunctionOnColumnOccurrence
         {
-            AstClause clause = contextResolver.GetClause(context);
-
-            if (clause != AstClause.Where && clause != AstClause.JoinOn)
-                return;
-
-            if (!TryReadFunctionName(function, out string functionName))
-                return;
-
-            if (function.Args.Count != 1)
-                return;
-
-            var column = function.Args[0].ColumnRef;
-
-            if (column is null)
-                return;
-
-            if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))
-                return;
-
-
-            var occurrence = new FunctionOnColumnOccurrence
-            {
-                FunctionName = functionName,
-                ColumnName = columnName,
-                Qualifier = qualifier,
-                Location = pathFormatter.Format(context),
-                SourceOffset = function.Location >= 0 ? function.Location : null
-            };
-
-            summary.FunctionOnColumnOccurrences.Add(occurrence);
-
-        }
-
-        private static bool TryReadFunctionName(FuncCall function, out string functionName)
-        {
-            functionName = string.Empty;
-
-            string? name;
-
-            if (function.Funcname.Count == 1)
-            {
-                name = function.Funcname[0].String?.Sval;
-            }
-            else if (function.Funcname.Count == 2 &&
-                     function.Funcname[0].String?.Sval == "pg_catalog")
-            {
-                name = function.Funcname[1].String?.Sval;
-            }
-            else
-            {
-                return false;
-            }
-
-            if (name != "lower" && name != "upper")
-                return false;
-
-            functionName = name;
-            return true;
-        }
+            FunctionName = name,
+            ColumnName = columnName,
+            Qualifier = qualifier,
+            Location = pathFormatter.Format(context),
+            SourceOffset = function.Location >= 0 ? function.Location : null
+        });
     }
 }
