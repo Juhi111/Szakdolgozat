@@ -115,12 +115,17 @@ public sealed class PlpgsqlSelectFragment
         if (IntoClause is { Length: > 0 })
         {
             int depth = 0;
-            var select = PlpgsqlNativeParser.Scan(sql).FirstOrDefault(token =>
+            PlpgsqlNativeParser.Token? select = null;
+            foreach (var token in PlpgsqlNativeParser.Scan(sql))
             {
                 if (token.Text == "(") depth++;
                 else if (token.Text == ")") depth--;
-                return depth == 0 && token.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase);
-            });
+                if (depth == 0 && token.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase))
+                {
+                    select = token;
+                    break;
+                }
+            }
             if (select is null) throw new InvalidOperationException("Az INTO célváltozó helye nem állítható elő.");
             sql = sql.Insert(select.End, " " + IntoClause);
         }

@@ -176,16 +176,21 @@ internal static class RoutineSampleQueryBuilder
 
     private static bool LocalColumns(IMessage node, IReadOnlyList<RangeVar> relations)
     {
-        bool valid = true;
         foreach (var entry in (new SelectStmt { WhereClause = node.AsNode() }).Walk())
         {
             if (entry.Node is not ColumnRef column) continue;
             var fields = column.Fields.Select(n => n.String?.Sval).ToArray();
-            if (fields.Any(f => f is null) || !relations.Any(r => fields.Length == 1 && relations.Count == 1 ||
-                fields.Length == 2 && fields[0] == (r.Alias?.Aliasname ?? r.Relname) ||
-                fields.Length == 3 && r.Alias is null && fields[0] == r.Schemaname && fields[1] == r.Relname)) valid = false;
+            if (fields.Any(field => field is null)) return false;
+            bool matchesRelation = fields.Length switch
+            {
+                1 => relations.Count == 1,
+                2 => relations.Any(relation => fields[0] == (relation.Alias?.Aliasname ?? relation.Relname)),
+                3 => relations.Any(relation => relation.Alias is null && fields[0] == relation.Schemaname && fields[1] == relation.Relname),
+                _ => false
+            };
+            if (!matchesRelation) return false;
         }
-        return valid;
+        return true;
     }
 
     private static PgSqlParser.TypeName TextType() => Parser.ParseTypeName("pg_catalog.text").GetValueOrThrow();
