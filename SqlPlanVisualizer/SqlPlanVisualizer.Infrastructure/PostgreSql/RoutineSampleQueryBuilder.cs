@@ -55,8 +55,8 @@ internal static class RoutineSampleQueryBuilder
             {
                 Node? pattern = expression.Rexpr;
                 Node? column = expression.Lexpr;
-                string? caseFunction = column?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) is "lower" or "upper"
-                    ? RewriteAst.Name(call) : null;
+                string? caseFunction = column?.FuncCall is { Args.Count: 1 } call && RewriteAst.GetFunctionName(call) is "lower" or "upper"
+                    ? RewriteAst.GetFunctionName(call) : null;
                 if (TryPatternParameter(pattern, bindings, caseFunction, out int index) && column is not null &&
                     SampleExpression(column, relations) && LocalColumns(column, local) &&
                     RoutineSelectPreparation.TryReadType(parameters[index].SqlType, out var type) && IsPatternTextType(type))
@@ -68,7 +68,7 @@ internal static class RoutineSampleQueryBuilder
         bool AddComparison(Node? parameter, Node? column, string op)
         {
             if (parameter?.FuncCall is { Args.Count: 1 } pFunc && column?.FuncCall is { Args.Count: 1 } cFunc &&
-                RewriteAst.Name(pFunc) is "lower" or "upper" && RewriteAst.Name(pFunc) == RewriteAst.Name(cFunc))
+                RewriteAst.GetFunctionName(pFunc) is "lower" or "upper" && RewriteAst.GetFunctionName(pFunc) == RewriteAst.GetFunctionName(cFunc))
             {
                 parameter = pFunc.Args[0];
                 column = cFunc.Args[0];
@@ -143,7 +143,7 @@ internal static class RoutineSampleQueryBuilder
                 return ++count == 1;
             }
             // A paraméter kis-/nagybetűs alakját csak az oszlop ugyanilyen átalakításához rendeljük hozzá.
-            if (caseFunction is not null && part?.FuncCall is { Args.Count: 1 } call && RewriteAst.Name(call) == caseFunction)
+            if (caseFunction is not null && part?.FuncCall is { Args.Count: 1 } call && RewriteAst.GetFunctionName(call) == caseFunction)
                 return Visit(call.Args[0]);
             if (part?.AExpr is { } concat && RewriteAst.Op(concat) == "||")
                 return Visit(concat.Lexpr) && Visit(concat.Rexpr);
@@ -171,7 +171,7 @@ internal static class RoutineSampleQueryBuilder
     }
     private static bool SampleExpression(Node? node, IReadOnlyList<RangeVar> relations) => node is not null &&
         !RewriteAst.Contains(node, x => x is ParamRef or SubLink or SelectStmt || x is FuncCall call &&
-            RewriteAst.Name(call) is not ("date" or "timestamp" or "timestamptz" or "extract" or "date_part" or "date_trunc" or "lower" or "upper")) &&
+            RewriteAst.GetFunctionName(call) is not ("date" or "timestamp" or "timestamptz" or "extract" or "date_part" or "date_trunc" or "lower" or "upper")) &&
         RewriteAst.Contains(node, x => x is ColumnRef) && LocalColumns(node, relations);
 
     private static bool LocalColumns(IMessage node, IReadOnlyList<RangeVar> relations)

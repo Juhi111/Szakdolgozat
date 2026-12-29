@@ -27,10 +27,10 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
             (left, right) = (right, left);
             op = RewriteAst.ReverseComparison(op);
         }
-        if (left?.FuncCall is not { } f || RewriteAst.Name(f) is not ("extract" or "date_part") || f.Args.Count != 2 ||
+        if (left?.FuncCall is not { } f || RewriteAst.GetFunctionName(f) is not ("extract" or "date_part") || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 ||
             !RewriteAst.Text(f.Args[0], out var part) || !part.Equals("year", StringComparison.OrdinalIgnoreCase) ||
-            !RewriteAst.Column(f.Args[1]))
+            !RewriteAst.IsColumnReference(f.Args[1]))
             return null;
         string column = f.Args[1].Deparse().GetValueOrThrow();
         if (DatePredicate.TryParameter(right, ["int2", "int4"], out string parameter))

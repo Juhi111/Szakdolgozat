@@ -22,8 +22,8 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
         for (int scopeIndex = 0; scopeIndex < scopes.Count; scopeIndex++)
         {
             var select = scopes[scopeIndex];
-            if (RewriteAst.DirectRelations(select) is null || select.GroupClause.Count == 0 || select.GroupClause.Any(n => !RewriteAst.Column(n)) ||
-                RewriteAst.Contains(select, n => n is SubLink || n is FuncCall f && RewriteAst.Name(f) is not ("count" or "sum" or "min" or "max" or "avg")))
+            if (RewriteAst.DirectRelations(select) is null || select.GroupClause.Count == 0 || select.GroupClause.Any(n => !RewriteAst.IsColumnReference(n)) ||
+                RewriteAst.Contains(select, n => n is SubLink || n is FuncCall f && RewriteAst.GetFunctionName(f) is not ("count" or "sum" or "min" or "max" or "avg")))
                 continue;
             var predicates = RewriteAst.Conjuncts(select.HavingClause);
             for (int i = 0; i < predicates.Count; i++)
@@ -32,9 +32,9 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
                 if (RewriteAst.Op(e) is not ("=" or "<>" or "<" or "<=" or ">" or ">="))
                     continue;
                 Node? column = null;
-                if (RewriteAst.Column(e!.Lexpr) && RewriteAst.Literal(e.Rexpr))
+                if (RewriteAst.IsColumnReference(e!.Lexpr) && RewriteAst.Literal(e.Rexpr))
                     column = e.Lexpr;
-                else if (RewriteAst.Column(e.Rexpr) && RewriteAst.Literal(e.Lexpr))
+                else if (RewriteAst.IsColumnReference(e.Rexpr) && RewriteAst.Literal(e.Lexpr))
                     column = e.Rexpr;
                 if (column is null || !select.GroupClause.Any(key => RewriteAst.SameColumn(key, column)))
                     continue;

@@ -10,10 +10,10 @@ internal static class RewriteAst
     public static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
     public static string Op(A_Expr? expr) => expr?.Kind == A_Expr_Kind.AexprOp && expr.Name.Count == 1 ? expr.Name[0].String?.Sval ?? "" : "";
     public static string ReverseComparison(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
-    public static string Name(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
+    public static string GetFunctionName(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
         function.Funcname.Count == 2 && function.Funcname[0].String?.Sval == "pg_catalog" ? function.Funcname[1].String?.Sval ?? "" : "";
-    public static bool Column(Node? node) => node?.ColumnRef is { } column && column.Fields.Count > 0 && column.Fields.All(f => f.String is not null);
-    public static bool SameColumn(Node? a, Node? b) => Column(a) && Column(b) &&
+    public static bool IsColumnReference(Node? node) => node?.ColumnRef is { } column && column.Fields.Count > 0 && column.Fields.All(f => f.String is not null);
+    public static bool SameColumn(Node? a, Node? b) => IsColumnReference(a) && IsColumnReference(b) &&
         a!.ColumnRef.Fields.Select(f => f.String.Sval).SequenceEqual(b!.ColumnRef.Fields.Select(f => f.String.Sval));
     public static bool Integer(Node? node, out int value)
     {
@@ -38,7 +38,7 @@ internal static class RewriteAst
     // A rutinok védett helyőrzőinek típusjelölése nem soronkénti oszlopkonverzió.
     public static bool ParameterTypeCast(TypeCast cast) => cast.Arg?.ParamRef is { Number: > 0 } &&
         new[] { "int2", "int4", "int8", "numeric", "text", "bool", "date", "timestamp", "timestamptz", "uuid" }.Any(name => Type(cast.TypeName, name));
-    public static bool Supported(SelectStmt? select) => select is not null && select.Op == SetOperation.SetopNone &&
+    public static bool IsSimpleSingleTableSelect(SelectStmt? select) => select is not null && select.Op == SetOperation.SetopNone &&
         select.IntoClause is null && select.LockingClause.Count == 0 &&
         select.FromClause.Count == 1 && select.FromClause[0].RangeVar is not null;
     // Minden feltétel a saját SELECT-szintjén marad. A korrelált hivatkozást nem oldjuk fel

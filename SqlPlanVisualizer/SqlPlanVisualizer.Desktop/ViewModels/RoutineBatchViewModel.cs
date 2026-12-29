@@ -35,7 +35,12 @@ public sealed class RoutineBatchViewModel : ObservableObject
         PrepareSelectedCommand = new AsyncRelayCommand(PrepareSelectedAsync);
         ReviewCommand = new AsyncRelayCommand(ReviewAsync);
         SaveSelectedCommand = new AsyncRelayCommand(SaveSelectedAsync);
-        ShowItemCommand = new RelayCommand<RoutineOptimizationItemViewModel>(item => { if (!IsBusy && Items.Contains(item!)) { SelectedItem = item; Stage = 1; } });
+        ShowItemCommand = new RelayCommand<RoutineOptimizationItemViewModel>(item =>
+        {
+            if (IsBusy || !Items.Contains(item!)) return;
+            SelectedItem = item;
+            Stage = 1;
+        });
         CancelCommand = new RelayCommand(Cancel);
     }
 
@@ -70,14 +75,29 @@ public sealed class RoutineBatchViewModel : ObservableObject
     public int Stage
     {
         get => _stage;
-        set { if (!IsBusy && value is >= 0 and <= 2) SetProperty(ref _stage, value); }
+        set
+        {
+            if (!IsBusy && value is >= 0 and <= 2)
+                SetProperty(ref _stage, value);
+        }
     }
-    private void ShowStage(int value) { _stage = value; OnPropertyChanged(nameof(Stage)); }
+    private void ShowStage(int value)
+    {
+        _stage = value;
+        OnPropertyChanged(nameof(Stage));
+    }
     public IReadOnlyList<RoutineSelectionViewModel> Candidates { get; private set; } = [];
     public string NameFilter
     {
         get => _name;
-        set { if (_name == value) return; _name = value; Reset(); Status = "A névszűrő megváltozott. Indíts új keresést."; OnPropertyChanged(); }
+        set
+        {
+            if (_name == value) return;
+            _name = value;
+            Reset();
+            Status = "A névszűrő megváltozott. Indíts új keresést.";
+            OnPropertyChanged();
+        }
     }
     public bool HasReports => Items.Any(item => item.Report is not null);
     public string SourceSummary => !_sourceSession.HasConfiguration ? "Nincs forráskapcsolat." : Describe(_sourceSession.GetConnectionDetails().Options);
@@ -340,8 +360,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
         {
             if (isCurrent())
             {
-                Items = prepared.ToArray(); Skipped = skipped.ToArray(); SelectedItem = Items.FirstOrDefault();
-                OnPropertyChanged(nameof(Items)); OnPropertyChanged(nameof(Skipped));
+                Items = prepared.ToArray();
+                Skipped = skipped.ToArray();
+                SelectedItem = Items.FirstOrDefault();
+                OnPropertyChanged(nameof(Items));
+                OnPropertyChanged(nameof(Skipped));
                 ShowStage(Items.Count > 0 ? 1 : Skipped.Count > 0 ? 2 : 0);
             }
             EndOperation(cancellation);
@@ -447,7 +470,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
                 if (suggestionFailure is not null) item.Status = suggestionFailure;
                 cancellation.Token.ThrowIfCancellationRequested();
                 if (!isCurrent()) return;
-                if (!item.InputsReady) { incomplete++; continue; }
+                if (!item.InputsReady)
+                {
+                    incomplete++;
+                    continue;
+                }
                 var outcome = await TestOneAsync(item, source.Options, source.Password, isCurrent, cancellation);
                 if (outcome == TestOutcome.Stale) return;
                 if (outcome != TestOutcome.Failed) completed++;

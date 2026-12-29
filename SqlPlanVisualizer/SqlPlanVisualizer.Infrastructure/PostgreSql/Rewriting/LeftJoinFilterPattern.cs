@@ -11,8 +11,8 @@ internal static class LeftJoinFilterPattern
         foreach (var node in RewriteAst.Conjuncts(select.WhereClause))
         {
             if (node.AExpr is not { } e || RewriteAst.Op(e) is not ("=" or "<>" or "<" or ">" or "<=" or ">=")) continue;
-            Node? column = RewriteAst.Column(e.Lexpr) && e.Rexpr is not null && RewriteAst.Literal(e.Rexpr) ? e.Lexpr :
-                RewriteAst.Column(e.Rexpr) && e.Lexpr is not null && RewriteAst.Literal(e.Lexpr) ? e.Rexpr : null;
+            Node? column = RewriteAst.IsColumnReference(e.Lexpr) && e.Rexpr is not null && RewriteAst.Literal(e.Rexpr) ? e.Lexpr :
+                RewriteAst.IsColumnReference(e.Rexpr) && e.Lexpr is not null && RewriteAst.Literal(e.Lexpr) ? e.Rexpr : null;
             if (column?.ColumnRef is { Fields.Count: 2 } c && c.Fields[0].String.Sval == alias) yield return (column, e);
         }
     }

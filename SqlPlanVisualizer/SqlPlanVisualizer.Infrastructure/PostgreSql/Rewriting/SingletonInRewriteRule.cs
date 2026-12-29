@@ -12,7 +12,7 @@ public sealed class SingletonInRewriteRule : PredicateRewriteRule
     {
         var e = predicate.AExpr;
         if (e?.Kind != A_Expr_Kind.AexprIn || e.Name.Count != 1 ||
-            e.Name[0].String?.Sval is not ("=" or "<>") || !RewriteAst.Column(e.Lexpr) ||
+            e.Name[0].String?.Sval is not ("=" or "<>") || !RewriteAst.IsColumnReference(e.Lexpr) ||
             e.Rexpr?.List?.Items.Count != 1)
             return null;
         var value = e.Rexpr.List.Items[0];

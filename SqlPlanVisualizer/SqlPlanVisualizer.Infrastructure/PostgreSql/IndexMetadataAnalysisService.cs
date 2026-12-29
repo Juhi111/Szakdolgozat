@@ -86,7 +86,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         if (table.Indexes.Count == 0)
             observations.Add(new("Indexleltár", "A lekérés időpontjában ezen a reláción nem találtunk indexet. Ez önmagában nem teljesítményprobléma."));
         var select = document?.Stmts.Count == 1 ? document.Stmts[0].Stmt.SelectStmt : null;
-        if (!RewriteAst.Supported(select) || select!.WithClause is not null || RewriteAst.Contains(select, n => n is SubLink))
+        if (!RewriteAst.IsSimpleSingleTableSelect(select) || select!.WithClause is not null || RewriteAst.Contains(select, n => n is SubLink))
         {
             observations.Add(new("Illeszkedésvizsgálat", "Az automatikus illesztés jelenleg egyetlen közvetlen táblát használó, allekérdezés nélküli SELECT esetén támogatott. Az indexleltár ettől függetlenül megtekinthető."));
             return observations;
@@ -101,8 +101,8 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         if (select.WhereClause is not null)
             foreach (var entry in (new SelectStmt { WhereClause = select.WhereClause }).Walk())
             {
-                if (entry.Node is FuncCall f && RewriteAst.Name(f) is "lower" or "upper" && f.Args.Count == 1 && f.Args[0].ColumnRef is { } column && ColumnMatches(column))
-                    functions.Add((RewriteAst.Name(f), column.Fields.Last().String.Sval, f.Location));
+                if (entry.Node is FuncCall f && RewriteAst.GetFunctionName(f) is "lower" or "upper" && f.Args.Count == 1 && f.Args[0].ColumnRef is { } column && ColumnMatches(column))
+                    functions.Add((RewriteAst.GetFunctionName(f), column.Fields.Last().String.Sval, f.Location));
             }
         foreach (var function in functions)
         {
@@ -159,7 +159,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         try
         {
             var node = PostgreSqlQueryParser.Read(() => Parser.ParseExpression(expression));
-            if (node.FuncCall is not { } f || RewriteAst.Name(f) != function || f.Args.Count != 1)
+            if (node.FuncCall is not { } f || RewriteAst.GetFunctionName(f) != function || f.Args.Count != 1)
                 return false;
             var arg = f.Args[0];
             if (arg.TypeCast is { } cast && (RewriteAst.Type(cast.TypeName, "text") || RewriteAst.Type(cast.TypeName, "varchar")))

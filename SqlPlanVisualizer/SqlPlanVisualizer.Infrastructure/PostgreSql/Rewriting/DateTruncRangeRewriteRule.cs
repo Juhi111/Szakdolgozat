@@ -21,9 +21,9 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
             (left, right) = (right, left);
             op = RewriteAst.ReverseComparison(op);
         }
-        if (left?.FuncCall is not { } f || RewriteAst.Name(f) != "date_trunc" || f.Args.Count != 2 ||
+        if (left?.FuncCall is not { } f || RewriteAst.GetFunctionName(f) != "date_trunc" || f.Args.Count != 2 ||
             f.Over is not null || f.AggFilter is not null || f.AggDistinct || f.AggOrder.Count != 0 || f.AggStar || f.AggWithinGroup ||
-            !RewriteAst.Text(f.Args[0], out var part) || !RewriteAst.Column(f.Args[1]))
+            !RewriteAst.Text(f.Args[0], out var part) || !RewriteAst.IsColumnReference(f.Args[1]))
             return null;
         part = part.ToLowerInvariant();
         string? interval = part switch

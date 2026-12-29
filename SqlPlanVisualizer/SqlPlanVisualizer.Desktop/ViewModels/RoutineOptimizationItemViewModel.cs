@@ -73,14 +73,27 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     public bool CanSuggestNonEmptyCase => Report?.NeedsNonEmptyCase == true && Plan.Parameters.Count > 0;
     public bool CanTest => CanEdit && Plan.CanTest && Plan.HasChanges && InputsReady;
     public bool CanPreview => _available && Plan.HasChanges;
-    public string TestReadiness => IsApplied ? ""
-        : _finished ? "A mentés kimenetelét ellenőrizd az adatbázisban, majd töltsd be újra a rutint."
-        : !Plan.HasChanges ? "Nincs alkalmazható SQL-módosítás."
-        : !Plan.CanTest ? Plan.TestBlockReason
-        : IsSuggestingTestCases ? "Kis adatmintából gyűjtünk tesztértékeket."
-        : !InputsReady ? "Hiányzó tesztérték: " + string.Join(", ", Cases.SelectMany(test => test.Parameters.Where(parameter => string.IsNullOrWhiteSpace(parameter.SqlValue)).Select(parameter => test.Name + " · " + parameter.Label)))
-        : IsTesting ? "A SELECT-ek ellenőrzése és mérése folyamatban van."
-        : "";
+    public string TestReadiness
+    {
+        get
+        {
+            if (IsApplied) return "";
+            if (_finished) return "A mentés kimenetelét ellenőrizd az adatbázisban, majd töltsd be újra a rutint.";
+            if (!Plan.HasChanges) return "Nincs alkalmazható SQL-módosítás.";
+            if (!Plan.CanTest) return Plan.TestBlockReason;
+            if (IsSuggestingTestCases) return "Kis adatmintából gyűjtünk tesztértékeket.";
+            if (!InputsReady)
+            {
+                var missingValues = from test in Cases
+                                    from parameter in test.Parameters
+                                    where string.IsNullOrWhiteSpace(parameter.SqlValue)
+                                    select test.Name + " · " + parameter.Label;
+                return "Hiányzó tesztérték: " + string.Join(", ", missingValues);
+            }
+            if (IsTesting) return "A SELECT-ek ellenőrzése és mérése folyamatban van.";
+            return "";
+        }
+    }
     public bool CanSaveVerified => _available && !_finished && !IsApplied && _reportMatchesInputs;
     public bool HasReport => Report is not null;
     public bool IsSuggestingTestCases

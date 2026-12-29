@@ -95,7 +95,7 @@ internal static class SqlFindingMetadataEvaluator
             ? table.ResolvedReferences.Contains(new DatabaseTableReference(null, relation.Relname))
             : relation.Schemaname == table.Schema);
 
-    private static bool DirectScope(SelectStmt? select) => RewriteAst.Supported(select) && select!.WithClause is null &&
+    private static bool DirectScope(SelectStmt? select) => RewriteAst.IsSimpleSingleTableSelect(select) && select!.WithClause is null &&
         select.FromClause[0].RangeVar.Alias?.Colnames.Count is not > 0;
 
     private static string? ColumnName(Node? expression, RangeVar relation, DatabaseTableMetadata table)

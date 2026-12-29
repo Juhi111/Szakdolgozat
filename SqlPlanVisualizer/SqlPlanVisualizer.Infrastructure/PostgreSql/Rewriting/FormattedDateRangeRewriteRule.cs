@@ -23,9 +23,9 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
         var right = predicate.AExpr.Rexpr;
         if (right?.FuncCall is not null)
             (left, right) = (right, left);
-        if (left?.FuncCall is not { } function || RewriteAst.Name(function) != "to_char" || function.Args.Count != 2 ||
+        if (left?.FuncCall is not { } function || RewriteAst.GetFunctionName(function) != "to_char" || function.Args.Count != 2 ||
             function.Over is not null || function.AggFilter is not null || function.AggDistinct || function.AggOrder.Count != 0 || function.AggStar || function.AggWithinGroup ||
-            !RewriteAst.Column(function.Args[0]) || !RewriteAst.Text(function.Args[1], out var format) || !RewriteAst.Text(right, out var value))
+            !RewriteAst.IsColumnReference(function.Args[0]) || !RewriteAst.Text(function.Args[1], out var format) || !RewriteAst.Text(right, out var value))
             return null;
         int precision = format switch { "YYYY" => 1, "YYYY-MM" => 2, "YYYY-MM-DD" => 3, _ => 0 };
         if (precision == 0 || value.Length != precision * 3 + 1 ||

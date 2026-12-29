@@ -12,8 +12,8 @@ public abstract class AggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata
     {
         if (node?.FuncCall is not { Over: null, AggFilter: null, AggDistinct: false, AggOrder.Count: 0, AggWithinGroup: false, FuncVariadic: false } f)
             return false;
-        if (RewriteAst.Name(f) == "count" && f.AggStar && f.Args.Count == 0) return true;
-        return RewriteAst.Name(f) is "count" or "sum" or "avg" or "min" or "max" && f.Args.Count == 1 &&
+        if (RewriteAst.GetFunctionName(f) == "count" && f.AggStar && f.Args.Count == 0) return true;
+        return RewriteAst.GetFunctionName(f) is "count" or "sum" or "avg" or "min" or "max" && f.Args.Count == 1 &&
             Column(f.Args[0], relation, table, false) is { TypeSchema: "pg_catalog", IsDomain: false, TypeName: "int2" or "int4" or "int8" or "numeric" };
     }
     protected static Node Target(Node value, string name) => new() { ResTarget = new ResTarget { Val = value, Name = name } };

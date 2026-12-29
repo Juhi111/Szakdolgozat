@@ -103,8 +103,8 @@ public static class ExperimentalRewriteService
             {
                 if (slot.AExpr is not { } expr) continue;
                 if (choice == "case" && expr.Kind is A_Expr_Kind.AexprOp or A_Expr_Kind.AexprLike or A_Expr_Kind.AexprIlike &&
-                    expr.Lexpr?.FuncCall is { } function && RewriteAst.Name(function) is "lower" or "upper" && function.Args.Count == 1 &&
-                    RewriteAst.Column(function.Args[0]) && function.Over is null && function.AggFilter is null && !function.AggDistinct && function.AggOrder.Count == 0)
+                    expr.Lexpr?.FuncCall is { } function && RewriteAst.GetFunctionName(function) is "lower" or "upper" && function.Args.Count == 1 &&
+                    RewriteAst.IsColumnReference(function.Args[0]) && function.Over is null && function.AggFilter is null && !function.AggDistinct && function.AggOrder.Count == 0)
                 {
                     affected?.Add(slot.Deparse().GetValueOrThrow());
                     expr.Lexpr = function.Args[0].Clone();
@@ -162,5 +162,5 @@ public static class ExperimentalRewriteService
         select.LimitOffset is null && select.IntoClause is null && select.LockingClause.Count == 0 && select.ValuesLists.Count == 0 &&
         select.FromClause.Count == 0 && select.WhereClause is null && select.SortClause.Count == 0 && select.LimitCount is null &&
         select.WithClause is null && select.Op == SetOperation.SetopNone && select.TargetList.Count > 0 &&
-        select.TargetList.All(n => n.ResTarget is { } target && string.IsNullOrEmpty(target.Name) && RewriteAst.Column(target.Val));
+        select.TargetList.All(n => n.ResTarget is { } target && string.IsNullOrEmpty(target.Name) && RewriteAst.IsColumnReference(target.Val));
 }

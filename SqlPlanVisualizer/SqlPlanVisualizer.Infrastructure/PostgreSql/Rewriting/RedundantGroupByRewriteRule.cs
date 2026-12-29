@@ -9,7 +9,7 @@ public sealed class RedundantGroupByRewriteRule(IEnumerable<DatabaseTableMetadat
     protected override string RuleId => Id;
     protected override string Title => "Csoportosítás a teljes elsődleges kulccsal";
     protected override string Explanation => "A teljes elsődleges kulcs egyetlen táblasort azonosít. Az ugyanebből a táblából származó további csoportosító oszlopok ezért elhagyhatók; az oszlopok a kimenetben megmaradnak.";
-    protected override bool Supports(SelectStmt s) => RewriteAst.Supported(s) && s.WithClause is null && s.GroupClause.Count > 1;
+    protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s) && s.WithClause is null && s.GroupClause.Count > 1;
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;

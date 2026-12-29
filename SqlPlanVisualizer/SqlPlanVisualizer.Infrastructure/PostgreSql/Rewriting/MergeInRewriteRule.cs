@@ -9,7 +9,7 @@ public sealed class MergeInRewriteRule(IEnumerable<DatabaseTableMetadata>? table
     protected override string RuleId => Id;
     protected override string Title => "IN-listák összevonása";
     protected override string Explanation => "AND esetén a közös, OR esetén az összes felsorolt értéket tartjuk meg egyetlen IN-listában. Az üres AND-metszet egyetlen sort sem enged át a WHERE feltételen.";
-    protected override bool Supports(SelectStmt s) => RewriteAst.Supported(s);
+    protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s);
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;

@@ -13,12 +13,12 @@ public sealed class AggregateFilterRewriteRule : StructuralRewriteRule
         bool changed = false;
         foreach (var f in parsed.Descendants<FuncCall>())
         {
-            if (RewriteAst.Name(f) is not ("count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or") ||
+            if (RewriteAst.GetFunctionName(f) is not ("count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or") ||
                 f.Over is not null || f.AggFilter is not null || f.AggOrder.Count != 0 || f.AggWithinGroup || f.FuncVariadic ||
                 f.Args.Count != 1 || f.Args[0].CaseExpr is not { Arg: null, Args.Count: 1 } c ||
                 c.Defresult is not null && c.Defresult.AConst is not { Isnull: true } ||
                 c.Args[0].CaseWhen is not { } branch ||
-                !(RewriteAst.Column(branch.Result) || RewriteAst.Integer(branch.Result, out _)) ||
+                !(RewriteAst.IsColumnReference(branch.Result) || RewriteAst.Integer(branch.Result, out _)) ||
                 RewriteAst.Contains(branch.Expr, n => n is FuncCall or SubLink)) continue;
             f.Args[0] = branch.Result.Clone();
             f.AggFilter = branch.Expr.Clone();

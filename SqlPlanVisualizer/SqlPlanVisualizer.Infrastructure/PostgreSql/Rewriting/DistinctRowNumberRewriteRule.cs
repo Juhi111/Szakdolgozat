@@ -102,7 +102,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         s.DistinctClause.Count == 1 && s.DistinctClause[0].NodeCase == Node.NodeOneofCase.None;
 
     // Az ismeretlen függvény lehet változó értékű vagy mellékhatásos; a neve önmagában nem igazolja a biztonságát.
-    private static bool SafeFunction(FuncCall f) => RewriteAst.Name(f) is
+    private static bool SafeFunction(FuncCall f) => RewriteAst.GetFunctionName(f) is
         "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or" or "every" or
         "array_agg" or "string_agg" or "jsonb_agg" or "jsonb_build_object" or "jsonb_build_array" or
         "lower" or "upper" or "length" or "char_length" or "octet_length" or "btrim" or "ltrim" or "rtrim" or

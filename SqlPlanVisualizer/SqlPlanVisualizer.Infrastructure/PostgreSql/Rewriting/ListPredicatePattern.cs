@@ -9,7 +9,7 @@ internal static class ListPredicatePattern
         expression = node.AExpr!;
         values = expression?.Rexpr?.List?.Items.ToList() ?? new();
         return expression?.Kind == A_Expr_Kind.AexprIn && expression.Name.Count == 1 &&
-            expression.Name[0].String?.Sval is "=" or "<>" && RewriteAst.Column(expression.Lexpr) && RewriteAst.Homogeneous(values);
+            expression.Name[0].String?.Sval is "=" or "<>" && RewriteAst.IsColumnReference(expression.Lexpr) && RewriteAst.Homogeneous(values);
     }
     public static bool OrEquals(Node node, out Node column, out List<Node> values) =>
         Comparisons(node, BoolExprType.OrExpr, "=", out column, out values);
@@ -35,8 +35,8 @@ internal static class ListPredicatePattern
         column = value = null!;
         if (node.AExpr is not { } expression || RewriteAst.Op(expression) != op) return false;
         column = expression.Lexpr; value = expression.Rexpr;
-        if (RewriteAst.Literal(column) && RewriteAst.Column(value)) (column, value) = (value, column);
-        return RewriteAst.Column(column) && RewriteAst.Literal(value);
+        if (RewriteAst.Literal(column) && RewriteAst.IsColumnReference(value)) (column, value) = (value, column);
+        return RewriteAst.IsColumnReference(column) && RewriteAst.Literal(value);
     }
     public static int? Offset(Node node) => node.AExpr is { Location: >= 0 } e ? e.Location :
         node.BoolExpr is { Location: >= 0 } b ? b.Location : null;

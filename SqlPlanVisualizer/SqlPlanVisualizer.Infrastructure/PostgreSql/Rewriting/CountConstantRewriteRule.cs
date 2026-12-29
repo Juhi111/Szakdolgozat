@@ -13,7 +13,7 @@ public sealed class CountConstantRewriteRule : StructuralRewriteRule
         bool changed = false;
         foreach (var f in parsed.Descendants<FuncCall>())
         {
-            if (RewriteAst.Name(f) != "count" || f.AggStar || f.AggDistinct || f.FuncVariadic || f.AggWithinGroup ||
+            if (RewriteAst.GetFunctionName(f) != "count" || f.AggStar || f.AggDistinct || f.FuncVariadic || f.AggWithinGroup ||
                 f.AggOrder.Count != 0 || f.Args.Count != 1 || f.Args[0].AConst is not { Isnull: false } literal || literal.Ival is null) continue;
             f.Args.Clear(); f.AggStar = true;
             changed = true;

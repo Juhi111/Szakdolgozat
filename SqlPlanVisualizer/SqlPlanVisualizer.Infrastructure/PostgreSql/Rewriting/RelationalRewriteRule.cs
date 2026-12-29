@@ -105,7 +105,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
-        if (!RewriteAst.Column(node))
+        if (!RewriteAst.IsColumnReference(node))
             return null;
         var parts = node!.ColumnRef.Fields.Select(f => f.String.Sval).ToArray();
         bool matches = parts.Length == 1 && unqualified ||

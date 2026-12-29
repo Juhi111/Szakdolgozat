@@ -10,8 +10,8 @@ public sealed class DateTruncCollector : CollectorBase<FuncCall>
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
     {
         if (new AstContextResolver().GetClause(context) is not (AstClause.Where or AstClause.JoinOn) ||
-            RewriteAst.Name(function) != "date_trunc" || function.Args.Count is < 2 or > 3 ||
-            !RewriteAst.Text(function.Args[0], out var part) || !RewriteAst.Column(function.Args[1]))
+            RewriteAst.GetFunctionName(function) != "date_trunc" || function.Args.Count is < 2 or > 3 ||
+            !RewriteAst.Text(function.Args[0], out var part) || !RewriteAst.IsColumnReference(function.Args[1]))
             return;
         summary.DateTruncOccurrences.Add(new(part, function.Args[1].Deparse().GetValueOrThrow(), function.Location >= 0 ? function.Location : null));
     }

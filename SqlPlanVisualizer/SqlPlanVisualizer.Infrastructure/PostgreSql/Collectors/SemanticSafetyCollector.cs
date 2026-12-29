@@ -39,7 +39,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
         foreach (var target in select.TargetList)
         {
             if (target.ResTarget?.Val?.FuncCall is not { AggDistinct: false, AggFilter: null, Over: null, AggOrder.Count: 0 } f ||
-                RewriteAst.Name(f) != "count" || !(f.AggStar || f.Args.Count == 1 && RewriteAst.Integer(f.Args[0], out _))) continue;
+                RewriteAst.GetFunctionName(f) != "count" || !(f.AggStar || f.Args.Count == 1 && RewriteAst.Integer(f.Args[0], out _))) continue;
             summary.SemanticObservations.Add(new("COUNT_AFTER_LEFT_JOIN", "A COUNT a pár nélküli bal oldali sort is számolja",
                 "A LEFT JOIN jobb oldali találat nélkül is megtartja a bal oldali sort. A COUNT(*) vagy nem NULL konstans számlálása ezért nem feltétlenül a jobb oldali találatok számát adja; egy ilyen sornál 0 helyett 1 lehet az eredmény.",
                 "Ha a jobb oldali találatokat számolnád, annak egy igazoltan nem NULL azonosítóját számold. Ellenőrizd a szándékot és a kapcsolás többszörözését; az eredményt megváltoztató cserét nem végezzük automatikusan.", f.Location >= 0 ? f.Location : null));
@@ -48,7 +48,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
 
     private static void Aggregate(FuncCall function, SqlStatementSummary summary)
     {
-        string name = RewriteAst.Name(function);
+        string name = RewriteAst.GetFunctionName(function);
         int? offset = function.Location >= 0 ? function.Location : null;
         if (name == "count" && !function.AggDistinct && function.Args.Count == 1 && function.Args[0].CaseExpr is { Args.Count: > 0 } c &&
             c.Defresult?.AConst is { Isnull: false } && c.Args.All(n => n.CaseWhen?.Result?.AConst is { Isnull: false }))
@@ -71,7 +71,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
             return;
         bool knownTimestamp = left.TypeCast is { } cast &&
             (RewriteAst.Type(cast.TypeName, "timestamp") || RewriteAst.Type(cast.TypeName, "timestamptz"));
-        if (!RewriteAst.Column(left) && !(knownTimestamp && RewriteAst.Column(left.TypeCast.Arg)))
+        if (!RewriteAst.IsColumnReference(left) && !(knownTimestamp && RewriteAst.IsColumnReference(left.TypeCast.Arg)))
             return;
         var upper = e.Rexpr.List.Items[1];
         if (upper.TypeCast is { } typed)

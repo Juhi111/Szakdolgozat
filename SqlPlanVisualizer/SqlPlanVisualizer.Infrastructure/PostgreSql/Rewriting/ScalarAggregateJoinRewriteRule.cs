@@ -45,7 +45,7 @@ public sealed class ScalarAggregateJoinRewriteRule(IEnumerable<DatabaseTableMeta
                 aggregate.FuncCall.Args[0] = QualifiedColumn(relation, aggregate.FuncCall.Args[0].ColumnRef.Fields.Last().String.Sval);
             grouped.TargetList.Add(Target(aggregate, output));
             Node value = PgAst.Column(alias, output).AsNode();
-            if (RewriteAst.Name(aggregate.FuncCall) == "count")
+            if (RewriteAst.GetFunctionName(aggregate.FuncCall) == "count")
             {
                 var coalesce = RewriteAst.Parse("SELECT COALESCE(NULL, 0::pg_catalog.int8)").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;
                 coalesce.CoalesceExpr.Args[0] = value;

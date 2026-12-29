@@ -9,7 +9,7 @@ public sealed class CoalesceFilterRewriteRule(IEnumerable<DatabaseTableMetadata>
     protected override string RuleId => Id;
     protected override string Title => "Fölösleges NULL-helyettesítés elhagyása a szűrésből";
     protected override string Explanation => "A helyettesítő érték sem teljesíti a feltételt, ezért a NULL-os sor mindkét változatban kiesik. Közvetlenül az oszlopra szűrünk; a WHERE feltétel megmarad.";
-    protected override bool Supports(SelectStmt s) => RewriteAst.Supported(s);
+    protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s);
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;

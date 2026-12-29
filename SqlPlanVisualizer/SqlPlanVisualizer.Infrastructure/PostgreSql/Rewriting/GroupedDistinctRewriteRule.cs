@@ -24,16 +24,16 @@ public sealed class GroupedDistinctRewriteRule : StructuralRewriteRule
     {
         if (query.DistinctClause.Count != 1 || query.DistinctClause[0].NodeCase != Node.NodeOneofCase.None || query.GroupClause.Count == 0)
             return false;
-        if (!query.GroupClause.All(group => RewriteAst.Column(group) &&
+        if (!query.GroupClause.All(group => RewriteAst.IsColumnReference(group) &&
             query.TargetList.Any(target => RewriteAst.SameColumn(group, target.ResTarget?.Val))))
             return false;
         if (!query.TargetList.All(target => target.ResTarget?.Val is { } value &&
-            (RewriteAst.Column(value) || value.FuncCall is { Over: null } function && IsSupportedAggregate(function))))
+            (RewriteAst.IsColumnReference(value) || value.FuncCall is { Over: null } function && IsSupportedAggregate(function))))
             return false;
         return !RewriteAst.Contains(query, node => node is SubLink or RangeFunction ||
             node is FuncCall function && (function.Over is not null || !IsSupportedAggregate(function)));
     }
 
     private static bool IsSupportedAggregate(FuncCall function) =>
-        RewriteAst.Name(function) is "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or";
+        RewriteAst.GetFunctionName(function) is "count" or "sum" or "avg" or "min" or "max" or "bool_and" or "bool_or";
 }

@@ -8,7 +8,7 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
     protected override string RuleId => "REDUNDANT_DISTINCT_REWRITE";
     protected override string Title => "A kulcs már biztosítja az egyediséget";
     protected override string Explanation => "A kiválasztott oszlopok tartalmazzák a tábla teljes, nem halasztható elsődleges kulcsát. Ebben az egyszerű lekérdezésben a DISTINCT elhagyható.";
-    protected override bool Supports(SelectStmt s) => RewriteAst.Supported(s) && s.GroupClause.Count == 0 &&
+    protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s) && s.GroupClause.Count == 0 &&
         s.HavingClause is null && s.WindowClause.Count == 0 && s.ValuesLists.Count == 0;
 
     private static bool HasUniqueProjection(SelectStmt s, RangeVar relation, DatabaseTableMetadata table)

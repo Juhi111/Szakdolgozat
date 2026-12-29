@@ -27,9 +27,9 @@ public sealed class ArithmeticEqualityRewriteRule : PredicateRewriteRule
             !RewriteAst.Integer(right, out int target))
             return null;
         Node column = arithmetic.Lexpr, constant = arithmetic.Rexpr;
-        if (RewriteAst.Op(arithmetic) == "+" && !RewriteAst.Column(column) && RewriteAst.Column(constant))
+        if (RewriteAst.Op(arithmetic) == "+" && !RewriteAst.IsColumnReference(column) && RewriteAst.IsColumnReference(constant))
             (column, constant) = (constant, column);
-        if (!RewriteAst.Column(column) || !RewriteAst.Integer(constant, out int delta))
+        if (!RewriteAst.IsColumnReference(column) || !RewriteAst.Integer(constant, out int delta))
             return null;
         long adjusted = RewriteAst.Op(arithmetic) == "+" ? (long)target - delta : (long)target + delta;
         if (adjusted < int.MinValue || adjusted > int.MaxValue)

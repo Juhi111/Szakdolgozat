@@ -45,11 +45,11 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
 
     private static Node? DateColumn(Node? node)
     {
-        if (node?.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date") && RewriteAst.Column(cast.Arg))
+        if (node?.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date") && RewriteAst.IsColumnReference(cast.Arg))
             return cast.Arg;
-        if (node?.FuncCall is { } function && RewriteAst.Name(function) == "date" && function.Args.Count == 1 &&
+        if (node?.FuncCall is { } function && RewriteAst.GetFunctionName(function) == "date" && function.Args.Count == 1 &&
             function.Over is null && function.AggFilter is null && !function.AggDistinct && function.AggOrder.Count == 0 &&
-            !function.AggStar && !function.AggWithinGroup && RewriteAst.Column(function.Args[0]))
+            !function.AggStar && !function.AggWithinGroup && RewriteAst.IsColumnReference(function.Args[0]))
             return function.Args[0];
         return null;
     }

@@ -16,7 +16,7 @@ public sealed class DuplicateOrderByRewriteRule : StructuralRewriteRule
             var seen = new List<Node>();
             for (int i = 0; i < select.SortClause.Count; i++)
             {
-                if (select.SortClause[i].SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.Column(sort.Node)) continue;
+                if (select.SortClause[i].SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.IsColumnReference(sort.Node)) continue;
                 if (!seen.Any(n => RewriteAst.SameColumn(n, sort.Node))) { seen.Add(sort.Node); continue; }
                 select.SortClause.RemoveAt(i--);
                 changed = true;

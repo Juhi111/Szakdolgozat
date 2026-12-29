@@ -18,7 +18,7 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
         if (clause is not (AstClause.Where or AstClause.JoinOn))
             return;
 
-        string functionName = RewriteAst.Name(function);
+        string functionName = RewriteAst.GetFunctionName(function);
         if (functionName is not ("extract" or "date_part") || function.Args.Count != 2)
             return;
 

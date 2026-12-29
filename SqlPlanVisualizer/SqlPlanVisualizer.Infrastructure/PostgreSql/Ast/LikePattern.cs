@@ -12,7 +12,7 @@ internal sealed record LikePattern(string Pattern, string Literal, bool HasWildc
         if (operand?.FuncCall is { } function)
         {
             if (function.Funcname.Count != 2 || function.Funcname[0].String?.Sval != "pg_catalog" ||
-                RewriteAst.Name(function) != "like_escape" || function.Args.Count != 2 ||
+                RewriteAst.GetFunctionName(function) != "like_escape" || function.Args.Count != 2 ||
                 !RewriteAst.Text(function.Args[1], out escape)) return null;
             operand = function.Args[0];
         }

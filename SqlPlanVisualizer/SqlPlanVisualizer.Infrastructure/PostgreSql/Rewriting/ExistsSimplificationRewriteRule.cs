@@ -33,7 +33,7 @@ public sealed class ExistsSimplificationRewriteRule : StructuralRewriteRule
         if (query.DistinctClause.Any(node => node.NodeCase != Node.NodeOneofCase.None) ||
             query.LimitCount is not null && (!RewriteAst.Integer(query.LimitCount, out int limit) || limit <= 0))
             return false;
-        if (query.SortClause.Any(node => node.SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.Column(sort.Node)))
+        if (query.SortClause.Any(node => node.SortBy is not { UseOp.Count: 0 } sort || !RewriteAst.IsColumnReference(sort.Node)))
             return false;
         if (!query.TargetList.All(target => IsSimpleTarget(target.ResTarget?.Val)))
             return false;
@@ -42,5 +42,5 @@ public sealed class ExistsSimplificationRewriteRule : StructuralRewriteRule
     }
 
     private static bool IsSimpleTarget(Node? value) => value is not null &&
-        (RewriteAst.Column(value) || value.ColumnRef?.Fields.LastOrDefault()?.AStar is not null || value.AConst is not null);
+        (RewriteAst.IsColumnReference(value) || value.ColumnRef?.Fields.LastOrDefault()?.AStar is not null || value.AConst is not null);
 }
