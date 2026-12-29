@@ -1,9 +1,7 @@
 using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using SqlPlanVisualizer.Core.Practice;
 using SqlPlanVisualizer.Core.Visualization;
 using SqlPlanVisualizer.Desktop.Controls;
@@ -19,9 +17,9 @@ public class PracticeViewTests
     [InlineData(false, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void ReturningToNodeQuestionRestoresDraftSelectionAndDetails(bool testMode, bool submit)
+    public async Task ReturningToNodeQuestionRestoresDraftSelectionAndDetails(bool testMode, bool submit)
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             if (testMode) Click(window, "TestButton");
             var view = window.PracticeContent;
@@ -47,9 +45,9 @@ public class PracticeViewTests
     }
 
     [Fact]
-    public void SortQuestionShowsDiskEvidenceAndCompactFeedbackWithoutRevealingTheAnswerInAdvance()
+    public async Task SortQuestionShowsDiskEvidenceAndCompactFeedbackWithoutRevealingTheAnswerInAdvance()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var practice = window.PracticeContent;
             var question = window.Session.Exercises.Single(q => q.Id == "sort-disk");
@@ -90,9 +88,9 @@ public class PracticeViewTests
     }
 
     [Fact]
-    public void QuestionNavigationRestoresUnsubmittedChoiceInTheTemplate()
+    public async Task QuestionNavigationRestoresUnsubmittedChoiceInTheTemplate()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             var questions = window.Session.Exercises.Where(q => q.Kind == "choice").Take(2).ToArray();
@@ -110,9 +108,9 @@ public class PracticeViewTests
     }
 
     [Fact]
-    public void NewSessionSelectsFirstQuestionAfterReplacingTheExerciseCollection()
+    public async Task NewSessionSelectsFirstQuestionAfterReplacingTheExerciseCollection()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             picker.SelectedIndex = 3;
@@ -126,9 +124,9 @@ public class PracticeViewTests
     }
 
     [Fact]
-    public void GuidedSessionSupportsNodeClicksChoicesRetryAndReview()
+    public async Task GuidedSessionSupportsNodeClicksChoicesRetryAndReview()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             var graph = (PlanGraphView)window.PracticeContent.FindName("Graph");
@@ -171,9 +169,9 @@ public class PracticeViewTests
         });
     }
     [Fact]
-    public void TestModeHidesHintsAndExplanationsUntilCompletion()
+    public async Task TestModeHidesHintsAndExplanationsUntilCompletion()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             Click(window, "TestButton");
             Layout(window);
@@ -198,9 +196,9 @@ public class PracticeViewTests
         });
     }
     [Fact]
-    public void SingleQuestionSelectorKeepsRecordedProgressAndAnswers()
+    public async Task SingleQuestionSelectorKeepsRecordedProgressAndAnswers()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var picker = (ComboBox)window.PracticeContent.FindName("ExercisePicker");
             var progress = (ProgressBar)window.PracticeContent.FindName("ProgressBar");
@@ -228,9 +226,9 @@ public class PracticeViewTests
     }
 
     [Fact]
-    public void KnowledgeTabNavigationPreservesThePracticeSessionAndUnsubmittedDraft()
+    public async Task KnowledgeTabNavigationPreservesThePracticeSessionAndUnsubmittedDraft()
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             var practice = window.PracticeContent;
             var session = window.Session;
@@ -257,9 +255,9 @@ public class PracticeViewTests
     [Theory]
     [InlineData(1180, 780)]
     [InlineData(980, 700)]
-    public void PracticeKeepsNodeDataVisibleWithoutShrinkingThePlan(double width, double height)
+    public async Task PracticeKeepsNodeDataVisibleWithoutShrinkingThePlan(double width, double height)
     {
-        OnSta(window =>
+        await WithPractice(window =>
         {
             Layout(window, width, height);
             var practice = window.PracticeContent;
@@ -313,51 +311,30 @@ public class PracticeViewTests
         Assert.True(button.IsEnabled);
         button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     }
-    private static void OnSta(Action<PracticeHost> action)
+    private static Task WithPractice(Action<PracticeHost> action) => WpfTestHelpers.OnSta(() =>
     {
-        Exception? error = null;
-        var thread = new Thread(() =>
+        PracticeHost? window = null;
+        try
         {
-            PracticeHost? window = null;
-            try
+            window = new();
+            Layout(window);
+            action(window);
+            Layout(window, 1000, 650);
+        }
+        finally
+        {
+            if (window is not null)
             {
-                window = new();
-                Layout(window);
-                action(window);
-                Layout(window, 1000, 650);
+                foreach (var question in window.Session.Exercises.Where(q => window.Session.First(q.Id) is null))
+                    window.Session.Submit(question.Id, question.Answer);
+                window.Session.Finish();
+                window.Window.Close();
             }
-            catch (Exception ex) { error = ex; }
-            finally
-            {
-                if (window is not null)
-                {
-                    foreach (var q in window.Session.Exercises.Where(q => window.Session.First(q.Id) is null))
-                        window.Session.Submit(q.Id, q.Answer);
-                    window.Session.Finish();
-                    window.Window.Close();
-                }
-            }
-        });
-        thread.SetApartmentState(ApartmentState.STA);
-        thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(90)));
-        if (error is not null)
-            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(error).Throw();
-    }
-    private static void Snapshot(PracticeHost w, string name)
-    {
-        var workspace = Environment.GetEnvironmentVariable("GITHUB_WORKSPACE");
-        if (workspace is null)
-            return;
-        var root = (FrameworkElement)w.Window.Content;
-        var bitmap = new RenderTargetBitmap((int)root.ActualWidth, (int)root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-        bitmap.Render(root);
-        var encoder = new PngBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        var dir = Path.Combine(workspace, "TestResults", "Windows", "knowledge");
-        Directory.CreateDirectory(dir);
-        using var file = File.Create(Path.Combine(dir, name + ".png"));
-        encoder.Save(file);
-    }
+        }
+    }, TimeSpan.FromSeconds(90));
+
+    private static void Snapshot(PracticeHost window, string name) =>
+        SaveSnapshot((FrameworkElement)window.Window.Content, name, Brushes.Transparent, "knowledge");
+
     private static void Layout(PracticeHost w, double width = 1360, double height = 900) => WpfTestHelpers.Layout(w.Window, width, height);
 }

@@ -241,6 +241,18 @@ namespace SqlPlanVisualizer.Tests.ParserTests
             Assert.DoesNotContain("select_stmt", finding.Description);
         }
 
+        [Theory]
+        [InlineData("o.id", "o.id", true)]
+        [InlineData("o.id", "c.id", false)]
+        [InlineData("o.id", "id", false)]
+        [InlineData("o.\"Év\"", "o.\"Év\"", true)]
+        [InlineData("o.\"Év\"", "o.\"év\"", false)]
+        public void HavingGroupKeyComparisonPreservesQualifiersAndQuotedNames(string groupKey, string filterKey, bool matches)
+        {
+            var statement = ParseSingle($"SELECT {groupKey}, COUNT(*) FROM orders o, customers c GROUP BY {groupKey} HAVING {filterKey} > 1");
+            Assert.Equal(matches ? 1 : 0, statement.RowFiltersInHaving.Count);
+        }
+
         [Fact]
         public void ParseSummary_Having_CollectsOnlyGroupKeyFilter()
         {

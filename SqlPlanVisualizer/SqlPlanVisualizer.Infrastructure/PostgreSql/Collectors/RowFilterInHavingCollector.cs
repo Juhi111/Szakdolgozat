@@ -51,7 +51,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             if (!AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))
                 return;
 
-            if (!select.GroupClause.Any(item => SameColumnReference(column, item.ColumnRef)))
+            if (!select.GroupClause.Any(item => RewriteAst.SameColumn(column.AsNode(), item)))
                 return;
 
             summary.RowFiltersInHaving.Add(new RowFilterInHavingOccurrence
@@ -74,23 +74,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 if (parent is not BoolExpr { Boolop: BoolExprType.AndExpr }) return null;
             }
             return null;
-        }
-
-        private static bool SameColumnReference(ColumnRef first, ColumnRef second)
-        {
-            if (first.Fields.Count != second.Fields.Count)
-                return false;
-
-            for (int i = 0; i < first.Fields.Count; i++)
-            {
-                var firstPart = first.Fields[i].String;
-                var secondPart = second.Fields[i].String;
-
-                if (firstPart is null || secondPart is null || firstPart.Sval != secondPart.Sval)
-                    return false;
-            }
-
-            return true;
         }
     }
 }

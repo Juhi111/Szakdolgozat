@@ -216,19 +216,13 @@ public partial class PlanGraphView : UserControl
         _selected = node;
         SetCurrentValue(SelectedNodeProperty, node);
 
-        foreach (var pair in _cards)
-            pair.Value.BorderThickness = new Thickness(2);
-        foreach (var pair in _cards)
-            pair.Value.BorderBrush = Color(ReferenceEquals(pair.Key, node) ? "#008B91" : _changedKeys.Contains(PlanStructureComparison.Key(pair.Key)) ? "#8854C0" : "#CBD6E1");
-        foreach (var card in _cards.Where(c => PlanStructureComparison.Key(c.Key) == FocusGroup))
+        foreach (var (candidate, card) in _cards)
         {
-            card.Value.BorderBrush = Brushes.DarkGoldenrod;
-            card.Value.BorderThickness = new Thickness(4);
-        }
-        foreach (var card in _cards.Where(c => _comparisonNodes.Contains(c.Key)))
-        {
-            card.Value.BorderBrush = Brushes.DarkGoldenrod;
-            card.Value.BorderThickness = new Thickness(4);
+            string key = PlanStructureComparison.Key(candidate);
+            bool highlighted = key == FocusGroup || _comparisonNodes.Contains(candidate);
+            card.BorderThickness = new Thickness(highlighted ? 4 : 2);
+            card.BorderBrush = highlighted ? Brushes.DarkGoldenrod
+                : Color(ReferenceEquals(candidate, node) ? "#008B91" : _changedKeys.Contains(key) ? "#8854C0" : "#CBD6E1");
         }
         FillDetails();
     }

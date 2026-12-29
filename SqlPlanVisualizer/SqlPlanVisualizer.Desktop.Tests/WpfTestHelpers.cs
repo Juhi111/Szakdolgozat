@@ -67,7 +67,7 @@ internal static class WpfTestHelpers
         encoder.Save(output);
     }
 
-    internal static Task OnSta(Action action)
+    internal static Task OnSta(Action action, TimeSpan? timeout = null)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -77,7 +77,7 @@ internal static class WpfTestHelpers
         })
         { IsBackground = true };
         thread.SetApartmentState(ApartmentState.STA); thread.Start();
-        return completion.Task.WaitAsync(SyncTimeout);
+        return completion.Task.WaitAsync(timeout ?? SyncTimeout);
     }
 
     internal static Task OnStaAsync(Func<Task> action)

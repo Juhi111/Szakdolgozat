@@ -1,5 +1,4 @@
 using System.IO;
-using System.Windows.Input;
 using SqlPlanVisualizer.Core.Interfaces;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Models.Database;

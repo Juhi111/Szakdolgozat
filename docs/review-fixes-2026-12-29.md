@@ -33,3 +33,10 @@ A módosított SQL újraparszolása, friss adatbázis-metaadat-ellenőrzés, rut
 A Core/Infrastructure helyi tesztköre 1408 sikeres, 87 kihagyott, 0 hibás teszttel futott le. A kihagyott adatbázisos/értékelési tesztek nem számítanak sikeres futásnak. A Desktop és Desktop.Tests Windows-célú keresztfordítása sikeres, 0 figyelmeztetéssel és 0 hibával; ez nem WPF-futtatás. A CI ténylegesen futtatja a WPF-teszteket, valamint a PostgreSQL 16/18 integrációkat.
 
 Új regressziók: gyakorló csomópontválasz visszaállítása piszkozatként és rögzített válaszként; kártyaobjektumok megőrzése kijelölésnél; rejtett részletek késleltetett felépítése; ismételt fókusznál összecsukott ág feltárása; egyterves mód visszaállítása; BitmapAnd/BitmapOr/Parallel rövid magyarázatok.
+
+## Lezáró takarítás
+
+- A gyakorlótesztek közös STA-szálkezelőt és képmentőt használnak. A 90 másodperces időkeret, a feladatsor lezárása, az ablak felszabadítása és a CI képmappája megmaradt.
+- A HAVING collector a meglévő oszlophivatkozás-összehasonlítót használja; a saját ciklus törölve. A regressziók eltérő aliasokat, minősítést, idézőjeles ékezetes neveket és kis-/nagybetűket fednek le.
+- A tervkártyák kerete egyetlen bejárásban frissül. A kiemelés továbbra is megelőzi a kijelölést és a változásjelzést; a kiemelés törlése visszaállítja a megfelelő színt és vastagságot.
+- A nem használt Input import és az üres szövegösszefűzés törölve.

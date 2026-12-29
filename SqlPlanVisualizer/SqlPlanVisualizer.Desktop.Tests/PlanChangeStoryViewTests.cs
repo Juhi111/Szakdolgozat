@@ -12,6 +12,30 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class PlanChangeStoryViewTests
 {
     [Fact]
+    public Task HighlightedCardsOverrideSelectionAndRestoreTheirNormalBorders() => OnSta(() =>
+    {
+        var child = new PlanNode { NodeType = "Seq Scan" };
+        var root = new PlanNode { NodeType = "Sort", Children = [child] };
+        var result = new CombinedAnalysisResult(new(new() { StatementIndex = 1 }, new(1, root)), [], []);
+        var graph = new PlanGraphView { Result = result, ShowDetails = false,
+            CounterpartRoot = new PlanNode { NodeType = "Hash", Children = [new() { NodeType = "Seq Scan" }] } };
+        Layout(graph);
+        var cards = ((Canvas)graph.FindName("GraphCanvas")).Children.OfType<Border>().ToArray();
+        graph.SelectedNode = child;
+        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)cards[0].BorderBrush).Color);
+        graph.FocusGroup = PlanStructureComparison.Key(root);
+        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)cards[0].BorderBrush).Color);
+        graph.FocusComparisonNodes([child]);
+        Assert.All(cards, card => Assert.Equal(new Thickness(4), card.BorderThickness));
+        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)cards[1].BorderBrush).Color);
+        graph.FocusGroup = null;
+        graph.FocusComparisonNodes([]);
+        Assert.All(cards, card => Assert.Equal(new Thickness(2), card.BorderThickness));
+        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)cards[0].BorderBrush).Color);
+        Assert.Equal(Color.FromRgb(0, 139, 145), ((SolidColorBrush)cards[1].BorderBrush).Color);
+    });
+
+    [Fact]
     public Task RepeatedComparisonFocusRevealsACollapsedTarget() => OnSta(() =>
     {
         var child = new PlanNode { NodeType = "Seq Scan" };
