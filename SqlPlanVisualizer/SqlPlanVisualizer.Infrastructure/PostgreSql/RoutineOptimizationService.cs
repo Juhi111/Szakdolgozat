@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PgSqlParser;
 using System.Runtime.CompilerServices;
 using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Interfaces;
@@ -72,50 +73,62 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
         var rows = new List<RoutineCaseTestReport>();
         for (int caseIndex = 0; caseIndex < inputs.Length; caseIndex++)
-        {
             foreach (var change in plan.Changes)
-            {
-                token.ThrowIfCancellationRequested();
-                string name = $"{inputs[caseIndex].Name} · SELECT {change.Number}";
-                string original = change.OriginalSql, suggested = change.SuggestedSql;
-                if (!change.CanTest)
-                {
-                    rows.Add(new(name, new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason)
-                    { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested });
-                    continue;
-                }
-                var measurementId = Guid.NewGuid();
-                var elapsed = Stopwatch.StartNew();
-                try
-                {
-                    original = RoutineSelectPreparation.Bind(change.Suggestion.OriginalSql, change.InputBindings, values[caseIndex]);
-                    suggested = RoutineSelectPreparation.Bind(change.Suggestion.SuggestedSql, change.InputBindings, values[caseIndex]);
-                    // A szigorú végrehajtó a mérés tranzakciójában ismét ellenőrzi a szintaxist és a katalógus alapján engedélyezett műveleteket.
-                    RoutineSelectSafetyGuard.ValidateSyntax(original);
-                    RoutineSelectSafetyGuard.ValidateSyntax(suggested);
-                    progress?.Report($"{name}: az átírás feltételeinek ellenőrzése…");
-                    await CheckRewriteConditionsAsync(change, source, sourcePassword, token);
-                    var executor = _execution ?? new PostgreSqlRewriteExecutionService(strictRoutineReads: true, change.UnqualifiedInputNames);
-                    var execution = await executor.RunMeasuredAsync(source, sourcePassword, original, suggested, measurementPairs, progress, token);
-                    string assessment = execution.ResultCheck.Status == ResultCheckStatus.MatchingRows && execution.ResultCheck.BothEmpty
-                        ? "Az eredeti és a javasolt SELECT is 0 sort adott vissza. Nincs összehasonlítható adatsor."
-                        : execution.Benchmark.BriefAssessment(execution.ResultCheck);
-                    rows.Add(new(name, execution.ResultCheck, execution.Benchmark, assessment)
-                    { SqlNumber = change.Number, Execution = execution, OriginalSql = original, SuggestedSql = suggested });
-                }
-                catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
-                catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
-                {
-                    DiagnosticLog.Default.Write("RoutineSelect.Measure", ex, new(measurementId, DiagnosticPhase.RoutineSelect,
-                        elapsed.ElapsedMilliseconds, CaseNumber: caseIndex + 1, SelectNumber: change.Number));
-                    string message = ex is OperationCanceledException ? "A SELECT mérése túllépte az időkorlátot." : ex.Message;
-                    var check = (ex as RewriteExecutionException)?.ResultCheck ?? new(ResultCheckStatus.Inconclusive, message);
-                    rows.Add(new(name, check, null, message)
-                    { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested });
-                }
-            }
-        }
+                rows.Add(await MeasureSelectAsync(change, inputs[caseIndex], values[caseIndex], caseIndex + 1, source, sourcePassword, progress, token));
         token.ThrowIfCancellationRequested();
+        var report = new RoutineTestReport(request.Fingerprint, rows.AsReadOnly(), DateTimeOffset.UtcNow,
+            $"{source.Host}:{source.Port}/{source.Database} · {source.Schema}", DescribeResults(rows));
+        if (report.CanApply)
+        {
+            await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
+            _verified.Add(report, new(plan.Source.Definition, plan.ReplacementDefinition, Identity(source), request.Fingerprint));
+        }
+        return report;
+    }
+
+    private async Task<RoutineCaseTestReport> MeasureSelectAsync(RoutineSqlChange change, RoutineTestCase testCase,
+        IReadOnlyList<Node> values, int caseNumber, DatabaseConnectionOptions source, string password, IProgress<string>? progress, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string name = $"{testCase.Name} · SELECT {change.Number}";
+        string original = change.OriginalSql, suggested = change.SuggestedSql;
+        if (!change.CanTest)
+            return new(name, new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason)
+            { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested };
+
+        var measurementId = Guid.NewGuid();
+        var elapsed = Stopwatch.StartNew();
+        try
+        {
+            original = RoutineSelectPreparation.Bind(change.Suggestion.OriginalSql, change.InputBindings, values);
+            suggested = RoutineSelectPreparation.Bind(change.Suggestion.SuggestedSql, change.InputBindings, values);
+            // A szigorú végrehajtó a mérés tranzakciójában ismét ellenőrzi a szintaxist és az engedélyezett műveleteket.
+            RoutineSelectSafetyGuard.ValidateSyntax(original);
+            RoutineSelectSafetyGuard.ValidateSyntax(suggested);
+            progress?.Report($"{name}: az átírás feltételeinek ellenőrzése…");
+            await CheckRewriteConditionsAsync(change, source, password, token);
+            var executor = _execution ?? new PostgreSqlRewriteExecutionService(strictRoutineReads: true, change.UnqualifiedInputNames);
+            var execution = await executor.RunMeasuredAsync(source, password, original, suggested, RewriteMeasurementPolicy.DefaultPairs, progress, token);
+            string assessment = execution.ResultCheck.Status == ResultCheckStatus.MatchingRows && execution.ResultCheck.BothEmpty
+                ? "Az eredeti és a javasolt SELECT is 0 sort adott vissza. Nincs összehasonlítható adatsor."
+                : execution.Benchmark.BriefAssessment(execution.ResultCheck);
+            return new(name, execution.ResultCheck, execution.Benchmark, assessment)
+            { SqlNumber = change.Number, Execution = execution, OriginalSql = original, SuggestedSql = suggested };
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex) when (ex is not OutOfMemoryException and not StackOverflowException)
+        {
+            DiagnosticLog.Default.Write("RoutineSelect.Measure", ex, new(measurementId, DiagnosticPhase.RoutineSelect,
+                elapsed.ElapsedMilliseconds, CaseNumber: caseNumber, SelectNumber: change.Number));
+            string message = ex is OperationCanceledException ? "A SELECT mérése túllépte az időkorlátot." : ex.Message;
+            var check = (ex as RewriteExecutionException)?.ResultCheck ?? new(ResultCheckStatus.Inconclusive, message);
+            return new(name, check, null, message)
+            { SqlNumber = change.Number, OriginalSql = original, SuggestedSql = suggested };
+        }
+    }
+
+    private static string DescribeResults(IReadOnlyCollection<RoutineCaseTestReport> rows)
+    {
         int measured = rows.Count(row => row.Benchmark is not null);
         int matching = rows.Count(row => row.ResultsMatch && row.ResultCheck.OriginalRows is > 0);
         int empty = rows.Count(row => row.ResultsMatch && row.ResultCheck.BothEmpty);
@@ -126,15 +139,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         if (empty > 0) outcomes.Add($"{empty} ellenőrzésnél mindkét SELECT 0 sort adott vissza");
         if (different > 0) outcomes.Add($"{different} ellenőrzésnél az eredmények eltérnek");
         if (unverified > 0) outcomes.Add($"{unverified} ellenőrzésnél az eredményegyezést nem sikerült igazolni");
-        string summary = $"{measured}/{rows.Count} SELECT-mérés elkészült; {string.Join("; ", outcomes)}.";
-        var report = new RoutineTestReport(request.Fingerprint, rows.AsReadOnly(), DateTimeOffset.UtcNow,
-            $"{source.Host}:{source.Port}/{source.Database} · {source.Schema}", summary);
-        if (report.CanApply)
-        {
-            await EnsureCurrentDefinitionAsync(plan, source, sourcePassword, token);
-            _verified.Add(report, new(plan.Source.Definition, plan.ReplacementDefinition, Identity(source), request.Fingerprint));
-        }
-        return report;
+        return $"{measured}/{rows.Count} SELECT-mérés elkészült; {string.Join("; ", outcomes)}.";
     }
 
     public async Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions,
