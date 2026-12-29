@@ -21,18 +21,20 @@ public class PlanChangeStoryViewTests
             CounterpartRoot = new PlanNode { NodeType = "Hash", Children = [new() { NodeType = "Seq Scan" }] } };
         Layout(graph);
         var cards = ((Canvas)graph.FindName("GraphCanvas")).Children.OfType<Border>().ToArray();
+        var rootCard = cards.Single(card => Descendants(card).OfType<TextBlock>().Any(text => text.Text == "Sort"));
+        var childCard = cards.Single(card => Descendants(card).OfType<TextBlock>().Any(text => text.Text == "Seq Scan"));
         graph.SelectedNode = child;
-        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)cards[0].BorderBrush).Color);
+        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)rootCard.BorderBrush).Color);
         graph.FocusGroup = PlanStructureComparison.Key(root);
-        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)cards[0].BorderBrush).Color);
+        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)rootCard.BorderBrush).Color);
         graph.FocusComparisonNodes([child]);
         Assert.All(cards, card => Assert.Equal(new Thickness(4), card.BorderThickness));
-        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)cards[1].BorderBrush).Color);
+        Assert.Equal(Colors.DarkGoldenrod, ((SolidColorBrush)childCard.BorderBrush).Color);
         graph.FocusGroup = null;
         graph.FocusComparisonNodes([]);
         Assert.All(cards, card => Assert.Equal(new Thickness(2), card.BorderThickness));
-        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)cards[0].BorderBrush).Color);
-        Assert.Equal(Color.FromRgb(0, 139, 145), ((SolidColorBrush)cards[1].BorderBrush).Color);
+        Assert.Equal(Color.FromRgb(136, 84, 192), ((SolidColorBrush)rootCard.BorderBrush).Color);
+        Assert.Equal(Color.FromRgb(0, 139, 145), ((SolidColorBrush)childCard.BorderBrush).Color);
     });
 
     [Fact]
