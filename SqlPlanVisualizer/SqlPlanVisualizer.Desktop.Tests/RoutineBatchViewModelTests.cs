@@ -308,14 +308,13 @@ public sealed class RoutineBatchViewModelTests
     }
 
     [Theory]
-    [InlineData(ResultCheckStatus.Different, true)]
-    [InlineData(ResultCheckStatus.Inconclusive, true)]
-    [InlineData(ResultCheckStatus.MatchingRows, false)]
-    public async Task IncompleteVerificationNeverEnablesSourceApplication(ResultCheckStatus status, bool observable)
+    [InlineData(ResultCheckStatus.Different)]
+    [InlineData(ResultCheckStatus.Inconclusive)]
+    [InlineData(ResultCheckStatus.NotChecked)]
+    public async Task IncompleteVerificationNeverEnablesSourceApplication(ResultCheckStatus status)
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.CheckStatus = status;
-        f.Service.Observable = observable;
         await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
@@ -600,7 +599,6 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public int ApplyCalls { get; private set; }
     public DatabaseConnectionOptions? AppliedTo { get; private set; }
     public ResultCheckStatus CheckStatus { get; set; } = ResultCheckStatus.MatchingRows;
-    public bool Observable { get; set; } = true;
     public bool ProduceChanges { get; set; } = true;
     public bool AllowTesting { get; set; } = true;
     public bool IncludeBlockedSelect { get; set; }
@@ -633,7 +631,7 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         LastToken = token;
         progress?.Report("A SELECT-ek ellenőrzése és mérése folyamatban…");
         var pending = TestReply;
-        var report = pending is null ? Result(call, CheckStatus, Observable, EmptyArguments) : await pending.Task;
+        var report = pending is null ? Result(call, CheckStatus, EmptyArguments) : await pending.Task;
         if (ReferenceEquals(TestReply, pending)) TestReply = null;
         return report;
     }
@@ -664,19 +662,19 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
         if (ApplyReply is not null) await ApplyReply.Task;
     }
 
-    public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, bool observable = true, IReadOnlySet<string>? emptyArguments = null)
+    public static RoutineTestReport Result(TestCall call, ResultCheckStatus status = ResultCheckStatus.MatchingRows, IReadOnlySet<string>? emptyArguments = null)
     {
         var request = new RoutineTestRequest(call.Plan.Source.Routine, call.Plan.Source.Definition, call.Plan.ReplacementDefinition, call.Cases, call.Pairs);
         var results = call.Cases.SelectMany(test => call.Plan.Changes.Select(change =>
         {
             if (!change.CanTest)
                 return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}",
-                    new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason, false)
+                    new(ResultCheckStatus.NotChecked, change.TestBlockReason), null, change.TestBlockReason)
                 { SqlNumber = change.Number, OriginalSql = change.OriginalSql, SuggestedSql = change.SuggestedSql };
             long rows = test.Arguments.Any(argument => emptyArguments?.Contains(argument) == true) ? 0 : 2;
             var check = new QueryResultCheck(status, "Ellenőrzés kész.", rows, rows);
             var benchmark = new QueryBenchmark(Enumerable.Range(1, call.Pairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 12, 8)));
-            return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}", check, benchmark, "A SELECT-ek ellenőrzése elkészült.", observable)
+            return new RoutineCaseTestReport($"{test.Name} · SELECT {change.Number}", check, benchmark, "A SELECT-ek ellenőrzése elkészült.")
             {
                 SqlNumber = change.Number,
                 OriginalSql = change.OriginalSql,

@@ -82,6 +82,6 @@ public sealed class RoutineCaseResultViewModelTests
     }
 
     private static RoutineCaseResultViewModel Present(QueryBenchmark? benchmark) => new(new RoutineCaseTestReport(
-        "Próba", new(ResultCheckStatus.MatchingRows, "Eredményellenőrzés."), benchmark,
-        benchmark is null ? "A SELECT mérése nem fejeződött be." : "A SELECT-ek eredménye megegyezik.", benchmark is not null));
+        "Próba", new(benchmark is null ? ResultCheckStatus.NotChecked : ResultCheckStatus.MatchingRows, "Eredményellenőrzés."), benchmark,
+        benchmark is null ? "A SELECT mérése nem fejeződött be." : "A SELECT-ek eredménye megegyezik."));
 }

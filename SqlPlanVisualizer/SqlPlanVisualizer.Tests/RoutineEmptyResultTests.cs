@@ -82,13 +82,10 @@ public sealed class RoutineEmptyResultTests
         Assert.False(report.CanApply);
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void UnmeasuredOrUnobservableCaseCannotBeHiddenByAnotherSuccessfulCase(bool missingMeasurement)
+    [Fact]
+    public void UnmeasuredCaseCannotBeHiddenByAnotherSuccessfulCase()
     {
-        var row = Case(1, 3, 3);
-        row = missingMeasurement ? row with { Benchmark = null } : row with { HasObservableResult = false };
+        var row = Case(1, 3, 3) with { Benchmark = null };
 
         Assert.False(row.Verified);
         Assert.False(Report(Case(1, 3, 3), row).CanApply);
