@@ -43,7 +43,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         _optimization = optimization ?? new RoutineOptimizationService();
         _connectionVersion = session.Version;
         SearchCommand = new AsyncRelayCommand(SearchAsync);
-        CancelCommand = new RelayCommand(() => { Cancel(); });
+        CancelCommand = new RelayCommand(Cancel);
     }
 
     public ICommand SearchCommand { get; }

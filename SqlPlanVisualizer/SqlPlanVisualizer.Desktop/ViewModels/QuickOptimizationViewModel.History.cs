@@ -12,7 +12,6 @@ public partial class QuickOptimizationViewModel
     {
         History = history;
         ConfigureHistory(_ => throw new InvalidOperationException("Nincs beállítva PDF-mentési párbeszédablak."), _ => Task.FromResult(false));
-        _recordCurrent = () => History.RecordAnalysisAsync(CaptureCurrent);
     }
 
     public void ConfigureHistory(Func<AnalysisHistoryEntry, Task> export, Func<HistoryDeleteRequest, Task<bool>> confirmDelete) =>

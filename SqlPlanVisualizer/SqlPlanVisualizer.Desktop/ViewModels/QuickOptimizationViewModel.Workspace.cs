@@ -20,8 +20,8 @@ public partial class QuickOptimizationViewModel
     {
         OptimizeAndMeasureCommand = new AsyncRelayCommand(OptimizeAndMeasureAsync);
         OptimizeSelectedRoutineCommand = new AsyncRelayCommand(OptimizeSelectedRoutineAsync);
-        ClearWorkspaceCommand = new RelayCommand(() => { ClearWorkspace(); });
-        CancelAllCommand = new RelayCommand(() => { CancelAll(); });
+        ClearWorkspaceCommand = new RelayCommand(ClearWorkspace);
+        CancelAllCommand = new RelayCommand(CancelAll);
     }
 
     private void ResetForNewSql()
@@ -31,7 +31,7 @@ public partial class QuickOptimizationViewModel
         _lastAnalyzedVersion = -1;
         CancelMeasurement(); CancelPlan();
         RoutineBatch.Cancel();
-        _cancelOffline?.Invoke();
+        Offline.Cancel();
         Plans.Clear(); Diagnostics.Clear();
         _analysis.Clear(AnalysisSource.Live);
         PublishRewriteSuggestions([]);
@@ -83,9 +83,7 @@ public partial class QuickOptimizationViewModel
         StatusMessage = RoutineBatch.Status;
     }
 
-    public Task OptimizeAndMeasureAsync() => OptimizeAndMeasureCoreAsync();
-
-    private async Task OptimizeAndMeasureCoreAsync()
+    public async Task OptimizeAndMeasureAsync()
     {
         RefreshConnectionStatus();
         if (!CanStartAnalysis) return;

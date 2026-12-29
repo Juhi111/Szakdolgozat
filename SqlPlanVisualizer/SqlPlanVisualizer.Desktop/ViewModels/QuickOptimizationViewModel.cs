@@ -223,7 +223,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         RefreshConnectionStatus();
         if ((!card.CanMeasure && !(fromWorkflow && WorkflowCanRun)) || !SuggestionCards.Contains(card) || _measurementService is null)
             return;
-        _cancelOffline?.Invoke();
+        Offline.Cancel();
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion, navigation = _navigationRevision;
         long connectionVersion = _databaseSession.Version;
@@ -326,7 +326,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         if (!CanStartAnalysis && !(fromWorkflow && WorkflowCanRun))
             return;
         _lastAnalyzedVersion = -1;
-        _cancelOffline?.Invoke();
+        Offline.Cancel();
         PublishRewriteSuggestions([]);
         if (!fromWorkflow) SelectedTabIndex = Screen.Input;
         if (string.IsNullOrWhiteSpace(SqlText))

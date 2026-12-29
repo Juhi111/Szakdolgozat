@@ -13,8 +13,6 @@ public partial class QuickOptimizationViewModel
     private IDatabaseExplainService _explainService = null!;
     private CancellationTokenSource? _planCancellation;
     private readonly AnalysisWorkspace _analysis = new();
-    private Func<Task>? _recordCurrent;
-    private Action? _cancelOffline;
     public QueryPlansViewModel Plans { get; } = new();
     public DiagnosticsViewModel Diagnostics { get; } = new();
     public bool IsFetchingPlan => _planCancellation is not null;
@@ -26,12 +24,12 @@ public partial class QuickOptimizationViewModel
     {
         _explainService = explainService;
         FetchPlanCommand = new AsyncRelayCommand(FetchPlanAsync);
-        CancelPlanCommand = new RelayCommand(() => { CancelPlan(); });
+        CancelPlanCommand = new RelayCommand(CancelPlan);
         Diagnostics.RuleRequested += OpenKnowledge;
         Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke("plans"); };
     }
 
-    private Task RecordCurrentAsync() => _recordCurrent?.Invoke() ?? Task.CompletedTask;
+    private Task RecordCurrentAsync() => History.RecordAnalysisAsync(CaptureCurrent);
     public void CancelPlan() => _planCancellation?.Cancel();
     private void SuspendLivePublication()
     {
@@ -76,7 +74,7 @@ public partial class QuickOptimizationViewModel
     {
         RefreshConnectionStatus();
         if (!CanFetchPlan && !(fromWorkflow && WorkflowCanRun && !string.IsNullOrWhiteSpace(SqlText))) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
-        _cancelOffline?.Invoke();
+        Offline.Cancel();
         string sql = SqlText;
         int version = _sqlVersion, navigation = _navigationRevision;
         long connection = _databaseSession.Version;

@@ -26,7 +26,6 @@ public partial class QuickOptimizationViewModel
                 _analysis.Clear();
             });
         Offline.RecordAnalysis = (_, sql) => { _analysis.Sql = sql; return RecordCurrentAsync(); };
-        _cancelOffline = Offline.Cancel;
     }
 
     private void ClearOfflineSuggestions()

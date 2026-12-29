@@ -45,7 +45,7 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
         WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
         // A többi megfigyelés akkor is maradjon látható, ha egy kategória nem minden alakot támogat.
         AdviceOnly = (findings ?? automatic?.RemainingFindings ?? Array.Empty<SqlAnalysisFinding>()).ToArray();
-        CreateCommand = new RelayCommand(() => { Create(); });
+        CreateCommand = new RelayCommand(Create);
     }
     public void Create()
     {

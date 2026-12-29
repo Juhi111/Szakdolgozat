@@ -20,7 +20,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObj
         IsOffline = offline;
         if (offline) _measurementStatus = "Offline javaslat: az eredményegyezés és a gyorsulás adatbázis-kapcsolat nélkül nem ellenőrizhető.";
         MeasureCommand = new AsyncRelayCommand(() => measure(this));
-        CancelCommand = new RelayCommand(() => { cancel(); });
+        CancelCommand = new RelayCommand(cancel);
         InitializeSqlExport(selectSqlSavePath);
     }
 

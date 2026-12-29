@@ -33,8 +33,8 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         OpenJsonCommand = new AsyncRelayCommand(OpenJsonAsync);
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
         AnalyzeCommand = new AsyncRelayCommand(AnalyzeAsync);
-        ClearSqlCommand = new RelayCommand(() => { ClearSql(); });
-        CancelCommand = new RelayCommand(() => { Cancel(); });
+        ClearSqlCommand = new RelayCommand(ClearSql);
+        CancelCommand = new RelayCommand(Cancel);
     }
     public Func<CombinedAnalysisResult, string, Task>? RecordAnalysis { get; set; }
     public ICommand OpenJsonCommand { get; }

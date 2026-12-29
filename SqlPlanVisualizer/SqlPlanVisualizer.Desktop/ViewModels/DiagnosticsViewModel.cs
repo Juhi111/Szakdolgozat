@@ -118,7 +118,7 @@ public sealed class DiagnosticFindingItem
         Category = category; Variant = variant; RuleId = ruleId; Title = title; Brief = brief;
         Description = description; Recommendation = recommendation; Location = location; Result = result; Node = node;
         EvidenceDescription = assessment is null ? "" : string.Join("\n", assessment.Evidence.Select(e => e.Detail));
-        OpenKnowledgeCommand = new RelayCommand(() => { openKnowledge(); });
-        ShowNodeCommand = new RelayCommand(() => { showNode(); });
+        OpenKnowledgeCommand = new RelayCommand(openKnowledge);
+        ShowNodeCommand = new RelayCommand(showNode);
     }
 }
