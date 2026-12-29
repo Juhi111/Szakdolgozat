@@ -1,6 +1,4 @@
-using Google.Protobuf;
 using PgSqlParser;
-using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
@@ -60,14 +58,9 @@ public sealed class PlpgsqlRoutineDocument
             .Select(datum => new PlpgsqlVariable(datum.GetString("refname")!,
                 (datum.Children.FirstOrDefault(child => child.Kind == "PLpgSQL_type")?.GetString("typname") ?? "record").Trim())).ToArray();
         var queries = native.ParseQueries();
-        var candidates = new List<PlpgsqlQueryCandidate>();
-        var expressionCandidates = new List<PlpgsqlQueryCandidate>();
-        var qualifiers = new HashSet<string>(StringComparer.Ordinal) { function.Funcname.Last().String.Sval };
         var unsupported = new List<string>();
         var contextWarnings = new List<string>();
-        bool hasDynamicSql = false;
-        Visit(native.Root, 0);
-        if (hasDynamicSql) expressionCandidates.Clear();
+        var (candidates, expressionCandidates, qualifiers) = ReadCandidates(native.Root, function.Funcname.Last().String.Sval, unsupported, contextWarnings);
         var sourceText = new PlpgsqlSourceText(body);
         var tokens = sourceText.Tokens;
         if (HasVariableConflictDirective(tokens))
@@ -87,74 +80,32 @@ public sealed class PlpgsqlRoutineDocument
                 var span = sourceText.Locate(candidate, occupied);
                 occupied.Add((span.Start, span.End));
                 hosts.Add(span);
-                string sql = candidate.Sql;
-                RoutineQueryContext context = candidate.Context;
-                int start = span.Start, end = span.End;
-                var parsed = new PostgreSqlQueryParser().Parse(sql);
-                if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
-                var stmt = parsed.Stmts[0].Stmt;
-                if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningClause is null && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
-                {
-                    var sqlTokens = PlpgsqlNativeParser.Scan(sql);
-                    int depth = 0;
-                    var queryStart = sqlTokens.FirstOrDefault(t =>
-                    {
-                        if (t.Text == "(") depth++;
-                        else if (t.Text == ")") depth--;
-                        return depth == 0 && (t.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || t.Text.Equals("WITH", StringComparison.OrdinalIgnoreCase));
-                    });
-                    if (queryStart is null) throw new InvalidOperationException("Az INSERT lekérdezésének helye nem határozható meg.");
-                    sql = sql[queryStart.Start..];
-                    start += queryStart.Start;
-                    context = RoutineQueryContext.InsertSelect;
-                }
-                else if (stmt.SelectStmt is null) continue;
-                new ExplainQueryValidator().Validate(sql);
-                fragments.Add(new(0, start, end - start, body[start..end], sql, context, span.Into, variables, qualifiers));
+                var fragment = ExtractSelect(body, candidate, span, variables, qualifiers);
+                if (fragment is not null) fragments.Add(fragment);
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
             {
                 unsupported.Add($"{candidate.Line}. sor: {ex.Message}");
             }
         }
-        // A skalár allekérdezés akkor is SQL marad, ha értékadás, IF-feltétel, RETURN-kifejezés,
-        // UPDATE/DELETE-feltétel vagy INSERT VALUES-kifejezés része.
-        foreach (var expression in expressionCandidates)
-        {
-            try
-            {
-                if (PlpgsqlSourceText.ParenthesizedSelects(expression.Sql).Count == 0) continue;
-                var span = sourceText.Locate(expression, []);
-                if (!hosts.Any(h => h.Start == span.Start && h.End == span.End)) hosts.Add(span);
-            }
-            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
-            {
-                unsupported.Add($"{expression.Line}. sor: a beágyazott SELECT helye nem határozható meg. {ex.Message}");
-            }
-        }
-        foreach (var host in hosts)
-        {
-            var nested = PlpgsqlSourceText.ParenthesizedSelects(body[host.Start..host.End]).OrderBy(s => s.Start).ThenByDescending(s => s.End - s.Start);
-            foreach (var nestedSpan in nested)
-            {
-                int start = host.Start + nestedSpan.Start, end = host.Start + nestedSpan.End;
-                if (fragments.Any(f => start < f.Start + f.Length && end > f.Start)) continue;
-                string sql = body[start..end];
-                try
-                {
-                    new ExplainQueryValidator().Validate(sql);
-                    fragments.Add(new(0, start, end - start, sql, sql, RoutineQueryContext.NestedQuery, null, variables, qualifiers));
-                }
-                catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
-                {
-                    unsupported.Add($"A beágyazott SELECT nem írható át önállóan: {ex.Message}");
-                }
-            }
-        }
+        AddExpressionHosts(sourceText, expressionCandidates, hosts, unsupported);
+        AddNestedSelects(body, hosts, fragments, variables, qualifiers, unsupported);
         fragments = fragments.OrderBy(f => f.Start).ToList();
         for (int i = 0; i < fragments.Count; i++)
             fragments[i].Number = i + 1;
         return new(definition, body, bodyStart, delimiter, native, variables, queries, fragments, unsupported, contextWarnings.Distinct().ToArray());
+    }
+
+    private static (List<PlpgsqlQueryCandidate> Queries, List<PlpgsqlQueryCandidate> Expressions, HashSet<string> Qualifiers) ReadCandidates(
+        PlpgsqlNode root, string routineName, List<string> unsupported, List<string> contextWarnings)
+    {
+        var candidates = new List<PlpgsqlQueryCandidate>();
+        var expressionCandidates = new List<PlpgsqlQueryCandidate>();
+        var qualifiers = new HashSet<string>(StringComparer.Ordinal) { routineName };
+        bool hasDynamicSql = false;
+        Visit(root, 0);
+        if (hasDynamicSql) expressionCandidates.Clear();
+        return (candidates, expressionCandidates, qualifiers);
 
         // A JSON-szerkezetet a parser bontja fel; itt csak a visszaillesztéshez szükséges sor és utasításkörnyezet öröklődik.
         void Visit(PlpgsqlNode node, int contextLine)
@@ -188,6 +139,79 @@ public sealed class PlpgsqlRoutineDocument
             if (node.Kind == "PLpgSQL_expr" && node.Json.TryGetProperty("parseMode", out var mode) && mode.GetInt32() != 0 && line > 0)
                 expressionCandidates.Add(new(node.GetString("query")!, RoutineQueryContext.Expression, line, false));
             foreach (var child in node.Children) Visit(child, line);
+        }
+    }
+
+    private static PlpgsqlSelectFragment? ExtractSelect(string body, PlpgsqlQueryCandidate candidate, PlpgsqlSourceSpan span,
+        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers)
+    {
+        string sql = candidate.Sql;
+        RoutineQueryContext context = candidate.Context;
+        int start = span.Start, end = span.End;
+        var parsed = new PostgreSqlQueryParser().Parse(sql);
+        if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
+        var stmt = parsed.Stmts[0].Stmt;
+        if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningClause is null && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
+        {
+            var sqlTokens = PlpgsqlNativeParser.Scan(sql);
+            int depth = 0;
+            var queryStart = sqlTokens.FirstOrDefault(t =>
+            {
+                if (t.Text == "(") depth++;
+                else if (t.Text == ")") depth--;
+                return depth == 0 && (t.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || t.Text.Equals("WITH", StringComparison.OrdinalIgnoreCase));
+            });
+            if (queryStart is null) throw new InvalidOperationException("Az INSERT lekérdezésének helye nem határozható meg.");
+            sql = sql[queryStart.Start..];
+            start += queryStart.Start;
+            context = RoutineQueryContext.InsertSelect;
+        }
+        else if (stmt.SelectStmt is null) return null;
+        new ExplainQueryValidator().Validate(sql);
+        return new(0, start, end - start, body[start..end], sql, context, span.Into, variables, qualifiers);
+    }
+
+    private static void AddExpressionHosts(PlpgsqlSourceText sourceText, IReadOnlyList<PlpgsqlQueryCandidate> expressionCandidates,
+        List<PlpgsqlSourceSpan> hosts, List<string> unsupported)
+    {
+        // A skalár allekérdezés akkor is SQL marad, ha értékadás, IF-feltétel, RETURN-kifejezés,
+        // UPDATE/DELETE-feltétel vagy INSERT VALUES-kifejezés része.
+        foreach (var expression in expressionCandidates)
+        {
+            try
+            {
+                if (PlpgsqlSourceText.ParenthesizedSelects(expression.Sql).Count == 0) continue;
+                var span = sourceText.Locate(expression, []);
+                if (!hosts.Any(h => h.Start == span.Start && h.End == span.End)) hosts.Add(span);
+            }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+            {
+                unsupported.Add($"{expression.Line}. sor: a beágyazott SELECT helye nem határozható meg. {ex.Message}");
+            }
+        }
+    }
+
+    private static void AddNestedSelects(string body, IReadOnlyList<PlpgsqlSourceSpan> hosts, List<PlpgsqlSelectFragment> fragments,
+        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers, List<string> unsupported)
+    {
+        foreach (var host in hosts)
+        {
+            var nested = PlpgsqlSourceText.ParenthesizedSelects(body[host.Start..host.End]).OrderBy(s => s.Start).ThenByDescending(s => s.End - s.Start);
+            foreach (var nestedSpan in nested)
+            {
+                int start = host.Start + nestedSpan.Start, end = host.Start + nestedSpan.End;
+                if (fragments.Any(f => start < f.Start + f.Length && end > f.Start)) continue;
+                string sql = body[start..end];
+                try
+                {
+                    new ExplainQueryValidator().Validate(sql);
+                    fragments.Add(new(0, start, end - start, sql, sql, RoutineQueryContext.NestedQuery, null, variables, qualifiers));
+                }
+                catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
+                {
+                    unsupported.Add($"A beágyazott SELECT nem írható át önállóan: {ex.Message}");
+                }
+            }
         }
     }
 

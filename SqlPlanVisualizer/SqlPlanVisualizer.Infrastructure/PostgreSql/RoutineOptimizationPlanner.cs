@@ -66,46 +66,7 @@ public sealed class RoutineOptimizationPlanner
                 context = RoutineSelectContext.FromPlpgsql(document);
                 replace = document.BuildRestoredReplacement;
             }
-            else
-            {
-                var bodyNode = options.FirstOrDefault(o => o.Defname == "as")?.Arg.List;
-                if (bodyNode?.Items.Count != 1 || bodyNode.Items[0].String is null)
-                    throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
-                string body = bodyNode.Items[0].String.Sval;
-                var statements = new PostgreSqlQueryParser().Parse(body);
-                context = RoutineSelectContext.FromSql(statements);
-                var queries = new List<PlpgsqlSelectFragment>();
-                var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
-                foreach (var range in SqlStatementRanges.Read(body, statements))
-                {
-                    if (range.Statement.Stmt.SelectStmt is null)
-                    {
-                        notices.Add("A SQL-nyelvű rutin nem SELECT utasítása változatlan maradt.");
-                        continue;
-                    }
-                    int start = range.Start, end = start + range.Length;
-                    string sql = body[start..end];
-                    try
-                    {
-                        new ExplainQueryValidator().Validate(sql);
-                        queries.Add(new(queries.Count + 1, start, end - start, sql, sql, RoutineQueryContext.Sql, null, variables,
-                            new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
-                    }
-                    catch (ArgumentException ex) { notices.Add(ex.Message); }
-                }
-                fragments = queries;
-                replace = changes =>
-                {
-                    string rewritten = body;
-                    foreach (var fragment in queries.Where(f => changes.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
-                        rewritten = rewritten[..fragment.Start] + changes[fragment.Number].Trim().TrimEnd(';') + rewritten[(fragment.Start + fragment.Length)..];
-                    _ = new PostgreSqlQueryParser().Parse(rewritten);
-                    var result = parsed.Clone();
-                    result.Stmts[0].Stmt.CreateFunctionStmt.Replace = true;
-                    result.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval = rewritten;
-                    return RoutineSqlPreparation.Deparse(result);
-                };
-            }
+            else (fragments, context, replace) = ExtractSqlBody(source, parsed, parameters, notices);
 
             var prepared = new List<PreparedSelect>();
             foreach (var fragment in fragments)
@@ -122,6 +83,50 @@ public sealed class RoutineOptimizationPlanner
             notices.Add(ex.Message);
             return new(new(source, language, parameters, [], source.Definition, notices.Distinct().ToArray(), false, ex.Message), [], null, null);
         }
+    }
+
+    private static (IReadOnlyList<PlpgsqlSelectFragment> Fragments, RoutineSelectContext Context, Func<IReadOnlyDictionary<int, string>, string> Replace) ExtractSqlBody(
+        RoutineSource source, ParseResult parsed, IReadOnlyList<RoutineInputParameter> parameters, List<string> notices)
+    {
+        var bodyNode = parsed.Stmts[0].Stmt.CreateFunctionStmt.Options.FirstOrDefault(n => n.DefElem.Defname == "as")?.DefElem.Arg.List;
+        if (bodyNode?.Items.Count != 1 || bodyNode.Items[0].String is null)
+            throw new InvalidOperationException("A rutintörzs nem egyetlen szövegliterál.");
+        string body = bodyNode.Items[0].String.Sval;
+        var statements = new PostgreSqlQueryParser().Parse(body);
+        var context = RoutineSelectContext.FromSql(statements);
+        var queries = new List<PlpgsqlSelectFragment>();
+        var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
+        foreach (var range in SqlStatementRanges.Read(body, statements))
+        {
+            if (range.Statement.Stmt.SelectStmt is null)
+            {
+                notices.Add("A SQL-nyelvű rutin nem SELECT utasítása változatlan maradt.");
+                continue;
+            }
+            int start = range.Start, end = start + range.Length;
+            string sql = body[start..end];
+            try
+            {
+                new ExplainQueryValidator().Validate(sql);
+                queries.Add(new(queries.Count + 1, start, end - start, sql, sql, RoutineQueryContext.Sql, null, variables,
+                    new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
+            }
+            catch (ArgumentException ex) { notices.Add(ex.Message); }
+        }
+        return (queries, context, changes => BuildSqlReplacement(parsed, body, queries, changes));
+    }
+
+    private static string BuildSqlReplacement(ParseResult parsed, string body, IReadOnlyList<PlpgsqlSelectFragment> queries,
+        IReadOnlyDictionary<int, string> changes)
+    {
+        string rewritten = body;
+        foreach (var fragment in queries.Where(f => changes.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
+            rewritten = rewritten[..fragment.Start] + changes[fragment.Number].Trim().TrimEnd(';') + rewritten[(fragment.Start + fragment.Length)..];
+        _ = new PostgreSqlQueryParser().Parse(rewritten);
+        var result = parsed.Clone();
+        result.Stmts[0].Stmt.CreateFunctionStmt.Replace = true;
+        result.Stmts[0].Stmt.CreateFunctionStmt.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval = rewritten;
+        return RoutineSqlPreparation.Deparse(result);
     }
 
     internal RoutineOptimizationPlan Rewrite(PreparedRoutine prepared, CancellationToken token = default)
