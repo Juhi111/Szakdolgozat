@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Desktop.ViewModels;
 using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using Xunit;
 
@@ -13,7 +14,7 @@ public sealed partial class PreviewIntegrationTests
         var preparation = new Preparation();
         using var f = await Fixture.CreateAsync(autosave: true, sqlPreparation: preparation);
         if (!connected) { f.Session.Clear(); f.Vm.RefreshConnectionStatus(); }
-        string? destination = null;
+        Screen? destination = null;
         f.Vm.NavigationRequested += value => destination = value;
         await f.Vm.Offline.LoadJsonAsync("plan.json");
         const string selected = "SELECT product_id FROM products WHERE product_id IN (77);";
@@ -34,7 +35,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Contains("77", card.Suggestion.SuggestedSql);
         Assert.Equal("SINGLETON_IN_REWRITE", card.Suggestion.RuleId);
         Assert.Contains("nem ellenőrizhető", card.MeasurementStatus);
-        Assert.Equal("suggestions", destination);
+        Assert.Equal(Screen.Suggestions, destination);
         Assert.True(f.Vm.Plans.IsOfflineFile);
         Assert.Equal(Sql, f.Vm.SqlText);
         var saved = Assert.Single(await f.SavedAsync()).Entry;
@@ -58,7 +59,7 @@ public sealed partial class PreviewIntegrationTests
         await f.Vm.Offline.AnalyzeAsync();
         Assert.True(f.Vm.Plans.IsOfflineFile);
         Assert.Empty(f.Vm.SuggestionCards);
-        Assert.Equal("plans", destination);
+        Assert.Equal(Screen.Plans, destination);
     }
 
     [Fact]

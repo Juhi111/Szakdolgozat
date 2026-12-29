@@ -31,13 +31,13 @@ public partial class QuickOptimizationViewModel
         {
             Plans.Clear();
             Diagnostics.Show(snapshot.Analysis);
-            NavigationRequested?.Invoke("details");
+            NavigationRequested?.Invoke(Screen.Details);
         }
         else
         {
             Plans.ShowHistory(snapshot.Analysis, snapshot.Comparison, snapshot.SuggestedAnalysis);
             Diagnostics.Show(snapshot.Analysis, snapshot.SuggestedAnalysis);
-            NavigationRequested?.Invoke("plans");
+            NavigationRequested?.Invoke(Screen.Plans);
         }
         StatusMessage = "Az előzmény megnyílt a mentett adatokból. Az SQL-szerkesztő tartalma megmaradt.";
     }

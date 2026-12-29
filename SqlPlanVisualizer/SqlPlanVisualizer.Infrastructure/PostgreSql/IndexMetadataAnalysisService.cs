@@ -34,7 +34,8 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             references = references.Distinct().ToList();
         }
         catch (FormatException) { notices.Add("Az SQL egy részéhez nem tudtuk feloldani az oszlopadatokat."); }
-        IDatabaseIndexMetadataService reader = service;
+        var reader = await MetadataSnapshotLoader.LoadAsync(service, snapshot, password, references, token);
+        notices.AddRange(reader.Errors);
         if (references.Count > 0 && service is PostgreSqlIndexMetadataService postgres)
         {
             var loaded = await postgres.LoadSnapshotAsync(snapshot, password, references, token);
@@ -46,24 +47,16 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))
         {
             token.ThrowIfCancellationRequested();
-            try
+            var table = await reader.GetTableAsync(snapshot, password, reference, token);
+            if (table is null)
+                notices.Add($"{reference.Schema}.{reference.Table}: a metaadat nem érhető el; ebből nem következik, hogy nincs index.");
+            else if (!tables.Any(t => t.Metadata.Schema == table.Schema && t.Metadata.Table == table.Table))
             {
-                var table = await reader.GetTableAsync(snapshot, password, reference, token);
-                if (table is null)
-                    notices.Add($"{reference.Schema}.{reference.Table}: a metaadat nem érhető el; ebből nem következik, hogy nincs index.");
-                else if (!tables.Any(t => t.Metadata.Schema == table.Schema && t.Metadata.Table == table.Table))
-                {
-                    var observations = Evaluate(table, document, result.Pair.Plan.Root).ToList();
-                    observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
-                    observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result));
-                    // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
-                    tables.Add(new(table, observations));
-                }
-            }
-            catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException)
-            {
-                token.ThrowIfCancellationRequested();
-                notices.Add($"{reference.Schema}.{reference.Table}: a lekérés sikertelen; ellenőrizd a kapcsolatot és a jogosultságokat.");
+                var observations = Evaluate(table, document, result.Pair.Plan.Root).ToList();
+                observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
+                observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result));
+                // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
+                tables.Add(new(table, observations));
             }
         }
         token.ThrowIfCancellationRequested();

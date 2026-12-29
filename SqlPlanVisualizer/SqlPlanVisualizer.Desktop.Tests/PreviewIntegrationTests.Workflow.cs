@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Desktop.ViewModels;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Interfaces;
 using Xunit;
@@ -48,7 +49,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.All(f.Vm.SuggestionCards, card => Assert.NotNull(card.Comparison));
         Assert.True(f.Vm.Plans.HasComparison);
         Assert.Equal(0, f.Explain.ActualCalls + f.Explain.EstimatedCalls);
-        Assert.Equal(1, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Results, f.Vm.SelectedScreen);
         Assert.False(f.Vm.IsRunningWorkflow);
         Assert.True(f.Vm.CanStartAnalysis);
     }
@@ -58,18 +59,18 @@ public sealed partial class PreviewIntegrationTests
     {
         using var f = await Fixture.CreateAsync(workflowMode: true);
         f.Measurement.Reply = Reply<SqlRewriteComparison>();
-        var selectedTabs = new List<int>();
-        f.Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(f.Vm.SelectedTabIndex)) selectedTabs.Add(f.Vm.SelectedTabIndex); };
+        var selectedTabs = new List<Screen>();
+        f.Vm.PropertyChanged += (_, e) => { if (e.PropertyName == nameof(f.Vm.SelectedScreen)) selectedTabs.Add(f.Vm.SelectedScreen); };
         var running = f.Vm.OptimizeAndMeasureAsync();
         await f.Measurement.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
         Assert.True(f.Vm.IsRunningWorkflow);
         Assert.True(f.Vm.IsMeasuring);
         Assert.False(f.Vm.CanStartAnalysis);
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
-        Assert.DoesNotContain(1, selectedTabs);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
+        Assert.DoesNotContain(Screen.Results, selectedTabs);
         f.Measurement.Complete();
         await running;
-        Assert.Equal(new[] { 1 }, selectedTabs.Where(i => i == 1));
+        Assert.Equal(new[] { Screen.Results }, selectedTabs.Where(i => i == Screen.Results));
         Assert.True(f.Vm.Plans.HasComparison);
     }
 
@@ -80,10 +81,10 @@ public sealed partial class PreviewIntegrationTests
         f.Measurement.Reply = Reply<SqlRewriteComparison>();
         var running = f.Vm.OptimizeAndMeasureAsync();
         await f.Measurement.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-        f.Vm.SelectedTabIndex = 3;
+        f.Vm.SelectedScreen = Screen.Suggestions;
         f.Measurement.Complete();
         await running;
-        Assert.Equal(3, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, f.Vm.SelectedScreen);
         Assert.True(f.Vm.Plans.HasComparison);
     }
 
@@ -93,7 +94,7 @@ public sealed partial class PreviewIntegrationTests
         using var f = await Fixture.CreateAsync(workflowMode: true);
         f.Vm.SqlText = "SELECT 42;";
         f.Explain.Reply = Reply<string>();
-        var navigations = new List<string>();
+        var navigations = new List<Screen>();
         f.Vm.NavigationRequested += navigations.Add;
         var running = f.Vm.OptimizeAndMeasureAsync();
         await f.Explain.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
@@ -106,7 +107,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Equal(1, f.Explain.ActualCalls);
         Assert.Equal(0, f.Explain.EstimatedCalls);
         Assert.Equal(PlanCaptureMode.Actual, f.Vm.Plans.Original!.Pair.Plan.Origin!.Mode);
-        Assert.Equal(new[] { "plans" }, navigations);
+        Assert.Equal(new[] { Screen.Plans }, navigations);
     }
 
     [Fact]
@@ -130,7 +131,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.False(f.Vm.Plans.HasPlan);
         Assert.Null(f.Vm.CaptureCurrent(true));
         Assert.Equal(0, f.Vm.InputSourceTabIndex);
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
         Assert.Equal(clearStatus, f.Vm.StatusMessage);
         Assert.True(f.Session.HasConfiguration);
         Assert.Equal(connection, f.Session.Version);

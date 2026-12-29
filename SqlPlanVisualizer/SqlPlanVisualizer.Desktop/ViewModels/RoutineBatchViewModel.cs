@@ -22,7 +22,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     private long _sourceVersion, _revision;
     private string _schema = "", _name = "", _status = "Keress rutinokat, majd jelöld ki a vizsgálandókat.";
     private int _stage;
-    private bool _isApplying, _addingSuggestedCases, _hasReviewed;
+    private bool _isApplying, _hasReviewed;
     private RoutineOptimizationItemViewModel? _selected;
 
     public RoutineBatchViewModel(IRoutineCatalogService catalog, DatabaseSession sourceSession, IRoutineOptimizationService service)
@@ -183,7 +183,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     private RoutineOptimizationItemViewModel CreateItem(RoutineOptimizationPlan plan)
         => new(plan, TestItemAsync, () =>
         {
-            if (!_addingSuggestedCases) Cancel();
+            Cancel();
             RefreshAvailability();
         }, OpenPlansAsync, SuggestTestCasesAsync);
 
@@ -206,7 +206,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
-    public async Task LoadSelectedAsync(RoutineSource source, IReadOnlyList<string> values)
+    public async Task LoadSelectedAsync(RoutineSource source)
     {
         RefreshConnection();
         if (!CanScan) return;
@@ -224,13 +224,6 @@ public sealed class RoutineBatchViewModel : ObservableObject
             Items = [item];
             SelectedItem = item;
             ShowStage(1);
-            _addingSuggestedCases = true;
-            try
-            {
-                for (int i = 0; i < Math.Min(values.Count, item.Cases[0].Parameters.Count); i++)
-                    item.Cases[0].Parameters[i].SqlValue = values[i];
-            }
-            finally { _addingSuggestedCases = false; }
             Status = plan.HasChanges ? "A javaslat elkészült. A kiemelt SELECT-eket a kijelölt adatbázison ellenőrizheted és mérheted."
                 : "A jelenlegi szabályok nem találtak átírható SQL-t ebben a rutinban.";
             OnPropertyChanged(nameof(Items));
@@ -362,7 +355,11 @@ public sealed class RoutineBatchViewModel : ObservableObject
         var source = _sourceSession.GetConnectionDetails();
         using var cancellation = BeginOperation(out var isCurrent);
         RefreshAvailability();
-        try { await SuggestItemAsync(item, source.Options, source.Password, isCurrent, cancellation.Token); if (isCurrent()) Status = item.Status; }
+        try
+        {
+            await SuggestItemAsync(item, source.Options, source.Password, isCurrent, cancellation.Token);
+            if (isCurrent()) Status = item.Status;
+        }
         catch (OperationCanceledException) { if (isCurrent()) item.Status = "A tesztértékek keresése megszakadt. A megadott értékek megmaradtak."; }
         finally { EndOperation(cancellation); }
     }
@@ -398,35 +395,21 @@ public sealed class RoutineBatchViewModel : ObservableObject
             item.Status = suggestions.Message;
             return;
         }
-        _addingSuggestedCases = true;
         bool applied;
-        try
+        if (targetCase is not null)
         {
-            if (targetCase is not null)
+            applied = item.TryFillMissingValues(targetCase, suggestions.Cases[0]);
+            if (!applied)
             {
-                applied = TryFillMissingValues(targetCase, suggestions.Cases[0]);
-                if (!applied)
-                {
-                    item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
-                    return;
-                }
+                item.Status = "A megadott értékek megtartásával nem sikerült pótolni a hiányokat. Töltsd ki a hiányzó mezőket, vagy kérj külön új tesztesetet.";
+                return;
             }
-            else applied = item.TryAddSuggestedCase(suggestions.Cases);
         }
-        finally { _addingSuggestedCases = false; }
+        else applied = item.TryAddSuggestedCase(suggestions.Cases);
+        RefreshAvailability();
         item.Status = suggestions.Message;
         if (!applied) item.Status = "A javasolt értékek már szerepelnek a tesztesetek között.";
         if (!item.InputsReady) item.Status = "A hiányzó tesztértékeket töltsd ki, vagy töröld a hiányos esetet.";
-    }
-
-    private static bool TryFillMissingValues(RoutineTestCaseViewModel testCase, RoutineSuggestedTestCase suggestion)
-    {
-        if (testCase.Parameters.Count != suggestion.Arguments.Count) return false;
-        for (int i = 0; i < testCase.Parameters.Count; i++)
-            if (!string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue) && testCase.Parameters[i].SqlValue != suggestion.Arguments[i]) return false;
-        for (int i = 0; i < testCase.Parameters.Count; i++)
-            if (string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue)) testCase.Parameters[i].SqlValue = suggestion.Arguments[i];
-        return true;
     }
 
     public Task ReviewAsync() => TestItemsAsync(null);
@@ -435,7 +418,9 @@ public sealed class RoutineBatchViewModel : ObservableObject
     {
         RefreshConnection();
         if (!CanReview) return;
-        var items = selected is null ? Items.Where(item => item.Plan.CanTest && item.Plan.HasChanges && !item.IsFinished).ToArray() : Items.Contains(selected) && selected.CanTest ? [selected] : [];
+        var items = selected is null
+            ? Items.Where(item => item.Plan.CanTest && item.Plan.HasChanges && !item.IsFinished).ToArray()
+            : Items.Contains(selected) && selected.CanTest ? [selected] : [];
         if (items.Length == 0) return;
         int incomplete = 0;
         var source = _sourceSession.GetConnectionDetails();

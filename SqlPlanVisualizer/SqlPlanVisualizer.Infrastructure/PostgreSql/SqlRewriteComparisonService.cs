@@ -171,20 +171,8 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);
         if (!summary.IsSuccess || summary.Statements.Count != 1 || summary.Statements[0].StatementType != "SELECT")
             throw new InvalidOperationException("A javaslatnak egyetlen érvényes SELECT utasítást kell tartalmaznia.");
-        var origin = new PlanOrigin
-        {
-            Source = PlanSourceKind.Database,
-            Mode = analyze ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated,
-            CapturedAt = DateTimeOffset.UtcNow,
-            SqlText = suggestion.SuggestedSql,
-            DocumentHash = PlanOriginMatcher.HashDocument(suggestion.SuggestedSql),
-            StatementIndex = 1,
-            Host = snapshot.Host,
-            Port = snapshot.Port,
-            Database = snapshot.Database,
-            Schema = snapshot.Schema,
-            Username = snapshot.Username
-        };
+        var origin = PlanOrigin.FromDatabase(snapshot, suggestion.SuggestedSql, 1,
+            analyze ? PlanCaptureMode.Actual : PlanCaptureMode.Estimated, DateTimeOffset.UtcNow);
         RewriteExecutionReport? execution = null;
         string json;
         if (analyze && executionService is not null)

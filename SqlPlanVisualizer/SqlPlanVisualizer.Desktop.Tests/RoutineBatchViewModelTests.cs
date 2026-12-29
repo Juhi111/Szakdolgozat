@@ -93,7 +93,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task SingleAndBatchUseTheSameSelectPreparationAndMeasurementContract()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var single = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(single);
         var first = Assert.Single(f.Service.Tests);
@@ -144,7 +144,7 @@ public sealed class RoutineBatchViewModelTests
         RoutineSqlChange? openedChange = null;
         RoutineCaseTestReport? openedResult = null;
         f.Vm.PlansRequested = (change, result) => { openedChange = change; openedResult = result; return Task.CompletedTask; };
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         var row = Assert.Single(item.TestResults);
@@ -164,7 +164,7 @@ public sealed class RoutineBatchViewModelTests
         var f = new RoutineWorkspaceFixture();
         const string message = "A mért terv JSON-ja hibás.";
         f.Vm.PlansRequested = (_, _) => throw new FormatException(message);
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         var report = item.Report;
@@ -181,7 +181,7 @@ public sealed class RoutineBatchViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.IncludeBlockedSelect = true;
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanTest);
         await f.Vm.TestItemAsync(item);
@@ -201,7 +201,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task MultipleCasesReachTheCommonServiceAndEditingAnyCaseInvalidatesTheReport()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await RoutineWorkflowFake.ExecuteAsync(item.AddCaseCommand);
         Assert.Equal(2, item.Cases.Count);
@@ -225,7 +225,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task SelectedDatabaseIsEnoughForMeasurementWithoutASeparateTestConnection()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanTest);
         Assert.True(f.Vm.CanReview);
@@ -242,7 +242,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task SingleAndBulkMeasurementAlwaysUseFivePairs()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await f.Vm.ReviewAsync();
@@ -288,7 +288,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task LateTestCannotRestoreInvalidatedOrCancelledEvidence(string change)
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task running = f.Vm.TestItemAsync(item);
@@ -315,7 +315,7 @@ public sealed class RoutineBatchViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.CheckStatus = status;
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         Assert.False(item.Report!.CanApply);
@@ -329,7 +329,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task SourceApplicationRequiresVerifiedReportAndExplicitSaveAndCannotRepeat()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SaveSelectedAsync();
         Assert.Equal(0, f.Service.ApplyCalls);
@@ -359,7 +359,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task ProgressPostedBeforeCompletionCannotOverwriteTheFinalResult()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         var queued = new QueuedProgressContext();
         var previous = SynchronizationContext.Current;
@@ -380,7 +380,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task ProgressDuringFinalMeasurementNotificationCannotOverwriteTheResult()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         var queued = new QueuedProgressContext();
         bool delivered = false;
@@ -416,7 +416,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task AReportForDifferentInputsIsRejectedBeforeApplication()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var testing = f.Vm.TestItemAsync(item);
@@ -436,7 +436,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task FailedOrUncertainApplicationNeverClaimsSuccessOrAllowsImmediateRetry(bool uncertain)
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await item.PrepareDefinitionDisplayAsync();
@@ -463,7 +463,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task CancelledApplicationRequiresAnotherSelectMeasurement()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await item.PrepareDefinitionDisplayAsync();
@@ -485,7 +485,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task SourceRefreshCannotHideAnOutstandingApplication()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await item.PrepareDefinitionDisplayAsync();
@@ -511,7 +511,7 @@ public sealed class RoutineBatchViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.AllowTesting = false;
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.Plan.HasChanges);
         Assert.False(item.CanTest);
@@ -530,7 +530,7 @@ public sealed class RoutineBatchViewModelTests
     public async Task FailedTestShowsItsReasonAndNeverCallsApply()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var testing = f.Vm.TestItemAsync(item);

@@ -39,7 +39,7 @@ public partial class QuickOptimizationViewModel
             suggestion = suggestion with
             {
                 VariantNumber = number,
-                Title = $"Opcionális változat {number} – " + string.Join(", ", suggestion.ExperimentalChoices.Select(ExperimentalRewriteService.ChoiceTitle))
+                Title = $"Opcionális változat {number} – " + string.Join(", ", suggestion.ExperimentalChoices.Select(ExperimentalRewriteChoices.Title))
             };
             // Csak az új kártyát adjuk hozzá; a meglévő mérési eredmények és rutinelőnézetek megmaradnak.
             RewriteSuggestions = [.. RewriteSuggestions, suggestion];
@@ -49,7 +49,7 @@ public partial class QuickOptimizationViewModel
             OnPropertyChanged(nameof(SuggestionCards));
             RefreshAvailability();
             StatusMessage = "Az opcionális SQL-változat elkészült. Nézd át a változást; a mérést külön indíthatod.";
-            SelectedTabIndex = Screen.Suggestions;
+            SelectedScreen = Screen.Suggestions;
         }, automatic?.RemainingFindings ?? analysis.Findings);
         Experimental = panel;
         OnPropertyChanged(nameof(Experimental));

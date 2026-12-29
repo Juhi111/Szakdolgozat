@@ -52,9 +52,9 @@ public sealed class PreviewLayoutTests
             Assert.Equal(new[] { "Offline elemzés", "Mentett előzmények" }, archive.Items.Cast<MenuItem>().Select(i => i.Header?.ToString()));
             var database = menu.Items.Cast<MenuItem>().Single(i => Equals(i.Header, "_Adatbázis"));
             Assert.Equal(new[] { "Kapcsolat beállítása…", "Kiválasztott kapcsolat…", "Kapcsolat elfelejtése" }, database.Items.Cast<MenuItem>().Select(i => i.Header?.ToString()));
-            Assert.Single(items.Where(i => Equals(i.Tag, "history")));
+            Assert.Single(items.Where(i => Equals(i.Tag, Screen.History)));
             Assert.DoesNotContain(items, i => Equals(i.Tag, "diagnostics"));
-            Assert.All(items.Where(i => i.Tag is string), i => Assert.Null(i.Command));
+            Assert.All(items.Where(i => i.Tag is Screen), i => Assert.Null(i.Command));
             Assert.Contains(items, i => Equals(i.Header, "Alkalmazás beállításai…"));
             var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
             Assert.Same(vm.ClearWorkspaceCommand, items.Single(i => Equals(i.Header, "Felület ürítése")).Command);
@@ -72,17 +72,17 @@ public sealed class PreviewLayoutTests
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("SuggestedSqlTab"), tabs.SelectedItem);
             Assert.Equal(Visibility.Visible, ((Border)window.FindName("WorkspaceStatusBanner")).Visibility);
-            items.Single(i => Equals(i.Tag, "practice")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            items.Single(i => Equals(i.Tag, Screen.Practice)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("PracticeTab"), tabs.SelectedItem);
             Assert.IsType<PracticeView>(tabs.SelectedContent);
             Assert.Equal(Visibility.Collapsed, ((Border)window.FindName("WorkspaceStatusBanner")).Visibility);
-            items.Single(i => Equals(i.Tag, "offline")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            items.Single(i => Equals(i.Tag, Screen.Offline)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("OfflineTab"), tabs.SelectedItem);
             Assert.False(vm.Offline.IsBusy);
             Assert.Empty(vm.Offline.Plans);
-            items.Single(i => Equals(i.Tag, "history")).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            items.Single(i => Equals(i.Tag, Screen.History)).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             Layout(window, 1240, 880);
             Assert.Same(window.FindName("HistoryTab"), tabs.SelectedItem);
             tabs.SelectedItem = window.FindName("DetailsTab");
@@ -111,12 +111,38 @@ public sealed class PreviewLayoutTests
             tabs.SelectedItem = window.FindName("QuickTab");
             vm.InputSourceTabIndex = 2;
             Layout(window, 1240, 880);
-            Assert.Equal(0, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Input, vm.SelectedScreen);
             Assert.Equal(2, vm.InputSourceTabIndex);
             var useRoutine = (Button)window.FindName("UseSelectedRoutineButton");
             Assert.Equal(Visibility.Visible, useRoutine.Visibility);
             Assert.True(useRoutine.ActualHeight > 0);
             Assert.Same(vm.OptimizeSelectedRoutineCommand, useRoutine.Command);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
+    public Task ReorderedTabsStillNavigateByScreenIdentity() => OnSta(() =>
+    {
+        var window = new OptimizationPreviewWindow();
+        try
+        {
+            Layout(window, 1240, 880);
+            var tabs = (TabControl)window.FindName("ScreenTabs");
+            var knowledge = (TabItem)window.FindName("KnowledgeTab");
+            tabs.Items.Remove(knowledge);
+            tabs.Items.Insert(0, knowledge);
+            var vm = Assert.IsType<QuickOptimizationViewModel>(window.DataContext);
+            vm.SelectedScreen = Screen.Suggestions;
+            Layout(window, 1240, 880);
+            Assert.Same(window.FindName("SuggestedSqlTab"), tabs.SelectedItem);
+            vm.OpenKnowledge("DATE_CAST_RANGE_REWRITE");
+            Layout(window, 1240, 880);
+            Assert.Same(knowledge, tabs.SelectedItem);
+            Assert.Equal(Screen.Knowledge, vm.SelectedScreen);
+            vm.GoBack();
+            Layout(window, 1240, 880);
+            Assert.Same(window.FindName("SuggestedSqlTab"), tabs.SelectedItem);
         }
         finally { window.Close(); }
     });

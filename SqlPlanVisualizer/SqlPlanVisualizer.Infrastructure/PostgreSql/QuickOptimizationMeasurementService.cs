@@ -33,20 +33,7 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
         string json = await _explain.GetEstimatedPlanAsync(snapshot, password, suggestion.OriginalSql, token);
         token.ThrowIfCancellationRequested();
         var statement = analysis.Summary.Statements[0];
-        var origin = new PlanOrigin
-        {
-            Source = PlanSourceKind.Database,
-            Mode = PlanCaptureMode.Estimated,
-            CapturedAt = DateTimeOffset.UtcNow,
-            SqlText = suggestion.OriginalSql,
-            DocumentHash = PlanOriginMatcher.HashDocument(suggestion.OriginalSql),
-            StatementIndex = statement.StatementIndex,
-            Host = snapshot.Host,
-            Port = snapshot.Port,
-            Database = snapshot.Database,
-            Schema = snapshot.Schema,
-            Username = snapshot.Username
-        };
+        var origin = PlanOrigin.FromDatabase(snapshot, suggestion.OriginalSql, statement.StatementIndex, PlanCaptureMode.Estimated, DateTimeOffset.UtcNow);
         var plans = workflow.ParsePlans(json, origin);
         if (plans.Count != 1)
             throw new InvalidOperationException("Az eredeti SQL nem pontosan egy végrehajtási tervet adott vissza.");

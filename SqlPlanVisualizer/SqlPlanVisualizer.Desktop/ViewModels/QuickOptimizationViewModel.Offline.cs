@@ -15,7 +15,7 @@ public partial class QuickOptimizationViewModel
                 Plans.ShowOffline(result); Diagnostics.Show(result);
                 PublishRewriteSuggestions(suggestions, offline: true);
                 StatusMessage = Offline.Status;
-                NavigationRequested?.Invoke(suggestions.Count > 0 ? "suggestions" : "plans");
+                NavigationRequested?.Invoke(suggestions.Count > 0 ? Screen.Suggestions : Screen.Plans);
             },
             () =>
             {

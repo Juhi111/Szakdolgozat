@@ -68,10 +68,10 @@ public sealed partial class PreviewIntegrationTests
         service.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var running = ExecuteAsync(vm.OptimizeSelectedRoutineCommand);
         await service.Started.Task.WaitAsync(TimeSpan.FromSeconds(5));
-        if (clear) vm.ClearWorkspace(); else vm.SelectedTabIndex = 4;
+        if (clear) vm.ClearWorkspace(); else vm.SelectedScreen = Screen.Details;
         service.Reply.SetResult(new RoutineWorkflowFake().Prepare(catalog.Source));
         await running;
-        Assert.Equal(clear ? 0 : 4, vm.SelectedTabIndex);
+        Assert.Equal(clear ? Screen.Input : Screen.Details, vm.SelectedScreen);
         if (clear) { Assert.Empty(vm.RoutineBatch.Items); Assert.Contains("felület üres", vm.StatusMessage); }
         else Assert.Single(vm.RoutineBatch.Items);
         Assert.Equal(2, service.Calls);

@@ -15,8 +15,8 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public partial class QuickOptimizationViewModel : ObservableObject
 {
     public SqlKnowledgeViewModel Knowledge { get; } = new();
-    public event Action<string>? NavigationRequested;
-    public void OpenKnowledge(string ruleId) { if (Knowledge.OpenRule(ruleId)) NavigationRequested?.Invoke("knowledge"); }
+    public event Action<Screen>? NavigationRequested;
+    public void OpenKnowledge(string ruleId) { if (Knowledge.OpenRule(ruleId)) NavigationRequested?.Invoke(Screen.Knowledge); }
     private readonly SqlRewriteService _rewriteService;
     private readonly ISqlRewritePreparationService? _sqlPreparation;
     private CancellationTokenSource? _analysisCancellation;
@@ -32,7 +32,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     private long _observedConnectionVersion;
     private bool _isAnalyzing;
     private int _sqlVersion;
-    private int _selectedTabIndex;
+    private Screen _selectedScreen;
     private int _inputSourceTabIndex;
     public int InputSourceTabIndex
     {
@@ -67,15 +67,15 @@ public partial class QuickOptimizationViewModel : ObservableObject
     private bool IsSqlBusy => IsRunningWorkflow || IsMeasuring || _isAnalyzing || _planCancellation is not null;
     public bool CanStartAnalysis => !IsSqlBusy && !RoutineBatch.IsBusy;
     public bool CanRunSqlActions => InputSourceTabIndex != InputSource.Routine && CanStartAnalysis;
-    public int SelectedTabIndex
+    public Screen SelectedScreen
     {
-        get => _selectedTabIndex;
+        get => _selectedScreen;
         set
         {
-            if (_selectedTabIndex == value)
+            if (_selectedScreen == value)
                 return;
-            RecordScreenNavigation(_selectedTabIndex, value);
-            _selectedTabIndex = value;
+            RecordScreenNavigation(_selectedScreen, value);
+            _selectedScreen = value;
             _navigationRevision++;
             OnPropertyChanged();
         }
@@ -103,7 +103,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         RoutineBatch.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(RoutineBatch.IsBusy) or nameof(RoutineBatch.IsApplying)) RefreshAvailability();
-            if (e.PropertyName == nameof(RoutineBatch.Status) && SelectedTabIndex == Screen.Routines) StatusMessage = RoutineBatch.Status;
+            if (e.PropertyName == nameof(RoutineBatch.Status) && SelectedScreen == Screen.Routines) StatusMessage = RoutineBatch.Status;
         };
         _observedConnectionVersion = databaseSession.Version;
         OpenSqlCommand = new AsyncRelayCommand(OpenSqlAsync);
@@ -132,7 +132,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
             StatusMessage = string.IsNullOrWhiteSpace(_sqlText)
                 ? "Először adj meg egy SQL-lekérdezést."
                 : "Az SQL megváltozott. Indítsd el az elemzést az aktuális javaslatokhoz.";
-            SelectedTabIndex = Screen.Input;
+            SelectedScreen = Screen.Input;
 
             OnPropertyChanged();
         }
@@ -257,7 +257,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
             await RecordCurrentAsync();
             if (!IsCurrent() || token.IsCancellationRequested) return;
             card.MeasurementStatus = "Az ellenőrzés és mérés befejeződött.";
-            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = Screen.Results;
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedScreen = Screen.Results;
         }
         catch (OperationCanceledException)
         {
@@ -310,7 +310,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
             if (SqlText == content) ResetForNewSql();
             else SqlText = content;
             InputSourceTabIndex = InputSource.Sql;
-            SelectedTabIndex = Screen.Input;
+            SelectedScreen = Screen.Input;
             StatusMessage = $"Betöltve: {Path.GetFileName(path)} ({content.Length:N0} karakter). Az SQL a szerkesztőben látható.";
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.DecoderFallbackException)
@@ -328,7 +328,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         _lastAnalyzedVersion = -1;
         Offline.Cancel();
         PublishRewriteSuggestions([]);
-        if (!fromWorkflow) SelectedTabIndex = Screen.Input;
+        if (!fromWorkflow) SelectedScreen = Screen.Input;
         if (string.IsNullOrWhiteSpace(SqlText))
         {
             StatusMessage = "Először adj meg egy SQL-lekérdezést.";
@@ -408,7 +408,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
                     : "Az elemzés elkészült. A jelenlegi szabályok és rendelkezésre álló adatok alapján nem készült átírási javaslat."
                 : $"Az elemzés elkészült. {analysis.Findings.Count} megfigyelés és {suggestions.Count} SQL-változat készült. Eredményellenőrzés és mérés még nem történt.";
             if (prepared.Notices.Count > 0) StatusMessage += " " + string.Join(" ", prepared.Notices);
-            if (!fromWorkflow && navigation == _navigationRevision) SelectedTabIndex = Screen.Suggestions;
+            if (!fromWorkflow && navigation == _navigationRevision) SelectedScreen = Screen.Suggestions;
             await RecordCurrentAsync();
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)

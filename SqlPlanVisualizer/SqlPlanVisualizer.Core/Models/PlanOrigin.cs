@@ -1,4 +1,6 @@
 using System.Text.Json.Serialization;
+using SqlPlanVisualizer.Core.Analysis;
+using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Core.Models;
 
@@ -26,6 +28,22 @@ public sealed record PlanOrigin
     public string? Database { get; init; }
     public string? Schema { get; init; }
     public string? Username { get; init; }
+
+    public static PlanOrigin FromDatabase(DatabaseConnectionOptions source, string sql, int statementIndex,
+        PlanCaptureMode mode, DateTimeOffset capturedAt) => new()
+    {
+        Source = PlanSourceKind.Database,
+        Mode = mode,
+        CapturedAt = capturedAt,
+        SqlText = sql,
+        DocumentHash = PlanOriginMatcher.HashDocument(sql),
+        StatementIndex = statementIndex,
+        Host = source.Host,
+        Port = source.Port,
+        Database = source.Database,
+        Schema = source.Schema,
+        Username = source.Username
+    };
 
     [JsonIgnore]
     public string Description => Source switch

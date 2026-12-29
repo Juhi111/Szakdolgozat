@@ -54,29 +54,11 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         if (references.Count > PostgreSqlIndexMetadataService.MaximumTables) notices.Add($"Legfeljebb {PostgreSqlIndexMetadataService.MaximumTables} tábla adatait vizsgáljuk; a többihez nem készül kulcsokra épülő átírás.");
         try
         {
-            IDatabaseIndexMetadataService reader = metadata;
-            if (metadata is PostgreSqlIndexMetadataService postgres)
-            {
-                var snapshot = await postgres.LoadSnapshotAsync(options, password, references, token);
-                reader = snapshot;
-                notices.AddRange(snapshot.Errors);
-            }
-            var resolved = new Dictionary<DatabaseTableReference, DatabaseTableMetadata?>();
-            foreach (var reference in references.Take(PostgreSqlIndexMetadataService.MaximumTables))
-            {
-                token.ThrowIfCancellationRequested();
-                resolved[reference] = await reader.GetTableAsync(options, password, reference, token);
-                if (resolved[reference] is null)
-                    notices.Add("Egy érintett tábla adatai nem érhetők el; az arra épülő átírásokat kihagytuk.");
-            }
-            var bindings = new AnalysisMetadataSnapshotReader(options, resolved);
-            var tables = new List<DatabaseTableMetadata>();
-            foreach (var reference in resolved.Keys)
-            {
-                var table = await bindings.GetTableAsync(options, password, reference, token);
-                if (table is not null && !tables.Any(t => t.Schema == table.Schema && t.Table == table.Table)) tables.Add(table);
-            }
-            return (tables, notices.Distinct().ToArray());
+            var snapshot = await MetadataSnapshotLoader.LoadAsync(metadata, options, password, references, token);
+            notices.AddRange(snapshot.Errors);
+            if (snapshot.HasMissingTables)
+                notices.Add("Egy érintett tábla adatai nem érhetők el; az arra épülő átírásokat kihagytuk.");
+            return (snapshot.Tables, notices.Distinct().ToArray());
         }
         catch (Exception ex) when (ex is Npgsql.NpgsqlException or TimeoutException)
         {

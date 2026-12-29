@@ -7,12 +7,33 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public sealed class RoutineParameterSuggestionViewModelTests
 {
     [Fact]
+    public async Task WholeSuggestionInvalidatesInputsOnceAndManualEditsStillInvalidateImmediately()
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"])], "");
+        await f.PrepareAsync();
+        var item = Assert.Single(f.Vm.Items);
+        long revision = item.Revision;
+
+        await f.Vm.SuggestTestCasesAsync(item);
+
+        Assert.Equal(revision + 1, item.Revision);
+        Assert.True(item.InputsReady);
+        Assert.Single(item.Cases);
+        item.Cases[0].Parameters[0].SqlValue = "8";
+        Assert.Equal(revision + 2, item.Revision);
+        Assert.False(item.HasReport);
+        Assert.False(item.CanSaveVerified);
+    }
+
+    [Fact]
     public async Task AutomaticFillRejectsAConflictingSuggestionWithoutAddingAnotherCase()
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
         f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"])], "");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", ""]);
         await f.Vm.ReviewAsync();
         var item = Assert.Single(f.Vm.Items);
         Assert.True(Assert.Single(f.Service.Suggestions).PreserveExisting);
@@ -30,7 +51,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
             new("First", ["7"]),
             new("Second", ["8"]),
             new("Third", ["9"])], "");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         Assert.True(item.CanSuggestTestCases);
         await RoutineWorkflowFake.ExecuteAsync(item.SuggestTestCasesCommand);
@@ -113,7 +134,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
         f.Service.SuggestedValues = new([new("Adatból", ["7", "'2024-01-01'"])], "");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", ""]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Equal(2, item.Cases.Count);
@@ -138,7 +159,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task AddingSuggestionInvalidatesOldEvidence()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         await item.PrepareDefinitionDisplayAsync();
@@ -160,7 +181,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
             new("Incomplete", []),
             new("New", ["7"]),
             new("Duplicate", ["7"])], "Értékek keresése kész.");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.SuggestTestCasesAsync(item);
         Assert.Equal(new[] { "42", "7" }, item.Cases.Select(c => c.Parameters[0].SqlValue));
@@ -176,7 +197,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.SuggestedValues = new([], "A megadott időkereten belül nem találtunk használható adatmintát.");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         var report = item.Report;
@@ -197,7 +218,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task LateSuggestionCannotChangeInputsAfterItsContextHasChanged(string change)
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var running = f.Vm.SuggestTestCasesAsync(item);
@@ -225,7 +246,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task FailedSuggestionShowsItsReasonAndDoesNotLoseEnteredValues()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var running = f.Vm.SuggestTestCasesAsync(item);
@@ -246,7 +267,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
             new("First", ["101"]),
             new("Second", ["102"]),
             new("Third", ["103"])], "");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["1"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["1"]);
         var item = Assert.Single(f.Vm.Items);
         for (int i = 2; i <= 19; i++)
         {
@@ -267,7 +288,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task QueuedSuggestionProgressCannotReplaceTheCompletedFeedback()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         var queued = new QueuedSuggestionContext();
         var previous = SynchronizationContext.Current;
@@ -290,7 +311,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     public async Task ProgressDeliveredDuringFinalStatusNotificationCannotReplaceTheOutcome(bool failure)
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, []);
         var item = Assert.Single(f.Vm.Items);
         string outcome = failure ? "A rutin megváltozott." : "Nem találtunk javaslatot.";
         f.Service.SuggestedValues = new([], outcome);
@@ -333,7 +354,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.EmptyArguments.Add("42");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         Assert.False(item.Report!.CanApply);
@@ -360,7 +381,7 @@ public sealed class RoutineParameterSuggestionViewModelTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [];
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, []);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task running = f.Vm.TestItemAsync(item);

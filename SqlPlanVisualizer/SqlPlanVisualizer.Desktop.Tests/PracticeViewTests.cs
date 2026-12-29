@@ -209,9 +209,9 @@ public class PracticeViewTests
             var answer = Answers(window).First();
             answer.IsChecked = true;
             var vm = (QuickOptimizationViewModel)window.Window.DataContext;
-            vm.SelectedTabIndex = 5;
+            vm.SelectedScreen = Screen.Knowledge;
             Layout(window);
-            vm.SelectedTabIndex = 6;
+            vm.SelectedScreen = Screen.Practice;
             Layout(window);
             Assert.Same(practice, window.PracticeContent);
             Assert.Same(session, window.Session);
@@ -273,7 +273,7 @@ public class PracticeViewTests
         public OptimizationPreviewWindow Window { get; } = new();
         public PracticeView PracticeContent => (PracticeView)Window.FindName("EmbeddedPractice");
         public PracticeSession Session => PracticeContent.Session;
-        public PracticeHost() => ((QuickOptimizationViewModel)Window.DataContext).SelectedTabIndex = 6;
+        public PracticeHost() => ((QuickOptimizationViewModel)Window.DataContext).SelectedScreen = Screen.Practice;
     }
 
     private static void Click(PracticeHost window, string name)

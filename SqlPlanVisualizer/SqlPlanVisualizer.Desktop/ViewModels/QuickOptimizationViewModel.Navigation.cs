@@ -6,17 +6,12 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public partial class QuickOptimizationViewModel
 {
-    // A főfülek és a bemeneti fülek sorrendje a WPF nézetnek felel meg.
-    private static class Screen
-    {
-        public const int Input = 0, Results = 1, Plans = 2, Suggestions = 3, Details = 4, Knowledge = 5, Practice = 6, Routines = 7, Offline = 8, History = 9;
-    }
     private static class InputSource
     {
         public const int Sql = 0, Routine = 2;
     }
 
-    private sealed record ScreenLocation(int Screen, int InputSource, string? ArticleId, string Search, string Category, string RuleFamily, string RuleApplication, bool OfflineRewritesOnly);
+    private sealed record ScreenLocation(Screen Screen, int InputSource, string? ArticleId, string Search, string Category, string RuleFamily, string RuleApplication, bool OfflineRewritesOnly);
     private readonly Stack<ScreenLocation> _screenHistory = new();
     private bool _restoringScreen;
     public ICommand BackCommand { get; private set; } = null!;
@@ -25,11 +20,11 @@ public partial class QuickOptimizationViewModel
 
     private void InitializeNavigation() => BackCommand = new RelayCommand(GoBack, () => CanGoBack);
 
-    // A SelectedTabIndex módosítása előtt fut, hogy az elhagyott oldal visszaállítható legyen.
-    private void RecordScreenNavigation(int oldIndex, int newIndex)
+    // A SelectedScreen módosítása előtt fut, hogy az elhagyott oldal visszaállítható legyen.
+    private void RecordScreenNavigation(Screen oldScreen, Screen newScreen)
     {
-        if (_restoringScreen || oldIndex == newIndex || oldIndex < 0 || newIndex < 0) return;
-        var location = new ScreenLocation(oldIndex, InputSourceTabIndex, Knowledge.SelectedArticle?.Id, Knowledge.Search, Knowledge.Category, Knowledge.RuleFamily, Knowledge.RuleApplication, Knowledge.OfflineRewritesOnly);
+        if (_restoringScreen || oldScreen == newScreen) return;
+        var location = new ScreenLocation(oldScreen, InputSourceTabIndex, Knowledge.SelectedArticle?.Id, Knowledge.Search, Knowledge.Category, Knowledge.RuleFamily, Knowledge.RuleApplication, Knowledge.OfflineRewritesOnly);
         if (!_screenHistory.TryPeek(out var previous) || previous != location) _screenHistory.Push(location);
         NotifyBackNavigation();
     }
@@ -50,7 +45,7 @@ public partial class QuickOptimizationViewModel
                 Knowledge.OfflineRewritesOnly = location.OfflineRewritesOnly;
                 Knowledge.SelectedArticle = location.ArticleId is { } id ? SqlKnowledgeCatalog.Find(id) : null;
             }
-            SelectedTabIndex = location.Screen;
+            SelectedScreen = location.Screen;
         }
         finally { _restoringScreen = false; NotifyBackNavigation(); }
     }
@@ -68,7 +63,7 @@ public partial class QuickOptimizationViewModel
         (BackCommand as IRelayCommand)?.NotifyCanExecuteChanged();
     }
 
-    private static string ScreenName(int index) => index switch
+    private static string ScreenName(Screen screen) => screen switch
     {
         Screen.Input => "SQL és rutin",
         Screen.Results => "Eredmények",

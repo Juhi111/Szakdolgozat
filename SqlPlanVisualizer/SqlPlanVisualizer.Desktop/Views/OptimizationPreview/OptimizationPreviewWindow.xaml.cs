@@ -55,32 +55,17 @@ public partial class OptimizationPreviewWindow : Window
         }
     }
 
-    private void NavigateTo(string target)
-    {
-        ScreenTabs.SelectedItem = target switch
-        {
-            "results" => ResultsTab,
-            "suggestions" => SuggestedSqlTab,
-            "details" => DetailsTab,
-            "plans" => PlansTab,
-            "knowledge" => KnowledgeTab,
-            "practice" => PracticeTab,
-            "batch" => RoutineBatchTab,
-            "offline" => OfflineTab,
-            "history" => HistoryTab,
-            _ => QuickTab
-        };
-    }
+    private void NavigateTo(Screen target) => ScreenTabs.SelectedValue = target;
 
     private void Navigate_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string target }) NavigateTo(target);
+        if (sender is FrameworkElement { Tag: Screen target }) NavigateTo(target);
     }
 
     private void ShowSuggestedSql_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: QuickOptimizationSuggestionViewModel card }) return;
-        NavigateTo("suggestions");
+        NavigateTo(Screen.Suggestions);
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
         {
             if (ScreenTabs.SelectedItem != SuggestedSqlTab || !SuggestedSqlList.Items.Contains(card)) return;

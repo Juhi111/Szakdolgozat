@@ -13,7 +13,7 @@ public sealed class RoutineCaseResultViewModelTests
     public async Task CompletedComparisonWithInterruptedTimingShowsTheRightStageAndDisablesApply(long rows)
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task running = f.Vm.TestItemAsync(item);

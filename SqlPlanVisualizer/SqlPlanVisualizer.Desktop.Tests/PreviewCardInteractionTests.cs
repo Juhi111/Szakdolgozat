@@ -33,7 +33,7 @@ public sealed class PreviewCardInteractionTests
         var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
         try
         {
-            fixture.Vm.SelectedTabIndex = 3;
+            fixture.Vm.SelectedScreen = Screen.Suggestions;
             Layout(window);
             var suggestions = (ItemsControl)window.FindName("SuggestedSqlList");
             var links = Named<ItemsControl>(FindCard(suggestions, card), "SuggestedChangeLinks");
@@ -58,7 +58,7 @@ public sealed class PreviewCardInteractionTests
         var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
         try
         {
-            fixture.Vm.SelectedTabIndex = 4;
+            fixture.Vm.SelectedScreen = Screen.Details;
             Layout(window);
             var details = (ItemsControl)window.FindName("SuggestionDetailsList");
             var expander = Descendants(details).OfType<Expander>().Single(item => ReferenceEquals(item.DataContext, card) && Equals(item.Header, "Mérési adatok"));
@@ -89,7 +89,7 @@ public sealed class PreviewCardInteractionTests
         var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
         try
         {
-            fixture.Vm.SelectedTabIndex = 3;
+            fixture.Vm.SelectedScreen = Screen.Suggestions;
             Layout(window);
             var suggestions = (ItemsControl)window.FindName("SuggestedSqlList");
             Assert.Equal(2, fixture.Vm.SuggestionCards.Count);
@@ -122,10 +122,10 @@ public sealed class PreviewCardInteractionTests
             var beforeButton = Named<Button>(card, "ShowMeasuredResultsButton").Background.ToString();
 
             await ExecuteAsync(optional.MeasureCommand);
-            Assert.Equal(1, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Results, vm.SelectedScreen);
             Assert.Equal(1, fixture.Measurement.Calls);
             Assert.True(optional.HasMeasurement);
-            vm.SelectedTabIndex = 3;
+            vm.SelectedScreen = Screen.Suggestions;
             Layout(window);
             card = FindCard(suggestions, optional);
             var feedback = Named<Border>(card, "MeasurementFeedback");
@@ -140,12 +140,12 @@ public sealed class PreviewCardInteractionTests
 
             resultsButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window);
-            Assert.Equal(1, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Results, vm.SelectedScreen);
             var results = (ItemsControl)window.FindName("RewriteSuggestionsList");
             var showSql = Descendants(results).OfType<Button>().Single(button => ReferenceEquals(button.DataContext, optional) && Equals(button.Content, "Javasolt SQL"));
             showSql.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window);
-            Assert.Equal(3, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Suggestions, vm.SelectedScreen);
             var scroll = (ScrollViewer)window.FindName("SuggestedSqlScroll");
             card = FindCard(suggestions, optional);
             double top = card.TransformToAncestor(scroll).Transform(new Point()).Y;
@@ -162,7 +162,7 @@ public sealed class PreviewCardInteractionTests
     {
         using var fixture = await Fixture.CreateAsync();
         await CreateOptionalCardAsync(fixture.Vm);
-        fixture.Vm.SelectedTabIndex = 1;
+        fixture.Vm.SelectedScreen = Screen.Results;
         var window = new OptimizationPreviewWindow { DataContext = fixture.Vm };
         try
         {
@@ -170,9 +170,9 @@ public sealed class PreviewCardInteractionTests
             var results = (ItemsControl)window.FindName("RewriteSuggestionsList");
             var showSql = Descendants(results).OfType<Button>().Single(button => ReferenceEquals(button.DataContext, fixture.Vm.SuggestionCards[1]) && Equals(button.Content, "Javasolt SQL"));
             showSql.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            fixture.Vm.SelectedTabIndex = 4;
+            fixture.Vm.SelectedScreen = Screen.Details;
             Layout(window);
-            Assert.Equal(4, fixture.Vm.SelectedTabIndex);
+            Assert.Equal(Screen.Details, fixture.Vm.SelectedScreen);
             Assert.Equal(0, fixture.Measurement.Calls);
         }
         finally { window.Close(); }
@@ -209,7 +209,7 @@ public sealed class PreviewCardInteractionTests
             await ExecuteAsync(routine.Command);
             Layout(window);
             Assert.Equal(2, vm.InputSourceTabIndex);
-            Assert.Equal(7, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Routines, vm.SelectedScreen);
             var item = Assert.Single(vm.RoutineBatch.Items);
             Assert.False(item.CanTest);
             Assert.Null(item.Report);
@@ -222,7 +222,7 @@ public sealed class PreviewCardInteractionTests
             Assert.Empty(vm.SuggestionCards);
             Assert.Equal(0, fixture.Measurement.Calls);
             SaveSnapshot(window, "routine-missing-parameter-feedback");
-            vm.SelectedTabIndex = 0;
+            vm.SelectedScreen = Screen.Input;
             vm.InputSourceTabIndex = 0;
             Layout(window);
             Assert.True(primarySql.IsEnabled);

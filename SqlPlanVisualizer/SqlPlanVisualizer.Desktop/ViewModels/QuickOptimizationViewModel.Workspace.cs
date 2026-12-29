@@ -57,7 +57,7 @@ public partial class QuickOptimizationViewModel
         RoutineBrowser.Reset(); RoutineBatch.Reset(); Offline.Reset();
         Plans.Clear(); Diagnostics.Clear();
         _analysis.Clear(AnalysisSource.Live); _lastAnalyzedVersion = -1;
-        SelectedTabIndex = Screen.Input;
+        SelectedScreen = Screen.Input;
         InputSourceTabIndex = InputSource.Sql;
         ResetNavigationHistory();
         StatusMessage = "Az elemzési felület üres. A kiválasztott kapcsolat és a mentett előzmények megmaradtak.";
@@ -77,9 +77,9 @@ public partial class QuickOptimizationViewModel
         ResetForNewSql();
         int workspace = _workspaceRevision, version = _sqlVersion, navigation = _navigationRevision;
         long connection = _databaseSession.Version;
-        await RoutineBatch.LoadSelectedAsync(source, []);
+        await RoutineBatch.LoadSelectedAsync(source);
         if (workspace != _workspaceRevision || version != _sqlVersion || connection != _databaseSession.Version || RoutineBatch.Items.Count == 0) return;
-        if (navigation == _navigationRevision) SelectedTabIndex = Screen.Routines;
+        if (navigation == _navigationRevision) SelectedScreen = Screen.Routines;
         StatusMessage = RoutineBatch.Status;
     }
 
@@ -116,7 +116,7 @@ public partial class QuickOptimizationViewModel
                 if (!cancellation.IsCancellationRequested && version == _sqlVersion && connection == _databaseSession.Version && Plans.HasPlan)
                 {
                     StatusMessage = "Nem készült automatikus átírás. Az eredeti SELECT mért terve és diagnosztikája megtekinthető.";
-                    if (navigation == _navigationRevision) NavigationRequested?.Invoke("plans");
+                    if (navigation == _navigationRevision) NavigationRequested?.Invoke(Screen.Plans);
                 }
                 return;
             }
@@ -131,7 +131,7 @@ public partial class QuickOptimizationViewModel
             int measured = cards.Count(c => c.HasMeasurement);
             StatusMessage = measured == cards.Length ? $"Az optimalizálás elkészült: {measured} változat eredményellenőrzéssel, futásidő- és terv-összehasonlítással."
                 : $"{measured}/{cards.Length} változat mérése készült el. A többi változatnál a kártyán látható, mi akadályozta a mérést.";
-            if (navigation == _navigationRevision) SelectedTabIndex = Screen.Results;
+            if (navigation == _navigationRevision) SelectedScreen = Screen.Results;
         }
         catch (OperationCanceledException)
         {

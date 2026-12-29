@@ -4,7 +4,7 @@ using SqlPlanVisualizer.Infrastructure.FileSystem;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
-public enum AnalysisSource { Live, Routine, Batch, Offline, History }
+public enum AnalysisSource { Live, Batch, Offline, History }
 
 /// <summary>Az együtt érvényes elemzési adatok és előzményük egyetlen tulajdonosa.</summary>
 internal sealed class AnalysisWorkspace
@@ -35,7 +35,6 @@ internal sealed class AnalysisWorkspace
         if (Original is null) return null;
         string label = _label ?? (Source switch
         {
-            AnalysisSource.Routine => "Rutin elemzése",
             AnalysisSource.Batch => "Rutin SELECT-jének mérése",
             AnalysisSource.Offline => "Offline elemzés: " + Original.Pair.Plan.Origin?.FileName,
             AnalysisSource.History => "Újra megnyitott előzmény",

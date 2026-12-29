@@ -46,17 +46,17 @@ public sealed class QuickOptimizationTests
         Assert.Contains("customer_id = 42", suggestion.SuggestedSql);
         Assert.True(publishedSuggestions);
         Assert.True(publishedVisibility);
-        Assert.Equal(3, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, vm.SelectedScreen);
         Assert.Contains("Eredményellenőrzés és mérés még nem történt", vm.StatusMessage);
     }
 
     [Theory]
-    [InlineData("SELECT 1;", "nem készült átírási javaslat", 3)]
-    [InlineData("SELECT FROM;", "nem dolgozható fel", 0)]
-    [InlineData("SELECT 1; SELECT 2;", "egyetlen SQL-utasítást", 0)]
-    [InlineData("UPDATE orders SET customer_id = 42;", "SELECT lekérdezésekhez", 0)]
-    [InlineData("", "Először adj meg", 0)]
-    public async Task EditedSqlClearsPreviousCardsAndReportsCurrentOutcome(string sql, string message, int tab)
+    [InlineData("SELECT 1;", "nem készült átírási javaslat", Screen.Suggestions)]
+    [InlineData("SELECT FROM;", "nem dolgozható fel", Screen.Input)]
+    [InlineData("SELECT 1; SELECT 2;", "egyetlen SQL-utasítást", Screen.Input)]
+    [InlineData("UPDATE orders SET customer_id = 42;", "SELECT lekérdezésekhez", Screen.Input)]
+    [InlineData("", "Először adj meg", Screen.Input)]
+    public async Task EditedSqlClearsPreviousCardsAndReportsCurrentOutcome(string sql, string message, Screen tab)
     {
         var vm = CreateViewModel();
         vm.SqlText = SingletonSql;
@@ -66,13 +66,13 @@ public sealed class QuickOptimizationTests
         vm.SqlText = sql;
         Assert.False(vm.HasRewriteSuggestions);
         Assert.Empty(vm.RewriteSuggestions);
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
         Assert.DoesNotContain("Az elemzés elkészült", vm.StatusMessage);
 
         await ExecuteAsync(vm.OptimizeCommand);
         Assert.Empty(vm.RewriteSuggestions);
         Assert.False(vm.HasRewriteSuggestions);
-        Assert.Equal(tab, vm.SelectedTabIndex);
+        Assert.Equal(tab, vm.SelectedScreen);
         Assert.Contains(message, vm.StatusMessage);
     }
 
@@ -91,7 +91,7 @@ public sealed class QuickOptimizationTests
 
         Assert.Empty(vm.RewriteSuggestions);
         Assert.False(vm.HasRewriteSuggestions);
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
         Assert.Equal(currentStatus, vm.StatusMessage);
     }
 
@@ -270,7 +270,7 @@ public sealed class QuickOptimizationTests
         Assert.False(card.HasMeasurement);
         Assert.Empty(vm.SuggestionCards);
         Assert.Equal(status, vm.StatusMessage);
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
         Assert.True(vm.CanStartAnalysis);
     });
 
@@ -445,14 +445,14 @@ public sealed class QuickOptimizationTests
             var link = Descendants(cards).OfType<Button>().Single(b => Equals(b.Content, "Miért történik az átírás?"));
             link.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             Layout(window);
-            Assert.Equal(5, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Knowledge, vm.SelectedScreen);
             var back = (Button)window.FindName("PreviewBackButton");
             Assert.True(back.IsEnabled);
             Assert.Same(vm.BackCommand, back.Command);
             Assert.Equal("Vissza: Javasolt SQL", vm.BackToolTip);
             back.Command.Execute(null);
             Layout(window);
-            Assert.Equal(3, vm.SelectedTabIndex);
+            Assert.Equal(Screen.Suggestions, vm.SelectedScreen);
             Assert.Same(suggestion, Assert.Single(vm.SuggestionCards));
             Assert.Equal(0, measurement.Calls);
             Assert.Equal(SingletonSql, vm.SqlText);

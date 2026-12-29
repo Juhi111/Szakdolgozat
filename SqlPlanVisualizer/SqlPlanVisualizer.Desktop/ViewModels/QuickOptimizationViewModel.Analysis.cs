@@ -10,7 +10,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 
 public partial class QuickOptimizationViewModel
 {
-    private IDatabaseExplainService _explainService = null!;
+    private ExecutionPlanAnalysisService _planAnalysis = null!;
     private CancellationTokenSource? _planCancellation;
     private readonly AnalysisWorkspace _analysis = new();
     public QueryPlansViewModel Plans { get; } = new();
@@ -22,11 +22,11 @@ public partial class QuickOptimizationViewModel
 
     private void InitializePlanAnalysis(IDatabaseExplainService explainService)
     {
-        _explainService = explainService;
+        _planAnalysis = new(_workflow, explainService);
         FetchPlanCommand = new AsyncRelayCommand(FetchPlanAsync);
         CancelPlanCommand = new RelayCommand(CancelPlan);
         Diagnostics.RuleRequested += OpenKnowledge;
-        Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke("plans"); };
+        Diagnostics.NodeRequested += (result, node) => { if (Plans.FocusNode(result, node)) NavigationRequested?.Invoke(Screen.Plans); };
     }
 
     private Task RecordCurrentAsync() => History.RecordAnalysisAsync(CaptureCurrent);
@@ -59,13 +59,10 @@ public partial class QuickOptimizationViewModel
     public void ViewComparison(SqlRewriteComparison comparison, AnalysisSource source = AnalysisSource.Live)
     {
         ClearOfflineSuggestions();
-        var original = _workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
-        if (comparison.Original.IndexAssessment is { } assessment) original.SetIndexAssessment(assessment);
-        var suggested = _workflow.Combine(new(comparison.SuggestedStatement, comparison.SuggestedPlan), comparison.SqlFindings, comparison.PlanFindings);
-        var current = comparison with { Original = original, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null };
-        _analysis.Publish(original, comparison.Suggestion.OriginalSql, source, comparison: current, suggested: suggested);
-        Plans.ShowComparison(current, original, suggested);
-        Diagnostics.Show(original, suggested);
+        var (current, suggested) = _planAnalysis.CompleteComparison(comparison);
+        _analysis.Publish(current.Original, comparison.Suggestion.OriginalSql, source, comparison: current, suggested: suggested);
+        Plans.ShowComparison(current, current.Original, suggested);
+        Diagnostics.Show(current.Original, suggested);
     }
 
     public Task FetchPlanAsync() => FetchPlanCoreAsync(false);
@@ -87,35 +84,13 @@ public partial class QuickOptimizationViewModel
         RefreshAvailability();
         try
         {
-            new ExplainQueryValidator().Validate(sql);
-            var analysis = await _workflow.AnalyzeSqlAsync(sql, token);
-            if (!analysis.Summary.IsSuccess || analysis.Summary.Statements.Count != 1) throw new InvalidOperationException("Egyetlen érvényes SELECT lekérdezést adj meg.");
-            string json = await _explainService.GetActualPlanAsync(options, password, sql, token);
-            var origin = new PlanOrigin
-            {
-                Source = PlanSourceKind.Database,
-                Mode = PlanCaptureMode.Actual,
-                CapturedAt = DateTimeOffset.UtcNow,
-                SqlText = sql,
-                DocumentHash = PlanOriginMatcher.HashDocument(sql),
-                StatementIndex = analysis.Summary.Statements[0].StatementIndex,
-                Host = options.Host,
-                Port = options.Port,
-                Database = options.Database,
-                Schema = options.Schema,
-                Username = options.Username
-            };
-            var plans = _workflow.ParsePlans(json, origin);
-            if (plans.Count != 1) throw new InvalidOperationException("A lekérés nem pontosan egy tervet adott vissza.");
-            var findings = await _workflow.AnalyzePlansAsync(plans, token);
-            var result = _workflow.Combine(new(analysis.Summary.Statements[0], plans[0]), analysis.Findings, findings);
-            await _workflow.EnrichAsync(result, options, password, token);
+            var result = await _planAnalysis.FetchActualAsync(sql, options, password, token);
             if (!IsCurrent()) return;
             ClearOfflineSuggestions();
             _analysis.Publish(result, sql, AnalysisSource.Live);
             Plans.ShowAnalysis(result); Diagnostics.Show(result);
             StatusMessage = "A mért végrehajtási terv elkészült.";
-            if (!fromWorkflow && navigation == _navigationRevision) NavigationRequested?.Invoke("plans");
+            if (!fromWorkflow && navigation == _navigationRevision) NavigationRequested?.Invoke(Screen.Plans);
             await RecordCurrentAsync();
         }
         catch (OperationCanceledException) { if (version == _sqlVersion && connection == _databaseSession.Version) StatusMessage = "A tervlekérés megszakadt."; }

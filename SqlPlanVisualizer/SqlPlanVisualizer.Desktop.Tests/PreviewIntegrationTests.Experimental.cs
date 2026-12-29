@@ -42,7 +42,7 @@ public sealed partial class PreviewIntegrationTests
         AssertRoutineWorkflowUntouched(f);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Explain.ActualCalls + f.Explain.EstimatedCalls);
-        Assert.Equal(3, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, f.Vm.SelectedScreen);
     }
 
     [Fact]

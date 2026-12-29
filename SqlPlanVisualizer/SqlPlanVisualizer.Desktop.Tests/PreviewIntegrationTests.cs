@@ -30,7 +30,7 @@ public sealed partial class PreviewIntegrationTests
         using var fixture = await Fixture.CreateAsync();
         await ExecuteAsync(fixture.Vm.OptimizeCommand);
         Assert.NotEmpty(fixture.Vm.SuggestionCards);
-        Assert.Equal(3, fixture.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, fixture.Vm.SelectedScreen);
         Assert.Equal(0, fixture.Measurement.Calls);
         Assert.Equal(0, fixture.Explain.ActualCalls + fixture.Explain.EstimatedCalls);
         Assert.Equal(0, fixture.Workflow.EnrichmentCalls);
@@ -43,11 +43,11 @@ public sealed partial class PreviewIntegrationTests
         fixture.Workflow.SqlReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         var running = ExecuteAsync(fixture.Vm.OptimizeCommand);
         Assert.Equal(1, fixture.Workflow.SqlCalls);
-        fixture.Vm.SelectedTabIndex = 4;
+        fixture.Vm.SelectedScreen = Screen.Details;
         fixture.Workflow.SqlReply.SetResult(new(fixture.Workflow.ParseSql(Sql), []));
         await running;
         Assert.NotEmpty(fixture.Vm.SuggestionCards);
-        Assert.Equal(4, fixture.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Details, fixture.Vm.SelectedScreen);
     }
 
     [Fact]
@@ -55,15 +55,15 @@ public sealed partial class PreviewIntegrationTests
     {
         using var fixture = await Fixture.CreateAsync();
         fixture.Explain.Reply = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        var navigations = new List<string>();
+        var navigations = new List<Screen>();
         fixture.Vm.NavigationRequested += navigations.Add;
         var running = fixture.Vm.FetchPlanAsync();
         Assert.True(fixture.Vm.IsFetchingPlan);
-        fixture.Vm.SelectedTabIndex = 3;
+        fixture.Vm.SelectedScreen = Screen.Suggestions;
         fixture.Explain.Reply.SetResult(PlanJson);
         await running;
         Assert.True(fixture.Vm.Plans.HasPlan);
-        Assert.Equal(3, fixture.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, fixture.Vm.SelectedScreen);
         Assert.Empty(navigations);
     }
 
@@ -90,7 +90,7 @@ public sealed partial class PreviewIntegrationTests
     public async Task SuccessfulPlanPublishesDiagnosticsAndFocusesExactChildNode()
     {
         using var fixture = await Fixture.CreateAsync();
-        string? destination = null;
+        Screen? destination = null;
         fixture.Vm.NavigationRequested += value => destination = value;
         await fixture.Vm.FetchPlanAsync();
         var result = fixture.Vm.Plans.Original!;
@@ -105,7 +105,7 @@ public sealed partial class PreviewIntegrationTests
         await ExecuteAsync(item.ShowNodeCommand);
         Assert.Same(result.Pair.Plan.Root.Children[1], fixture.Vm.Plans.SelectedNode);
         Assert.Same(result, fixture.Vm.Plans.SelectedResult);
-        Assert.Equal("plans", destination);
+        Assert.Equal(Screen.Plans, destination);
         fixture.Vm.SqlText = "SELECT 2;";
         Assert.False(fixture.Vm.Plans.HasPlan);
         Assert.Empty(fixture.Vm.Diagnostics.Items);
@@ -147,7 +147,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Equal(card.Suggestion.SuggestedSql, saved.Comparison.Suggested.SqlText);
         int sqlCalls = fixture.Workflow.SqlCalls, enrichmentCalls = fixture.Workflow.EnrichmentCalls;
         int planCalls = fixture.Explain.ActualCalls + fixture.Explain.EstimatedCalls;
-        for (int tab = 0; tab <= 10; tab++) fixture.Vm.SelectedTabIndex = tab;
+        foreach (var screen in Enum.GetValues<Screen>()) fixture.Vm.SelectedScreen = screen;
         fixture.Vm.ViewComparison(fixture.Measurement.Last!);
         fixture.Vm.OpenHistory(saved);
         Assert.Equal(2, (await fixture.SavedAsync()).Count);

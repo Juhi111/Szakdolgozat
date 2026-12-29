@@ -54,7 +54,7 @@ public sealed class RoutineSelectionWorkflowTests
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
         f.Service.SuggestedValues = new([new("Suggested", ["42", "'2025-01-01'"])], "");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", ""]);
         var item = Assert.Single(f.Vm.Items);
         item.Cases[0].Name = "Saját eset";
         await f.Vm.ReviewAsync();
@@ -77,7 +77,7 @@ public sealed class RoutineSelectionWorkflowTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", firstCaseComplete ? "'2025-01-01'" : ""]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", firstCaseComplete ? "'2025-01-01'" : ""]);
         var item = Assert.Single(f.Vm.Items);
         item.AddCase();
         item.Cases[1].Name = "Második eset";
@@ -105,7 +105,7 @@ public sealed class RoutineSelectionWorkflowTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42", ""]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", ""]);
         var item = Assert.Single(f.Vm.Items);
         item.AddCase();
         item.Cases[1].Parameters[0].SqlValue = "99";
@@ -127,7 +127,7 @@ public sealed class RoutineSelectionWorkflowTests
     public async Task EditingALaterCaseDuringAutomaticFillDiscardsThePendingSuggestion()
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         item.AddCase();
         f.Service.SuggestionReply = new(TaskCreationOptions.RunContinuationsAsynchronously);

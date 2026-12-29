@@ -37,7 +37,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             if (CanAddCase) AddCase();
         });
         SuggestTestCasesCommand = new AsyncRelayCommand(() => CanSuggestTestCases ? suggestTestCases?.Invoke(this) ?? Task.CompletedTask : Task.CompletedTask);
-        AddCase(false);
+        Cases.Add(CreateCase("1. eset"));
     }
     public RoutineDefinitionDisplay? DefinitionDisplay { get; private set; }
     public async Task<RoutineDefinitionDisplay> PrepareDefinitionDisplayAsync()
@@ -182,24 +182,36 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     };
     public IReadOnlyList<RoutineCaseResultViewModel> TestResults { get; private set; } = [];
     public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
-    public void AddCase(bool notify = true)
+    public void AddCase()
     {
         if (Cases.Count >= RoutineTestRequest.MaximumCases)
         {
             Status = $"Legfeljebb {RoutineTestRequest.MaximumCases} teszteset adható meg. Új esethez törölj egy korábbit.";
             return;
         }
-        var test = new RoutineTestCaseViewModel($"{Cases.Count + 1}. eset", Plan.Parameters, InputsChanged, remove =>
-        {
-            if (!CanEdit || Cases.Count <= 1) return;
-            Cases.Remove(remove);
-            NotifyCaseAvailability();
-            InputsChanged();
-        });
-        Cases.Add(test);
+        Cases.Add(CreateCase($"{Cases.Count + 1}. eset"));
         NotifyCaseAvailability();
-        if (notify) InputsChanged();
+        InputsChanged();
     }
+
+    private RoutineTestCaseViewModel CreateCase(string name) => new(name, Plan.Parameters, InputsChanged, remove =>
+    {
+        if (!CanEdit || Cases.Count <= 1) return;
+        Cases.Remove(remove);
+        NotifyCaseAvailability();
+        InputsChanged();
+    });
+
+    internal bool TryFillMissingValues(RoutineTestCaseViewModel testCase, RoutineSuggestedTestCase suggestion)
+    {
+        if (!Cases.Contains(testCase) || testCase.Parameters.Count != suggestion.Arguments.Count) return false;
+        for (int i = 0; i < testCase.Parameters.Count; i++)
+            if (!string.IsNullOrWhiteSpace(testCase.Parameters[i].SqlValue) && testCase.Parameters[i].SqlValue != suggestion.Arguments[i]) return false;
+        testCase.SetValues(suggestion.Arguments);
+        InvalidateInputs();
+        return true;
+    }
+
     internal bool TryAddSuggestedCase(IReadOnlyList<RoutineSuggestedTestCase> suggestions)
     {
         var emptyPlaceholder = Cases.Count == 1 && Cases[0].Name == "1. eset" && Cases[0].Parameters.Count > 0 &&
@@ -210,12 +222,12 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             if (suggestion.Arguments.Count != Plan.Parameters.Count ||
                 Cases.Any(test => test.Parameters.Select(parameter => parameter.SqlValue).SequenceEqual(suggestion.Arguments))) continue;
             if (emptyPlaceholder is not null) Cases.Remove(emptyPlaceholder);
-            AddCase(false);
-            var test = Cases[^1];
-            test.Name = string.IsNullOrWhiteSpace(suggestion.Name) ? "Javasolt 1. eset" : suggestion.Name;
-            for (int i = 0; i < suggestion.Arguments.Count; i++)
-                test.Parameters[i].SqlValue = suggestion.Arguments[i];
-            InputsChanged();
+            var name = string.IsNullOrWhiteSpace(suggestion.Name) ? "Javasolt 1. eset" : suggestion.Name;
+            var test = CreateCase(name);
+            test.SetValues(suggestion.Arguments);
+            Cases.Add(test);
+            NotifyCaseAvailability();
+            InvalidateInputs();
             return true;
         }
         return false;
@@ -228,9 +240,13 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     }
     private void InputsChanged()
     {
+        InvalidateInputs();
+        _changed();
+    }
+    private void InvalidateInputs()
+    {
         Revision++;
         InvalidateReport("A tesztesetek megváltoztak. Indíts új tesztet.");
-        _changed();
     }
     internal void InvalidateReport(string status)
     {
@@ -286,14 +302,26 @@ public sealed partial class RoutineTestCaseViewModel : ObservableObject
 {
     [ObservableProperty] private string _name;
     private readonly Action _changed;
+    private bool _settingValues;
     public RoutineTestCaseViewModel(string name, IReadOnlyList<RoutineInputParameter> parameters, Action changed, Action<RoutineTestCaseViewModel> remove)
     {
         _name = name;
         _changed = changed;
         Parameters = parameters.Select(parameter => new RoutineParameterViewModel(parameter.Name, parameter.SqlType)).ToArray();
         foreach (var parameter in Parameters)
-            parameter.PropertyChanged += (_, _) => _changed();
+            parameter.PropertyChanged += (_, _) => { if (!_settingValues) _changed(); };
         RemoveCommand = new RelayCommand(() => remove(this));
+    }
+    // A javaslatot az elem egyetlen bemenetváltozásként érvényteleníti; a kézi szerkesztés azonnal jelez.
+    internal void SetValues(IReadOnlyList<string> values)
+    {
+        if (values.Count != Parameters.Count) throw new ArgumentException("A paraméterek száma eltér.", nameof(values));
+        _settingValues = true;
+        try
+        {
+            for (int i = 0; i < values.Count; i++) Parameters[i].SqlValue = values[i];
+        }
+        finally { _settingValues = false; }
     }
     partial void OnNameChanged(string value) => _changed();
     public IReadOnlyList<RoutineParameterViewModel> Parameters { get; }

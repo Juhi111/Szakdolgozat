@@ -1,3 +1,4 @@
+using SqlPlanVisualizer.Desktop.ViewModels;
 using static SqlPlanVisualizer.Desktop.Tests.WpfTestHelpers;
 using SqlPlanVisualizer.Core.Models;
 using Xunit;
@@ -31,7 +32,7 @@ public sealed partial class PreviewIntegrationTests
         f.Reader.Text = sameSql ? Sql : "SELECT 99 AS new_input;";
 
         f.Vm.InputSourceTabIndex = 2;
-        f.Vm.SelectedTabIndex = 1;
+        f.Vm.SelectedScreen = Screen.Results;
         await f.Vm.LoadSqlAsync("new-input.sql");
 
         Assert.Equal(f.Reader.Text, f.Vm.SqlText);
@@ -42,7 +43,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.False(f.Vm.Plans.HasPlan);
         Assert.Empty(f.Vm.Diagnostics.Items);
         Assert.Null(f.Vm.CaptureCurrent(true));
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
         Assert.Equal(0, f.Vm.InputSourceTabIndex);
         Assert.Equal(sqlCalls, f.Workflow.SqlCalls);
         Assert.Equal(measurements, f.Measurement.Calls);
@@ -89,7 +90,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.Empty(f.Vm.SuggestionCards);
         Assert.False(f.Vm.Plans.HasPlan);
         Assert.Null(f.Vm.CaptureCurrent(true));
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
         Assert.Equal(loadedStatus, f.Vm.StatusMessage);
     }
 
@@ -99,16 +100,16 @@ public sealed partial class PreviewIntegrationTests
         using var f = await Fixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeCommand);
         var card = Assert.Single(f.Vm.SuggestionCards);
-        Assert.Equal(3, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, f.Vm.SelectedScreen);
         f.Measurement.Reply = DeferredMeasurement();
         var running = ExecuteAsync(card.MeasureCommand);
         await f.Measurement.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-        Assert.Equal(3, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, f.Vm.SelectedScreen);
 
         f.Measurement.Reply.SetResult(f.Measurement.Last!);
         await running;
 
-        Assert.Equal(1, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Results, f.Vm.SelectedScreen);
         Assert.True(card.HasMeasurement);
         Assert.True(f.Vm.Plans.HasComparison);
         Assert.Equal(1, f.Measurement.Calls);
@@ -123,12 +124,12 @@ public sealed partial class PreviewIntegrationTests
         f.Measurement.Reply = DeferredMeasurement();
         var running = ExecuteAsync(card.MeasureCommand);
         await f.Measurement.Entered.Task.WaitAsync(TimeSpan.FromSeconds(15));
-        f.Vm.SelectedTabIndex = 5;
+        f.Vm.SelectedScreen = Screen.Knowledge;
 
         f.Measurement.Reply.SetResult(f.Measurement.Last!);
         await running;
 
-        Assert.Equal(5, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Knowledge, f.Vm.SelectedScreen);
         Assert.True(card.HasMeasurement);
         Assert.True(f.Vm.Plans.HasComparison);
     }
@@ -152,7 +153,7 @@ public sealed partial class PreviewIntegrationTests
         else f.Measurement.Reply.SetException(new InvalidOperationException("Test measurement failure."));
         await running;
 
-        Assert.Equal(3, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Suggestions, f.Vm.SelectedScreen);
         Assert.False(card.HasMeasurement);
         Assert.False(f.Vm.Plans.HasComparison);
     }

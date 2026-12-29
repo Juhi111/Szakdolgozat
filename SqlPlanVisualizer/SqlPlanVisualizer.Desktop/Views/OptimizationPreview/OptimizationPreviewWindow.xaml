@@ -1,4 +1,5 @@
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="clr-namespace:SqlPlanVisualizer.Desktop.ViewModels"
     xmlns:converters="clr-namespace:SqlPlanVisualizer.Desktop.Converters" xmlns:views="clr-namespace:SqlPlanVisualizer.Desktop.Views"
     x:Class="SqlPlanVisualizer.Desktop.Views.OptimizationPreview.OptimizationPreviewWindow" Title="SqlPlanVisualizer – gyors optimalizálás"
     Width="1240" Height="880" MinWidth="980" MinHeight="700" WindowStartupLocation="CenterScreen" Background="#BACBD8" Foreground="#171D2D"
@@ -175,8 +176,8 @@
                 <MenuItem Header="Kilépés" Click="ExitMenu_Click"/>
             </MenuItem>
             <MenuItem Header="A_rchív">
-                <MenuItem Header="Offline elemzés" Tag="offline" Click="Navigate_Click"/>
-                <MenuItem Header="Mentett előzmények" Tag="history" Click="Navigate_Click"/>
+                <MenuItem Header="Offline elemzés" Tag="{x:Static vm:Screen.Offline}" Click="Navigate_Click"/>
+                <MenuItem Header="Mentett előzmények" Tag="{x:Static vm:Screen.History}" Click="Navigate_Click"/>
             </MenuItem>
             <MenuItem Header="_Adatbázis">
                 <MenuItem Header="Kapcsolat beállítása…" Click="ConfigureConnection_Click" IsEnabled="{Binding CanChangeConnection}"/>
@@ -184,8 +185,8 @@
                 <MenuItem Header="Kapcsolat elfelejtése" Click="ForgetConnectionMenu_Click" IsEnabled="{Binding CanChangeConnection}"/>
             </MenuItem>
             <MenuItem Header="_Tanulás">
-                <MenuItem Header="SQL-tudástár" Tag="knowledge" Click="Navigate_Click"/>
-                <MenuItem Header="Gyakorlótér" Tag="practice" Click="Navigate_Click"/>
+                <MenuItem Header="SQL-tudástár" Tag="{x:Static vm:Screen.Knowledge}" Click="Navigate_Click"/>
+                <MenuItem Header="Gyakorlótér" Tag="{x:Static vm:Screen.Practice}" Click="Navigate_Click"/>
             </MenuItem>
             <MenuItem Header="_Beállítások">
                 <MenuItem Header="Alkalmazás beállításai…" Click="SettingsMenu_Click"/>
@@ -205,13 +206,13 @@
             <Border.Style>
                 <Style TargetType="Border">
                     <Style.Triggers>
-                        <DataTrigger Binding="{Binding SelectedTabIndex}" Value="5">
+                        <DataTrigger Binding="{Binding SelectedScreen}" Value="{x:Static vm:Screen.Knowledge}">
                             <Setter Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectedTabIndex}" Value="6">
+                        <DataTrigger Binding="{Binding SelectedScreen}" Value="{x:Static vm:Screen.Practice}">
                             <Setter Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding SelectedTabIndex}" Value="7">
+                        <DataTrigger Binding="{Binding SelectedScreen}" Value="{x:Static vm:Screen.Routines}">
                             <Setter Property="Visibility" Value="Collapsed"/>
                         </DataTrigger>
                     </Style.Triggers>
@@ -223,8 +224,8 @@
             </StackPanel>
         </Border>
         <TabControl x:Name="ScreenTabs" Margin="16,12,16,10" Background="Transparent" BorderThickness="0"
-            SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
-            <TabItem x:Name="QuickTab" Header="SQL és rutin" Style="{StaticResource ScreenTab}">
+            SelectedValue="{Binding SelectedScreen, Mode=TwoWay}" SelectedValuePath="Tag">
+            <TabItem x:Name="QuickTab" Tag="{x:Static vm:Screen.Input}" Header="SQL és rutin" Style="{StaticResource ScreenTab}">
                 <Grid x:Name="QuickInputPanel" TextElement.Foreground="#171D2D" Margin="0,12,0,0">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -346,7 +347,7 @@
                                             Command="{Binding DataContext.OptimizeSelectedRoutineCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                             IsEnabled="{Binding CanPrepareAnalysis}"
                                             ToolTip="Megnyitja az átírási javaslatot a Rutinok fülön. A tesztértékeket, a SELECT-ek mérését és a rutin mentését ott kezelheted."/>
-                                        <Button Content="Rutinok kiválasztása és vizsgálata…" Tag="batch" Click="Navigate_Click"/>
+                                        <Button Content="Rutinok kiválasztása és vizsgálata…" Tag="{x:Static vm:Screen.Routines}" Click="Navigate_Click"/>
                                     </WrapPanel>
                                 </Grid>
                             </TabItem>
@@ -366,7 +367,7 @@
                     </StackPanel>
                 </Grid>
             </TabItem>
-            <TabItem x:Name="ResultsTab" Header="Eredmények" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="ResultsTab" Tag="{x:Static vm:Screen.Results}" Header="Eredmények" Style="{StaticResource ScreenTab}">
                 <ScrollViewer x:Name="ResultsScroll" Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
                         <TextBlock Text="Eredmények és futásidők" FontSize="24" FontWeight="SemiBold"/>
@@ -419,7 +420,7 @@
                                                     <Button Content="Tervek megtekintése" Click="ShowComparison_Click"
                                                         Visibility="{Binding HasMeasurement, Converter={StaticResource BoolToVisibility}}"/>
                                                     <Button Content="Javasolt SQL" Style="{StaticResource CardAction}" Click="ShowSuggestedSql_Click"/>
-                                                    <Button Content="Az átírás magyarázata" Tag="details" Click="Navigate_Click"/>
+                                                    <Button Content="Az átírás magyarázata" Tag="{x:Static vm:Screen.Details}" Click="Navigate_Click"/>
                                                 </WrapPanel>
                                                 <TextBlock Text="{Binding MeasurementStatus}" TextWrapping="Wrap" Margin="0,8,0,0"
                                                     Foreground="#435466"/>
@@ -432,10 +433,10 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="PlansTab" Header="Tervek" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="PlansTab" Tag="{x:Static vm:Screen.Plans}" Header="Tervek" Style="{StaticResource ScreenTab}">
                 <views:QueryPlansView Foreground="#171D2D" DataContext="{Binding Plans}"/>
             </TabItem>
-            <TabItem x:Name="SuggestedSqlTab" Header="Javasolt SQL" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="SuggestedSqlTab" Tag="{x:Static vm:Screen.Suggestions}" Header="Javasolt SQL" Style="{StaticResource ScreenTab}">
                 <ScrollViewer x:Name="SuggestedSqlScroll" Foreground="#171D2D" VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
@@ -501,10 +502,10 @@
                                                 <Button x:Name="ShowMeasuredResultsButton" Content="Eredmények megtekintése"
                                                     Style="{StaticResource MeasuredResultsAction}" IsEnabled="{Binding HasMeasurement}"
                                                     Visibility="{Binding SupportsMeasurement, Converter={StaticResource BoolToVisibility}}"
-                                                    Tag="results" Click="Navigate_Click"/>
-                                                <Button Content="Betöltött terv megtekintése" Tag="plans" Click="Navigate_Click"
+                                                    Tag="{x:Static vm:Screen.Results}" Click="Navigate_Click"/>
+                                                <Button Content="Betöltött terv megtekintése" Tag="{x:Static vm:Screen.Plans}" Click="Navigate_Click"
                                                     Visibility="{Binding IsOffline, Converter={StaticResource BoolToVisibility}}"/>
-                                                <Button Content="Részletes magyarázat" Style="{StaticResource CardAction}" Tag="details"
+                                                <Button Content="Részletes magyarázat" Style="{StaticResource CardAction}" Tag="{x:Static vm:Screen.Details}"
                                                     Click="Navigate_Click"/>
                                             </WrapPanel>
                                             <Border x:Name="MeasurementFeedback" Margin="0,10,0,0" CornerRadius="6">
@@ -532,7 +533,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="DetailsTab" Header="Részletek" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="DetailsTab" Tag="{x:Static vm:Screen.Details}" Header="Részletek" Style="{StaticResource ScreenTab}">
                 <ScrollViewer Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
                         <TextBlock Text="Részletek" FontSize="24" FontWeight="SemiBold"/>
@@ -645,20 +646,20 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
-            <TabItem x:Name="KnowledgeTab" Header="Tudástár" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="KnowledgeTab" Tag="{x:Static vm:Screen.Knowledge}" Header="Tudástár" Style="{StaticResource ScreenTab}">
                 <views:SqlKnowledgeView Foreground="#171D2D" DataContext="{Binding Knowledge}"/>
             </TabItem>
-            <TabItem x:Name="PracticeTab" Header="Gyakorlótér" Style="{StaticResource ScreenTab}">
+            <TabItem x:Name="PracticeTab" Tag="{x:Static vm:Screen.Practice}" Header="Gyakorlótér" Style="{StaticResource ScreenTab}">
                 <views:PracticeView x:Name="EmbeddedPractice" Foreground="#171D2D" ArticleRequested="Practice_ArticleRequested"/>
             </TabItem>
-            <TabItem x:Name="RoutineBatchTab" Header="Rutinok" Style="{StaticResource ScreenTab}"
+            <TabItem x:Name="RoutineBatchTab" Tag="{x:Static vm:Screen.Routines}" Header="Rutinok" Style="{StaticResource ScreenTab}"
                 ToolTip="Visszatérés a rutinok javaslataihoz, teszteseteihez és mérési eredményeihez.">
                 <views:RoutineBatchView Foreground="#171D2D" DataContext="{Binding RoutineBatch}"/>
             </TabItem>
-            <TabItem x:Name="OfflineTab" Header="Offline elemzés" Style="{StaticResource SecondaryScreen}">
+            <TabItem x:Name="OfflineTab" Tag="{x:Static vm:Screen.Offline}" Header="Offline elemzés" Style="{StaticResource SecondaryScreen}">
                 <views:OfflineAnalysisView Foreground="#171D2D" DataContext="{Binding Offline}"/>
             </TabItem>
-            <TabItem x:Name="HistoryTab" Header="Előzmények" Style="{StaticResource SecondaryScreen}">
+            <TabItem x:Name="HistoryTab" Tag="{x:Static vm:Screen.History}" Header="Előzmények" Style="{StaticResource SecondaryScreen}">
                 <views:QuickHistoryView Foreground="#171D2D" DataContext="{Binding History}" SettingsRequested="History_SettingsRequested"
                     Loaded="History_Loaded"/>
             </TabItem>

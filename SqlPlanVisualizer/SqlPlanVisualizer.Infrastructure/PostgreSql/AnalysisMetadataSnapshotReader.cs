@@ -9,6 +9,8 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
     private readonly DatabaseConnectionOptions _source;
     private readonly IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> _tables;
     public IReadOnlyList<string> Errors { get; }
+    internal IReadOnlyList<DatabaseTableMetadata> Tables { get; }
+    internal bool HasMissingTables => _tables.Values.Any(table => table is null);
     public DateTimeOffset CapturedAt { get; }
     public AnalysisMetadataSnapshotReader(DatabaseConnectionOptions source, IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> tables, IReadOnlyList<string>? errors = null, DateTimeOffset? capturedAt = null)
     {
@@ -16,6 +18,7 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
         _source = source.Copy();
         var resolved = tables.Where(t => t.Value is not null).GroupBy(t => (t.Value!.Schema, t.Value.Table))
             .ToDictionary(g => g.Key, g => g.First().Value!.WithResolvedReferences(g.Select(t => t.Key)));
+        Tables = resolved.Values.ToArray();
         _tables = tables.ToDictionary(t => t.Key, t => t.Value is null ? null : resolved[(t.Value.Schema, t.Value.Table)]);
         Errors = errors?.ToArray() ?? [];
     }

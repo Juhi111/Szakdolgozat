@@ -22,7 +22,7 @@ public sealed class RoutineBatchViewTests
     public Task RescanningHidesSelectedRoutinePanelsAndKeepsCancellationVisible() => OnStaAsync(async () =>
     {
         var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         await f.Vm.ReviewAsync();
         await f.Vm.SaveSelectedAsync();
         f.Vm.Stage = 1;
@@ -62,13 +62,13 @@ public sealed class RoutineBatchViewTests
         const string definition = "CREATE OR REPLACE FUNCTION public.daily_orders(p_day date) RETURNS TABLE(order_id integer, customer_id integer, ordered_at timestamp, amount numeric, status text) LANGUAGE sql STABLE AS $$SELECT o.id, o.customer_id, o.ordered_at, o.amount, o.status FROM public.orders o WHERE o.ordered_at >= p_day AND o.ordered_at < p_day + 1 AND o.status IN ('paid','paid') AND o.amount >= 100 ORDER BY o.ordered_at, o.id$$";
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [new("p_day", "date")];
-        await f.Vm.LoadSelectedAsync(new(new(1, "public", "daily_orders", "f", "p_day date"), definition), ["'2025-01-01'"]);
+        await f.Vm.LoadWithValuesAsync(new(new(1, "public", "daily_orders", "f", "p_day date"), definition), ["'2025-01-01'"]);
         var item = Assert.Single(f.Vm.Items);
         string replacement = item.Plan.ReplacementDefinition;
         var window = new OptimizationPreviewWindow();
         try
         {
-            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedScreen = Screen.Routines;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = f.Vm;
@@ -158,7 +158,7 @@ public sealed class RoutineBatchViewTests
             var button = Assert.IsType<Button>(view.FindName("RoutineSaveSelectedButton"));
             Assert.Same(f.Vm.SaveSelectedCommand, button.Command);
             Assert.False(button.IsEnabled);
-            await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+            await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
             Layout(window);
             Assert.False(button.IsEnabled);
             Assert.Equal(Visibility.Collapsed, Named<TextBlock>(view, "RoutineTestReadiness").Visibility);
@@ -186,7 +186,7 @@ public sealed class RoutineBatchViewTests
         var window = new OptimizationPreviewWindow();
         try
         {
-            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedScreen = Screen.Routines;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = vm;
@@ -247,7 +247,7 @@ public sealed class RoutineBatchViewTests
         var window = new OptimizationPreviewWindow();
         try
         {
-            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedScreen = Screen.Routines;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = vm; vm.Stage = 1; Layout(window);
@@ -271,10 +271,10 @@ public sealed class RoutineBatchViewTests
     public Task SwitchingRoutineWorkspacesKeepsTheSqlChangesHeaderStable() => OnStaAsync(async () =>
     {
         var changed = new RoutineWorkspaceFixture();
-        await changed.Vm.LoadSelectedAsync(changed.Catalog.Source, ["42"]);
+        await changed.Vm.LoadWithValuesAsync(changed.Catalog.Source, ["42"]);
         var unchanged = new RoutineWorkspaceFixture();
         unchanged.Service.ProduceChanges = false;
-        await unchanged.Vm.LoadSelectedAsync(unchanged.Catalog.Source, ["42"]);
+        await unchanged.Vm.LoadWithValuesAsync(unchanged.Catalog.Source, ["42"]);
         var empty = new RoutineWorkspaceFixture();
         var view = new RoutineBatchView();
         var window = new Window { Content = view };
@@ -309,13 +309,13 @@ public sealed class RoutineBatchViewTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.EmptyArguments.Add("42");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var item = Assert.Single(f.Vm.Items);
         await f.Vm.TestItemAsync(item);
         var window = new OptimizationPreviewWindow();
         try
         {
-            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedScreen = Screen.Routines;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = f.Vm; f.Vm.Stage = 1; Layout(window);
@@ -352,7 +352,7 @@ public sealed class RoutineBatchViewTests
     {
         var f = new RoutineWorkspaceFixture();
         f.Service.InputParameters = [];
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, []);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, []);
         var item = Assert.Single(f.Vm.Items);
         f.Service.TestReply = new(TaskCreationOptions.RunContinuationsAsynchronously);
         Task measurement = f.Vm.TestItemAsync(item);
@@ -396,12 +396,12 @@ public sealed class RoutineBatchViewTests
     {
         var f = new RoutineWorkspaceFixture();
         if (state == "empty") f.Service.EmptyArguments.Add("42");
-        await f.Vm.LoadSelectedAsync(f.Catalog.Source, state == "missing" ? [] : ["42"]);
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, state == "missing" ? [] : ["42"]);
         if (state != "missing") await f.Vm.ReviewAsync();
         var window = new OptimizationPreviewWindow();
         try
         {
-            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedTabIndex = 7;
+            Assert.IsType<QuickOptimizationViewModel>(window.DataContext).SelectedScreen = Screen.Routines;
             Layout(window);
             var view = Assert.IsType<RoutineBatchView>(((TabControl)window.FindName("ScreenTabs")).SelectedContent);
             view.DataContext = f.Vm;

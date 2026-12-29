@@ -66,7 +66,7 @@ public sealed partial class PreviewIntegrationTests
         await f.OpenAndMeasureAsync();
         Assert.Empty(sourceChanges);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.Equal(f.Catalog.Source, item.Plan.Source);
         Assert.Contains("DECLARE", item.Plan.ReplacementDefinition);
@@ -89,10 +89,10 @@ public sealed partial class PreviewIntegrationTests
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         var row = Assert.Single(item.TestResults);
         Assert.True(row.HasPlans);
-        string? destination = null;
+        Screen? destination = null;
         f.Vm.NavigationRequested += value => destination = value;
         await ExecuteAsync(row.OpenPlansCommand);
-        Assert.Equal("plans", destination);
+        Assert.Equal(Screen.Plans, destination);
         Assert.True(f.Vm.Plans.HasComparison);
         var comparison = f.Vm.Plans.Comparison!;
         Assert.NotSame(comparison.Original.Pair.Statement, comparison.SuggestedStatement);
@@ -117,10 +117,10 @@ public sealed partial class PreviewIntegrationTests
         int prepared = f.Service.Prepared.Count;
         f.Catalog.Sources = [];
 
-        f.Vm.SelectedTabIndex = 2;
+        f.Vm.SelectedScreen = Screen.Plans;
         Assert.Equal("Vissza: Rutinok", f.Vm.BackToolTip);
-        f.Vm.SelectedTabIndex = 1;
-        f.Vm.SelectedTabIndex = 7;
+        f.Vm.SelectedScreen = Screen.Results;
+        f.Vm.SelectedScreen = Screen.Routines;
 
         Assert.Same(item, Assert.Single(f.Vm.RoutineBatch.Items));
         Assert.Same(item, f.Vm.RoutineBatch.SelectedItem);
@@ -148,7 +148,7 @@ public sealed partial class PreviewIntegrationTests
         f.Vm.InputSourceTabIndex = 2;
         await f.OpenAndMeasureAsync();
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         Assert.Empty(f.Vm.SuggestionCards);
         Assert.False(f.Vm.Plans.HasPlan);
         Assert.False(f.Vm.Plans.HasComparison);
@@ -163,7 +163,7 @@ public sealed partial class PreviewIntegrationTests
     {
         using var f = await RoutineFixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeCommand);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         Assert.Null(Assert.Single(f.Vm.RoutineBatch.Items).Report);
         Assert.Empty(f.Service.Tests);
         Assert.Equal(0, f.Measurement.Calls);
@@ -216,7 +216,7 @@ public sealed partial class PreviewIntegrationTests
     {
         using var f = await RoutineFixture.CreateAsync();
         await f.OpenAndMeasureAsync();
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.True(item.Plan.HasChanges);
         Assert.True(item.CanTest);
@@ -234,7 +234,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.False(f.Vm.RoutineBrowser.CanPrepareAnalysis);
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
         Assert.Equal(f.Catalog.Source.Definition, f.Vm.RoutineBrowser.Definition);
         Assert.Contains("nem találtak átírható SQL-t", f.Vm.StatusMessage);
         Assert.Empty(f.Vm.RoutineBatch.Items);
@@ -253,7 +253,7 @@ public sealed partial class PreviewIntegrationTests
         using var f = await RoutineFixture.CreateAsync();
         await ExecuteAsync(f.Vm.OptimizeSelectedRoutineCommand);
         Assert.Equal(2, f.Vm.InputSourceTabIndex);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.False(item.CanTest);
         Assert.Empty(f.Service.Tests);
@@ -275,7 +275,7 @@ public sealed partial class PreviewIntegrationTests
         Assert.True(item.CanTest);
         Assert.Null(item.Report);
         Assert.Empty(f.Service.Tests);
-        Assert.Equal(7, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
     }
 
     [Fact]
@@ -293,7 +293,7 @@ public sealed partial class PreviewIntegrationTests
         await running;
         Assert.Empty(f.Vm.RoutineBatch.Items);
         Assert.Null(item.Report);
-        Assert.Equal(0, f.Vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, f.Vm.SelectedScreen);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 

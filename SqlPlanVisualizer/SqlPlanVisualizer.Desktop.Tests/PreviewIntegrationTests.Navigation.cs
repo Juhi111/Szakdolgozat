@@ -17,27 +17,27 @@ public sealed class PreviewNavigationTests
         var vm = Create();
         Assert.False(vm.CanGoBack);
         Assert.False(vm.BackCommand.CanExecute(null));
-        vm.SelectedTabIndex = 1;
-        vm.SelectedTabIndex = 1;
-        vm.SelectedTabIndex = 3;
-        vm.SelectedTabIndex = 5;
-        vm.SelectedTabIndex = 2;
-        foreach (int expected in new[] { 5, 3, 1, 0 })
+        vm.SelectedScreen = Screen.Results;
+        vm.SelectedScreen = Screen.Results;
+        vm.SelectedScreen = Screen.Suggestions;
+        vm.SelectedScreen = Screen.Knowledge;
+        vm.SelectedScreen = Screen.Plans;
+        foreach (var expected in new[] { Screen.Knowledge, Screen.Suggestions, Screen.Results, Screen.Input })
         {
             vm.BackCommand.Execute(null);
-            Assert.Equal(expected, vm.SelectedTabIndex);
+            Assert.Equal(expected, vm.SelectedScreen);
         }
         Assert.False(vm.CanGoBack);
         Assert.False(vm.BackCommand.CanExecute(null));
         vm.BackCommand.Execute(null);
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
     }
 
     [Fact]
     public void ReturningToKnowledgeRestoresArticleAndFilters()
     {
         var vm = Create();
-        vm.SelectedTabIndex = 5;
+        vm.SelectedScreen = Screen.Knowledge;
         vm.Knowledge.OpenRule("DATE_CAST_RANGE_REWRITE");
         vm.Knowledge.Search = "date_cast_range";
         vm.Knowledge.Category = SqlKnowledgeCatalog.Rewrites;
@@ -45,10 +45,10 @@ public sealed class PreviewNavigationTests
         vm.Knowledge.RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Conditional);
         vm.Knowledge.OfflineRewritesOnly = true;
         string article = vm.Knowledge.SelectedArticle!.Id;
-        vm.SelectedTabIndex = 2;
+        vm.SelectedScreen = Screen.Plans;
         vm.Knowledge.OpenArticle("btree");
         vm.BackCommand.Execute(null);
-        Assert.Equal(5, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Knowledge, vm.SelectedScreen);
         Assert.Equal(article, vm.Knowledge.SelectedArticle!.Id);
         Assert.Equal("date_cast_range", vm.Knowledge.Search);
         Assert.Equal(SqlKnowledgeCatalog.Rewrites, vm.Knowledge.Category);
@@ -63,10 +63,10 @@ public sealed class PreviewNavigationTests
     {
         var vm = Create();
         vm.InputSourceTabIndex = 2;
-        vm.SelectedTabIndex = 3;
+        vm.SelectedScreen = Screen.Suggestions;
         vm.InputSourceTabIndex = 0;
         vm.BackCommand.Execute(null);
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
         Assert.Equal(2, vm.InputSourceTabIndex);
     }
 
@@ -76,11 +76,11 @@ public sealed class PreviewNavigationTests
         var vm = Create();
         int commandChanges = 0;
         vm.BackCommand.CanExecuteChanged += (_, _) => commandChanges++;
-        vm.SelectedTabIndex = 3;
-        vm.SelectedTabIndex = 5;
+        vm.SelectedScreen = Screen.Suggestions;
+        vm.SelectedScreen = Screen.Knowledge;
         Assert.True(vm.CanGoBack);
         vm.ClearWorkspace();
-        Assert.Equal(0, vm.SelectedTabIndex);
+        Assert.Equal(Screen.Input, vm.SelectedScreen);
         Assert.False(vm.CanGoBack);
         Assert.False(vm.BackCommand.CanExecute(null));
         Assert.True(commandChanges >= 2);
