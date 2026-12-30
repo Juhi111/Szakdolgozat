@@ -80,33 +80,45 @@ public static class SqlDisplayFormatter
             }
             else
             {
-                bool newLine = i > 0 && depth == 0 && word is "RETURNS" or "LANGUAGE" or "AS" or "IMMUTABLE" or "STABLE" or "VOLATILE" or "STRICT" or "SECURITY" or "PARALLEL" or "COST" or "ROWS" or "SET" or "SUPPORT" or "WINDOW" or "LEAKPROOF" or "CALLED";
-                bool listLine = multilineList && depth == 1 && (previous is "(" or "," || word == ")");
-                if (newLine || listLine)
+                bool startsHeaderClause = i > 0 && depth == 0 && word is
+                    "RETURNS" or "LANGUAGE" or "AS" or "IMMUTABLE" or "STABLE" or "VOLATILE" or "STRICT" or "SECURITY" or
+                    "PARALLEL" or "COST" or "ROWS" or "SET" or "SUPPORT" or "WINDOW" or "LEAKPROOF" or "CALLED";
+                bool startsListLine = multilineList && depth == 1 && (previous is "(" or "," || word == ")");
+                if (startsHeaderClause || startsListLine)
                 {
                     output.AppendLine();
-                    if (listLine && word != ")") output.Append("    ");
+                    if (startsListLine && word != ")") output.Append("    ");
                 }
                 else if (i > 0) output.Append(canonical.AsSpan(end, token.Start - end));
                 output.Append(token.Text);
-                if (word == "(" && depth++ == 0)
+                if (word == "(")
                 {
-                    int nested = 1;
-                    multilineList = false;
-                    for (int j = i + 1; j < tokens.Count && nested > 0; j++)
-                    {
-                        string next = tokens[j].Text;
-                        if (next == "(") nested++;
-                        else if (next == ")") nested--;
-                        else if (next == "," && nested == 1) multilineList = true;
-                    }
+                    if (depth == 0) multilineList = HasTopLevelComma(tokens, i);
+                    depth++;
                 }
-                else if (word == ")") { depth--; if (depth == 0) multilineList = false; }
+                else if (word == ")")
+                {
+                    depth--;
+                    if (depth == 0) multilineList = false;
+                }
                 if (depth == 0 && word == "AS") expectBody = true;
             }
             end = token.End;
         }
         return (output.ToString(), bodyOffset);
+    }
+
+    private static bool HasTopLevelComma(IReadOnlyList<PlpgsqlNativeParser.Token> tokens, int openingIndex)
+    {
+        int depth = 1;
+        for (int i = openingIndex + 1; i < tokens.Count && depth > 0; i++)
+        {
+            string word = tokens[i].Text;
+            if (word == "(") depth++;
+            else if (word == ")") depth--;
+            else if (word == "," && depth == 1) return true;
+        }
+        return false;
     }
 
     private static bool IsEquivalentRoutine(string canonical, string formatted, string originalBody, string language)
@@ -155,26 +167,45 @@ public static class SqlDisplayFormatter
     {
         var tokens = PlpgsqlNativeParser.Scan(sql);
         var output = new StringBuilder();
-        var queries = new HashSet<int>();
-        var between = new HashSet<int>();
+        var queryDepths = new HashSet<int>();
+        var betweenDepths = new HashSet<int>();
         int depth = 0, end = 0;
         for (int i = 0; i < tokens.Count; i++)
         {
             var token = tokens[i];
             string word = token.Text.ToUpperInvariant();
             string previous = i > 0 ? tokens[i - 1].Text.ToUpperInvariant() : "";
-            bool closeQuery = word == ")" && queries.Contains(depth);
-            if (word == ")") { queries.Remove(depth); between.Remove(depth); depth = Math.Max(0, depth - 1); }
-            if (word is "SELECT" or "PERFORM") queries.Add(depth);
-            bool clause = queries.Contains(depth) && word is "FROM" or "WHERE" or "HAVING" or "LIMIT" or "OFFSET" or "UNION" or "INTERSECT" or "EXCEPT" or "GROUP" or "ORDER" or "LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "ON";
-            if (word == "JOIN" && previous is not ("LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "OUTER")) clause = queries.Contains(depth);
-            bool condition = word is "AND" or "OR";
-            if (word == "BETWEEN") between.Add(depth);
-            if (word == "AND" && between.Remove(depth)) condition = false;
+            bool closesQuery = word == ")" && queryDepths.Contains(depth);
+            if (word == ")")
+            {
+                queryDepths.Remove(depth);
+                betweenDepths.Remove(depth);
+                depth = Math.Max(0, depth - 1);
+            }
+            if (word is "SELECT" or "PERFORM") queryDepths.Add(depth);
+
+            bool startsClause = queryDepths.Contains(depth) && word is
+                "FROM" or "WHERE" or "HAVING" or "LIMIT" or "OFFSET" or "UNION" or "INTERSECT" or "EXCEPT" or
+                "GROUP" or "ORDER" or "LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "ON";
+            if (word == "JOIN" && previous is not ("LEFT" or "RIGHT" or "FULL" or "INNER" or "CROSS" or "OUTER"))
+                startsClause = queryDepths.Contains(depth);
+            bool startsCondition = word is "AND" or "OR";
+            if (word == "BETWEEN") betweenDepths.Add(depth);
+            if (word == "AND" && betweenDepths.Contains(depth))
+            {
+                betweenDepths.Remove(depth);
+                startsCondition = false;
+            }
+
+            bool continuesList = previous == "," && queryDepths.Contains(depth);
+            bool startsLine = word == "SELECT" || startsClause || startsCondition || closesQuery || continuesList;
             string gap = sql[end..token.Start];
-            if (i > 0 && string.IsNullOrWhiteSpace(gap) &&
-                (word == "SELECT" || clause || condition || closeQuery || previous == "," && queries.Contains(depth)))
-                output.AppendLine().Append(' ', indent + Math.Min(depth + (condition || previous == "," ? 1 : 0), 24) * 4);
+            if (i > 0 && string.IsNullOrWhiteSpace(gap) && startsLine)
+            {
+                int continuationIndent = startsCondition || previous == "," ? 1 : 0;
+                int indentation = indent + Math.Min(depth + continuationIndent, 24) * 4;
+                output.AppendLine().Append(' ', indentation);
+            }
             else output.Append(gap);
             output.Append(token.Text);
             end = token.End;

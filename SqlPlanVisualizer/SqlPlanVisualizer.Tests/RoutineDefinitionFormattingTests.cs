@@ -7,6 +7,40 @@ namespace SqlPlanVisualizer.Tests;
 
 public sealed class RoutineDefinitionFormattingTests
 {
+    [Theory]
+    [InlineData("p numeric(12, 2) DEFAULT round(12.345, 2)", false)]
+    [InlineData("p numeric(12, 2) DEFAULT round(12.345, 2), q integer DEFAULT 1", true)]
+    public void HeaderOnlySplitsCommasBetweenParameters(string parameters, bool multiline)
+    {
+        string definition = $"CREATE FUNCTION lab.demo({parameters}) RETURNS numeric LANGUAGE sql AS $$SELECT p$$";
+        string formatted = NormalizeLines(SqlDisplayFormatter.FormatRoutineDefinition(definition));
+        string header = formatted[..formatted.IndexOf("\nRETURNS", StringComparison.Ordinal)];
+        Assert.Equal(multiline, header.Contains('\n'));
+        AssertSqlRoutineEquivalent(definition, formatted);
+        Assert.Equal(formatted, NormalizeLines(SqlDisplayFormatter.FormatRoutineDefinition(formatted)));
+    }
+
+    [Fact]
+    public void NestedSelectKeepsBetweenBoundsAndJoinKeywordsTogether()
+    {
+        const string definition = """
+            CREATE FUNCTION lab.demo() RETURNS TABLE(id integer, largest integer) LANGUAGE plpgsql AS $$
+            BEGIN
+                RETURN QUERY SELECT o.id, (SELECT max(i.id) FROM lab.orders i WHERE i.id BETWEEN 1 AND 9) FROM lab.orders o LEFT JOIN lab.customers c ON c.id = o.customer_id WHERE o.id BETWEEN 10 AND 20 AND c.active = true ORDER BY o.id;
+            END;
+            $$;
+            """;
+        string formatted = SqlDisplayFormatter.FormatRoutineDefinition(definition);
+        string body = NormalizeLines(Body(Parse(formatted)));
+        Assert.Contains("BETWEEN 1 AND 9", body);
+        Assert.Contains("BETWEEN 10 AND 20", body);
+        Assert.Contains("\n    LEFT JOIN lab.customers c", body);
+        Assert.Contains("\n    ON c.id = o.customer_id", body);
+        Assert.Contains("\n        AND c.active = true", body);
+        AssertPlpgsqlEquivalent(definition, formatted);
+        Assert.Equal(formatted, SqlDisplayFormatter.FormatRoutineDefinition(formatted));
+    }
+
     [Fact]
     public void SqlRoutineFormatsHeaderAndBodyWithoutChangingEitherParsedMeaning()
     {

@@ -90,6 +90,15 @@ public class CartesianConnectionTests
     }
 
     [Fact]
+    public void RepeatedConnectionsDoNotHideALaterDisconnectedAlternative()
+    {
+        var alternatives = Enumerable.Repeat("a.id = b.id", 70).Append("a.enabled = true");
+        string sql = $"SELECT * FROM a, b WHERE {string.Join(" OR ", alternatives)}";
+        var occurrence = Assert.Single(Parse(sql).PossibleCartesianProducts);
+        Assert.Equal(2, occurrence.DisconnectedGroups.Count);
+    }
+
+    [Fact]
     public void TooManyBooleanAlternatives_AreSkipped()
     {
         var sources = Enumerable.Range(0, 7).Select(i => $"table_{i} t{i}");

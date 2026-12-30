@@ -151,16 +151,25 @@ public sealed class PlpgsqlRoutineDocument
         var parsed = new PostgreSqlQueryParser().Parse(sql);
         if (parsed.Stmts.Count != 1) throw new InvalidOperationException("Nem egyetlen SQL-utasítás.");
         var stmt = parsed.Stmts[0].Stmt;
-        if (stmt.InsertStmt is { SelectStmt.SelectStmt: not null } insert && insert.OnConflictClause is null && insert.ReturningClause is null && insert.WithClause is null && insert.SelectStmt.SelectStmt.ValuesLists.Count == 0)
+        if (stmt.InsertStmt is { } insert)
         {
-            var sqlTokens = PlpgsqlNativeParser.Scan(sql);
+            if (insert.SelectStmt?.SelectStmt is not { } query) return null;
+            if (insert.OnConflictClause is not null || insert.ReturningClause is not null || insert.WithClause is not null)
+                return null;
+            if (query.ValuesLists.Count > 0) return null;
+
             int depth = 0;
-            var queryStart = sqlTokens.FirstOrDefault(t =>
+            PlpgsqlNativeParser.Token? queryStart = null;
+            foreach (var token in PlpgsqlNativeParser.Scan(sql))
             {
-                if (t.Text == "(") depth++;
-                else if (t.Text == ")") depth--;
-                return depth == 0 && (t.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || t.Text.Equals("WITH", StringComparison.OrdinalIgnoreCase));
-            });
+                if (token.Text == "(") depth++;
+                else if (token.Text == ")") depth--;
+                if (depth == 0 && (token.Text.Equals("SELECT", StringComparison.OrdinalIgnoreCase) || token.Text.Equals("WITH", StringComparison.OrdinalIgnoreCase)))
+                {
+                    queryStart = token;
+                    break;
+                }
+            }
             if (queryStart is null) throw new InvalidOperationException("Az INSERT lekérdezésének helye nem határozható meg.");
             sql = sql[queryStart.Start..];
             start += queryStart.Start;

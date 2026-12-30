@@ -51,7 +51,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
                     : result.Concat(next);
                 // A feltételágakat külön tartjuk: egy későbbi AND különböző úton is összekötheti őket.
                 // Nagy logikai kifejezésnél nem végzünk korlátlan kombinációkeresést.
-                result = combined.GroupBy(group => string.Join(",", group)).Select(group => group.First()).Take(65).ToList();
+                result = combined.DistinctBy(group => string.Join(",", group)).Take(65).ToList();
                 if (result.Count > 64)
                     return null;
             }
