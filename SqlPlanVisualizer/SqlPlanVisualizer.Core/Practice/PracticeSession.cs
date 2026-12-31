@@ -1,4 +1,4 @@
-using SqlPlanVisualizer.Core.Visualization;
+using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Core.Practice;
 
 public enum PracticeMode
@@ -45,7 +45,9 @@ public sealed class PracticeSession
         var e = Get(id);
         if (IsFinished || Mode == PracticeMode.Test && _first.ContainsKey(id))
             throw new InvalidOperationException("Ez a válasz már lezárt.");
-        bool valid = e.Kind == "node" ? PlanGraph.Build(e.Plan.ToPlanNode()).Nodes.Any(n => n.Path == answer) : e.Options.Any(o => o.Id == answer);
+        bool valid = e.Kind == "node"
+            ? PlanTraversal.WithPaths(e.Plan, n => n.Children).Any(n => n.Path == answer)
+            : e.Options.Any(o => o.Id == answer);
         if (!valid)
             throw new ArgumentException("Válassz érvényes választ vagy csomópontot.", nameof(answer));
         var attempt = new PracticeAttempt(answer, answer == e.Answer, _hints.Contains(id));

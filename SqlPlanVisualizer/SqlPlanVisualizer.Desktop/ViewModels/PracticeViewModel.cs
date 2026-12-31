@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Practice;
-using SqlPlanVisualizer.Core.Visualization;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
@@ -71,7 +70,7 @@ public sealed partial class PracticeViewModel : ObservableObject
     {
         Plan = value is null ? null : Result(value.Plan);
         ComparisonPlan = value?.ComparisonPlan is { } other ? Result(other) : null;
-        _nodes = Plan is null ? new() : PlanGraph.Build(Plan.Pair.Plan.Root).Nodes.ToDictionary(n => n.Path, n => n.Node);
+        _nodes = Plan is null ? new() : PlanTraversal.WithPaths(Plan.Pair.Plan.Root, n => n.Children).ToDictionary(n => n.Path, n => n.Node);
         Answers = value?.Options.Select(option => new PracticeAnswerViewModel(option, option.Id == Draft, () =>
         {
             if (ReferenceEquals(Current, value)) SelectedAnswer = option.Id;
@@ -129,7 +128,7 @@ public sealed partial class PracticeViewModel : ObservableObject
     private static string AnswerLabel(PracticeExercise q, string answer)
     {
         if (q.Kind == "choice") return q.Options.Single(o => o.Id == answer).Text;
-        var node = PlanGraph.Build(q.Plan.ToPlanNode()).Nodes.Single(n => n.Path == answer).Node;
+        var node = PlanTraversal.WithPaths(q.Plan, n => n.Children).Single(n => n.Path == answer).Node;
         return node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName);
     }
     // Egy válasz több összetartozó feliratot és engedélyezési feltételt változtat meg.

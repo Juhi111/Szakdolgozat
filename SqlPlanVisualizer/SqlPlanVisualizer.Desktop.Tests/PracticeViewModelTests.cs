@@ -1,4 +1,5 @@
 using SqlPlanVisualizer.Core.Practice;
+using SqlPlanVisualizer.Core.Visualization;
 using SqlPlanVisualizer.Desktop.ViewModels;
 using Xunit;
 
@@ -6,6 +7,31 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 
 public sealed class PracticeViewModelTests
 {
+    [Fact]
+    public void NodeSelectionSurvivesNavigationAndProducesTheExpectedResultLabel()
+    {
+        var vm = new PracticeViewModel();
+        var question = vm.Session.Exercises.Single(e => e.Id == "repeat");
+        vm.Current = question;
+        var node = PlanGraph.Build(vm.Plan!.Pair.Plan.Root).Nodes.Single(n => n.Path == question.Answer).Node;
+        vm.ChooseNode(node);
+        Assert.Same(node, vm.DraftNode);
+        vm.Submit();
+        Assert.True(vm.FeedbackCorrect);
+
+        vm.MoveToUnanswered();
+        vm.Current = question;
+        var restored = PlanGraph.Build(vm.Plan!.Pair.Plan.Root).Nodes.Single(n => n.Path == question.Answer).Node;
+        Assert.Same(restored, vm.DraftNode);
+        Assert.NotSame(node, restored);
+        foreach (var exercise in vm.Session.Exercises.Where(e => vm.Session.First(e.Id) is null))
+            vm.Session.Submit(exercise.Id, exercise.Answer);
+        vm.Finish();
+        var result = Assert.Single(vm.Results.Where(r => r.Title.StartsWith(question.Title)));
+        Assert.Equal("Első válasz: " + node.NodeType + " • order_items", result.FirstAnswer);
+        Assert.Equal("Helyes válasz: " + node.NodeType + " • order_items", result.CorrectAnswer);
+    }
+
     [Fact]
     public void NavigationPreservesDraftWithoutRecordingAnAnswer()
     {

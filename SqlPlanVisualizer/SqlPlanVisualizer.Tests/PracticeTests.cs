@@ -1,4 +1,5 @@
 using SqlPlanVisualizer.Core.Practice;
+using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Visualization;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using Xunit;
@@ -6,6 +7,56 @@ namespace SqlPlanVisualizer.Tests;
 
 public class PracticeTests
 {
+    [Fact]
+    public void TraversalKeepsGraphPathsAndOriginalNodeReferences()
+    {
+        var root = new PracticeNode
+        {
+            NodeType = "Append",
+            Children = Enumerable.Range(1, 12).Select(i => new PracticeNode
+            {
+                NodeType = "Sort", RelationName = $"table_{i}",
+                Children = [new() { NodeType = "Seq Scan", RelationName = $"table_{i}" }]
+            }).ToArray()
+        };
+        var practiceNodes = PlanTraversal.WithPaths(root, n => n.Children).ToArray();
+        Assert.Equal(25, practiceNodes.Length);
+        Assert.Same(root, practiceNodes.Single(n => n.Path == "1").Node);
+        Assert.Same(root.Children[9].Children[0], practiceNodes.Single(n => n.Path == "1.10.1").Node);
+
+        var plan = root.ToPlanNode();
+        var graphNodes = PlanGraph.Build(plan).Nodes;
+        var planNodes = PlanTraversal.WithPaths(plan, n => n.Children).ToArray();
+        Assert.Equal(graphNodes.Select(n => n.Path), practiceNodes.Select(n => n.Path));
+        Assert.Equal(graphNodes.Select(n => (n.Node, n.Path)), planNodes);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("0")]
+    [InlineData("1.0")]
+    [InlineData("1.01")]
+    [InlineData("1.1.1")]
+    public void InvalidNodePathsDoNotRecordAnAttempt(string path)
+    {
+        var exercise = new PracticeExercise
+        {
+            Id = "node", Kind = "node", Answer = "1.1",
+            Plan = new() { Children = [new() { NodeType = "Sort" }] }
+        };
+        var session = new PracticeSession(PracticeMode.Guided, [exercise]);
+        Assert.Throws<ArgumentException>(() => session.Submit(exercise.Id, path));
+        Assert.Null(session.First(exercise.Id));
+        Assert.Null(session.Latest(exercise.Id));
+        Assert.Equal(0, session.Answered);
+        Assert.False(session.CanFinish);
+
+        Assert.False(session.Submit(exercise.Id, "1").Correct);
+        Assert.True(session.Submit(exercise.Id, "1.1").Correct);
+        Assert.Equal(0, session.Score);
+        Assert.True(session.CanFinish);
+    }
+
     [Fact]
     public void CatalogContainsParseableSqlAndBothInteractionTypes()
     {

@@ -21,25 +21,63 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
     public string RuleFamily
     {
         get => _ruleFamily;
-        set { if (_ruleFamily == value || !RuleFamilies.Contains(value)) return; _ruleFamily = value; OnPropertyChanged(); Filter(); }
+        set
+        {
+            if (_ruleFamily == value || !RuleFamilies.Contains(value)) return;
+            _ruleFamily = value;
+            OnPropertyChanged();
+            Filter();
+        }
     }
     public string RuleApplication
     {
         get => _ruleApplication;
-        set { if (_ruleApplication == value || !RuleApplications.Contains(value)) return; _ruleApplication = value; OnPropertyChanged(); Filter(); }
+        set
+        {
+            if (_ruleApplication == value || !RuleApplications.Contains(value)) return;
+            _ruleApplication = value;
+            OnPropertyChanged();
+            Filter();
+        }
     }
     public bool OfflineRewritesOnly
     {
         get => _offlineRewritesOnly;
-        set { if (_offlineRewritesOnly == value) return; _offlineRewritesOnly = value; OnPropertyChanged(); Filter(); }
+        set
+        {
+            if (_offlineRewritesOnly == value) return;
+            _offlineRewritesOnly = value;
+            OnPropertyChanged();
+            Filter();
+        }
     }
 
-    public string Search { get => _search; set { if (_search == value) return; _search = value; OnPropertyChanged(); Filter(); } }
-    public string Category { get => _category; set { if (_category == value) return; _category = value; OnPropertyChanged(); Filter(); } }
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            if (_search == value) return;
+            _search = value;
+            OnPropertyChanged();
+            Filter();
+        }
+    }
+    public string Category
+    {
+        get => _category;
+        set
+        {
+            if (_category == value) return;
+            _category = value;
+            OnPropertyChanged();
+            Filter();
+        }
+    }
     public SqlKnowledgeArticle? SelectedArticle
     {
         get => _selected;
-        set { SetProperty(ref _selected, value); }
+        set => SetProperty(ref _selected, value);
     }
     public bool CanGoBack => _navigation.Count > 0;
     public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy témakört." : $"{Articles.Count} téma";
@@ -60,19 +98,35 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
     }
     private void SelectWithoutFilter(SqlKnowledgeArticle article)
     {
-        _search = ""; _category = "Minden téma";
-        _ruleFamily = AllFamilies; _ruleApplication = AllApplications; _offlineRewritesOnly = false;
-        OnPropertyChanged(nameof(Search)); OnPropertyChanged(nameof(Category));
-        OnPropertyChanged(nameof(RuleFamily)); OnPropertyChanged(nameof(RuleApplication)); OnPropertyChanged(nameof(OfflineRewritesOnly));
-        Filter(); SelectedArticle = article;
+        _search = "";
+        _category = "Minden téma";
+        _ruleFamily = AllFamilies;
+        _ruleApplication = AllApplications;
+        _offlineRewritesOnly = false;
+        OnPropertyChanged(nameof(Search));
+        OnPropertyChanged(nameof(Category));
+        OnPropertyChanged(nameof(RuleFamily));
+        OnPropertyChanged(nameof(RuleApplication));
+        OnPropertyChanged(nameof(OfflineRewritesOnly));
+        Filter();
+        SelectedArticle = article;
     }
+    private bool MatchesRuleFilters(SqlKnowledgeArticle article)
+    {
+        if (RuleFamily == AllFamilies && RuleApplication == AllApplications && !OfflineRewritesOnly)
+            return true;
+
+        return article.RuleClassifications.Any(rule =>
+            (RuleFamily == AllFamilies || rule.FamilyName == RuleFamily) &&
+            (RuleApplication == AllApplications || rule.ApplicationName == RuleApplication) &&
+            (!OfflineRewritesOnly || rule.CanSuggestOffline));
+    }
+
     private void Filter()
     {
         var selected = SelectedArticle;
         var matches = SqlKnowledgeCatalog.Search(Search).Where(a => Category == "Minden téma" || a.Category == Category)
-            .Where(a => RuleFamily == AllFamilies && RuleApplication == AllApplications && !OfflineRewritesOnly ||
-                a.RuleClassifications.Any(r => (RuleFamily == AllFamilies || r.FamilyName == RuleFamily) &&
-                    (RuleApplication == AllApplications || r.ApplicationName == RuleApplication) && (!OfflineRewritesOnly || r.CanSuggestOffline)))
+            .Where(MatchesRuleFilters)
             .OrderBy(a => Array.IndexOf(Categories, a.Category))
             .ThenBy(a => a.Title, StringComparer.Create(CultureInfo.GetCultureInfo("hu-HU"), false)).ToArray();
         Articles.Clear();

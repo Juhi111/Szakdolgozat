@@ -8,6 +8,27 @@ namespace SqlPlanVisualizer.Desktop.Tests;
 public class SqlKnowledgeViewModelTests
 {
     [Fact]
+    public void ArticlesWithoutRulesReturnWhenRuleFiltersAreCleared()
+    {
+        var vm = new SqlKnowledgeViewModel { Category = SqlKnowledgeCatalog.Basics };
+        var basics = vm.Articles.ToArray();
+        Assert.NotEmpty(basics);
+        Assert.All(basics, article => Assert.Empty(article.RuleClassifications));
+        vm.OfflineRewritesOnly = true;
+        Assert.Empty(vm.Articles);
+        vm.OfflineRewritesOnly = false;
+        Assert.Equal(basics, vm.Articles);
+        vm.RuleFamily = RuleCatalog.FamilyName(RuleFamily.Aggregation);
+        Assert.Empty(vm.Articles);
+        vm.RuleFamily = SqlKnowledgeViewModel.AllFamilies;
+        Assert.Equal(basics, vm.Articles);
+        vm.RuleApplication = RuleCatalog.ApplicationName(RuleApplication.Diagnostic);
+        Assert.Empty(vm.Articles);
+        vm.RuleApplication = SqlKnowledgeViewModel.AllApplications;
+        Assert.Equal(basics, vm.Articles);
+    }
+
+    [Fact]
     public void TopicGroupsHaveStableOrderAndAlphabeticalTitlesWithinEachGroup()
     {
         var vm = new SqlKnowledgeViewModel();
