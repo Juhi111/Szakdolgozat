@@ -109,7 +109,7 @@ public static class HistorySnapshot
             ExecutionTime = entry.ExecutionTime,
             JitTime = jit
         };
-        var paths = IndexNodes(root);
+        var paths = PlanTraversal.WithPaths(root, node => node.Children).ToDictionary(item => item.Path, item => item.Node);
         PlanNode FindNode(HistoryFinding finding) => finding.NodePath is { } path && paths.TryGetValue(path, out var node) ? node
             : new() { NodeType = finding.NodeType ?? "Nem mentett művelet", RelationName = finding.RelationName };
         var sqlFindings = entry.SqlFindings.Select(f => new SqlAnalysisFinding
@@ -236,18 +236,6 @@ public static class HistorySnapshot
             if (property.Value.ValueKind is not (JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False or JsonValueKind.Null)
                 && !NonExpressionProperties.Contains(property.Key)) node.AdditionalProperties.Remove(property.Key);
         foreach (var child in node.Children) RemoveNodeSources(child);
-    }
-
-    private static Dictionary<string, PlanNode> IndexNodes(PlanNode root)
-    {
-        var result = new Dictionary<string, PlanNode>();
-        void Visit(PlanNode node, string path)
-        {
-            result.Add(path, node);
-            for (int i = 0; i < node.Children.Count; i++) Visit(node.Children[i], $"{path}.{i + 1}");
-        }
-        Visit(root, "1");
-        return result;
     }
 
     private static string ToExplainJson(ExecutionPlan plan)

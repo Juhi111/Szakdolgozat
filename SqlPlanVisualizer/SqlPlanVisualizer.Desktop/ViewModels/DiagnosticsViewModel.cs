@@ -69,7 +69,8 @@ public sealed class DiagnosticsViewModel : ObservableObject
         string recommendation, string location, FindingAssessment? assessment, CombinedAnalysisResult? result, PlanNode? node)
     {
         // A találat csomópontja csak a saját tervének részeként navigálható; azonos nevű művelet nem helyettesíti.
-        if (node is not null && (result is null || !ContainsNode(result.Pair.Plan.Root, node))) node = null;
+        if (node is not null && (result is null || !result.Pair.Plan.Root.DescendantsAndSelf().Any(candidate => ReferenceEquals(candidate, node))))
+            node = null;
         DiagnosticFindingItem? item = null;
         item = new(category, variant, ruleId, title, brief, description, recommendation, location, assessment, result, node,
             () => { if (Items.Contains(item!) && !string.IsNullOrWhiteSpace(ruleId)) RuleRequested?.Invoke(ruleId); },
@@ -77,7 +78,6 @@ public sealed class DiagnosticsViewModel : ObservableObject
         return item;
     }
 
-    private static bool ContainsNode(PlanNode root, PlanNode target) => ReferenceEquals(root, target) || root.Children.Any(child => ContainsNode(child, target));
     private void Publish(IReadOnlyList<DiagnosticFindingItem> items, bool hasAnalysis)
     {
         _items = items;

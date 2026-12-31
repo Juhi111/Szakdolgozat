@@ -41,7 +41,8 @@ public sealed partial class QueryPlansViewModel : ObservableObject
     public bool FocusNode(CombinedAnalysisResult result, PlanNode node)
     {
         var target = new[] { Original, Suggested }.FirstOrDefault(r => r is not null &&
-            ReferenceEquals(r.Pair.Plan, result.Pair.Plan) && Contains(r.Pair.Plan.Root, node));
+            ReferenceEquals(r.Pair.Plan, result.Pair.Plan) &&
+            r.Pair.Plan.Root.DescendantsAndSelf().Any(candidate => ReferenceEquals(candidate, node)));
         if (target is null) return false;
         SelectedResult = target;
         SelectedNode = node;
@@ -71,5 +72,4 @@ public sealed partial class QueryPlansViewModel : ObservableObject
             OnPropertyChanged(name);
         NotifyJsonExport();
     }
-    private static bool Contains(PlanNode root, PlanNode node) => ReferenceEquals(root, node) || root.Children.Any(c => Contains(c, node));
 }
