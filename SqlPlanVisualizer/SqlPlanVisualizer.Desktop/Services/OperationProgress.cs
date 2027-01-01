@@ -7,6 +7,7 @@ public sealed class OperationProgress<T> : IProgress<T>, IDisposable
     private readonly IProgress<T> _progress;
     private bool _disposed;
 
+    /// <summary>A hívó szinkronizációs környezetében adja át a folyamatjelzéseket, amíg a művelet nincs lezárva.</summary>
     public OperationProgress(Action<T> update)
     {
         ArgumentNullException.ThrowIfNull(update);

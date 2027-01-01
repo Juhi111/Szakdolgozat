@@ -6,10 +6,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A paraméter NULL-volta miatt kikapcsolható oszlopszűréseket ismeri fel.</summary>
     public class OptionalParameterFilterCollector : CollectorBase<BoolExpr>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>Az OR két ágát mindkét sorrendben megpróbálja, és azonos paramétert követel meg bennük.</summary>
         protected override void CollectNode(BoolExpr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Boolop != BoolExprType.OrExpr || expression.Args.Count != 2)
@@ -35,6 +37,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                 });
         }
 
+        /// <summary>Az egyik ág paraméter IS NULL, a másik ugyanazon paraméter és oszlop egyenlősége kell legyen.</summary>
         private static bool TryMatch(Node nullBranch, Node comparisonBranch, out int parameterNumber, out string columnName, out string? qualifier)
         {
             parameterNumber = 0;

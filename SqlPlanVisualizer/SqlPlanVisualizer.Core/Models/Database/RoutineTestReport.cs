@@ -12,6 +12,7 @@ public sealed record RoutineTestRequest(DatabaseRoutine Routine, string Original
 {
     public const int MaximumCases = 20;
 
+    /// <summary>A rutin, a két definíció és a mérési bemenetek azonosítója; módosított tesztkéréshez más jelentés tartozik.</summary>
     public string Fingerprint => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(JsonSerializer.Serialize(
         new { Routine, OriginalDefinition, ReplacementDefinition, Cases, MeasurementPairs }))));
 }
@@ -34,6 +35,7 @@ public sealed record RoutineTestReport(string RequestFingerprint, IReadOnlyList<
     DateTimeOffset CapturedAt, string TestTarget, string Message)
 {
     public bool Completed => Cases.Count > 0 && Cases.All(test => test.Benchmark is not null);
+    // Minden esetnek egyeznie kell, de a nem üres igazolás SELECT-enként legalább egy esetből is elegendő.
     public RoutineTestOutcome Outcome
     {
         get

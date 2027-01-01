@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
         public void Validate(string sql) => ParseValidated(sql);
 
+        /// <summary>Egyetlen SELECT-et fogad el; kizárja a SELECT INTO-t, sorzárolást és a WITH-be rejtett módosító utasítást.</summary>
         internal ParseResult ParseValidated(string sql)
         {
             var result = _parser.Parse(sql);

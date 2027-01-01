@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class NotInWithNullLiteralRule : ISqlAnalysisRule
     {
+        /// <summary>A NOT IN-listában álló NULL literál következményét magyarázza meg; az üzleti szándékot nem dönti el.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

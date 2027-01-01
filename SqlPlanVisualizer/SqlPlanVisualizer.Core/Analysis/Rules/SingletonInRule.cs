@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules;
 
 public sealed class SingletonInRule : ISqlAnalysisRule
 {
+    /// <summary>Az egyetlen nem NULL értéket tartalmazó IN/NOT IN listát jelzi egyszerűsíthető alaknak.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

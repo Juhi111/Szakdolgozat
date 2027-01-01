@@ -4,13 +4,14 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
-/// <summary>Egy SELECT saját WHERE/ON feltételét cserél egy klónozott AST-ben.</summary>
+/// <summary>Egy SELECT saját WHERE/HAVING/ON feltételét cserél egy klónozott AST-ben.</summary>
 public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
 {
     protected abstract string RuleId { get; }
     protected abstract string Title { get; }
     protected abstract string Explanation { get; }
     protected abstract string Preconditions { get; }
+    /// <summary>A jelölt feltétel helyettesítőjét adja, vagy null-t, ha az alak nem biztonságosan támogatott.</summary>
     protected abstract Node? Rewrite(Node predicate);
     protected virtual Node PredicateForRewrite(Node predicate) => predicate;
     protected virtual bool IncludeNegatedPredicates => true;
@@ -19,6 +20,7 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
 
     public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql) => Candidates(sql, ReadInput(sql));
 
+    /// <summary>SELECT-szintenként és feltételenként külön AST-másolaton próbál átírást, majd visszaparzolja a generált SQL-t.</summary>
     private IEnumerable<SqlRewriteSuggestion> Candidates(string sql, ParseResult parsed)
     {
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)
@@ -37,6 +39,7 @@ public abstract class PredicateRewriteRule : PostgreSqlRewriteRule
                 var replacement = Rewrite(predicate);
                 if (replacement is null)
                     continue;
+                // Az azonos bejárási sorrend a teljes másolatban is ugyanazt a SELECT-et és feltételt jelöli ki.
                 var candidate = parsed.Clone();
                 var scope = RewriteAst.QueryScopes(candidate)[scopeIndex];
                 var slot = RewriteAst.Predicates(scope, IncludeNegatedPredicates)[i];

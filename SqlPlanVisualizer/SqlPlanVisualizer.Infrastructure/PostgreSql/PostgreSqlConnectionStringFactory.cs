@@ -22,6 +22,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             }
         }
 
+        /// <summary>A másolt kapcsolati adatokból explicit időkorlátokkal és TLS-móddal készít Npgsql-kapcsolati karakterláncot.</summary>
         public static string Create(DatabaseConnectionOptions options, string password)
         {
             ArgumentNullException.ThrowIfNull(options);

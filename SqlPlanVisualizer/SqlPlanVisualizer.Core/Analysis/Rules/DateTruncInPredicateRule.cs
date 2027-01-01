@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Core.Analysis.Rules;
 public sealed class DateTruncInPredicateRule : ISqlAnalysisRule
 {
+    /// <summary>A date_trunc alapú szűréseket jelzi; a dátumhatárok előállítása az átírási réteg feladata.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

@@ -5,12 +5,12 @@ namespace SqlPlanVisualizer.Core.Models
     /// </summary>
     public class CombinedAnalysisResult
     {
-        /// <summary>
-        /// Az SQL és a terv összekapcsolásából származó megállapítások.
-        /// </summary>
+        // Offline eredménynél nincs élő kapcsolatból ellenőrzött adatbázis-környezet.
         public bool IsOffline { get; set; }
+        /// <summary>Az SQL és a terv összekapcsolásából származó megállapítások.</summary>
         public List<CombinedAnalysisFinding> CombinedFindings { get; } = new();
 
+        /// <summary>Az SQL–terv pár mellé másolt, csak olvasható listákban rögzíti a hozzá tartozó alapmegállapításokat.</summary>
         public CombinedAnalysisResult(
             StatementPlanPair pair,
             IEnumerable<SqlAnalysisFinding> sqlFindings,
@@ -27,6 +27,7 @@ namespace SqlPlanVisualizer.Core.Models
 
         public SqlPlanVisualizer.Core.Models.Database.IndexAssessmentSnapshot? IndexAssessment { get; private set; }
 
+        /// <summary>Visszaolvasott előzménynél a már eltárolt értékelési pillanatképet kapcsolja az elemzéshez.</summary>
         public void SetIndexAssessment(SqlPlanVisualizer.Core.Models.Database.IndexAssessmentSnapshot snapshot)
         {
             ArgumentNullException.ThrowIfNull(snapshot);
@@ -54,6 +55,7 @@ namespace SqlPlanVisualizer.Core.Models
         }
 
         public SqlPlanVisualizer.Core.Models.Database.IndexMetadataReport? DatabaseMetadata { get; private set; }
+        /// <summary>A teljes élő metaadatjelentést és annak menthető értékelési pillanatképét együtt állítja be.</summary>
         public void SetDatabaseMetadata(SqlPlanVisualizer.Core.Models.Database.IndexMetadataReport report)
         {
             ArgumentNullException.ThrowIfNull(report);

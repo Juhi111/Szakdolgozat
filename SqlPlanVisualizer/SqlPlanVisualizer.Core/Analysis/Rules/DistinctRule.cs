@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class DistinctRule : ISqlAnalysisRule
     {
+        /// <summary>A DISTINCT használatát jelzi; kulcsadatok nélkül nem állítja, hogy az ismétlődések eltávolítása felesleges.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

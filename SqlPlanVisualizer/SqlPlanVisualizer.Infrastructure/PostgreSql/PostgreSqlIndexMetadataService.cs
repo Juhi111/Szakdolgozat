@@ -17,6 +17,7 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
         return await snapshot.GetTableAsync(options, password, table, cancellationToken);
     }
 
+    /// <summary>Legfeljebb 64 tábla katalógusadatait közös olvasási pillanatképen tölti; táblánkénti savepoint választja el a részhibákat.</summary>
     public async Task<AnalysisMetadataSnapshotReader> LoadSnapshotAsync(DatabaseConnectionOptions options, string password,
         IEnumerable<DatabaseTableReference> tables, CancellationToken cancellationToken = default)
     {

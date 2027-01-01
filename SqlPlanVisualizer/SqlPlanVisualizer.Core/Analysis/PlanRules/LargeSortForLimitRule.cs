@@ -20,6 +20,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             _inputOutputRatioThreshold = inputOutputRatioThreshold;
         }
 
+        /// <summary>A Limit alatti egyértelmű rendezési bemenet teljes sorszámát veti össze a tényleges kimenettel.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);
@@ -78,6 +79,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             return findings;
         }
 
+        /// <summary>Kizárólag egyetlen, kifejezetten Outer szerepű gyermeket fogad el a rendezés bemeneteként.</summary>
         private static PlanNode? FindOuterChild(PlanNode node)
         {
             PlanNode? result = null;
@@ -99,6 +101,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             return result;
         }
 
+        /// <summary>A végrehajtásonkénti átlagos sorszámot a végrehajtásszámmal szorozza; hiányos vagy nem véges adatot elutasít.</summary>
         private static bool TryReadTotalRows(PlanNode node, out double totalRows)
         {
             totalRows = 0;

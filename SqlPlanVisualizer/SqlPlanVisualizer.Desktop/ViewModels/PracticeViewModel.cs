@@ -57,6 +57,7 @@ public sealed partial class PracticeViewModel : ObservableObject
     public string ResultTitle => $"Eredmény: {Session.Score} / {Session.Exercises.Count} elsőre helyes válasz";
     public string UnassistedResult => $"Ebből segítség nélkül: {Session.UnassistedScore}. Az újrapróbálkozások nem írják felül az első válasz pontszámát.";
 
+    /// <summary>Új gyakorló vagy vizsgamódú munkamenetet készít; a korábbi piszkozatokat és értékelést törli.</summary>
     public void Reset(PracticeMode mode)
     {
         Current = null;
@@ -66,6 +67,7 @@ public sealed partial class PracticeViewModel : ObservableObject
         OnPropertyChanged(nameof(Session));
         Current = Session.Exercises[0];
     }
+    /// <summary>A feladathoz tartozó mintaterveket és válaszlehetőségeket készíti elő, megőrizve a feladat saját piszkozatát.</summary>
     partial void OnCurrentChanged(PracticeExercise? value)
     {
         Plan = value is null ? null : Result(value.Plan);
@@ -78,6 +80,7 @@ public sealed partial class PracticeViewModel : ObservableObject
         Refresh();
     }
     private static CombinedAnalysisResult Result(PracticeNode plan) => new(new(new() { StatementIndex = 1, StatementType = "SELECT" }, new(1, plan.ToPlanNode())), [], []) { IsOffline = true };
+    /// <summary>A mintaterv saját csomópontját stabil faútvonalként rögzíti válaszpiszkozatnak.</summary>
     public void ChooseNode(PlanNode node)
     {
         if (!IsNodeQuestion || Locked) return;
@@ -86,23 +89,27 @@ public sealed partial class PracticeViewModel : ObservableObject
         _drafts[Current!.Id] = path;
         Refresh();
     }
+    /// <summary>A piszkozatot a pontozási szabályokat kezelő PracticeSessionnek adja át.</summary>
     public void Submit()
     {
         if (!CanSubmit) return;
         Session.Submit(Current!.Id, Draft!);
         Refresh();
     }
+    /// <summary>Segítséget kér a munkamenettől, amely ezt a későbbi értékelésben is nyilvántartja.</summary>
     public void Hint()
     {
         if (!CanHint || Current is null) return;
         Session.RequestHint(Current.Id);
         Refresh();
     }
+    /// <summary>A szomszédos feladatra lép, ha az még a feladatsoron belül van.</summary>
     public void Move(int direction)
     {
         int next = Index + direction;
         if (next >= 0 && next < Session.Exercises.Count) Current = Session.Exercises[next];
     }
+    /// <summary>Körbejárva megkeresi a következő olyan feladatot, amelyhez még nincs rögzített első válasz.</summary>
     public void MoveToUnanswered()
     {
         for (int offset = 1; offset <= Session.Exercises.Count; offset++)
@@ -111,6 +118,7 @@ public sealed partial class PracticeViewModel : ObservableObject
             if (Session.First(next.Id) is null) { Current = next; return; }
         }
     }
+    /// <summary>Lezárja a feladatsort és az első válaszokból összeállítja a részletes értékelést.</summary>
     public void Finish()
     {
         if (!CanFinish) return;
@@ -125,6 +133,7 @@ public sealed partial class PracticeViewModel : ObservableObject
         }).ToArray();
         Refresh();
     }
+    /// <summary>A válasz belső azonosítóját feliratként értelmezhető szövegre alakítja.</summary>
     private static string AnswerLabel(PracticeExercise q, string answer)
     {
         if (q.Kind == "choice") return q.Options.Single(o => o.Id == answer).Text;

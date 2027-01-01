@@ -26,6 +26,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
     private SqlStatementSummary? _selectedStatement;
     private bool _pairConfirmed;
     private string _sqlText = "";
+    /// <summary>A fájlbemeneteket a helyi elemzőhöz kapcsolja; a kész eredmény megjelenítését visszahívás adja a fő munkaterületnek.</summary>
     public OfflineAnalysisViewModel(IAnalysisWorkflowService workflow, ITextFileReader reader, Func<string?> selectJson,
         Func<string?> selectSql, SqlRewriteService rewriteService, Action<CombinedAnalysisResult, IReadOnlyList<SqlRewriteSuggestion>> show, Action clear)
     {
@@ -104,6 +105,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         var path = _selectSql();
         return path is null ? Task.CompletedTask : LoadSqlAsync(path);
     }
+    /// <summary>Fájlból tervmodelleket olvas és felismeri a becsült/mért módot; egy újabb betöltés elavulttá teszi a választ.</summary>
     public async Task LoadJsonAsync(string path)
     {
         int request = ++_jsonLoad;
@@ -144,6 +146,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
             if (request == _jsonLoad) { _isLoadingJson = false; NotifySources(); }
         }
     }
+    /// <summary>A teljes SQL-fájlból utasításlistát készít; a kiválasztott tervvel való párosítást a felhasználó erősíti meg.</summary>
     public async Task LoadSqlAsync(string path)
     {
         int request = ++_sqlLoad;
@@ -181,6 +184,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
             if (request == _sqlLoad) { _isLoadingSql = false; NotifySources(); }
         }
     }
+    /// <summary>Csak az SQL-bemenetet távolítja el, így a már betöltött terv önállóan tovább elemezhető.</summary>
     public void ClearSql()
     {
         ++_sqlLoad;
@@ -194,6 +198,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         SetStatus("Önálló tervelemzés: SQL-hez kötött megállapítások nem készülnek.");
     }
     public void Cancel() => _cancellation?.Cancel();
+    /// <summary>Mindkét fájlbemenetet és a párosítást törli; korábbi betöltések már nem publikálhatnak.</summary>
     public void Reset()
     {
         _jsonLoad++; _sqlLoad++;
@@ -205,6 +210,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         NotifySources();
         SetStatus("Tölts be EXPLAIN JSON-t. SQL-fájlt akkor adj meg, ha a tervvel együtt szeretnéd elemezni.");
     }
+    /// <summary>A megerősített terv/SQL páron futtat helyi elemzést, majd az eredményt a fő nézetnek adja át.</summary>
     public async Task AnalyzeAsync()
     {
         if (!CanAnalyze) return;
@@ -254,6 +260,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
             OnPropertyChanged(nameof(CanAnalyze));
         }
     }
+    /// <summary>SQL nélkül csak a tervszabályokat futtatja; SQL-lel az utasítás- és összekapcsolt megfigyeléseket is elkészíti.</summary>
     private async Task<(CombinedAnalysisResult Result, IReadOnlyList<SqlRewriteSuggestion> Suggestions, string Status)> AnalyzeSelectionAsync(
         ExecutionPlan plan, SqlStatementSummary? statement, string sql, CancellationToken token)
     {
@@ -275,6 +282,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         return (result, suggestions, "Az offline SQL- és tervelemzés elkészült." + status);
     }
 
+    /// <summary>A közös átírómotort adatbázis-metaadat nélkül futtatja; az eredmény ellenőrizetlen offline javaslat.</summary>
     private async Task<(IReadOnlyList<SqlRewriteSuggestion> Suggestions, string Status)> SuggestSqlAsync(
         string sql, SqlStatementSummary statement, CancellationToken token)
     {
@@ -295,6 +303,7 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         }
     }
 
+    /// <summary>Bemenetváltozáskor visszavonja a párosítást és a korábbi eredményt, valamint megszakítja az aktív elemzést.</summary>
     private void Invalidate()
     {
         _revision++;
@@ -305,16 +314,19 @@ public sealed class OfflineAnalysisViewModel : ObservableObject
         OnPropertyChanged(nameof(CanAnalyze));
     }
     private void SetStatus(string text) { Status = text; OnPropertyChanged(nameof(Status)); }
+    /// <summary>Együtt frissíti a fájlnevek, kiválasztott bemenetek és elemzési gomb kötéseit.</summary>
     private void NotifySources()
     {
         foreach (string name in new[] { nameof(Plans), nameof(Statements), nameof(SelectedPlan), nameof(SelectedStatement), nameof(JsonFileName), nameof(SqlFileName), nameof(SqlPreview), nameof(HasSql), nameof(SourceDescription), nameof(PlanModeDescription), nameof(IsLoading), nameof(CanAnalyze) }) OnPropertyChanged(name);
     }
+    /// <summary>A parser által megadott karaktertartományból kivágja a kiválasztott utasítás előnézetét.</summary>
     private static string StatementText(string sql, SqlStatementSummary statement)
     {
         int start = statement.TextStart ?? 0;
         int length = statement.TextLength;
         return start >= 0 && start <= sql.Length && length > 0 && length <= sql.Length - start ? sql.Substring(start, length) : sql;
     }
+    /// <summary>A mért sor/idő mezők vagy a becsült költségek jelenlétéből állapítja meg a terv módját.</summary>
     private static PlanCaptureMode DetectMode(ExecutionPlan plan)
     {
 

@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class RandomOrderingRule : ISqlAnalysisRule
     {
+        /// <summary>A véletlen rendezés munkájára figyelmeztet; a véletlen mintavétel kívánt eloszlását nem változtatja meg.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

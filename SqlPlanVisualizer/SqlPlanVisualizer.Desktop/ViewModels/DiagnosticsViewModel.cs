@@ -32,6 +32,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
         }
     }
 
+    /// <summary>Az eredeti és opcionális javasolt elemzés megállapításait közös listára alakítja.</summary>
     public void Show(CombinedAnalysisResult original, CombinedAnalysisResult? suggested = null)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -40,6 +41,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
         Publish(items, true);
     }
 
+    /// <summary>Terv nélküli SQL-elemzés megállapításait jeleníti meg.</summary>
     public void ShowSql(SqlDocumentAnalysis analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);
@@ -48,6 +50,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
 
     public void Clear() => Publish([], false);
 
+    /// <summary>A három megállapítástípust közös kártyaadattá alakítja, a forrásváltozat megőrzésével.</summary>
     private IEnumerable<DiagnosticFindingItem> BuildItems(CombinedAnalysisResult result, string variant)
     {
         foreach (var finding in result.SqlFindings) yield return SqlItem(finding, variant, result);
@@ -65,6 +68,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
         Create("SQL", variant, finding.RuleId, finding.Title, finding.Brief, finding.Description, finding.Recommendation,
             $"{finding.StatementIndex}. utasítás" + (finding.SourceOffset is { } offset ? $" · pozíció: {offset}" : ""), result?.GetSqlFindingAssessment(finding) ?? finding.Assessment, result, null);
 
+    /// <summary>A kártyához csak a még aktuális találat és saját tervcsomópont elérését köti be.</summary>
     private DiagnosticFindingItem Create(string category, string variant, string ruleId, string title, string brief, string description,
         string recommendation, string location, FindingAssessment? assessment, CombinedAnalysisResult? result, PlanNode? node)
     {
@@ -78,6 +82,7 @@ public sealed class DiagnosticsViewModel : ObservableObject
         return item;
     }
 
+    /// <summary>Lecseréli a teljes megállapításlistát és visszaállítja az összes kategóriát mutató szűrőt.</summary>
     private void Publish(IReadOnlyList<DiagnosticFindingItem> items, bool hasAnalysis)
     {
         _items = items;

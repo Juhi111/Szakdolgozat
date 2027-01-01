@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Visualization;
 /// <summary>Egy összehasonlítás egyszer kiszámított, közösen megjelenített kártyái.</summary>
 public sealed class PlanComparisonPresentation
 {
+    /// <summary>Legfeljebb öt fontos műveletcsoportot emel ki; a többi kártyát is megőrzi a részletes nézethez.</summary>
     public PlanComparisonPresentation(SqlRewriteComparison comparison)
     {
         var cards = PlanChangeCard.Create(comparison.ComparisonOriginalPlan.Root, comparison.SuggestedPlan.Root);

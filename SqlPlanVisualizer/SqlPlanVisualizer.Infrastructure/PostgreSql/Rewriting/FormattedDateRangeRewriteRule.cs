@@ -15,6 +15,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
     // szűrésként egyenértékűek, NOT alatt azonban nem; a tagadott részfákat nem járjuk be.
     protected override bool IncludeNegatedPredicates => false;
 
+    /// <summary>A rögzített dátumszöveghez külön Kr. u. és Kr. e. intervallumot készít, ha az adott nap létezik.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         if (RewriteAst.Op(predicate.AExpr) != "=")
@@ -66,6 +67,7 @@ public sealed class FormattedDateRangeRewriteRule : PredicateRewriteRule
     private static string Range(string column, string start, string end)
         => $"{column} >= TIMESTAMP '{start}' AND {column} < TIMESTAMP '{end}'";
 
+    /// <summary>A Kr. e. naptári hónap hosszát a PostgreSQL évszámozásához igazított szökőévből számolja.</summary>
     private static int DaysInBcMonth(int year, int month)
     {
         // Az SQL szerinti Kr. e. 1. a csillagászati nulladik év; szökőnapja eltér a Kr. u. 1. évétől.

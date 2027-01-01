@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Teljes elsődleges kulcsot tartalmazó egyszerű kimenetből távolítja el a DISTINCT-et.</summary>
 public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     protected override string RuleId => "REDUNDANT_DISTINCT_REWRITE";
@@ -11,6 +12,7 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
     protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s) && s.GroupClause.Count == 0 &&
         s.HavingClause is null && s.WindowClause.Count == 0 && s.ValuesLists.Count == 0;
 
+    /// <summary>A csillagkimenetet csak az egyediség bizonyításához bontja oszlopokra; az eredeti SELECT-lista megmarad.</summary>
     private static bool HasUniqueProjection(SelectStmt s, RangeVar relation, DatabaseTableMetadata table)
     {
         var projection = s.Clone();
@@ -34,6 +36,7 @@ public sealed class RedundantDistinctRewriteRule(IEnumerable<DatabaseTableMetada
     }
 
 
+    /// <summary>Csak a teljes, használható elsődleges kulccsal igazolt kimenetben törli a DISTINCT-et.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         if (!PlainDistinct(s) || s.FromClause[0].RangeVar is not { } relation || Table(relation) is not { } table || !HasUniqueProjection(s, relation, table))

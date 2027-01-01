@@ -24,6 +24,7 @@ internal static class PlanNodeDetailsBuilder
         Margin = new Thickness(0, heading ? 10 : 4, 0, 4)
     };
 
+    /// <summary>A művelet általános leírásából, saját találataiból és mérési mezőiből építi fel a részletpanelt.</summary>
     public static void Fill(StackPanel target, CombinedAnalysisResult result, PlanNode node, bool compact = false)
     {
         target.Children.Clear();

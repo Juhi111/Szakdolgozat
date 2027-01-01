@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis
     /// </summary>
     public class PlanAnalysisContext
     {
+        /// <summary>Az egytől számozott tervhez és a szülőhöz kapcsolja az éppen vizsgált csomópontot.</summary>
         public PlanAnalysisContext(PlanNode node, int planIndex, PlanAnalysisContext? parent = null)
         {
             ArgumentNullException.ThrowIfNull(node);

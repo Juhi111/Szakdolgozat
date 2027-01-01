@@ -26,6 +26,7 @@ public static class SqlKnowledgeCatalog
     public static IReadOnlyList<SqlKnowledgeArticle> Articles { get; } = Build();
     public static SqlKnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
     public static SqlKnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
+    /// <summary>Minden keresőszót megkövetel, ékezet- és kisbetűfüggetlenül a cikk teljes kereshető szövegében.</summary>
     public static IEnumerable<SqlKnowledgeArticle> Search(string? text)
     {
         var words = KnowledgeSearch.Fold(text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
@@ -36,6 +37,7 @@ public static class SqlKnowledgeCatalog
             return words.All(word => searchable.Contains(word, StringComparison.Ordinal));
         });
     }
+    /// <summary>Egy közös katalógusba rendezi az alapfogalmakat, átírásokat, tervműveleteket és megfigyeléseket.</summary>
     private static IReadOnlyList<SqlKnowledgeArticle> Build()
     {
         var items = new List<SqlKnowledgeArticle>();

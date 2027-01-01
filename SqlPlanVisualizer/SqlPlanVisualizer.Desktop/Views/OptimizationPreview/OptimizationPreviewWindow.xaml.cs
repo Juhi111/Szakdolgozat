@@ -16,6 +16,7 @@ using Microsoft.Win32;
 
 namespace SqlPlanVisualizer.Desktop.Views.OptimizationPreview;
 
+/// <summary>A főablak létrehozza a szolgáltatásokat, és a nézetmodell parancsaihoz ablakkezelést/párbeszédeket ad.</summary>
 public partial class OptimizationPreviewWindow : Window
 {
     private readonly DatabaseSession _databaseSession = new();
@@ -23,6 +24,7 @@ public partial class OptimizationPreviewWindow : Window
     private readonly QuickOptimizationViewModel _viewModel;
     private QuickOptimizationViewModel? _navigationViewModel;
 
+    /// <summary>Betölti a konfigurációt, létrehozza a fő nézetmodellt, és beköti a navigációt, párbeszédeket és bezárást.</summary>
     public OptimizationPreviewWindow()
     {
         InitializeComponent();
@@ -62,6 +64,7 @@ public partial class OptimizationPreviewWindow : Window
         if (sender is FrameworkElement { Tag: Screen target }) NavigateTo(target);
     }
 
+    /// <summary>A megfelelő javaslatkártyához görget, miután a célfül sablonjai már létrejöttek.</summary>
     private void ShowSuggestedSql_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: QuickOptimizationSuggestionViewModel card }) return;
@@ -88,6 +91,7 @@ public partial class OptimizationPreviewWindow : Window
             MessageBox.Show(this, vm.ConnectionSummary, "Kiválasztott kapcsolat", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    /// <summary>Mentésen kívül elfelejti az aktív kapcsolatot, majd érvényteleníti a hozzá tartozó munkamenetadatokat.</summary>
     private void ForgetConnectionMenu_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is QuickOptimizationViewModel { RoutineBatch.IsApplying: true }) return;
@@ -95,6 +99,7 @@ public partial class OptimizationPreviewWindow : Window
         if (DataContext is QuickOptimizationViewModel vm) vm.RefreshConnectionStatus();
     }
 
+    /// <summary>Az átírási szabály rövid magyarázatából a hozzá tartozó tudástári cikkre lép.</summary>
     private void OpenRule_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string rule } && DataContext is QuickOptimizationViewModel vm)
@@ -104,12 +109,14 @@ public partial class OptimizationPreviewWindow : Window
         }
     }
 
+    /// <summary>Létező cikkazonosító esetén a beágyazott tudástárban nyitja meg a magyarázatot.</summary>
     private void OpenArticle_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { Tag: string article } && DataContext is QuickOptimizationViewModel vm && vm.Knowledge.OpenArticle(article))
             ScreenTabs.SelectedItem = KnowledgeTab;
     }
 
+    /// <summary>A kártya már elkészült mérését átadja a tervnézetnek; új lekérdezést nem indít.</summary>
     private void ShowComparison_Click(object sender, RoutedEventArgs e)
     {
         if (sender is Button { DataContext: QuickOptimizationSuggestionViewModel { Comparison: { } comparison } } && DataContext is QuickOptimizationViewModel vm)
@@ -119,6 +126,7 @@ public partial class OptimizationPreviewWindow : Window
         }
     }
 
+    /// <summary>A gyakorlófeladat belső hivatkozását a főablak tudástárfülére irányítja.</summary>
     private void Practice_ArticleRequested(object? sender, KnowledgeArticleEventArgs e)
     {
         if (DataContext is QuickOptimizationViewModel vm) vm.Knowledge.OpenArticle(e.ArticleId);
@@ -131,18 +139,21 @@ public partial class OptimizationPreviewWindow : Window
         if (DataContext is QuickOptimizationViewModel vm) await vm.History.LoadAsync();
     }
 
+    /// <summary>A beállításablak bezárása után újraolvassa az előzménykezelés beállításait.</summary>
     private async void History_SettingsRequested(object? sender, EventArgs e)
     {
         new SettingsWindow { Owner = this }.ShowDialog();
         if (DataContext is QuickOptimizationViewModel vm) await vm.History.ReloadSettingsAsync();
     }
 
+    /// <summary>A felhasználó által választott célra háttérműveletben PDF-et készít a mentett elemzésből.</summary>
     private async Task ExportHistoryAsync(AnalysisHistoryEntry entry)
     {
         var dialog = new SaveFileDialog { Title = "Elemzés exportálása PDF-be", Filter = "PDF (*.pdf)|*.pdf", FileName = $"sql-elemzes-{entry.CreatedAt:yyyyMMdd-HHmmss}.pdf", DefaultExt = ".pdf", AddExtension = true };
         if (dialog.ShowDialog(this) == true) await Task.Run(() => new PdfService().SaveHistoryToPdf(entry, dialog.FileName));
     }
 
+    /// <summary>A rögzített törlési lista és mappa megmutatásával kér megerősítést.</summary>
     private Task<bool> ConfirmHistoryDeleteAsync(HistoryDeleteRequest request)
     {
         string selection = request.Entries.Count == 1 ? $"{request.Entries[0].Entry.Label ?? "Elemzés"} ({request.Entries[0].Entry.CreatedAt.ToLocalTime():yyyy.MM.dd. HH:mm:ss})" : $"{request.Entries.Count} előzmény";
@@ -150,6 +161,7 @@ public partial class OptimizationPreviewWindow : Window
         return Task.FromResult(MessageBox.Show(this, text, "Előzmények törlése", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes);
     }
 
+    /// <summary>A közös munkamenettel nyit kapcsolatablakot, majd annak bezárása után frissíti az elérhető műveleteket.</summary>
     private void ConfigureConnection_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is QuickOptimizationViewModel { RoutineBatch.IsApplying: true }) return;

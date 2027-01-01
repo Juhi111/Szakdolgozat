@@ -6,6 +6,7 @@ using SqlPlanVisualizer.Desktop.Controls;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>Két tervet és strukturális változásaikat jeleníti meg; a kijelölt művelet saját magyarázatát mutatja.</summary>
 public partial class PlanComparisonView : UserControl
 {
     public static readonly DependencyProperty ComparisonProperty = DependencyProperty.Register(nameof(Comparison), typeof(SqlRewriteComparison), typeof(PlanComparisonView), new PropertyMetadata(null, ResultsChanged));
@@ -21,6 +22,7 @@ public partial class PlanComparisonView : UserControl
     private SqlRewriteComparison? _presentedComparison;
     public PlanComparisonView() => InitializeComponent();
     private static void ResultsChanged(DependencyObject target, DependencyPropertyChangedEventArgs _) => ((PlanComparisonView)target).RefreshResults();
+    /// <summary>Összetartozó tervpárból készít megjelenítési modellt; kötésfrissítés közben nem használ régi összehasonlítást.</summary>
     private void RefreshResults()
     {
         if (OriginalGraph is null || SuggestedGraph is null) return;
@@ -36,6 +38,7 @@ public partial class PlanComparisonView : UserControl
         SuggestedGraph.Result = Comparison is null ? null : SuggestedResult is { } suggested && ReferenceEquals(suggested.Pair.Plan, Comparison.SuggestedPlan)
             ? suggested : Comparison.SuggestedVisualization;
     }
+    /// <summary>A kért eredmény saját gráfjában nyitja meg a csomópontot és annak magyarázatát.</summary>
     public void FocusNode(CombinedAnalysisResult result, PlanNode node)
     {
         ComparisonViews.SelectedItem = PlansViewTab;
@@ -50,6 +53,7 @@ public partial class PlanComparisonView : UserControl
             ShowNodeSummary(SuggestedGraph);
         }
     }
+    /// <summary>Tervcsere esetén eltávolítja a korábbi kijelöléshez tartozó összegzést.</summary>
     private void Graph_PlanChanged(object? sender, EventArgs e)
     {
         if (SelectedNodePanel is null) return;
@@ -57,6 +61,7 @@ public partial class PlanComparisonView : UserControl
         SelectedNodeTitle.Text = "";
         SelectedNodeDetails.Children.Clear();
     }
+    /// <summary>Változáscsoport választásakor törli az egyedi csomópontkiemelést és annak részletpaneljét.</summary>
     private void HighlightedChanges_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (HighlightedChanges.SelectedItem is null || OriginalGraph is null || SuggestedGraph is null) return;
@@ -68,6 +73,7 @@ public partial class PlanComparisonView : UserControl
     {
         if (sender is PlanGraphView view) ShowNodeSummary(view);
     }
+    /// <summary>A kattintott gráf kijelölt műveletét magyarázza a közös, tömör részletpanelben.</summary>
     private void ShowNodeSummary(PlanGraphView view)
     {
         if (view.Result is null || view.SelectedNode is not { } node) return;
@@ -81,6 +87,7 @@ public partial class PlanComparisonView : UserControl
         SelectedNodeScroll.ScrollToTop();
         SelectedNodePanel.Visibility = Visibility.Visible;
     }
+    /// <summary>A változásleírásban szereplő tényleges csomópontokat emeli ki a megfelelő tervoldalon.</summary>
     private void Story_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not FrameworkElement { DataContext: PlanChangeStory story }) return;

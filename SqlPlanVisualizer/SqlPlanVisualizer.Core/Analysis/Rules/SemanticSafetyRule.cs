@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules;
 /// <summary>Szándékellenőrzést igénylő megfigyelések; soha nem automatikus átírások.</summary>
 public sealed class SemanticSafetyRule : ISqlAnalysisRule
 {
+    /// <summary>A collector szemantikai figyelmeztetéseit a felület által használt találatokká alakítja.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

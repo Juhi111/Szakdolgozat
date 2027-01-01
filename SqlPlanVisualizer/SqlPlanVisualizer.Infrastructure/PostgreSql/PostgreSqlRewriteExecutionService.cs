@@ -31,6 +31,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         _routineInputNames = routineInputNames?.ToArray() ?? [];
     }
 
+    /// <summary>Közös, csak olvasható pillanatképen ellenőrzi az eredményeket, bemelegít, majd váltott sorrendben méri a két SQL-t.</summary>
     public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -132,6 +133,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         }
     }
 
+    /// <summary>Egyetlen megengedett SELECT-et állít elő az AST-ből; rutinmérésnél a műveletek szigorúbb ellenőrzését is elvégzi.</summary>
     private string Normalize(string sql)
     {
         var parsed = new ExplainQueryValidator().ParseValidated(sql);
@@ -144,6 +146,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         return result.Value.Trim().TrimEnd(';');
     }
 
+    /// <summary>Az oszlopok neve és típusa után kétirányú EXCEPT ALL vizsgálja a sorokat és ismétlődéseiket; a sorrendet nem hasonlítja.</summary>
     private async Task<QueryResultCheck> CheckResultsAsync(string original, string suggested, NpgsqlConnection connection, NpgsqlTransaction transaction, Func<DiagnosticContext> context, CancellationToken token)
     {
         await transaction.SaveAsync("result_check", token);
@@ -180,6 +183,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         }
     }
 
+    /// <summary>LIMIT 0 lekérdezéssel olvassa ki a kimeneti oszlopok nevét és PostgreSQL-típusazonosítóját.</summary>
     private static async Task<List<(string Name, uint Type)>> ReadColumnsAsync(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
         await using var command = new NpgsqlCommand($"SELECT * FROM ({sql}) AS result_columns LIMIT 0", connection, transaction)
@@ -188,6 +192,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         return Enumerable.Range(0, reader.FieldCount).Select(i => (reader.GetName(i), reader.GetPostgresType(i).OID)).ToList();
     }
 
+    /// <summary>Egy EXPLAIN ANALYZE kör JSON-ját és teljes végrehajtási idejét adja vissza; hiányzó időadatot nem fogad el.</summary>
     private async Task<(string Json, double Time)> ReadPlanAsync(string sql, NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {
         await using var command = new NpgsqlCommand("EXPLAIN (ANALYZE, BUFFERS, VERBOSE, SETTINGS, FORMAT JSON)\n" + sql, connection, transaction)

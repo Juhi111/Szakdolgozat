@@ -8,6 +8,7 @@ public static partial class SqlKnowledgeText
 {
     [GeneratedRegex(@"\[([^\[\]]+)\]\(concept:([a-z0-9_-]+)\)")]
     private static partial Regex LinkPattern();
+    /// <summary>A concept: hivatkozásokat külön szövegrészekre bontja, hogy a WPF kattintható belső linket tudjon rajzolni.</summary>
     public static IEnumerable<SqlKnowledgeTextPart> Parse(string? text)
     {
         text ??= "";

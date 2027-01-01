@@ -9,9 +9,11 @@ using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A részletes tudástári példákhoz helyi szemléltető ábrákat és forráshivatkozásokat rajzol.</summary>
 public partial class KnowledgeWindow : Window
 {
     public KnowledgeViewModel ViewModel { get; }
+    /// <summary>Saját nézetmodellhez köti a részletes tudástárablakot, és megnyitja a kért helyi cikket.</summary>
     public KnowledgeWindow(string? articleId = null)
     {
         InitializeComponent();
@@ -21,6 +23,7 @@ public partial class KnowledgeWindow : Window
         Closed += (_, _) => ViewModel.PropertyChanged -= Changed;
         RenderVisual();
     }
+    /// <summary>Cikk- vagy példaváltáskor az ahhoz tartozó szemléltetést újrarajzolja.</summary>
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(ViewModel.SelectedArticle))
@@ -40,6 +43,7 @@ public partial class KnowledgeWindow : Window
         TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(0, 5, 0, 9)
     };
+    /// <summary>A keresési és kategóriaszűrőt együtt alaphelyzetbe állítja.</summary>
     private void ClearSearch_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.Search = "";
@@ -51,6 +55,7 @@ public partial class KnowledgeWindow : Window
     {
         if (sender is FrameworkElement { DataContext: KnowledgeSource source }) OpenSource(source.Url);
     }
+    /// <summary>A példa típusához választ helyi szemléltető ábrát; nem futtatja a példában szereplő SQL-t.</summary>
     private void RenderVisual()
     {
         ExampleVisual.Content = ViewModel.SelectedExample switch
@@ -61,6 +66,7 @@ public partial class KnowledgeWindow : Window
             _ => null
         };
     }
+    /// <summary>Egy nap teljes intervallumát vagy az éjfélre szűkített feltételt szemlélteti.</summary>
     private static UIElement Timeline(bool fullDay)
     {
         var panel = new StackPanel();
@@ -89,6 +95,7 @@ public partial class KnowledgeWindow : Window
         panel.Children.Add(Text(fullDay ? "● Kezdő határ beleértve    ○ Következő nap kezdete kizárva" : "A keresés korábbi napjai nem látszanak; ebből a napból csak az éjfél fér bele.", 12));
         return panel;
     }
+    /// <summary>A becsült és tényleges sorszám arányát egymáshoz skálázott sávokkal mutatja.</summary>
     private static UIElement Estimate(KnowledgeExample e)
     {
         var panel = new StackPanel();
@@ -108,6 +115,7 @@ public partial class KnowledgeWindow : Window
         panel.Children.Add(Text($"Skála: 0–{max:N0} sor. Az apró sáv is valós érték; a számot mindig kiírjuk. Ezek nem időadatok.", 12));
         return panel;
     }
+    /// <summary>A szerkesztett példa mérőszámait közös skálájú sávokkal szemlélteti.</summary>
     private static UIElement Metrics(KnowledgeExample e)
     {
         var panel = new StackPanel();
@@ -127,6 +135,7 @@ public partial class KnowledgeWindow : Window
         panel.Children.Add(Text($"Skála: 0–{maximum:#,0.###} {e.MetricUnit}. Az értékeket mindig kiírjuk. A sávok szerkesztett példát szemléltetnek, nem mért gyorsulást; nem feltétlenül összeadhatók.", 12));
         return panel;
     }
+    /// <summary>Csak HTTPS forráscímet nyit az alapértelmezett böngészővel, és jelzi a megnyitási hibát.</summary>
     private void OpenSource(string url)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttps)

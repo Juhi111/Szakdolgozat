@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules
     /// </summary>
     public class OrderedLimitWithLargeSortRule : ICombinedAnalysisRule
     {
+        /// <summary>A fő lekérdezés ORDER BY/LIMIT alakját ugyanazon gyökér Limit nagy rendezési megfigyeléséhez köti.</summary>
         public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
         {
             ArgumentNullException.ThrowIfNull(analysis);

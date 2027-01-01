@@ -4,6 +4,7 @@ namespace SqlPlanVisualizer.Desktop.Services;
 
 public static class KnowledgeWindowService
 {
+    /// <summary>A már nyitott tudástárat aktiválja, vagy új ablakban megnyitja a kért helyi cikket.</summary>
     public static void Open(Window? owner, string? articleId = null)
     {
         var existing = Application.Current?.Windows.OfType<KnowledgeWindow>().FirstOrDefault();

@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class YearExtractionInPredicateRule : ISqlAnalysisRule
     {
+        /// <summary>Az oszlopból kivont év szerinti szűrést jelzi lehetséges dátumtartományos keresésként.</summary>
         public List<SqlAnalysisFinding> Analyze(
             SqlStatementSummary statement)
         {

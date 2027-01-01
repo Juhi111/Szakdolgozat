@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class ArithmeticOnColumnRule : ISqlAnalysisRule
     {
+        /// <summary>Az oszlopon végzett számtani műveletet jelzi, a collector által felismert operátorral és konstanssal.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

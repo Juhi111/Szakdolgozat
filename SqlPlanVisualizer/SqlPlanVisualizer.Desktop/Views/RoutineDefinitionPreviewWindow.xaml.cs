@@ -4,6 +4,7 @@ using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A kiválasztott rutin változásösszegzését és teljes kiemelt definícióját jeleníti meg.</summary>
 public partial class RoutineDefinitionPreviewWindow : Window
 {
     public RoutineDefinitionPreviewWindow(RoutineOptimizationItemViewModel item)

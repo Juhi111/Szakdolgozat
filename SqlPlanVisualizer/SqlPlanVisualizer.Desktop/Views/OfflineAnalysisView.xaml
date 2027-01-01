@@ -1,5 +1,6 @@
 <UserControl x:Class="SqlPlanVisualizer.Desktop.Views.OfflineAnalysisView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Az OfflineAnalysisViewModel külön kezeli az SQL-t és az EXPLAIN JSON-t; összekapcsolásukhoz felhasználói megerősítés kell. -->
  <UserControl.Resources><BooleanToVisibilityConverter x:Key="BoolVisibility"/></UserControl.Resources>
  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="20">
   <StackPanel>

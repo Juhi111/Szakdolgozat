@@ -35,8 +35,10 @@ public sealed class IndexAssessmentSnapshot
         Notices = Array.AsReadOnly(notices.ToArray());
     }
 
+    /// <summary>Új pillanatképet készít a listák és a bizonyítékok másolásával, hogy a mentett értékelés ne változzon utólag.</summary>
     public IndexAssessmentSnapshot Snapshot() => new(CapturedAt, Source, Items, Notices, Evidence);
 
+    /// <summary>Olvasható formában rögzíti a tábla fajtáját, öröklési és sorbiztonsági környezetét.</summary>
     private static string ScopeDescription(DatabaseTableMetadata table)
     {
         static string Flag(bool? value) => value is null ? "ismeretlen" : value.Value ? "igen" : "nem";
@@ -52,6 +54,7 @@ public sealed class IndexAssessmentSnapshot
         return $"{table.DisplayName}: típus: {kind}; vannak leszármazottak: {Flag(table.HasDescendants)}; sorbiztonság bekapcsolva: {Flag(table.RowSecurity)}";
     }
 
+    /// <summary>A metaadatjelentésből megtartja a megfigyeléseket és az értékeléshez felhasznált katalógusadatok szöveges nyomát.</summary>
     public static IndexAssessmentSnapshot Capture(IndexMetadataReport report) => new(report.CapturedAt, report.Source,
         report.Tables.SelectMany(t => t.Observations.Select(o => new IndexAssessmentItem(t.Metadata.DisplayName, o.Title, o.Description)
         {

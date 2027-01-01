@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 internal static class TrigramIndexAnalysis
 {
+    /// <summary>Kezdő wildcardos kereséshez meglévő pg_trgm-indexjelölteket keres; DDL-t és automatikus indexkészítést nem végez.</summary>
     public static List<IndexObservation> Evaluate(DatabaseTableMetadata table, SelectStmt select,
         Func<ColumnRef, bool> matchesColumn, HashSet<string> planIndexes)
     {

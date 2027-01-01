@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 {
     public class HashAggregateSpillRule : IPlanAnalysisRule
     {
+        /// <summary>A hash alapú Aggregate saját és dolgozói lemezhasználatából készít bizonyítékkal alátámasztott találatot.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

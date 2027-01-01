@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis
 {
+    /// <summary>A parser összefoglalóira futtatja a formai szabályokat; az SQL-t és az adatbázist nem módosítja.</summary>
     public class SqlAnalysisService
     {
         private readonly List<ISqlAnalysisRule> _rules;

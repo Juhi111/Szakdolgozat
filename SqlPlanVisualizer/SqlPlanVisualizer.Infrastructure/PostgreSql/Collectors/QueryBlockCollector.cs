@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     /// </summary>
     public class QueryBlockCollector : CollectorBase<SelectStmt>
     {
+        /// <summary>A legkülső SELECT szerkezetét írja a TopLevelQuery modellbe; a belső lekérdezések nem írják felül.</summary>
         protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
         {
             if (context.FindAncestor<SelectStmt>() is not null) return;

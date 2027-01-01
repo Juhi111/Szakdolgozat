@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
+/// <summary>A közös feltétel-összekapcsoláshoz a(z) függvényhívás SQL-szabályát és a hozzá tartozó magyarázatot adja meg.</summary>
 public sealed class FunctionFilterWithHighRemovalRule : PredicateWithHighRemovalRule
 {
     public FunctionFilterWithHighRemovalRule() : base(

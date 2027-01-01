@@ -9,6 +9,7 @@ public partial class QuickOptimizationViewModel
     public ExperimentalRewriteViewModel? Experimental { get; private set; }
     public bool HasExperimental => Experimental is { HasOptions: true } or { HasWildcardAdvice: true };
 
+    /// <summary>Érvényteleníti az opcionális átírási panelt és a korábban bekötött visszahívását.</summary>
     private void ResetExperimental()
     {
         _experimentalRevision++;
@@ -17,6 +18,7 @@ public partial class QuickOptimizationViewModel
         OnPropertyChanged(nameof(HasExperimental));
     }
 
+    /// <summary>Az aktuális SQL-hez kínál kézzel választható átírásokat; új kártyát csak változatlan munkamenetben fogad el.</summary>
     private void RefreshExperimental(string sql)
     {
         int revision = ++_experimentalRevision;

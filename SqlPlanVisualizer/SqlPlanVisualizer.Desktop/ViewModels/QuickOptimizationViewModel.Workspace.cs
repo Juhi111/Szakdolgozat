@@ -16,6 +16,7 @@ public partial class QuickOptimizationViewModel
     public ICommand ClearWorkspaceCommand { get; private set; } = null!;
     public ICommand CancelAllCommand { get; private set; } = null!;
 
+    /// <summary>A fő gombokat az egyedi és összetett munkafolyamatokhoz rendeli.</summary>
     private void InitializeWorkspaceCommands()
     {
         OptimizeAndMeasureCommand = new AsyncRelayCommand(OptimizeAndMeasureAsync);
@@ -24,6 +25,7 @@ public partial class QuickOptimizationViewModel
         CancelAllCommand = new RelayCommand(CancelAll);
     }
 
+    /// <summary>SQL-változáskor megszakítja az előző munkát és eltávolítja az érvényét vesztett elemzést, terveket és javaslatokat.</summary>
     private void ResetForNewSql()
     {
         _analysisCancellation?.Cancel();
@@ -37,6 +39,7 @@ public partial class QuickOptimizationViewModel
         PublishRewriteSuggestions([]);
     }
 
+    /// <summary>Minden aktív részfolyamatnak megszakítást jelez, a már elkészült eredményeket nem törli.</summary>
     public void CancelAll()
     {
         _analysisCancellation?.Cancel();
@@ -47,6 +50,7 @@ public partial class QuickOptimizationViewModel
         StatusMessage = "A folyamat megszakítása…";
     }
 
+    /// <summary>A szerkesztőt és a munkamenet eredményeit üríti; a kapcsolat és a lemezre mentett előzmények megmaradnak.</summary>
     public void ClearWorkspace()
     {
         if (!CanClearWorkspace) return;
@@ -64,6 +68,7 @@ public partial class QuickOptimizationViewModel
         RefreshAvailability();
     }
 
+    /// <summary>Az egyedileg kiválasztott rutint átadja a közös rutinos munkamenetnek, és annak vizsgálati nézetére lép.</summary>
     private async Task OptimizeSelectedRoutineAsync()
     {
         RefreshConnectionStatus();
@@ -83,6 +88,7 @@ public partial class QuickOptimizationViewModel
         StatusMessage = RoutineBatch.Status;
     }
 
+    /// <summary>Egymás után előkészíti és megméri az automatikus javaslatokat; javaslat nélkül az eredeti tervet kéri le.</summary>
     public async Task OptimizeAndMeasureAsync()
     {
         RefreshConnectionStatus();

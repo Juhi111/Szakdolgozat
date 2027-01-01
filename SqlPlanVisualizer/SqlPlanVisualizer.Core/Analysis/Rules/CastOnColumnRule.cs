@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class CastOnColumnRule : ISqlAnalysisRule
     {
+        /// <summary>Az oszlopon végzett általános típuskonverzióhoz ad tanácsot a megtalált forráspozíción.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

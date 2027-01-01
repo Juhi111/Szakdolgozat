@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>Egy bejárt AST-csomópontból az utasítás elemzési összefoglalójába gyűjt adatot.</summary>
     public interface ISqlAstCollector
     {
         void Collect(NodeVisit entry, SqlStatementSummary summary);

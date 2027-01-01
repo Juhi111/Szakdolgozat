@@ -17,6 +17,7 @@ namespace SqlPlanVisualizer.Core.Models
             ? "A javasolt SQL-ben a jelenlegi formai szabályok nem jeleztek további találatot."
             : "Megmaradó megfigyelések – az alábbi részek változatlanok maradtak:\n" +
                 string.Join("\n", RemainingFindings.GroupBy(f => f.RuleId).Select(g => $"• {g.First().Title} ({g.Count()}): {RemainingReason(g.Key)}"));
+        /// <summary>Megmagyarázza, miért maradhatott meg egy formai megfigyelés az automatikus átírás után.</summary>
         private static string RemainingReason(string ruleId) => ruleId switch
         {
             "SELECT_STAR" => "A szükséges oszlopokat neked kell kiválasztanod.",

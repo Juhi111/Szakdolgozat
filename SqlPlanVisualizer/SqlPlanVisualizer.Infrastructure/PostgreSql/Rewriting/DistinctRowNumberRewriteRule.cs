@@ -12,6 +12,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
     public const string Id = "DISTINCT_ROW_NUMBER_REWRITE";
     public override RewriteOutput Output => RewriteOutput.Alternative;
 
+    /// <summary>A teljes eredeti kimenetre sorszámozást épít, és csak a duplikációk eltávolítása után állítja vissza a rendezést/lapozást.</summary>
     public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         ParseResult parsed;
@@ -112,6 +113,7 @@ public sealed class DistinctRowNumberRewriteRule(IEnumerable<DatabaseTableMetada
         "row_number" or "rank" or "dense_rank" or "lag" or "lead" or "first_value" or "last_value" or "ntile" or
         "generate_series" or "unnest";
 
+    /// <summary>Az eredeti ORDER BY sorszámát, aliasát vagy kifejezését egyértelmű kimeneti oszlophoz rendeli.</summary>
     private static int SortIndex(Node expression, SelectStmt original, string?[] names)
     {
         if (RewriteAst.Integer(expression, out int ordinal))

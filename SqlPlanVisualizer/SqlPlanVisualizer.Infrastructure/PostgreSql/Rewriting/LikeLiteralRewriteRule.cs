@@ -3,6 +3,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Aktív wildcard nélküli LIKE/NOT LIKE mintából állít elő közvetlen összehasonlítást.</summary>
 public sealed class LikeLiteralRewriteRule : PredicateRewriteRule
 {
     protected override string RuleId => "LIKE_LITERAL_REWRITE";
@@ -13,6 +14,7 @@ public sealed class LikeLiteralRewriteRule : PredicateRewriteRule
         node.FuncCall is { } f && RewriteAst.GetFunctionName(f) is "lower" or "upper" && f.Args.Count == 1 &&
         RewriteAst.IsColumnReference(f.Args[0]) && f.Over is null && f.AggFilter is null && !f.AggDistinct && f.AggOrder.Count == 0;
 
+    /// <summary>Az escape-ek feloldása után a tényleges literált használja az új egyenlőségi feltételben.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         var e = predicate.AExpr;

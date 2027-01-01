@@ -16,12 +16,14 @@ public sealed partial class QuickOptimizationSuggestionViewModel
     public bool CanSaveSql => !_isSavingSql && !string.IsNullOrWhiteSpace(Suggestion.SuggestedSql);
     public string SqlSaveStatus { get => _sqlSaveStatus; private set { SetProperty(ref _sqlSaveStatus, value); } }
 
+    /// <summary>A kártya mentési parancsát a megadott vagy alapértelmezett fájlválasztóhoz köti.</summary>
     private void InitializeSqlExport(Func<string, string?>? selectSqlSavePath)
     {
         _selectSqlSavePath = selectSqlSavePath ?? new FileDialogService().SelectSqlSavePath;
         SaveSqlCommand = new AsyncRelayCommand(SaveSqlFromDialogAsync);
     }
 
+    /// <summary>A változat típusához illő fájlnevet ajánl, majd elindítja a kiválasztott cél mentését.</summary>
     private async Task SaveSqlFromDialogAsync()
     {
         if (!CanSaveSql) return;
@@ -34,6 +36,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel
         { SqlSaveStatus = "Nem sikerült megnyitni a mentési ablakot. Próbáld újra."; }
     }
 
+    /// <summary>Megjelenítési formázás után atomikusan menti a javasolt SQL-t; a javaslat eredeti szövegét nem módosítja.</summary>
     public async Task<bool> SaveSqlAsync(string? path, CancellationToken cancellationToken = default)
     {
         if (!CanSaveSql) return false;

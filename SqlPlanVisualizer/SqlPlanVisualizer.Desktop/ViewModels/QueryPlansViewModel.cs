@@ -26,8 +26,11 @@ public sealed partial class QueryPlansViewModel : ObservableObject
     public void ShowHistory(CombinedAnalysisResult original, SqlRewriteComparison? comparison = null, CombinedAnalysisResult? suggested = null) =>
         Set(original, suggested ?? comparison?.SuggestedVisualization, comparison, true, false);
 
+    /// <summary>Elengedi a tervpárt és a kijelölést, valamint érvényteleníti a folyamatban lévő export nézetazonosságát.</summary>
     public void ClearLive() { if (!IsOffline) Clear(); }
+    /// <summary>Elengedi a tervpárt és a kijelölést, valamint érvényteleníti a folyamatban lévő export nézetazonosságát.</summary>
     public void ClearOffline() { if (IsOfflineFile) Clear(); }
+    /// <summary>Elengedi a tervpárt és a kijelölést, valamint érvényteleníti a folyamatban lévő export nézetazonosságát.</summary>
     public void Clear()
     {
         ResetJsonExport();
@@ -38,6 +41,7 @@ public sealed partial class QueryPlansViewModel : ObservableObject
         Notify();
     }
 
+    /// <summary>Csak a jelenleg látható tervhez tartozó csomópontot engedi kijelölni.</summary>
     public bool FocusNode(CombinedAnalysisResult result, PlanNode node)
     {
         var target = new[] { Original, Suggested }.FirstOrDefault(r => r is not null &&
@@ -52,6 +56,7 @@ public sealed partial class QueryPlansViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Egy helyen cseréli le a tervnézet forrását és alaphelyzetbe állítja a kijelölést.</summary>
     private void Set(CombinedAnalysisResult original, CombinedAnalysisResult? suggested, SqlRewriteComparison? comparison, bool history, bool offlineFile)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -66,6 +71,7 @@ public sealed partial class QueryPlansViewModel : ObservableObject
         Notify();
     }
 
+    /// <summary>Az összetartozó nézettulajdonságok változását egyszerre jelzi a WPF-kötéseknek.</summary>
     private void Notify()
     {
         foreach (var name in new[] { nameof(Original), nameof(Suggested), nameof(Comparison), nameof(IsHistory), nameof(IsOfflineFile), nameof(IsOffline), nameof(HasPlan), nameof(HasComparison), nameof(HasSinglePlan), nameof(SelectedResult), nameof(SelectedNode) })

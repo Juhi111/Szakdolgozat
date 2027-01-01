@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Igazolt numerikus oszlop IN-listáit metszi vagy egyesíti az AND/OR kapcsolat szerint.</summary>
 public sealed class MergeInRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public const string Id = "MERGE_IN_REWRITE";
@@ -10,6 +11,7 @@ public sealed class MergeInRewriteRule(IEnumerable<DatabaseTableMetadata>? table
     protected override string Title => "IN-listák összevonása";
     protected override string Explanation => "AND esetén a közös, OR esetén az összes felsorolt értéket tartjuk meg egyetlen IN-listában. Az üres AND-metszet egyetlen sort sem enged át a WHERE feltételen.";
     protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s);
+    /// <summary>A WHERE megfelelő ágán belül von össze listákat; üres AND-metszet esetén FALSE szűrést készít.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;
@@ -27,6 +29,7 @@ public sealed class MergeInRewriteRule(IEnumerable<DatabaseTableMetadata>? table
         s.WhereClause = intersection;
         return true;
 
+        // Egy oszlop egy listacsoportját vonjuk össze; a többi feltétel ugyanabban az AND/OR kapcsolatban marad.
         Node? Merge(List<Node> terms, bool intersect)
         {
             var lists = terms.Where(n => n.AExpr is { Kind: A_Expr_Kind.AexprIn, Name.Count: 1 } e &&

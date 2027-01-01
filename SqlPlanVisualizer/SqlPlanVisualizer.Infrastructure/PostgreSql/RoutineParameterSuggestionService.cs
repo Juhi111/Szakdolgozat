@@ -18,6 +18,7 @@ internal sealed class RoutineParameterSuggestionService
     private const int MaxNotices = 3;
     private static readonly TimeSpan SearchTimeout = TimeSpan.FromSeconds(30);
 
+    /// <summary>Rövid, korlátozott táblamintákból egy teljes tesztesetet keres; a teljes rutin-SELECT-et nem futtatja.</summary>
     internal async Task<RoutineTestValueSuggestions> SuggestAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions options, string password, IProgress<string>? progress, CancellationToken token, bool preserveExisting = false)
     {
@@ -89,6 +90,7 @@ internal sealed class RoutineParameterSuggestionService
         }
     }
 
+    /// <summary>Az első típushelyes, teljes jelöltet adja vissza; ennek hiányában felsorolja a még hiányzó paramétereket.</summary>
     private static RoutineTestValueSuggestions BuildSuggestions(RoutineOptimizationPlan plan, string?[] seeds,
         IReadOnlyList<IReadOnlyDictionary<int, string>> choices, IReadOnlyList<string> notes, HashSet<int> fixedIndexes)
     {
@@ -128,6 +130,7 @@ internal sealed class RoutineParameterSuggestionService
         _ => "az egyik művelethez nem megfelelő típusú érték került. Ellenőrizd a paramétereket és a lekérdezés típusait."
     });
 
+    /// <summary>A kézi értékeket és literál alapértékeket veszi alapul; felismert LIMIT-paraméterhez kis próbalimitet választ.</summary>
     private static string?[] ReadSeeds(RoutineOptimizationPlan plan, IReadOnlyList<string> current)
     {
         var seeds = new string?[plan.Parameters.Count];
@@ -189,6 +192,7 @@ internal sealed class RoutineParameterSuggestionService
                 foreach (var candidate in Visit(index + 1, values, covered)) yield return candidate;
         }
     }
+    /// <summary>Az adatbázisból kapott szöveget típushoz illő, biztonságosan idézett SQL-literállá alakítja.</summary>
     private static string Literal(string value, string sqlType)
     {
         RoutineSelectPreparation.TryReadType(sqlType, out var type);

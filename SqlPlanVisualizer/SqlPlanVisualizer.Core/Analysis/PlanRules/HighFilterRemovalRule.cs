@@ -24,6 +24,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             _removalRatioThreshold = removalRatioThreshold;
         }
 
+        /// <summary>A kiszűrt sorok összesített száma és aránya alapján jelez; a CTE utólagos szűrését külön nevezi meg.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

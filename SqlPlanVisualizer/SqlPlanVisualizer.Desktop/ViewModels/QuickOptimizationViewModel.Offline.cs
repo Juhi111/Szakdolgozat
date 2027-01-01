@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public partial class QuickOptimizationViewModel
 {
     public OfflineAnalysisViewModel Offline { get; private set; } = null!;
+    /// <summary>Az offline eredmény publikálását és érvénytelenítését beköti a fő nézetekhez és az előzménymentéshez.</summary>
     private void InitializeOfflineAnalysis()
     {
         Offline = new(_workflow, _textFileReader, _fileDialogService.SelectJsonFile, _fileDialogService.SelectSqlFile, _rewriteService,
@@ -28,6 +29,7 @@ public partial class QuickOptimizationViewModel
         Offline.RecordAnalysis = (_, sql) => { _analysis.Sql = sql; return RecordCurrentAsync(); };
     }
 
+    /// <summary>Forrásváltáskor eltávolítja az offline kártyákat, hogy ne keveredjenek élő mérésekkel.</summary>
     private void ClearOfflineSuggestions()
     {
         if (SuggestionCards.Any(card => card.IsOffline)) PublishRewriteSuggestions([]);

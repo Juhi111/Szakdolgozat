@@ -16,6 +16,7 @@ namespace SqlPlanVisualizer.Desktop.Services
     /// </summary>
     public static class AnalysisServiceFactory
     {
+        /// <summary>Egy közös SQL-, terv- és kombinált elemzőből építi fel a munkamenet szolgáltatásait.</summary>
         public static AnalysisServices Create(AppSettings settings)
         {
             var sql = CreateSqlAnalysisService(settings);

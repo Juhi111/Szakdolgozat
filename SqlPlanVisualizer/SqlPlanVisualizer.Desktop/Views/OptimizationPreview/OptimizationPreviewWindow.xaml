@@ -4,6 +4,7 @@
     x:Class="SqlPlanVisualizer.Desktop.Views.OptimizationPreview.OptimizationPreviewWindow" Title="SqlPlanVisualizer – gyors optimalizálás"
     Width="1240" Height="880" MinWidth="980" MinHeight="700" WindowStartupLocation="CenterScreen" Background="#BACBD8" Foreground="#171D2D"
     FontFamily="Segoe UI" FontSize="14">
+    <!-- A főablak DataContextje a QuickOptimizationViewModel; a beágyazott nézetek annak saját résznézetmodelljeit kapják. -->
     <Window.InputBindings>
         <KeyBinding Key="Left" Modifiers="Alt" Command="{Binding BackCommand}"/>
     </Window.InputBindings>
@@ -223,6 +224,7 @@
                 <TextBlock Text="{Binding History.ErrorMessage}" Foreground="#A52626" TextWrapping="Wrap"/>
             </StackPanel>
         </Border>
+        <!-- A Screen enum és a SelectedScreen kötés egyazon navigációt használja a menüből és a nézetmodellből. -->
         <TabControl x:Name="ScreenTabs" Margin="16,12,16,10" Background="Transparent" BorderThickness="0"
             SelectedValue="{Binding SelectedScreen, Mode=TwoWay}" SelectedValuePath="Tag">
             <TabItem x:Name="QuickTab" Tag="{x:Static vm:Screen.Input}" Header="SQL és rutin" Style="{StaticResource ScreenTab}">
@@ -258,6 +260,7 @@
                                     </StackPanel>
                                 </Border>
                             </TabItem>
+                            <!-- A kereső helyi DataContextet kap; a fő művelethez a kötés visszalép az ablak nézetmodelljére. -->
                             <TabItem x:Name="RoutineSearchTab" Header="Függvény vagy eljárás">
                                 <Grid DataContext="{Binding RoutineBrowser}" TextElement.Foreground="#171D2D" Margin="0,10,0,0">
                                     <Grid.RowDefinitions>
@@ -367,6 +370,7 @@
                     </StackPanel>
                 </Grid>
             </TabItem>
+            <!-- Ugyanazok a javaslatkártyák jelennek meg itt mérési összegzésként, mint a Javasolt SQL fülön. -->
             <TabItem x:Name="ResultsTab" Tag="{x:Static vm:Screen.Results}" Header="Eredmények" Style="{StaticResource ScreenTab}">
                 <ScrollViewer x:Name="ResultsScroll" Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">
@@ -436,6 +440,7 @@
             <TabItem x:Name="PlansTab" Tag="{x:Static vm:Screen.Plans}" Header="Tervek" Style="{StaticResource ScreenTab}">
                 <views:QueryPlansView Foreground="#171D2D" DataContext="{Binding Plans}"/>
             </TabItem>
+            <!-- A kártyasablon DataContextje egy QuickOptimizationSuggestionViewModel, saját mérési és exportparanccsal. -->
             <TabItem x:Name="SuggestedSqlTab" Tag="{x:Static vm:Screen.Suggestions}" Header="Javasolt SQL" Style="{StaticResource ScreenTab}">
                 <ScrollViewer x:Name="SuggestedSqlScroll" Foreground="#171D2D" VerticalScrollBarVisibility="Auto"
                     HorizontalScrollBarVisibility="Disabled">
@@ -533,6 +538,7 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+            <!-- A megállapítások és az átírási lépések részletei közös elemzési állapotból származnak. -->
             <TabItem x:Name="DetailsTab" Tag="{x:Static vm:Screen.Details}" Header="Részletek" Style="{StaticResource ScreenTab}">
                 <ScrollViewer Foreground="#171D2D" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,12,8,8">

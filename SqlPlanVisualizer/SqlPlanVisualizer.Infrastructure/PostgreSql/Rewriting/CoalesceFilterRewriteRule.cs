@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A WHERE-ben csak akkor hagyja el a COALESCE-t, ha a helyettesítő érték eleve kiesne.</summary>
 public sealed class CoalesceFilterRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public const string Id = "COALESCE_FILTER_REWRITE";
@@ -10,6 +11,7 @@ public sealed class CoalesceFilterRewriteRule(IEnumerable<DatabaseTableMetadata>
     protected override string Title => "Fölösleges NULL-helyettesítés elhagyása a szűrésből";
     protected override string Explanation => "A helyettesítő érték sem teljesíti a feltételt, ezért a NULL-os sor mindkét változatban kiesik. Közvetlenül az oszlopra szűrünk; a WHERE feltétel megmarad.";
     protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s);
+    /// <summary>A helyettesítő értékre kiszámolja a feltételt; csak biztosan hamis eredménynél bontja le a COALESCE-t.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;

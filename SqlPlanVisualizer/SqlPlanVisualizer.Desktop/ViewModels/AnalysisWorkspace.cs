@@ -17,6 +17,7 @@ internal sealed class AnalysisWorkspace
     public bool IsSqlOnly { get; private set; }
     private string? _label;
 
+    /// <summary>Együtt cseréli le az összetartozó elemzést, SQL-forrást és összehasonlítást.</summary>
     public void Publish(CombinedAnalysisResult original, string? sql, AnalysisSource source,
         bool sqlOnly = false, SqlRewriteComparison? comparison = null, CombinedAnalysisResult? suggested = null, string? label = null)
     {
@@ -24,12 +25,14 @@ internal sealed class AnalysisWorkspace
         Comparison = comparison; Suggested = suggested; _label = label;
     }
 
+    /// <summary>Eltávolítja az aktuális elemzési adatokat, és szükség esetén új forrástípust állít be.</summary>
     public void Clear(AnalysisSource? source = null)
     {
         Original = Suggested = null; Comparison = null; Sql = _label = null; IsSqlOnly = false;
         if (source is { } value) Source = value;
     }
 
+    /// <summary>A megjelenített elemzésből menthető pillanatképet készít; eredmény nélkül nincs mit menteni.</summary>
     public AnalysisHistoryEntry? Capture(bool includeSources)
     {
         if (Original is null) return null;

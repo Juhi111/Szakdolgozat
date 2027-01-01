@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Models.Database;
 
 public static class DatabaseConnectionSecurity
 {
+    /// <summary>Nem helyi címnél figyelmeztet, ha a kapcsolat titkosítása ki van kapcsolva.</summary>
     public static bool NeedsTlsWarning(DatabaseConnectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);

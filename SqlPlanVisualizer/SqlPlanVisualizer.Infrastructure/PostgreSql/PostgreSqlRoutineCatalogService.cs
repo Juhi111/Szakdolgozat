@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
 {
     public const int ResultLimit = 200;
+    /// <summary>A katalógusból keres név és séma szerint; egy plusz találat jelzi, ha a felület listája csonkolódik.</summary>
     public async Task<IReadOnlyList<DatabaseRoutine>> SearchAsync(DatabaseConnectionOptions options, string password, string name, string schema, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -34,6 +35,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
         return results;
     }
 
+    /// <summary>A kijelölt rutin teljes, katalógusból előállított definícióját olvassa ki.</summary>
     public async Task<string?> GetDefinitionAsync(DatabaseConnectionOptions options, string password, DatabaseRoutine routine, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();

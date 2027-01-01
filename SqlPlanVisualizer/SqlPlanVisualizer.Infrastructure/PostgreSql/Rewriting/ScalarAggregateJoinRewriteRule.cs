@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Azonos kapcsolatra számított korrelált aggregátumokat von közös csoportosított JOIN-ba.</summary>
 public sealed class ScalarAggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : AggregateJoinRewriteRule(tables)
 {
     public const string Id = "SCALAR_AGGREGATE_JOIN_REWRITE";
@@ -11,6 +12,7 @@ public sealed class ScalarAggregateJoinRewriteRule(IEnumerable<DatabaseTableMeta
     protected override string Explanation => "Az azonos kapcsolatra számított összesítések egy csoportosított allekérdezésbe kerülnek. A LEFT JOIN megtartja a találat nélküli külső sorokat is; a COUNT hiányzó találatnál továbbra is bigint típusú 0, a SUM és AVG NULL.";
     private sealed record AggregateSource(int Index, SelectStmt Query, RangeVar Relation, List<(string Left, string Right)> Keys);
     protected override bool Supports(SelectStmt s) => Simple(s) && s.WithClause is null && s.DistinctClause.Count == 0 && s.WhereClause is null;
+    /// <summary>Azonos gyermekforrás és kulcspárok aggregátumait csoportosítja, a hiányzó COUNT eredményét 0-ra pótolva.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         if (s.FromClause[0].RangeVar is not { } parent || Table(parent) is not { } pt) return false;
@@ -45,6 +47,7 @@ public sealed class ScalarAggregateJoinRewriteRule(IEnumerable<DatabaseTableMeta
                 aggregate.FuncCall.Args[0] = QualifiedColumn(relation, aggregate.FuncCall.Args[0].ColumnRef.Fields.Last().String.Sval);
             grouped.TargetList.Add(Target(aggregate, output));
             Node value = PgAst.Column(alias, output).AsNode();
+            // A skalár COUNT üres halmazon 0; a csoportosított LEFT JOIN hiányzó sora viszont NULL-t hozna.
             if (RewriteAst.GetFunctionName(aggregate.FuncCall) == "count")
             {
                 var coalesce = RewriteAst.Parse("SELECT COALESCE(NULL, 0::pg_catalog.int8)").Stmts[0].Stmt.SelectStmt.TargetList[0].ResTarget.Val;

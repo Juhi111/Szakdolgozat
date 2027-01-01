@@ -4,6 +4,7 @@ namespace SqlPlanVisualizer.Desktop
 {
     public partial class App : Application
     {
+        /// <summary>Beköti a nem kezelt UI- és folyamathibák naplózását, majd beállítja a WPF szövegkijelölését.</summary>
         public App()
         {
             DispatcherUnhandledException += (_, e) => SqlPlanVisualizer.Infrastructure.Diagnostics.DiagnosticLog.Default.Write("UnhandledUI", e.Exception);

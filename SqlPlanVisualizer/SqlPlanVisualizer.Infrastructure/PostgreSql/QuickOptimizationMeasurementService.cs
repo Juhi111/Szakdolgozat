@@ -11,6 +11,7 @@ public sealed class QuickOptimizationMeasurementService(IAnalysisWorkflowService
 {
     private readonly IDatabaseExplainService _explain = DatabaseServiceBoundary.ForExplain(explainService);
 
+    /// <summary>Becsült tervből indulva ellenőrzi és méri a javaslatot; végül a mért eredeti tervhez tölti a metaadatokat.</summary>
     public async Task<SqlRewriteComparison> MeasureAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options, string password,
         int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {

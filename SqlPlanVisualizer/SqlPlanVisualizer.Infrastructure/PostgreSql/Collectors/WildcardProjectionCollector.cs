@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A kimeneti csillagokat gyűjti, a közvetlen egyszerű EXISTS jelentéktelen kimenetét kihagyva.</summary>
     public class WildcardProjectionCollector : CollectorBase<SelectStmt>
     {
+        /// <summary>A csillaghoz megtartja a táblaminősítést, így a későbbi magyarázat megnevezheti a kimenetet.</summary>
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (IsDirectSimpleExistsQuery(selectStatement, context))
@@ -40,6 +42,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             }
         }
 
+        /// <summary>Egyszerű EXISTS-ben a kimeneti csillag nem jelent fölösleges oszlopbetöltési igényt.</summary>
         private static bool IsDirectSimpleExistsQuery(SelectStmt selectStatement, NodeVisit context)
         {
             return selectStatement.Op == SetOperation.SetopNone

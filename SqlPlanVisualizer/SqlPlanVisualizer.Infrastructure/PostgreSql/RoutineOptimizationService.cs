@@ -35,6 +35,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     }
 
     public RoutineOptimizationPlan Prepare(RoutineSource source) => _planner.Prepare(source);
+    /// <summary>A rutinból kiemelt SELECT-ekhez az elérhető katalógusadatokkal készít átírási tervet.</summary>
     public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password,
         CancellationToken token = default)
     {
@@ -43,6 +44,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
             : _preparation.PrepareRoutineAsync(source, _planner, options, password, token);
     }
 
+    /// <summary>Friss rutinon gyűjt tesztértékeket, majd újból ellenőrzi, hogy közben nem változott-e a definíció.</summary>
     public async Task<RoutineTestValueSuggestions> SuggestTestCasesAsync(RoutineOptimizationPlan plan, IReadOnlyList<string> currentArguments,
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default, bool preserveExisting = false)
     {
@@ -56,6 +58,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         return suggestions;
     }
 
+    /// <summary>Előbb minden tesztértéket ellenőriz, majd esetenként és SELECT-enként mér; a menthető jelentést a konkrét tervhez köti.</summary>
     public async Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
         DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
     {
@@ -86,6 +89,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         return report;
     }
 
+    /// <summary>A paraméterezett SELECT-párt önállóan méri; egy lekérdezés hibáját a hozzá tartozó teszteredményben tartja meg.</summary>
     private async Task<RoutineCaseTestReport> MeasureSelectAsync(RoutineSqlChange change, RoutineTestCase testCase,
         IReadOnlyList<Node> values, int caseNumber, DatabaseConnectionOptions source, string password, IProgress<string>? progress, CancellationToken token)
     {
@@ -127,6 +131,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         }
     }
 
+    /// <summary>Külön számolja a mért, egyező, üres, eltérő és nem ellenőrzött eredményeket.</summary>
     private static string DescribeResults(IReadOnlyCollection<RoutineCaseTestReport> rows)
     {
         int measured = rows.Count(row => row.Benchmark is not null);
@@ -142,6 +147,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         return $"{measured}/{rows.Count} SELECT-mérés elkészült; {string.Join("; ", outcomes)}.";
     }
 
+    /// <summary>Csak az itt kiadott, változatlan tervhez és kapcsolathoz tartozó sikeres jelentéssel enged egyszeri mentést.</summary>
     public async Task ApplyAsync(RoutineOptimizationPlan plan, RoutineTestReport report, DatabaseConnectionOptions sourceOptions,
         string sourcePassword, CancellationToken token = default)
     {
@@ -164,6 +170,7 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
         await _updates.ApplyAsync(source, sourcePassword, plan.Update, token);
     }
 
+    /// <summary>Friss adatokból újragenerálja a tervet; a kézzel vagy időközben megváltozott SQL-t nem fogadja el.</summary>
     private async Task<RoutineOptimizationPlan> ValidatePlanAsync(RoutineOptimizationPlan plan, DatabaseConnectionOptions options,
         string password, CancellationToken token)
     {
@@ -177,12 +184,14 @@ public sealed class RoutineOptimizationService : IRoutineOptimizationService
     }
     private static string ChangeIdentity(RoutineSqlChange change) => $"{change.Number}\0{change.Suggestion.RuleId}\0{change.Suggestion.OriginalSql}\0{change.Suggestion.SuggestedSql}";
 
+    /// <summary>A katalógus aktuális definícióját az előkészítéskori szöveghez hasonlítja.</summary>
     private async Task EnsureCurrentDefinitionAsync(RoutineOptimizationPlan plan, DatabaseConnectionOptions options, string password, CancellationToken token)
     {
         string? current = await _catalog.GetDefinitionAsync(options, password, plan.Source.Routine, token);
         if (current != plan.Source.Definition)
             throw new InvalidOperationException("A rutin az elemzés óta megváltozott vagy megszűnt. Töltsd be újra.");
     }
+    /// <summary>Mérés és mentés előtt az összes alkalmazott átírás szükséges metaadat-feltételét újra ellenőrzi.</summary>
     private async Task CheckRewriteConditionsAsync(RoutineSqlChange change, DatabaseConnectionOptions options, string password, CancellationToken token)
     {
         var steps = change.Suggestion.AppliedSteps.Count > 0 ? change.Suggestion.AppliedSteps : new[] { change.Suggestion };

@@ -8,6 +8,7 @@ public sealed class AdditionalRemovalRule(double minimumRemovedRows = 10000) : I
 {
     private readonly double _minimum = double.IsFinite(minimumRemovedRows) && minimumRemovedRows > 0
         ? minimumRemovedRows : throw new ArgumentOutOfRangeException(nameof(minimumRemovedRows));
+    /// <summary>A JOIN-szűrés és index-újraellenőrzés eldobásszámát a végrehajtásszámmal súlyozva értékeli.</summary>
     public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(node);

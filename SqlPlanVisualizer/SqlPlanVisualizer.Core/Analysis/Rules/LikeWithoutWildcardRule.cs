@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class LikeWithoutWildcardRule : ISqlAnalysisRule
     {
+        /// <summary>A helyettesítő karakter nélküli LIKE-hoz ad egyszerűsítési tanácsot; a kolláció és típus továbbra is számít.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

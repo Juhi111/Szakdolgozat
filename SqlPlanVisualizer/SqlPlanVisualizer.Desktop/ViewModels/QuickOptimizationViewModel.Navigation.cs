@@ -29,6 +29,7 @@ public partial class QuickOptimizationViewModel
         NotifyBackNavigation();
     }
 
+    /// <summary>Visszaállítja az előző fület és a hozzá tartozó tudástári szűréseket új navigációs bejegyzés nélkül.</summary>
     public void GoBack()
     {
         if (!_screenHistory.TryPop(out var location)) return;
@@ -50,12 +51,14 @@ public partial class QuickOptimizationViewModel
         finally { _restoringScreen = false; NotifyBackNavigation(); }
     }
 
+    /// <summary>Új munkaterülethez törli a korábbi visszalépési célokat.</summary>
     private void ResetNavigationHistory()
     {
         _screenHistory.Clear();
         NotifyBackNavigation();
     }
 
+    /// <summary>Frissíti a Vissza gomb állapotát és az előző oldal nevét.</summary>
     private void NotifyBackNavigation()
     {
         OnPropertyChanged(nameof(CanGoBack));

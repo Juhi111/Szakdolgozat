@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A NATURAL JOIN jelenlétét és a kapcsolás megközelítő forráspozícióját rögzíti.</summary>
     public class NaturalJoinCollector : CollectorBase<JoinExpr>
     {
+        /// <summary>A jobb, ennek hiányában a bal táblahivatkozás pozícióját használja a NATURAL JOIN helyjelölésére.</summary>
         protected override void CollectNode(JoinExpr join, NodeVisit context, SqlStatementSummary summary)
         {
             if (!join.IsNatural)

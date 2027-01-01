@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 /// <summary>Csak közvetlen felső szintű skalár kimenet, egyértelmű, minősített külső hivatkozással.</summary>
 public sealed class CorrelatedScalarCollector : CollectorBase<SelectStmt>
 {
+    /// <summary>A belső aliasok árnyékolását figyelembe véve keresi a felső SELECT tábláira mutató hivatkozást.</summary>
     protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
     {
         if (context.FindAncestor<SelectStmt>() is not null) return;

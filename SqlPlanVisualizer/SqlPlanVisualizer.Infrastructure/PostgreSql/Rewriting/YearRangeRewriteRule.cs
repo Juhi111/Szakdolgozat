@@ -3,6 +3,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Az EXTRACT/date_part évszűrését az év eleje és a következő év eleje közé helyezi.</summary>
 public sealed class YearRangeRewriteRule : PredicateRewriteRule
 {
     protected override string RuleId => "YEAR_RANGE_REWRITE";
@@ -12,9 +13,11 @@ public sealed class YearRangeRewriteRule : PredicateRewriteRule
     protected override Node PredicateForRewrite(Node predicate) => OriginalYearPredicate(predicate);
     protected override Node? Rewrite(Node predicate) => BuildRange(predicate, legacy: false);
 
+    /// <summary>A korábbi generátor pontos évszűrő CASE-ét bontja vissza; felhasználói CASE-t nem egyszerűsít találgatással.</summary>
     internal static Node OriginalYearPredicate(Node predicate)
         => DatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "int2", "int4");
 
+    /// <summary>A megadott egész évhez január 1-i határokat készít, megfordított összehasonlításnál az operátorral együtt.</summary>
     private static Node? BuildRange(Node predicate, bool legacy)
     {
         var e = predicate.AExpr;

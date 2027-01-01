@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
 public sealed class CorrelatedScalarWithRepeatedSubplanRule : ICombinedAnalysisRule
 {
+    /// <summary>A SELECT-kimenet azonos pozíciójában szereplő SubPlan-névvel kapcsolja össze az alkérdést és az ismételt munkát.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

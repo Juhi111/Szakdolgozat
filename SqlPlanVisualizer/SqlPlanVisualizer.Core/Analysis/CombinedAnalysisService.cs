@@ -10,12 +10,14 @@ namespace SqlPlanVisualizer.Core.Analysis
     {
         private readonly List<ICombinedAnalysisRule> _rules;
 
+        /// <summary>Rögzíti az SQL- és tervmegfigyeléseket összekapcsoló szabályokat.</summary>
         public CombinedAnalysisService(IEnumerable<ICombinedAnalysisRule> rules)
         {
             ArgumentNullException.ThrowIfNull(rules);
             _rules = rules.ToList();
         }
 
+        /// <summary>A kijelölt SQL–terv párhoz szűri a találatokat, majd csak ezen a páron keres igazolható összefüggéseket.</summary>
         public CombinedAnalysisResult Analyze(
             StatementPlanPair pair,
             IEnumerable<SqlAnalysisFinding> sqlFindings,

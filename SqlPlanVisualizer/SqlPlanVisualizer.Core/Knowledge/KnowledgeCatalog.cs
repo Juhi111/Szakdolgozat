@@ -9,6 +9,7 @@ public static class KnowledgeCatalog
     public static IReadOnlyList<KnowledgeArticle> Articles => Content.Value;
     public static KnowledgeArticle? ForRule(string? id) => Articles.FirstOrDefault(a => a.RuleIds.Contains(id, StringComparer.Ordinal));
     public static KnowledgeArticle? Find(string? id) => Articles.FirstOrDefault(a => a.Id == id);
+    /// <summary>Minden keresőszót megkövetel a cikk szövegében; az ékezet- és kis/nagybetű-eltérést figyelmen kívül hagyja.</summary>
     public static IEnumerable<KnowledgeArticle> Search(string? query)
     {
         var words = KnowledgeSearch.Fold(query ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -21,6 +22,7 @@ public static class KnowledgeCatalog
         });
     }
 
+    /// <summary>Beolvassa a beágyazott JSON-cikkeket, és még megjelenítés előtt ellenőrzi az azonosítókat, példákat és forrásokat.</summary>
     private static IReadOnlyList<KnowledgeArticle> Load()
     {
         var assembly = typeof(KnowledgeCatalog).Assembly;
@@ -41,6 +43,7 @@ public static class KnowledgeCatalog
         return list.AsReadOnly();
     }
 
+    /// <summary>A támogatott szemléltetési módhoz teljes, nem negatív mérési adatokat és értelmes példaszöveget vár.</summary>
     private static bool ValidExample(KnowledgeExample example) =>
         example.Visual is "table" or "timeline" or "estimate" or "plan" &&
         double.IsFinite(example.EstimatedRows) && example.EstimatedRows >= 0 &&

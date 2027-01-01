@@ -8,6 +8,7 @@ public static class RoutineDefinitionHighlight
 {
     private const int MaximumCharacters = 150_000;
 
+    /// <summary>A formázott eredeti és javasolt definícióban teljes megváltozott SELECT-eket jelöl, túl nagy vagy bizonytalan forrásnál kiemelés nélkül.</summary>
     public static RoutineDefinitionDisplay Create(string? original, string? suggested)
     {
         original ??= ""; suggested ??= "";
@@ -33,6 +34,7 @@ public static class RoutineDefinitionHighlight
     private static string Slice(RoutineDefinitionDisplay display, SqlHighlightSpan span) => display.Text.Substring(span.Start, span.Length);
 
     private static string[] ComparisonTokens(string sql) => PlpgsqlNativeParser.Scan(sql).Select(TokenKey).ToArray();
+    /// <summary>Csak az idézetlen tokenek kis- és nagybetűit egységesíti; literálok és idézett nevek tartalma jelentést hordoz.</summary>
     private static string TokenKey(PlpgsqlNativeParser.Token token) =>
         token.Text.Contains('"') || token.Text.Contains('\'') || token.Text.StartsWith('$') ? token.Text : token.Text.ToUpperInvariant();
 }

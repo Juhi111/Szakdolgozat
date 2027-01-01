@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using SqlPlanVisualizer.Core.Knowledge;
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
+/// <summary>A részletes példatár helyi cikkeit szűri, és a cikken belüli példaváltást kezeli.</summary>
 public sealed partial class KnowledgeViewModel : ObservableObject
 {
     public ObservableCollection<KnowledgeArticle> Articles { get; } = new();
@@ -28,18 +29,21 @@ public sealed partial class KnowledgeViewModel : ObservableObject
     public bool CanNext => ExampleIndex >= 0 && ExampleIndex < SelectedArticle!.Examples.Length - 1;
     public string StepText => SelectedArticle is null ? "" : $"{ExampleIndex + 1} / {SelectedArticle.Examples.Length} példa";
     public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy kategóriát." : $"{Articles.Count} téma • {Articles.Sum(a => a.Examples.Length)} példa • offline is használható";
+    /// <summary>Felépíti a helyi cikklistát, majd megnyitja a kért cikket vagy az első találatot.</summary>
     public KnowledgeViewModel(string? articleId = null)
     {
         Filter();
         if (articleId is not null)
             OpenArticle(articleId);
     }
+    /// <summary>A kiválasztott cikken belül lépteti a szemléltető példát.</summary>
     public void Move(int direction)
     {
         if (SelectedArticle is null || ExampleIndex < 0)
             return;
         SelectedExample = SelectedArticle.Examples[Math.Clamp(ExampleIndex + direction, 0, SelectedArticle.Examples.Length - 1)];
     }
+    /// <summary>Cikkazonosító alapján választ, előtte feloldva az azt esetleg elrejtő szűrőket.</summary>
     public bool OpenArticle(string id)
     {
         var article = KnowledgeCatalog.Find(id);
@@ -50,6 +54,7 @@ public sealed partial class KnowledgeViewModel : ObservableObject
         SelectedArticle = article;
         return true;
     }
+    /// <summary>A helyi katalógust keresés és kategória szerint szűri, lehetőség szerint megtartva a kiválasztott cikket.</summary>
     private void Filter()
     {
         var selected = SelectedArticle;

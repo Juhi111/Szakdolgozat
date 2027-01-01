@@ -3,6 +3,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Az oszlop DATE konverzióját napi intervallumhatárokra cseréli.</summary>
 public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
 {
     protected override string RuleId => "DATE_CAST_RANGE_REWRITE";
@@ -18,6 +19,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     internal static Node OriginalDatePredicate(Node predicate)
         => DatePredicate.OriginalGuardedPredicate(predicate, original => BuildRange(original, legacy: true), "date");
 
+    /// <summary>DATE-oszlopkonverziót és támogatott határt keres; a legacy ág kizárólag korábbi generált SQL felismerését szolgálja.</summary>
     private static Node? BuildRange(Node predicate, bool legacy)
     {
         var expression = predicate.AExpr;
@@ -43,6 +45,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         return Finish(predicate, DatePredicate.Range(target.Deparse().GetValueOrThrow(), op, bound.Lower, bound.Upper), bound.Guard);
     }
 
+    /// <summary>Az oszlop::date és date(oszlop) szokásos alakjából visszaadja a forrásoszlopot.</summary>
     private static Node? DateColumn(Node? node)
     {
         if (node?.TypeCast is { } cast && RewriteAst.Type(cast.TypeName, "date") && RewriteAst.IsColumnReference(cast.Arg))
@@ -55,6 +58,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
     }
 
     private sealed record DateBound(string Lower, string Upper, string? Guard = null);
+    /// <summary>Literálhoz kiszámolja a következő napot, típusos paraméterhez SQL-kifejezést készít.</summary>
     private static bool TryBound(Node? node, bool legacy, out DateBound bound)
     {
         bound = null!;
@@ -81,6 +85,7 @@ public sealed class DateCastRangeRewriteRule : PredicateRewriteRule
         return true;
     }
 
+    /// <summary>Normál esetben közvetlen tartományt ad; a régi minta újraépítéséhez szükség esetén CASE-védelmet készít.</summary>
     private static Node Finish(Node original, string range, params string?[] guards)
     {
         var conditions = guards.Where(condition => condition is not null).Distinct().ToArray();

@@ -28,6 +28,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
     private string? _loadedDirectory;
     private string _directory = "", _statusMessage = "Az előzmények a fül megnyitásakor töltődnek be.", _errorMessage = "";
 
+    /// <summary>Beköti az előzményparancsokat és a fájlszolgáltatásokat; betöltés csak a külön kéréskor indul.</summary>
     public QuickHistoryViewModel(UserSettingsService? settings = null, AnalysisHistoryService? history = null)
     {
         _settings = settings ?? new UserSettingsService();
@@ -68,6 +69,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         set { _selectedEntry = value; OnPropertyChanged(); OnPropertyChanged(nameof(HasSelection)); }
     }
 
+    /// <summary>A fájlkezelést a munkaterület pillanatkép- és megjelenítő műveleteihez, valamint az ablak párbeszédeihez köti.</summary>
     public void Configure(Func<bool, AnalysisHistoryEntry?> capture, Action<AnalysisHistoryEntry> open,
         Func<AnalysisHistoryEntry, Task> export, Func<HistoryDeleteRequest, Task<bool>> confirmDelete)
     {
@@ -77,18 +79,21 @@ public sealed class QuickHistoryViewModel : ObservableObject
         _confirmDelete = confirmDelete;
     }
 
+    /// <summary>Beolvassa a mentési mappát a beállításokból, majd frissíti a mentett elemzések listáját.</summary>
     public Task LoadAsync() => RunAsync(async () =>
     {
         await ReadSettingsAsync(refreshPreferences: false);
         await LoadDirectoryAsync();
     }, "Nem sikerült betölteni az előzményeket.");
 
+    /// <summary>A beállításablak bezárása után az előzmények helyét és mentési opcióit is újraolvassa.</summary>
     public Task ReloadSettingsAsync() => RunAsync(async () =>
     {
         await ReadSettingsAsync(refreshPreferences: true);
         await LoadDirectoryAsync();
     }, "Nem sikerült frissíteni a beállításokat és az előzményeket.");
 
+    /// <summary>A kattintáskor látható elemzésből készít pillanatképet, majd a sorosított fájlműveletekhez adja.</summary>
     public Task SaveCurrentAsync()
     {
         AnalysisHistoryEntry? captured;
@@ -121,6 +126,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         }, "Nem sikerült automatikusan elmenteni az elemzést.");
     }
 
+    /// <summary>Újraolvassa a kijelölt fájlt és ellenőrzi az azonosítóját, mielőtt visszaadja a fő munkaterületnek.</summary>
     public Task OpenSelectedAsync()
     {
         var selected = SelectedEntry;
@@ -134,6 +140,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         }, "Nem sikerült megnyitni a mentett elemzést.");
     }
 
+    /// <summary>A kiválasztott pillanatképet a főablak PDF-mentési visszahívásának adja.</summary>
     public Task ExportSelectedAsync()
     {
         var selected = SelectedEntry;
@@ -144,6 +151,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         }, "Nem sikerült elkészíteni a PDF-et.");
     }
 
+    /// <summary>Megerősítés után a kijelölt fájlt törli, majd újraolvassa a listát.</summary>
     public Task DeleteSelectedAsync()
     {
         var selected = SelectedEntry;
@@ -161,6 +169,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         }, "Nem sikerült törölni az előzményt.");
     }
 
+    /// <summary>A megerősítéskor ismert fájlokat törli; a később létrejött előzmények nem kerülnek a célok közé.</summary>
     public Task DeleteAllAsync() => RunAsync(async () =>
     {
         await ReadSettingsAsync(refreshPreferences: false);
@@ -188,6 +197,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         StatusMessage = $"Törölt előzmények: {deleted}." + (failures.Count > 0 ? $" Sikertelen törlések: {failures.Count}." : "");
     }, "Nem sikerült törölni az előzményeket.");
 
+    /// <summary>Betölti és ellenőrzi a mentési mappát, a felületi opciókat pedig szükség szerint frissíti.</summary>
     private async Task<SqlPlanVisualizer.Core.Models.UserSettings> ReadSettingsAsync(bool refreshPreferences)
     {
         var settings = await _settings.LoadAsync();
@@ -201,6 +211,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         return settings;
     }
 
+    /// <summary>Lemezre menti a pillanatképet és időrendben beilleszti a látható listába.</summary>
     private async Task SaveEntryAsync(AnalysisHistoryEntry entry)
     {
         string path = await _history.SaveAsync(entry, Directory);
@@ -218,6 +229,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasEntries));
     }
 
+    /// <summary>A hibás fájlok elkülönítésével frissíti a listát, lehetőség szerint megtartva a kijelölést.</summary>
     private async Task LoadDirectoryAsync()
     {
         var selectedId = SelectedEntry?.Entry.Id;
@@ -233,6 +245,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         OnPropertyChanged(nameof(HasEntries));
     }
 
+    /// <summary>Szemaforral sorosítja az előzményműveleteket, hogy a listázás, mentés és törlés ne versenyezzen.</summary>
     private async Task RunAsync(Func<Task> action, string error)
     {
         Interlocked.Increment(ref _pending);
@@ -243,6 +256,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         finally { _gate.Release(); Interlocked.Decrement(ref _pending); NotifyBusy(); }
     }
 
+    /// <summary>A részletes hibát naplózza, a felületen pedig a művelethez illő üzenetet állít be.</summary>
     private void Fail(string message, Exception ex)
     {
         DiagnosticLog.Default.Write(nameof(QuickHistoryViewModel), ex);
@@ -250,6 +264,7 @@ public sealed class QuickHistoryViewModel : ObservableObject
         StatusMessage = message;
     }
 
+    /// <summary>A függő műveletek számából frissíti az előzménygombok elérhetőségét.</summary>
     private void NotifyBusy()
     {
         OnPropertyChanged(nameof(IsBusy)); OnPropertyChanged(nameof(CanInteract));

@@ -17,6 +17,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
             this.threshold = threshold;
         }
 
+        /// <summary>A küszöböt meghaladó OFFSET-et jelzi; a tényleges rendezési munkát csak a tervből lehet hozzákapcsolni.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

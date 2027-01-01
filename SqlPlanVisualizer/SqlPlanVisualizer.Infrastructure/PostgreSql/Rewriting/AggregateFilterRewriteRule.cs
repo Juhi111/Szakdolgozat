@@ -2,12 +2,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A feltételes aggregátum CASE ágát helyezi át az aggregátum FILTER feltételébe.</summary>
 public sealed class AggregateFilterRewriteRule : StructuralRewriteRule
 {
     public const string Id = "AGGREGATE_FILTER_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "Feltételes összesítés FILTER-rel";
     protected override string Explanation => "A CASE által NULL-ra cserélt sorokat közvetlenül a FILTER zárja ki az összesítésből. Üres bemenetnél a COUNT továbbra is 0, a többi támogatott összesítés NULL.";
+    /// <summary>Csak egyágú, NULL-t adó ELSE mellett mozgatja a CASE feltételét az összesítő szűrésébe.</summary>
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;

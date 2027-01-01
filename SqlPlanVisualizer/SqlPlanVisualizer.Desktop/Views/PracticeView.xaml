@@ -3,6 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls"
  Background="#CDD7E0" Foreground="#183047">
+    <!-- A saját PracticeViewModel feladatait és válaszállapotát köti a nézethez; a mintatervek helyi adatok, nincs adatbázis-hívás. -->
  <UserControl.Resources><ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="/SqlPlanVisualizer.Desktop;component/Themes/SoftContrast.xaml"/></ResourceDictionary.MergedDictionaries>
   <Style TargetType="Button" BasedOn="{StaticResource LearningButton}"/>
   <BooleanToVisibilityConverter x:Key="BoolVisibility"/>
@@ -62,6 +63,7 @@
        <WrapPanel Margin="0,10,0,0"><Button x:Name="SubmitButton" Content="{Binding SubmitText}" IsEnabled="{Binding CanSubmit}" Click="Submit_Click" Background="#245368" Foreground="White"/>
         <Button x:Name="HintButton" Visibility="{Binding CanHint, Converter={StaticResource BoolVisibility}}" Content="Támpont" Click="Hint_Click"/></WrapPanel>
        <TextBlock x:Name="HintText" Text="{Binding HintText}" Foreground="#8A590D" Margin="0,6"/>
+       <!-- A keret színe a rögzített válasz helyességét követi; vizsgamódban a részletes értékelés csak lezáráskor jelenik meg. -->
        <Border x:Name="FeedbackBorder" Visibility="{Binding HasFeedback, Converter={StaticResource BoolVisibility}}" BorderThickness="2" CornerRadius="6" Padding="12" Margin="0,8">
         <Border.Style><Style TargetType="Border">
          <Setter Property="Background" Value="#E4EBF0"/><Setter Property="BorderBrush" Value="#9AAEBD"/>
@@ -79,6 +81,7 @@
      </Border>
      <GridSplitter Grid.Column="1" Width="6" HorizontalAlignment="Center" Background="#BACBD8"/>
       <TabControl x:Name="PlanTabs" Grid.Column="2">
+       <!-- Az IsExercise elrejti a megoldást eláruló általános csomópontmagyarázatokat. -->
        <TabItem Header="Mintaterv"><controls:PlanGraphView x:Name="Graph" Result="{Binding Plan}" ShowDetails="False" IsExercise="True"/></TabItem>
        <TabItem x:Name="ComparisonTab" Header="Másik terv"><TabItem.Style><Style TargetType="TabItem"><Style.Triggers>
         <DataTrigger Binding="{Binding ComparisonPlan}" Value="{x:Null}"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>

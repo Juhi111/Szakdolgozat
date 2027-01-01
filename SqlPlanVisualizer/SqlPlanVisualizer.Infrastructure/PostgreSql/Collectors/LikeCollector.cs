@@ -6,10 +6,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A LIKE/ILIKE minták wildcard- és kezdőwildcard-tulajdonságait rögzíti.</summary>
     public class LikeCollector : CollectorBase<A_Expr>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>A közös LIKE-mintaolvasó eredményéből gyűjt adatot; nem írja át a feltételt.</summary>
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprLike && expression.Kind != A_Expr_Kind.AexprIlike)

@@ -30,11 +30,13 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             SaveDocument(CreateDocument(result, result.Comparison is null ? null : HistorySnapshot.Restore(result).Comparison, includeTechnicalDetails), path);
         }
 
+        /// <summary>A PDF-et ideiglenes fájlba generálja, és csak sikeres renderelés után cseréli a célfájlt.</summary>
         private static void SaveDocument(IDocument document, string path)
         {
             AtomicFileWriter.Write(path, stream => document.GeneratePdf(stream), overwrite: true);
         }
 
+        /// <summary>A mentett elemzésből A4-es, magyar formátumú riportot épít; a részletes mellékletek kapcsolóval kérhetők.</summary>
         private static IDocument CreateDocument(AnalysisHistoryEntry result, SqlRewriteComparison? comparison = null, bool includeTechnicalDetails = false)
         {
             return Document.Create(document => document.Page(page =>
@@ -112,6 +114,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             }));
         }
 
+        /// <summary>Hiányzó vagy érvénytelen idő helyett jelzi, hogy nincs mérési adat.</summary>
         private static string FormatTime(double? value)
         {
             return value is double time && double.IsFinite(time) && time >= 0
@@ -119,11 +122,13 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
                 : "Nincs adat";
         }
 
+        /// <summary>Az új szakaszcím előtt elegendő helyet tart fenn, hogy a cím ne szakadjon el a tartalomtól.</summary>
         private static void SectionTitle(ColumnDescriptor column, string title)
         {
             column.Item().PaddingTop(8).EnsureSpace(140).Text(title).FontSize(15).SemiBold().FontColor(Colors.Blue.Darken3);
         }
 
+        /// <summary>Több oldalra is átfolyható kártyát készít, így hosszabb magyarázatnál sem kell egyben tartani a teljes blokkot.</summary>
         private static void Card(ColumnDescriptor column, string title, Action<ColumnDescriptor> content)
         {
             // A hosszú találat több oldalra törhet; nincs ShowEntire korlátozás.
@@ -135,6 +140,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             });
         }
 
+        /// <summary>Egy címkézett értéket jelenít meg, hiányzó adat esetén helyettesítő szöveggel.</summary>
         private static void Field(ColumnDescriptor column, string label, string? value)
         {
             column.Item().Text(text =>

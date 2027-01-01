@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class OptionalParameterFilterRule : ISqlAnalysisRule
     {
+        /// <summary>A paraméter NULL-értékétől függően kikapcsolható szűrésre ad megfigyelést.</summary>
         public List<SqlAnalysisFinding> Analyze(
             SqlStatementSummary statement)
         {

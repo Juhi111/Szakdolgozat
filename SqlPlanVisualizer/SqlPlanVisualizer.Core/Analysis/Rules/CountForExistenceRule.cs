@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class CountForExistenceRule : ISqlAnalysisRule
     {
+        /// <summary>A COUNT-tal végzett létezésvizsgálatot jelzi; a tényleges EXISTS-átírást külön szabály dönti el.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

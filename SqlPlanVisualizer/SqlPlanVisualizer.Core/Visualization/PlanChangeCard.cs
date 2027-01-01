@@ -12,9 +12,11 @@ public sealed record PlanChangeCard(string Title, string Explanation, IReadOnlyL
     public string Key { get; init; } = "";
     public double WorkWeight { get; init; }
     public bool IsStructuralChange { get; init; }
+    /// <summary>Az átlagos idő és végrehajtásszám szorzata csak rangsorolási súly; nem kizárólagos vagy összeadható futásidő.</summary>
     private static double Work(PlanNode n) => Time(n) is double t && n.ActualLoops is double loops && loops >= 0 && double.IsFinite(t * loops) ? t * loops : 0;
     private static string N(double? value) => value is double n && double.IsFinite(n) ? n.ToString("N3", CultureInfo.GetCultureInfo("hu-HU")) : "nincs adat";
     private static double? Time(PlanNode node) => node.ActualTotalTime is double t && double.IsFinite(t) && t >= 0 ? t : null;
+    /// <summary>Közös skálán mutatja a két terv műveletcsoportjait; azonos csoporton belül minden csomópont külön sávot kap.</summary>
     public static IReadOnlyList<PlanChangeCard> Create(PlanNode before, PlanNode after)
     {
         var a = before.DescendantsAndSelf().ToArray();

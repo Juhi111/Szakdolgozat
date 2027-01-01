@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 {
     public class LossyBitmapHeapScanRule : IPlanAnalysisRule
     {
+        /// <summary>A saját és dolgozói lossy blokkokat jelzi, külön megtartva a pontos és lapszintű bitmap-adatokat.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

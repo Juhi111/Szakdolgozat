@@ -18,6 +18,7 @@ public sealed class RoutineOptimizationPlanner
     private readonly ConditionalWeakTable<RoutineSource, Lazy<PreparedRoutine>> _documents = new();
     public RoutineOptimizationPlanner(SqlRewriteService? rewrite = null) => _rewrite = rewrite ?? new(SqlRewriteRuleFactory.CreateDefault());
 
+    /// <summary>A rutin forrásából kiemeli az önálló SELECT-eket, majd elkészíti az átírásokat és a visszaillesztett definíciót.</summary>
     public RoutineOptimizationPlan Prepare(RoutineSource source, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
@@ -30,12 +31,14 @@ public sealed class RoutineOptimizationPlanner
     internal sealed record PreparedRoutine(RoutineOptimizationPlan Plan, IReadOnlyList<PreparedSelect> Queries,
         RoutineSelectContext? Context, Func<IReadOnlyDictionary<int, string>, string>? BuildReplacement);
 
+    /// <summary>Azonos, változatlan forrásobjektum feldolgozását gyorsítótárazza; adatbázis-ellenőrzést és mentési jogosultságot nem tárol.</summary>
     internal PreparedRoutine Extract(RoutineSource source)
     {
         ArgumentNullException.ThrowIfNull(source);
         return _documents.GetValue(source, key => new(() => ExtractCore(key))).Value;
     }
 
+    /// <summary>Feldolgozza a fejlécet és a törzset, összerendeli a paramétereket, és összegyűjti a nem támogatott esetek okát.</summary>
     private static PreparedRoutine ExtractCore(RoutineSource source)
     {
         var notices = new List<string>();
@@ -84,6 +87,7 @@ public sealed class RoutineOptimizationPlanner
         }
     }
 
+    /// <summary>SQL nyelvű rutinban az utasítások forrástartományát és a biztonságosan mérhető SELECT-eket keresi meg.</summary>
     private static (IReadOnlyList<PlpgsqlSelectFragment> Fragments, RoutineSelectContext Context, Func<IReadOnlyDictionary<int, string>, string> Replace) ExtractSqlBody(
         RoutineSource source, ParseResult parsed, IReadOnlyList<RoutineInputParameter> parameters, List<string> notices)
     {
@@ -115,6 +119,7 @@ public sealed class RoutineOptimizationPlanner
         return (queries, context, changes => BuildSqlReplacement(parsed, body, queries, changes));
     }
 
+    /// <summary>A törzsben hátulról cseréli a kijelölt SQL-részeket, majd újraparszolva ellenőrzi az összerakott definíciót.</summary>
     private static string BuildSqlReplacement(ParseResult parsed, string body, IReadOnlyList<PlpgsqlSelectFragment> queries,
         IReadOnlyDictionary<int, string> changes)
     {
@@ -128,6 +133,7 @@ public sealed class RoutineOptimizationPlanner
         return RoutineSqlPreparation.Deparse(result);
     }
 
+    /// <summary>Minden kiemelt SELECT-hez javaslatot és tesztelhetőségi indoklást készít; a teljes definícióba csak a kijelölt részeket írja vissza.</summary>
     internal RoutineOptimizationPlan Rewrite(PreparedRoutine prepared, CancellationToken token = default)
     {
         var plan = prepared.Plan;
@@ -188,6 +194,7 @@ public sealed class RoutineOptimizationPlanner
         }
     }
 
+    /// <summary>A tárolandó definíciót saját újragenerálással veti össze, így tetszőleges rutinmódosítás nem csúszhat a kérésbe.</summary>
     public static void ValidateUpdate(RoutineUpdateRequest update)
     {
         var expected = new RoutineOptimizationPlanner().Prepare(new(update.Routine, update.OriginalDefinition));
@@ -208,6 +215,7 @@ public sealed class RoutineOptimizationPlanner
         return RoutineSqlPreparation.Deparse(left) == RoutineSqlPreparation.Deparse(right);
     }
 
+    /// <summary>A bemeneti paramétereket olvassa ki deklarációs sorrendben; az OUT mezőket kihagyja, a VARIADIC bemenetet elutasítja.</summary>
     private static IReadOnlyList<RoutineInputParameter> ReadParameters(CreateFunctionStmt function)
     {
         var result = new List<RoutineInputParameter>();
@@ -222,6 +230,7 @@ public sealed class RoutineOptimizationPlanner
         }
         return result.AsReadOnly();
     }
+    /// <summary>Ellenőrzi, hogy a forrás valóban a kiválasztott séma, rutinnév és függvény/eljárás típus definíciója.</summary>
     private static void ValidateIdentity(DatabaseRoutine routine, CreateFunctionStmt function)
     {
         if (function.Funcname.Count != 2 || function.Funcname[0].String.Sval != routine.Schema || function.Funcname[1].String.Sval != routine.Name ||

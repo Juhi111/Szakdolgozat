@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
+/// <summary>A közös feltétel-összekapcsoláshoz a(z) opcionális paraméter SQL-szabályát és a hozzá tartozó magyarázatot adja meg.</summary>
 public sealed class OptionalParameterWithHighRemovalRule : PredicateWithHighRemovalRule
 {
     public OptionalParameterWithHighRemovalRule() : base(

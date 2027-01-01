@@ -42,6 +42,7 @@ internal static class DatePredicate
             ? guarded.Defresult : predicate;
     }
 
+    /// <summary>A megengedett castok írásmódját és ismétlését egységesíti a régi generált CASE pontos felismeréséhez.</summary>
     private static string ComparableSql(Node predicate, string[] types)
     {
         var copy = predicate.Clone();
@@ -60,6 +61,7 @@ internal static class DatePredicate
         return copy.Deparse().GetValueOrThrow();
     }
 
+    /// <summary>Az operátor szerint választja a zárt alsó és nyílt felső intervallumhatárokat.</summary>
     public static string Range(string column, string op, string lower, string upper) => op switch
     {
         "=" => $"{column} >= {lower} AND {column} < {upper}",

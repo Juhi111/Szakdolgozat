@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 {
     public class HashBatchRule : IPlanAnalysisRule
     {
+        /// <summary>Több hash-köteg esetén jelez; ebből önmagában még nem állapít meg jelentős lassulást.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

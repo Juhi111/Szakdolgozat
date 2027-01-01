@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A teljes elsődleges kulcs mellől hagyja el a fölösleges csoportosító oszlopokat.</summary>
 public sealed class RedundantGroupByRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public const string Id = "REDUNDANT_GROUP_BY_REWRITE";
@@ -10,6 +11,7 @@ public sealed class RedundantGroupByRewriteRule(IEnumerable<DatabaseTableMetadat
     protected override string Title => "Csoportosítás a teljes elsődleges kulccsal";
     protected override string Explanation => "A teljes elsődleges kulcs egyetlen táblasort azonosít. Az ugyanebből a táblából származó további csoportosító oszlopok ezért elhagyhatók; az oszlopok a kimenetben megmaradnak.";
     protected override bool Supports(SelectStmt s) => RewriteAst.IsSimpleSingleTableSelect(s) && s.WithClause is null && s.GroupClause.Count > 1;
+    /// <summary>A csoportosításból a teljes elsődleges kulcsot tartja meg; a SELECT oszlopait nem törli.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         var relation = s.FromClause[0].RangeVar;

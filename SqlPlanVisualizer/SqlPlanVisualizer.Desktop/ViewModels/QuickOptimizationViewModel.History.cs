@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels;
 public partial class QuickOptimizationViewModel
 {
     public QuickHistoryViewModel History { get; private set; } = null!;
+    /// <summary>A mentési műveleteket a fő munkaterület pillanatképéhez kapcsolja; az ablak később adja meg a párbeszédeket.</summary>
     private void InitializeHistory(QuickHistoryViewModel history)
     {
         History = history;
@@ -19,6 +20,7 @@ public partial class QuickOptimizationViewModel
 
     public AnalysisHistoryEntry? CaptureCurrent(bool includeSources) => _analysis.Capture(includeSources);
 
+    /// <summary>A mentett adatokat visszaállítja a nézetekbe; adatbázis-kérés és a szerkesztő átírása nélkül.</summary>
     public void OpenHistory(AnalysisHistoryEntry entry)
     {
         var snapshot = HistorySnapshot.Restore(entry);

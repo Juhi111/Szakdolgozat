@@ -11,6 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService service)
 {
+    /// <summary>A terv és az SQL tábláihoz betöltött katalógusadatokat a konkrét megfigyelésekhez és indexjelöltekhez kapcsolja.</summary>
     public async Task<IndexMetadataReport> LoadAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(result);
@@ -59,6 +60,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         return new(DateTimeOffset.Now, $"{snapshot.Host}:{snapshot.Port}/{snapshot.Database}; séma: {snapshot.Schema}; felhasználó: {snapshot.Username}", tables, notices);
     }
 
+    /// <summary>A meglévő indexek lehetséges szerkezeti illeszkedését vizsgálja; ez nem bizonyít tényleges indexhasználatot.</summary>
     public static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, string sql, PlanNode root)
     {
         ParseResult? document;
@@ -67,6 +69,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         return Evaluate(table, document, root);
     }
 
+    /// <summary>A meglévő indexek lehetséges szerkezeti illeszkedését vizsgálja; ez nem bizonyít tényleges indexhasználatot.</summary>
     private static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, ParseResult? document, PlanNode root)
     {
         var observations = new List<IndexObservation>();
@@ -142,6 +145,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
         return observations;
     }
 
+    /// <summary>Külön közli a szerkezetileg illeszkedő és a tervben megnevezett indexeket, megtartva a vizsgálat korlátait.</summary>
     private static string CandidateText(List<DatabaseIndexMetadata> indexes, HashSet<string> named)
     {
         var used = indexes.Where(i => named.Contains(i.Name)).Select(i => i.Name).ToArray();
@@ -154,6 +158,7 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
           ". Új index előtt ezt vizsgáld meg. A típuskonverzió, kolláció, operátorosztály, szelektivitás és a teljes lekérdezés hatását nem igazoltuk; a jelölt nem garantál indexhasználatot vagy rendezésmentes tervet.");
     }
 
+    /// <summary>A kifejezésindex egyargumentumos függvényét és oszlopát hasonlítja össze, megengedett szöveges casttal.</summary>
     private static bool FunctionMatches(string expression, string function, string column)
     {
         try

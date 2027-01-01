@@ -25,6 +25,7 @@ public sealed record PlanChangeStory(string Title, string Before, string After, 
             return string.Join(" ", SuggestedNodes.Select(n => n.NodeType).Distinct().Select(PlanOperatorGuide.Describe));
         }
     }
+    /// <summary>A táblabeolvasási, kapcsolási és rendezési műveletek változásából rövid történetet készít; változatlan csoportot kihagy.</summary>
     public static IReadOnlyList<PlanChangeStory> Create(PlanNode original, PlanNode suggested)
     {
         static string Property(PlanNode node, string key) => node.AdditionalProperties.TryGetValue(key, out var value) ? value.ToString() : "";

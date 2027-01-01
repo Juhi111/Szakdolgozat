@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
     /// </summary>
     public class SortSpillRule : IPlanAnalysisRule
     {
+        /// <summary>A Sort saját és dolgozói Disk adatait olvassa ki; a párhuzamos méréseket külön magyarázza.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

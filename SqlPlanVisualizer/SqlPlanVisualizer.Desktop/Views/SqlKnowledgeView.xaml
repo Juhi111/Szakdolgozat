@@ -1,7 +1,9 @@
 <UserControl x:Class="SqlPlanVisualizer.Desktop.Views.SqlKnowledgeView"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls" Background="#F1F5F8" Foreground="#183047">
+    <!-- A SqlKnowledgeViewModel szűrt cikkeit témakörönként csoportosítja, a cikkhivatkozásokat a KnowledgeTextBlock kezeli. -->
  <UserControl.Resources>
+  <!-- A ViewModel végzi a szűrést és sorrendezést; itt csak a témaköri csoportfejlécek készülnek. -->
   <CollectionViewSource x:Key="GroupedArticles" Source="{Binding Articles}">
    <CollectionViewSource.GroupDescriptions><PropertyGroupDescription PropertyName="Category"/></CollectionViewSource.GroupDescriptions>
   </CollectionViewSource>

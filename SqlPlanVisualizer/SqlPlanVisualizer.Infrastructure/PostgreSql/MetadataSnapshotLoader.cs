@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Egy művelet táblahivatkozásait közös pillanatképbe tölti. A hiányzó adatok következményéről a hívó dönt.</summary>
 internal static class MetadataSnapshotLoader
 {
+    /// <summary>A natív szolgáltatónál közös tranzakciós pillanatképet használ; más megvalósításnál összegyűjti az egyedi lekérések eredményét.</summary>
     public static async Task<AnalysisMetadataSnapshotReader> LoadAsync(IDatabaseIndexMetadataService service,
         DatabaseConnectionOptions options, string password, IEnumerable<DatabaseTableReference> tables, CancellationToken token)
     {

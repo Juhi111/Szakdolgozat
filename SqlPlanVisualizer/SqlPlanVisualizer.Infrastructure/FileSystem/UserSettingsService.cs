@@ -83,6 +83,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             await AtomicFileWriter.WriteTextAsync(settingsPath, json, overwrite: true);
         }
 
+        /// <summary>Első indításhoz kikapcsolt mentési opciókat és a felhasználó helyi előzménymappáját adja.</summary>
         private static UserSettings CreateDefaultSettings()
         {
             return new UserSettings

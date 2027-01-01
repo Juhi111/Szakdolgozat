@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
 public class RandomOrderingWithSpillRule : ICombinedAnalysisRule
 {
+    /// <summary>A fő lekérdezés véletlen rendezését az azonosított rendezés lemezhasználatával együtt mutatja.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

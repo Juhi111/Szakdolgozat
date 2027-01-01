@@ -6,9 +6,11 @@ using Microsoft.Win32;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A tervnézet kijelölési kéréseit a gráfhoz, az exportot a fájlválasztóhoz továbbítja.</summary>
 public partial class QueryPlansView : UserControl
 {
     private QueryPlansViewModel? _viewModel;
+    /// <summary>Nézetmodellcsere esetén átvezeti a kijelölési eseményeket az új tervnézetre.</summary>
     public QueryPlansView()
     {
         InitializeComponent();
@@ -23,6 +25,7 @@ public partial class QueryPlansView : UserControl
             if (_viewModel is { SelectedResult: { } result, SelectedNode: { } node }) FocusNode(result, node);
         };
     }
+    /// <summary>A WPF elrendezés elkészülte után a megfelelő egyes vagy összehasonlító gráfhoz irányítja a kijelölést.</summary>
     private void FocusNode(CombinedAnalysisResult result, PlanNode node)
     {
         Dispatcher.BeginInvoke(new Action(() =>
@@ -32,6 +35,7 @@ public partial class QueryPlansView : UserControl
         }));
     }
 
+    /// <summary>A fájlválasztás előtt rögzíti az exportálandó tervet, majd a kiválasztott helyre menti.</summary>
     private async void SaveJson_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not QueryPlansViewModel vm || sender is not FrameworkElement { Tag: string target }) return;

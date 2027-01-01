@@ -15,6 +15,7 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
 
     public SqlParseSummary ParseSql(string sql) => _query.ParseSummary(sql);
 
+    /// <summary>Háttérszálon feldolgozza az SQL-t, és csak sikeres parse után futtatja a statikus szabályokat.</summary>
     public Task<SqlDocumentAnalysis> AnalyzeSqlAsync(string sql, CancellationToken token = default) => Task.Run(() =>
     {
         token.ThrowIfCancellationRequested();
@@ -24,6 +25,7 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
         return new SqlDocumentAnalysis(summary, findings);
     }, token);
 
+    /// <summary>A már beolvasott tervfákon futtatja a tervszabályokat; adatbázist nem ér el.</summary>
     public Task<IReadOnlyList<PlanAnalysisFinding>> AnalyzePlansAsync(IReadOnlyList<ExecutionPlan> plans, CancellationToken token = default) => Task.Run<IReadOnlyList<PlanAnalysisFinding>>(() =>
     {
         token.ThrowIfCancellationRequested();
@@ -35,6 +37,7 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
     public List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null) => _plans.ParsePlans(json, origin);
     public CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings) => combinedAnalysis.Analyze(pair, sqlFindings, planFindings);
 
+    /// <summary>Az elemzéshez kapcsolja a katalógusadatokat; lekérési hiba esetén az alapmegfigyelések megmaradnak.</summary>
     public async Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();

@@ -6,8 +6,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>Lehetséges jelentésbeli csapdákra figyelmeztet; a felhasználó szándékát nem találgatja átírással.</summary>
 public sealed class SemanticSafetyCollector : ISqlAstCollector
 {
+    /// <summary>A csomópont fajtája szerint a megfelelő jelentésbeli ellenőrzéseket futtatja, és SemanticObservations elemeket gyűjt.</summary>
     public void Collect(NodeVisit entry, SqlStatementSummary summary)
     {
         if (entry.Node is A_Expr e && new AstContextResolver().GetClause(entry) is AstClause.Where or AstClause.JoinOn)
@@ -29,6 +31,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
         CountAfterLeftJoin(select, summary);
     }
 
+    /// <summary>Jelzi, amikor a bal csoportban a pár nélküli sort a COUNT(*) is megszámolhatja.</summary>
     private static void CountAfterLeftJoin(SelectStmt select, SqlStatementSummary summary)
     {
         if (!LeftJoinFilterPattern.TryReadJoin(select, out var join) || select.WhereClause is not null || select.HavingClause is not null ||
@@ -46,6 +49,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
         }
     }
 
+    /// <summary>A mindig nem NULL CASE számlálását és a sorrend nélküli tömb/szöveg összesítést külön jelzi.</summary>
     private static void Aggregate(FuncCall function, SqlStatementSummary summary)
     {
         string name = RewriteAst.GetFunctionName(function);
@@ -61,6 +65,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
                 "Ha számít a sorrend, az aggregátumon belül add meg a kívánt rendezést és szükség esetén az egyedi tie-breaker kulcsot. A külső ORDER BY az eredménysorokat rendezi; a kívánt belső sorrendet nem találgatjuk.", offset));
     }
 
+    /// <summary>ISO dátum felső határánál elmagyarázza az éjfélhatárt, az ismeretlen oszloptípust feltételesen kezelve.</summary>
     private static void Between(A_Expr e, SqlStatementSummary summary)
     {
         // Csak szokásos BETWEEN és ISO-formátumú napra pontos határok használhatók; az oszlop nevéből nem következtetünk a típusára.
@@ -94,6 +99,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
             e.Location >= 0 ? e.Location : null));
     }
 
+    /// <summary>Ha nincs csoporton belüli döntő rendezési kulcs, jelzi a nem meghatározott sorválasztást.</summary>
     private static void DistinctOn(SelectStmt select, SqlStatementSummary summary)
     {
         if (select.DistinctClause.Count == 0 || select.DistinctClause.Any(n => n.ColumnRef is null))
@@ -111,6 +117,7 @@ public sealed class SemanticSafetyCollector : ISqlAstCollector
             select.DistinctClause[0].ColumnRef.Location >= 0 ? select.DistinctClause[0].ColumnRef.Location : null));
     }
 
+    /// <summary>A jobb oldali NULL-okat kizáró WHERE feltételnél a lehetséges szándékbeli eltérésre figyelmeztet.</summary>
     private static void LeftJoin(SelectStmt select, SqlStatementSummary summary)
     {
         foreach (var (column, e) in LeftJoinFilterPattern.Read(select))

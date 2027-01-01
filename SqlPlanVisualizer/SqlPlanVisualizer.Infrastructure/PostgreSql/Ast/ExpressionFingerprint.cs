@@ -11,6 +11,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 /// </summary>
 internal static class ExpressionFingerprint
 {
+    /// <summary>A támogatott kifejezésből összevethető szerkezeti kulcsot készít; ismeretlen vagy túl mély szerkezetre nincs találgatás.</summary>
     public static string? Read(IMessage? message, SqlRelationSummary relation, int depth = 0)
     {
         if (message is null || depth > 64)
@@ -87,6 +88,7 @@ internal static class ExpressionFingerprint
         }
     }
 
+    /// <summary>Tagolt szerkezetként kódolja a részeket, hogy különböző kifejezések szövegösszefűzés miatt ne kapjanak azonos kulcsot.</summary>
     private static string? Pack(string kind, params string?[] parts)
     {
         return parts.Any(p => p is null) ? null : JsonSerializer.Serialize(new[] { kind }.Concat(parts));

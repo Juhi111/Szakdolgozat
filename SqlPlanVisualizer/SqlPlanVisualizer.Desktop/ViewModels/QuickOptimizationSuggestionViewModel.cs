@@ -13,6 +13,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObj
     private bool _canMeasure;
     private bool _isMeasuring;
     private bool _canCancel;
+    /// <summary>A javaslathoz mérési és exportparancsokat rendel; az offline kártya nem kínál élő mérést.</summary>
     public QuickOptimizationSuggestionViewModel(SqlRewriteSuggestion suggestion, Func<QuickOptimizationSuggestionViewModel, Task> measure, Action cancel,
         Func<string, string?>? selectSqlSavePath = null, bool offline = false)
     {
@@ -34,6 +35,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObj
     public bool CanCancel { get => _canCancel; internal set { SetProperty(ref _canCancel, value); } }
     public string MeasurementStatus { get => _measurementStatus; internal set { SetProperty(ref _measurementStatus, value); } }
 
+    // A mérési eredmény cseréjekor minden belőle számolt feliratot és táblázatot frissíteni kell.
     public SqlRewriteComparison? Comparison
     {
         get => _comparison;
@@ -52,6 +54,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObj
     }
 
     public bool HasMeasurement => Comparison?.Execution is not null;
+    // Zöld jelölés csak nem üres, egyező eredmény mellett, az adott körben mért rövidebb időre jár.
     public IReadOnlyList<MeasurementSample> MeasurementSamples
     {
         get
@@ -75,6 +78,7 @@ public sealed partial class QuickOptimizationSuggestionViewModel : ObservableObj
     };
     public string OriginalTime => Comparison?.Execution is { } report ? $"{report.Benchmark.OriginalMedian:N3} ms" : "—";
     public string SuggestedTime => Comparison?.Execution is { } report ? $"{report.Benchmark.SuggestedMedian:N3} ms" : "—";
+    /// <summary>A mediánok százalékos eltérését fogalmazza meg; üres vagy nem értékelhető mérésből nem állít gyorsulást.</summary>
     public string TimingSummary
     {
         get

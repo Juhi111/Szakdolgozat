@@ -7,10 +7,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>Az EXTRACT/date_part évkinyerés közvetlen összehasonlításait gyűjti.</summary>
 public class YearExtractionCollector : CollectorBase<FuncCall>
 {
     private readonly AstContextResolver contextResolver = new();
 
+    /// <summary>Az évkinyeréshez megőrzi a külső összehasonlító operátort és a forráspozíciót.</summary>
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
     {
         var clause = contextResolver.GetClause(context);
@@ -46,6 +48,7 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
         });
     }
 
+    /// <summary>Csak az évkinyerést közvetlen operandusként tartalmazó beépített összehasonlítást fogadja el.</summary>
     private static bool TryReadComparison(FuncCall function, NodeVisit context, out string comparisonOperator)
     {
         comparisonOperator = string.Empty;

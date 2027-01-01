@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem;
 
 public partial class PdfService
 {
+    /// <summary>Az átírás, eredményellenőrzés és mért idők rövid összegzését közös skálájú összehasonlítással rajzolja a PDF-be.</summary>
     private static void ComposeCompactComparison(ColumnDescriptor column, SqlRewriteComparison comparison)
     {
         SectionTitle(column, "Mit változtattunk?");

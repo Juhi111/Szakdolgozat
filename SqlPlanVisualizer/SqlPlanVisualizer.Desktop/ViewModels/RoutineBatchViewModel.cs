@@ -19,12 +19,14 @@ public sealed class RoutineBatchViewModel : ObservableObject
     private readonly DatabaseSession _sourceSession;
     private readonly IRoutineOptimizationService _service;
     private CancellationTokenSource? _operation;
+    // A kapcsolat és a munkamenet külön változhat; mindkettőt rögzítjük a folyamat indításakor.
     private long _sourceVersion, _revision;
     private string _schema = "", _name = "", _status = "Keress rutinokat, majd jelöld ki a vizsgálandókat.";
     private int _stage;
     private bool _isApplying, _hasReviewed;
     private RoutineOptimizationItemViewModel? _selected;
 
+    /// <summary>A három lépés parancsait a közös rutinműveletekhez köti, és rögzíti az induló kapcsolatverziót.</summary>
     public RoutineBatchViewModel(IRoutineCatalogService catalog, DatabaseSession sourceSession, IRoutineOptimizationService service)
     {
         _catalog = catalog;
@@ -81,6 +83,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
                 SetProperty(ref _stage, value);
         }
     }
+    /// <summary>Belső folyamatlépés után a foglaltságtól függetlenül a megfelelő lapot mutatja.</summary>
     private void ShowStage(int value)
     {
         _stage = value;
@@ -138,6 +141,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
+    /// <summary>Másik kapcsolat esetén új munkamenetet kér, hogy a tesztek és mentések ne keveredjenek adatbázisok között.</summary>
     public void RefreshConnection()
     {
         if (_sourceVersion != _sourceSession.Version)
@@ -150,6 +154,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         RefreshAvailability();
     }
 
+    /// <summary>A keresési és vizsgálati állapotot üríti, verzióváltással érvénytelenítve a folyamatban lévő eredményeket.</summary>
     public void Reset()
     {
         _revision++;
@@ -166,24 +171,28 @@ public sealed class RoutineBatchViewModel : ObservableObject
         Status = "Keress rutinokat, majd jelöld ki a vizsgálandókat.";
         RefreshAvailability();
     }
+    /// <summary>Megszakítást kér az aktuális előkészítési, tesztelési vagy mentési művelettől.</summary>
     public void Cancel()
     {
         if (_operation is null) return;
         _operation.Cancel();
         Status = "A folyamat megszakítása…";
     }
+    /// <summary>Rögzíti a munkamenet és a kapcsolat verzióját; a visszaadott feltétel védi az aszinkron publikálást.</summary>
     private CancellationTokenSource BeginOperation(out Func<bool> isCurrent)
     {
         long revision = _revision, sourceVersion = _sourceSession.Version;
         isCurrent = () => revision == _revision && sourceVersion == _sourceSession.Version;
         return _operation = new CancellationTokenSource();
     }
+    /// <summary>Csak a saját műveletét zárja le, majd újraszámolja a kapcsolat és a gombok állapotát.</summary>
     private void EndOperation(CancellationTokenSource cancellation)
     {
         if (_operation == cancellation) _operation = null;
         RefreshConnection();
     }
     private static string Describe(DatabaseConnectionOptions options) => $"{options.Database} · {options.Host}:{options.Port} · {options.Username}";
+    /// <summary>A közös foglaltságot és az egyes rutinok állapotát továbbítja a műveleti gombokhoz.</summary>
     private void RefreshAvailability()
     {
         OnPropertyChanged(nameof(IsBusy));
@@ -200,6 +209,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         OnPropertyChanged(nameof(CanSaveSelected));
         OnPropertyChanged(nameof(SaveSummary));
     }
+    /// <summary>A rutin tervéhez beköti a tesztelés, mintakeresés, tervmegnyitás és bemenetváltozás visszahívásait.</summary>
     private RoutineOptimizationItemViewModel CreateItem(RoutineOptimizationPlan plan)
         => new(plan, TestItemAsync, () =>
         {
@@ -207,6 +217,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
             RefreshAvailability();
         }, OpenPlansAsync, SuggestTestCasesAsync);
 
+    /// <summary>A kijelölt teszteredményhez tartozó tervpárt kéri a fő munkaterülettől; új SQL-t nem futtat.</summary>
     private async Task OpenPlansAsync(RoutineOptimizationItemViewModel item, RoutineCaseTestReport result)
     {
         RefreshConnection();
@@ -226,6 +237,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
+    /// <summary>Az egyedi rutinböngészőből érkező forrást a tömeges folyamattal azonos vizsgálati modellbe készíti elő.</summary>
     public async Task LoadSelectedAsync(RoutineSource source)
     {
         RefreshConnection();
@@ -267,6 +279,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
+    /// <summary>Csak a rutinok katalógusadatait keresi; a teljes definíciók feldolgozása a következő lépés.</summary>
     public async Task ScanAsync()
     {
         RefreshConnection();
@@ -297,6 +310,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally { EndOperation(cancellation); }
     }
 
+    /// <summary>Megváltozott kijelöléshez nem őrzi meg a korábbi rutinok tesztjeit és mentési jogosultságát.</summary>
     private void SelectionChanged()
     {
         if (Items.Count > 0 || Skipped.Count > 0)
@@ -313,6 +327,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         RefreshAvailability();
     }
 
+    /// <summary>Csak a kijelölt rutinok definícióját tölti be; a használható terveket és kihagyási okokat külön gyűjti.</summary>
     public async Task PrepareSelectedAsync()
     {
         RefreshConnection();
@@ -371,6 +386,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
+    /// <summary>Egy rutinhoz indít mintakeresést, közös megszakítással és állapotjelzéssel.</summary>
     public async Task SuggestTestCasesAsync(RoutineOptimizationItemViewModel item)
     {
         RefreshConnection();
@@ -387,6 +403,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally { EndOperation(cancellation); }
     }
 
+    /// <summary>Az aktuális értékekből kér jelölt tesztesetet; közben módosult bemenet esetén elveti a választ.</summary>
     private async Task SuggestItemAsync(RoutineOptimizationItemViewModel item, DatabaseConnectionOptions options, string password, Func<bool> isCurrent, CancellationToken token, RoutineTestCaseViewModel? targetCase = null)
     {
         long revision = item.Revision;
@@ -411,6 +428,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         finally { item.IsSuggestingTestCases = false; }
     }
 
+    /// <summary>A hiányzó értékeket pótolja vagy egy új esetet ad hozzá; meglévő kézi értéket nem ír felül.</summary>
     private void ApplySuggestions(RoutineOptimizationItemViewModel item, RoutineTestValueSuggestions suggestions, RoutineTestCaseViewModel? targetCase)
     {
         if (suggestions.Cases.Count == 0)
@@ -437,6 +455,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
 
     public Task ReviewAsync() => TestItemsAsync(null);
     public Task TestItemAsync(RoutineOptimizationItemViewModel item) => TestItemsAsync(item);
+    /// <summary>Sorban pótolja a hiányokat és méri a tesztelhető rutinokat; egy hibás rutin nem állítja meg a többit.</summary>
     private async Task TestItemsAsync(RoutineOptimizationItemViewModel? selected)
     {
         RefreshConnection();
@@ -500,6 +519,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
 
     private enum TestOutcome { Saveable, Unsaveable, Failed, Stale }
 
+    /// <summary>Rögzített tesztesetekkel mér, majd ellenőrzi, hogy a riport valóban ehhez a definícióhoz és bemenethez tartozik.</summary>
     private async Task<TestOutcome> TestOneAsync(RoutineOptimizationItemViewModel item, DatabaseConnectionOptions options,
         string password, Func<bool> isCurrent, CancellationTokenSource cancellation)
     {
@@ -544,6 +564,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
         }
     }
 
+    /// <summary>A kattintáskor kijelölt, igazolt riportú rutinokat menti sorban, rutinonként külön eredménnyel.</summary>
     public async Task SaveSelectedAsync()
     {
         RefreshConnection();
@@ -600,6 +621,7 @@ public sealed class RoutineBatchViewModel : ObservableObject
     }
     private enum SaveOutcome { Saved, Uncertain, Failed, Interrupted }
 
+    /// <summary>Egy mentést külön időkerettel futtat; megkülönbözteti a biztos sikert, hibát, megszakítást és bizonytalan COMMIT-ot.</summary>
     private async Task<SaveOutcome> SaveOneAsync(RoutineOptimizationItemViewModel item, RoutineTestReport report,
         DatabaseConnectionOptions options, string password, CancellationToken token)
     {

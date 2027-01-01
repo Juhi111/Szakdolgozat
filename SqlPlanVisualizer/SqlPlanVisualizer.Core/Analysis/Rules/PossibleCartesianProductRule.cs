@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class PossibleCartesianProductRule : ISqlAnalysisRule
     {
+        /// <summary>A collector által jelzett, hiányos kapcsolási feltételű alakokból készít ellenőrizendő megfigyelést.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class CaseInPredicateRule : ISqlAnalysisRule
     {
+        /// <summary>A szűrésben használt CASE-ről készít megfigyelést; az ágak feltételeit nem módosítja.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

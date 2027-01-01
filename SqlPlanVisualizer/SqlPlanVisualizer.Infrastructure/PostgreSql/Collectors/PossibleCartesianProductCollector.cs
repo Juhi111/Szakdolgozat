@@ -5,9 +5,11 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>A közvetlen FROM-táblák feltételágankénti összekötöttségét vizsgálja.</summary>
 public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
 {
 
+    /// <summary>A feltétel egyik lehetséges ágában szétváló táblacsoportokat adja tovább a figyelmeztetéshez.</summary>
     protected override void CollectNode(SelectStmt select, NodeVisit context, SqlStatementSummary summary)
     {
         if (select.Op != SetOperation.SetopNone || select.FromClause.Count < 2 || select.HavingClause is not null ||
@@ -74,6 +76,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
         return new() { groups };
     }
 
+    /// <summary>Oszlophoz táblaszámot ad, konstanshoz -1-et; ismeretlen kifejezést elutasít.</summary>
     private static bool TryOperand(Node? node, RangeVar[] tables, out int relation)
     {
         relation = -1;
@@ -82,6 +85,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
         return node?.AConst is { Isnull: false };
     }
 
+    /// <summary>Az alias/séma/tábla alapján egyetlen FROM-elemhez rendel oszlopot; kétértelműség esetén -1-et ad.</summary>
     private static int Resolve(ColumnRef column, RangeVar[] tables)
     {
         if (column.Fields.Count is < 2 or > 4 || column.Fields.Any(field => field.String is null))
@@ -106,6 +110,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
 
     private static int[] Separate(int count) => Enumerable.Range(0, count).ToArray();
 
+    /// <summary>Két AND-tag összekötéseit egyesíti, az eredeti ágak tömbjeinek módosítása nélkül.</summary>
     private static int[] Merge(int[] first, int[] second)
     {
         var result = (int[])first.Clone();
@@ -114,6 +119,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
         return result;
     }
 
+    /// <summary>A két táblacsoport azonosítóját a kisebbikre cseréli, így a csoportkiosztás összehasonlítható.</summary>
     private static void Join(int[] groups, int left, int right)
     {
         int oldGroup = Math.Max(groups[right], groups[left]), newGroup = Math.Min(groups[right], groups[left]);
@@ -122,6 +128,7 @@ public class PossibleCartesianProductCollector : CollectorBase<SelectStmt>
                 groups[i] = newGroup;
     }
 
+    /// <summary>Az érintett fizikai táblát és esetleges aliasát állítja össze a figyelmeztetéshez.</summary>
     private static string DisplayName(RangeVar table)
     {
         string name = string.IsNullOrEmpty(table.Schemaname) ? table.Relname : $"{table.Schemaname}.{table.Relname}";

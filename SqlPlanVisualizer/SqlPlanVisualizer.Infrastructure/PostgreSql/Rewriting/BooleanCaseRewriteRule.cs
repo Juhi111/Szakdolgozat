@@ -9,6 +9,7 @@ public sealed class BooleanCaseRewriteRule : PredicateRewriteRule
     protected override string Title => "Logikai feltétel egyszerűsítése CASE helyett";
     protected override string Explanation => "Az 1/0 értéket előállító CASE helyett közvetlenül vizsgáljuk, hogy a logikai oszlop igaz-e. A NULL érték kezelése megmarad.";
     protected override string Preconditions => "Egyetlen logikai oszlopot vizsgáló, 1/0 vagy 0/1 ágú CASE egyenlősége 0-val vagy 1-gyel; a NULL az ELSE ágba kerül.";
+    /// <summary>Az ELSE-be kerülő NULL miatt IS TRUE vagy IS NOT TRUE feltételt épít egyszerű tagadás helyett.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         if (predicate.AExpr is not { } e || RewriteAst.Op(e) != "=")

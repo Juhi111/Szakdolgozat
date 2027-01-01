@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Csak a kért oszlop metaadatait olvassa, az EXPLAIN szolgáltatáséval azonos search_path mellett.</summary>
 public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
 {
+    /// <summary>Az EXPLAIN-éval azonos névfeloldásban olvassa a hozzáférhető oszlop típusát; bizonytalan NULL-garanciát ismeretlenként ad vissza.</summary>
     public async Task<DatabaseColumnMetadata?> GetColumnAsync(DatabaseConnectionOptions options, string password,
         DatabaseColumnReference column, CancellationToken cancellationToken = default)
     {
@@ -50,6 +51,7 @@ public sealed class PostgreSqlMetadataService : IDatabaseMetadataService
             reader.GetString(5), reader.GetBoolean(6), reader.IsDBNull(7) ? null : reader.GetBoolean(7));
     }
 
+    /// <summary>Azonosítóként idézi a séma- és táblanevet, mielőtt to_regclass paraméterként feloldaná.</summary>
     public static string RelationName(DatabaseColumnReference column)
     {
 

@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>A parser táblahivatkozásai, a 2.1-es API CTE-láthatóságának pontosításával.</summary>
 internal static class SqlTableReferences
 {
+    /// <summary>A parser táblahivatkozásait CTE-láthatósággal egészíti ki, külön kezelve a rekurzív és az egymásra épülő CTE-ket.</summary>
     internal static IReadOnlyList<TableReference> Read(ParseResult document)
     {
         var tables = document.GetReferences().Tables;

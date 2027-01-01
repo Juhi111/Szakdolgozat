@@ -14,6 +14,7 @@ namespace SqlPlanVisualizer.Desktop.Services
         public bool HasConfiguration => _options is not null;
         public long Version { get; private set; }
 
+        /// <summary>A sikeresen ellenőrzött kapcsolat másolatát és jelszavát memóriában rögzíti; a verzióváltás érvényteleníti a korábbi kéréseket.</summary>
         public void Set(DatabaseConnectionOptions options, string password)
         {
             ArgumentNullException.ThrowIfNull(options);
@@ -24,6 +25,7 @@ namespace SqlPlanVisualizer.Desktop.Services
             Version++;
         }
 
+        /// <summary>Másolatot ad a kapcsolatbeállításokról, így egy futó művelet adatait nem módosíthatja a szerkesztő.</summary>
         public (DatabaseConnectionOptions Options, string Password) GetConnectionDetails()
         {
             if (_options is null || _password is null)
@@ -34,6 +36,7 @@ namespace SqlPlanVisualizer.Desktop.Services
             return (_options.Copy(), _password);
         }
 
+        /// <summary>Elfelejti a munkamenet kapcsolatát és jelszavát; a mentett profilokat nem törli.</summary>
         public void Clear()
         {
             _options = null;

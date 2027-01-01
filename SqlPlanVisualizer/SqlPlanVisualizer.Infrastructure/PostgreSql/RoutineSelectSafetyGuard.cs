@@ -35,8 +35,10 @@ public static class RoutineSelectSafetyGuard
     public static void ValidateSyntax(string sql) => Inspect(sql);
     internal static void ValidateOperations(ParseResult parsed) => Inspect(parsed);
 
+    /// <summary>A SELECT AST-jét a támogatott beépített műveletekre szűkíti, és összegyűjti a fizikai táblák hivatkozásait.</summary>
     private static Inspection Inspect(string sql) => Inspect(new ExplainQueryValidator().ParseValidated(sql));
 
+    /// <summary>A SELECT AST-jét a támogatott beépített műveletekre szűkíti, és összegyűjti a fizikai táblák hivatkozásait.</summary>
     private static Inspection Inspect(ParseResult parsed)
     {
         var result = new Inspection();
@@ -78,6 +80,7 @@ public static class RoutineSelectSafetyGuard
         return result;
     }
 
+    /// <summary>Csak minősítés nélküli vagy pg_catalog névre enged beépítettként hivatkozni.</summary>
     private static string BuiltinName(string?[] names)
     {
         if (names.Length is < 1 or > 2 || names.Any(string.IsNullOrEmpty) || names.Length == 2 && names[0] != "pg_catalog")
@@ -164,6 +167,7 @@ public static class RoutineSelectSafetyGuard
         await transaction.RollbackAsync(token);
     }
 
+    /// <summary>Kizárja, hogy egy minősítés nélküli rutinparaméter nevét az olvasott tábla oszlopa elfedje.</summary>
     private static async Task CheckParameterNamesAsync(uint oid, string relation, IReadOnlyCollection<string>? names,
         NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token)
     {

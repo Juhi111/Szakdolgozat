@@ -10,8 +10,10 @@ public abstract class StructuralRewriteRule : PostgreSqlRewriteRule
     protected abstract string RuleId { get; }
     protected abstract string Title { get; }
     protected abstract string Explanation { get; }
+    /// <summary>A klónozott dokumentumon végzi a szerkezeti cserét; true jelzi, hogy született módosítás.</summary>
     protected abstract bool Rewrite(ParseResult parsed);
     public override RewriteOutput Output => RewriteOutput.Automatic;
+    /// <summary>Egyetlen olvasó SELECT másolatából készít új SQL-t, és szintaktikai ellenőrzés után adja vissza a javaslatot.</summary>
     public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
     {
         ParseResult parsed;

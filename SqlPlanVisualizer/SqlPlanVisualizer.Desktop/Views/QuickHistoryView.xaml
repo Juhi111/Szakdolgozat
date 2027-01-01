@@ -1,6 +1,7 @@
 <UserControl x:Class="SqlPlanVisualizer.Desktop.Views.QuickHistoryView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Loaded="View_Loaded">
+    <!-- A QuickHistoryViewModel mentett elemzéseit listázza; a kiválasztott bejegyzés műveletei a nézetmodell parancsai. -->
     <Grid Margin="8">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>

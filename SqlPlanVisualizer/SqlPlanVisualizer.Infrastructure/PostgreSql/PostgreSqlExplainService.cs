@@ -24,6 +24,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
             return GetPlanAsync(options, password, sql, true, cancellationToken);
         }
 
+        /// <summary>Ellenőrzött SELECT-hez kér JSON-tervet; az ANALYZE ág futtatja is a lekérdezést, a tranzakció végén visszagörget.</summary>
         private async Task<string> GetPlanAsync(DatabaseConnectionOptions options, string password, string sql, bool analyze, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(options);

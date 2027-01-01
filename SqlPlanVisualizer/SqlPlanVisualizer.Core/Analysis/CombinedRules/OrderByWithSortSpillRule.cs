@@ -11,6 +11,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules
     /// </summary>
     public class OrderByWithSortSpillRule : ICombinedAnalysisRule
     {
+        /// <summary>A fő lekérdezés rendezését a felső Sort lemezhasználatához köti, nem egy tetszőleges belső rendezéshez.</summary>
         public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
         {
             ArgumentNullException.ThrowIfNull(analysis);

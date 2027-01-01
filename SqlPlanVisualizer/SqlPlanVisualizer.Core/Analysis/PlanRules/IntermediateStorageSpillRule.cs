@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 {
     public class IntermediateStorageSpillRule : IPlanAnalysisRule
     {
+        /// <summary>A Storage=Disk mező alapján jelzi a köztes eredmény lemezre kerülését; a tárhely nem memóriaigény-becslés.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

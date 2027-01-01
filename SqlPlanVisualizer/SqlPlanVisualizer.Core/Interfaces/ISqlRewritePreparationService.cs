@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Interfaces;
 /// <summary>Az átírás előtt lekéri a szükséges katalógusadatokat; a felhasználó SELECT-jét nem futtatja.</summary>
 public interface ISqlRewritePreparationService
 {
+    /// <summary>Az egyértelműen feloldható oszlopok metaadataival készít javaslatokat és előkészítési üzeneteket.</summary>
     Task<SqlRewritePreparationResult> SuggestAsync(string document, SqlStatementSummary statement,
         DatabaseConnectionOptions options, string password, CancellationToken token = default);
 }

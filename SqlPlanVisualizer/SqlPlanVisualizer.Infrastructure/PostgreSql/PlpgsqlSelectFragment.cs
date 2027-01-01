@@ -9,6 +9,7 @@ public sealed class PlpgsqlSelectFragment
 {
     private const int ReservedParameterStart = 1000000;
     private readonly Dictionary<int, Node> _bindings = [];
+    /// <summary>A rutin változóhivatkozásait elkülönített szimbolikus paraméterekre cseréli, megőrizve az eredeti AST-csomópontokat.</summary>
     internal PlpgsqlSelectFragment(int number, int start, int length, string originalText, string sql, RoutineQueryContext context,
         string? intoClause, IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers)
     {
@@ -51,6 +52,7 @@ public sealed class PlpgsqlSelectFragment
     public RoutineQueryContext Context { get; }
     public string? IntoClause { get; }
 
+    /// <summary>A szimbolikus és pozicionális paramétereket a rutin bemeneti paramétereinek indexéhez rendeli.</summary>
     private IReadOnlyDictionary<int, int> InputBindings(ParseResult parsed, IReadOnlyList<RoutineInputParameter> parameters, string routineName)
     {
         var result = new Dictionary<int, int>();
@@ -73,6 +75,7 @@ public sealed class PlpgsqlSelectFragment
         return result;
     }
 
+    /// <summary>Deklarált típust ad a bekötött paraméterekhez, hogy az átíró szabály ne veszítse el a típusinformációt.</summary>
     internal (string Sql, IReadOnlyDictionary<int, int> Bindings) PrepareWithParameters(IReadOnlyList<RoutineInputParameter> parameters, string routineName)
     {
         var parsed = new PostgreSqlQueryParser().Parse(RewriteSql);
@@ -89,6 +92,7 @@ public sealed class PlpgsqlSelectFragment
     internal bool HasQualifiedInput(IReadOnlyDictionary<int, int> bindings) => _bindings
         .Any(binding => bindings.ContainsKey(binding.Key) && binding.Value.ColumnRef.Fields.Count > 1);
 
+    /// <summary>Az átírt AST-ben visszateszi az eredeti változóneveket; a tesztértékek nem kerülnek a mentett rutinba.</summary>
     public string RestoreBindings(string rewrittenSql)
     {
         var parsed = new ExplainQueryValidator().ParseValidated(rewrittenSql);
@@ -102,6 +106,7 @@ public sealed class PlpgsqlSelectFragment
         return RoutineSqlPreparation.Deparse(parsed);
     }
 
+    /// <summary>A SELECT-ből visszaállítja az eredeti PERFORM vagy SELECT INTO alakot, a célváltozók megtartásával.</summary>
     internal string ReplacementText(string restoredSql)
     {
         string sql = restoredSql.Trim().TrimEnd(';');

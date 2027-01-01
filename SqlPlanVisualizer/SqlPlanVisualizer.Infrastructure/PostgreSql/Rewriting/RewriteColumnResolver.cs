@@ -9,12 +9,14 @@ public static class RewriteColumnResolver
 {
     public static bool RequiresTypeCheck(string ruleId) => RuleCatalog.Classify(ruleId)?.RequiredType is not null;
 
+    /// <summary>Az adott feltétel egyetlen oszlopát egyértelmű fizikai táblához köti, majd hozzákapcsolja a szabály típusigényét.</summary>
     public static RewriteMetadataRequirement? Resolve(string ruleId, SelectStmt select, Node predicate, ParseResult? document = null)
     {
         RewriteTypeRequirement? type = RuleCatalog.Classify(ruleId)?.RequiredType;
         if (type is null)
             return null;
         var relations = new List<RangeVar>();
+        // A származtatott tábla vagy átnevezett JOIN eltakarja a belső fizikai táblaneveket.
         var hidden = new List<string>();
         bool Visit(Node node)
         {

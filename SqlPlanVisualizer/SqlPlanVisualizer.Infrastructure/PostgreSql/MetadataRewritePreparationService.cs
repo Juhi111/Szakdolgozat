@@ -10,6 +10,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>A normál SQL és a rutinból kiemelt SELECT-ek azonos katalógusfeloldással kapnak átírásokat.</summary>
 public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataService metadata) : ISqlRewritePreparationService
 {
+    /// <summary>A vizsgált SQL tábláihoz közös metaadatot tölt, majd ezekkel állítja elő az összetett átírási javaslatokat.</summary>
     public async Task<SqlRewritePreparationResult> SuggestAsync(string document, SqlStatementSummary statement,
         DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
@@ -22,6 +23,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         return new(suggestions, notices);
     }
 
+    /// <summary>A kiemelt rutin-SELECT-eket készíti elő; kulcsokra épülő átírást csak explicit sémájú táblákhoz enged.</summary>
     internal async Task<RoutineOptimizationPlan> PrepareRoutineAsync(RoutineSource source, RoutineOptimizationPlanner planner,
         DatabaseConnectionOptions options, string password, CancellationToken token = default)
     {
@@ -45,6 +47,7 @@ public sealed class MetadataRewritePreparationService(IDatabaseIndexMetadataServ
         return notices.Count == 0 ? plan : plan with { Notices = plan.Notices.Concat(notices).Distinct().ToArray() };
     }
 
+    /// <summary>Korlátozott számú tábla adatait tölti; lekérési hibánál figyelmeztetéssel hagyja ki a metaadatfüggő átírásokat.</summary>
     private async Task<(IReadOnlyList<DatabaseTableMetadata> Tables, IReadOnlyList<string> Notices)> LoadAsync(
         IReadOnlyList<DatabaseTableReference> references, DatabaseConnectionOptions options, string password, CancellationToken token)
     {

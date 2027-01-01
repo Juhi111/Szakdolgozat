@@ -29,6 +29,7 @@ public sealed record PlanOrigin
     public string? Schema { get; init; }
     public string? Username { get; init; }
 
+    /// <summary>Rögzíti, mely SQL-hez, kapcsolathoz és mérési módhoz tartozik a terv; jelszót nem tárol.</summary>
     public static PlanOrigin FromDatabase(DatabaseConnectionOptions source, string sql, int statementIndex,
         PlanCaptureMode mode, DateTimeOffset capturedAt) => new()
     {

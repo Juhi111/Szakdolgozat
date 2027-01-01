@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Desktop.Configuration
 {
+    // Az appsettings.json elemzési küszöbei; az AppSettingsLoader ellenőrzi, a gyárak szabályokhoz rendelik őket.
     public class HighHeapFetchesSettings
     {
         public required double MinimumHeapFetches { get; init; }

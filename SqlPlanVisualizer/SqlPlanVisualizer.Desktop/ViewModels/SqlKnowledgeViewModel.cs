@@ -6,6 +6,7 @@ using SqlPlanVisualizer.Core.Analysis;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
+/// <summary>A beágyazott tudástár keresése, szabálybesorolási szűrése és cikkek közötti navigációja.</summary>
 public sealed class SqlKnowledgeViewModel : ObservableObject
 {
     private readonly Stack<string> _navigation = new();
@@ -83,6 +84,7 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
     public string ResultsText => Articles.Count == 0 ? "Nincs találat. Próbálj más keresést vagy témakört." : $"{Articles.Count} téma";
     public SqlKnowledgeViewModel() => Filter();
     public bool OpenRule(string? id) => SqlKnowledgeCatalog.ForRule(id) is { } article && OpenArticle(article.Id);
+    /// <summary>Azonosító alapján nyit cikket, és eltárolja a korábbi cikket a visszalépéshez.</summary>
     public bool OpenArticle(string id)
     {
         if (SqlKnowledgeCatalog.Find(id) is not { } article) return false;
@@ -91,11 +93,13 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
         OnPropertyChanged(nameof(CanGoBack));
         return true;
     }
+    /// <summary>A tudástáron belüli előző cikkre lép vissza.</summary>
     public void Back()
     {
         if (_navigation.TryPop(out var id) && SqlKnowledgeCatalog.Find(id) is { } article) SelectWithoutFilter(article);
         OnPropertyChanged(nameof(CanGoBack));
     }
+    /// <summary>Hivatkozás követésekor feloldja a szűrőket, hogy a célcikk biztosan látható legyen.</summary>
     private void SelectWithoutFilter(SqlKnowledgeArticle article)
     {
         _search = "";
@@ -111,6 +115,7 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
         Filter();
         SelectedArticle = article;
     }
+    /// <summary>A cikkhez kapcsolt szabályok besorolásán ellenőrzi a kiválasztott csoportot és alkalmazási módot.</summary>
     private bool MatchesRuleFilters(SqlKnowledgeArticle article)
     {
         if (RuleFamily == AllFamilies && RuleApplication == AllApplications && !OfflineRewritesOnly)
@@ -122,6 +127,7 @@ public sealed class SqlKnowledgeViewModel : ObservableObject
             (!OfflineRewritesOnly || rule.CanSuggestOffline));
     }
 
+    /// <summary>Keresési és szabályszűrés után témakör, majd magyar cím szerinti sorrendben frissíti a cikklistát.</summary>
     private void Filter()
     {
         var selected = SelectedArticle;

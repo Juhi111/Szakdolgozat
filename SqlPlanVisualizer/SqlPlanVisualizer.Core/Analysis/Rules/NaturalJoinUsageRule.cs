@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class NaturalJoinUsageRule : ISqlAnalysisRule
     {
+        /// <summary>A NATURAL JOIN sémafüggő oszlopválasztását jelzi; explicit kapcsolási kulcsokat nem talál ki helyette.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

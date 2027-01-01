@@ -11,6 +11,7 @@ internal sealed class RoutineSelectContext
     private readonly HashSet<string> _writtenRelations = new(StringComparer.Ordinal);
     private string _unknownState = "";
 
+    /// <summary>Összegyűjti a módosított vagy elfedett paramétereket, az írt táblákat és a nem követhető rutinállapotot.</summary>
     internal static RoutineSelectContext FromPlpgsql(PlpgsqlRoutineDocument document)
     {
         var result = new RoutineSelectContext();
@@ -68,6 +69,7 @@ internal sealed class RoutineSelectContext
         }
     }
 
+    /// <summary>Az SQL-törzs utasításaiból összegyűjti a külön SELECT-mérést befolyásoló írásokat.</summary>
     internal static RoutineSelectContext FromSql(ParseResult statements)
     {
         var result = new RoutineSelectContext();
@@ -75,6 +77,7 @@ internal sealed class RoutineSelectContext
         return result;
     }
 
+    /// <summary>Jelöli a mellékhatásos utasításokat és táblamódosításokat; ismeretlen függvényt nem tekint automatikusan tiszta olvasásnak.</summary>
     private void ReadStatement(ParseResult parsed, bool statement)
     {
         try
@@ -107,6 +110,7 @@ internal sealed class RoutineSelectContext
     }
 
 
+    /// <summary>Rövid indokot ad, ha a kiemelt SELECT bemenete vagy olvasott táblája függhet a rutin korábbi lépéseitől.</summary>
     internal string BlockReason(string sql, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<RoutineInputParameter> parameters)
     {
         foreach (var index in bindings.Values)

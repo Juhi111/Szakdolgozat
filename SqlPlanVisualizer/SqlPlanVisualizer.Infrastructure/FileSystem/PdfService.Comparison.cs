@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem;
 
 public partial class PdfService
 {
+    /// <summary>A részletes exporthoz a forrásokat, ellenőrzéseket, mérési köröket és tervmegfigyeléseket írja ki.</summary>
     private static void ComposeComparison(ColumnDescriptor column, SqlRewriteComparison result)
     {
         column.Item().Text("SQL-javaslat és tervösszehasonlítás").FontSize(22).SemiBold().FontColor(Colors.Blue.Darken3);
@@ -112,6 +113,7 @@ public partial class PdfService
             });
     }
 
+    /// <summary>A tervfát iteratívan járja be, számozott útvonalakkal, hogy a PDF-ben is követhető legyen a hierarchia.</summary>
     private static void PlanOutline(ColumnDescriptor column, string title, PlanNode root)
     {
         SectionTitle(column, title);

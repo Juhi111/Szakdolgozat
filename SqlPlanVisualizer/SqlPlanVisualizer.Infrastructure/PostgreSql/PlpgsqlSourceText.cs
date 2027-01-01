@@ -12,6 +12,7 @@ internal sealed class PlpgsqlSourceText(string body)
     private readonly Utf8OffsetMapper offsets = new(body);
     internal IReadOnlyList<PlpgsqlNativeParser.Token> Tokens { get; } = PlpgsqlNativeParser.Scan(body);
 
+    /// <summary>A parserből kapott lekérdezést tokenhatáron és megfelelő PL/pgSQL-környezetben keresi; átfedő találatot elutasít.</summary>
     internal PlpgsqlSourceSpan Locate(PlpgsqlQueryCandidate candidate, IReadOnlyList<(int Start, int End)> occupied)
     {
         byte[] query = Encoding.UTF8.GetBytes(candidate.Sql);
@@ -37,6 +38,7 @@ internal sealed class PlpgsqlSourceText(string body)
         return matches[0];
     }
 
+    /// <summary>Azonos SQL-szövegek közül a RETURN QUERY, FOR vagy más környezeti kulcsszavakkal választ.</summary>
     private bool MatchesContext(PlpgsqlQueryCandidate candidate, int index, string first)
     {
         string expected = candidate.Context == RoutineQueryContext.Perform ? "PERFORM" : first;
@@ -52,6 +54,7 @@ internal sealed class PlpgsqlSourceText(string body)
         };
     }
 
+    /// <summary>A natív parser SELECT/PERFORM és INTO normalizálását figyelembe véve állítja vissza a forrástartományt.</summary>
     private PlpgsqlSourceSpan? MatchSource(PlpgsqlQueryCandidate candidate, byte[] query, int tokenIndex)
     {
         var token = Tokens[tokenIndex];
@@ -87,6 +90,7 @@ internal sealed class PlpgsqlSourceText(string body)
         return new(token.Start, end, into);
     }
 
+    /// <summary>UTF-8 bájtokon illeszt; csak az INTO helyén megengedett, parser által szóközre cserélt eltérést fogadja el.</summary>
     private static bool MatchQueryBytes(byte[] query, byte[] actual, bool allowInto, out int firstDifference, out int lastDifference)
     {
         firstDifference = lastDifference = -1;
@@ -100,6 +104,7 @@ internal sealed class PlpgsqlSourceText(string body)
         return true;
     }
 
+    /// <summary>A parser sorszámával is ellenőrzi a találatot, a több sorba tördelt bevezető kulcsszavakat megengedve.</summary>
     private void VerifySourceLine(PlpgsqlQueryCandidate candidate, int start)
     {
         int index = 0;
@@ -110,6 +115,7 @@ internal sealed class PlpgsqlSourceText(string body)
         if (!expressionAfterKeyword) throw new InvalidOperationException("Az SQL sorpozíciója nem egyezik a PL/pgSQL fával.");
     }
 
+    /// <summary>Tokenenként követi a zárójeleket, és megadja a bennük kezdődő SELECT/WITH karaktertartományait.</summary>
     internal static IReadOnlyList<PlpgsqlSourceSpan> ParenthesizedSelects(string sql)
     {
         var tokens = PlpgsqlNativeParser.Scan(sql);

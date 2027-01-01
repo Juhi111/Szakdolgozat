@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class DateCastInPredicateRule : ISqlAnalysisRule
     {
+        /// <summary>A dátummá alakított oszlop szűrését emeli ki; a megfelelő tartomány függ az eredeti oszloptípustól.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

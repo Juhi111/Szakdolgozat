@@ -2,6 +2,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Az egészosztásra figyelmeztető elemzés közös, típuskonverziót is felismerő mintája.</summary>
 internal static class IntegerDivisionPattern
 {
     public static bool IsInteger(Node? node) => RewriteAst.Integer(node, out _) ||

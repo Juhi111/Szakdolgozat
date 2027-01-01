@@ -7,9 +7,11 @@ using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A helyi tudástár cikkválasztását követi, és a szövegben található belső linkeket navigációvá alakítja.</summary>
 public partial class SqlKnowledgeView : UserControl
 {
     private SqlKnowledgeViewModel? ViewModel => DataContext as SqlKnowledgeViewModel;
+    /// <summary>Beköti a cikkváltást és a szövegbe ágyazott helyi hivatkozások követését.</summary>
     public SqlKnowledgeView()
     {
         InitializeComponent();
@@ -22,6 +24,7 @@ public partial class SqlKnowledgeView : UserControl
         AddHandler(KnowledgeTextBlock.ArticleRequestedEvent, new EventHandler<KnowledgeArticleEventArgs>((_, e) => { if (ViewModel?.OpenArticle(e.ArticleId) == true) e.Handled = true; }));
         Loaded += (_, _) => { if (DataContext is null) DataContext = new SqlKnowledgeViewModel(); RenderState(); };
     }
+    /// <summary>A kiválasztott cikk változásakor frissíti a látható tartalmi szakaszokat.</summary>
     private void Changed(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(SqlKnowledgeViewModel.SelectedArticle))
@@ -30,6 +33,7 @@ public partial class SqlKnowledgeView : UserControl
             if (ViewModel?.SelectedArticle is { } article) ArticleList.ScrollIntoView(article);
         }
     }
+    /// <summary>Csak a kiválasztott cikkben ténylegesen létező magyarázat- és példaszakaszokat jeleníti meg.</summary>
     private void RenderState()
     {
         var article = ViewModel?.SelectedArticle;
@@ -40,6 +44,7 @@ public partial class SqlKnowledgeView : UserControl
         EmptyMessage.Visibility = article is null ? Visibility.Visible : Visibility.Collapsed;
     }
     private void Back_Click(object sender, RoutedEventArgs e) => ViewModel?.Back();
+    /// <summary>A kiválasztott cikkhez tartozó részletes példatárat külön ablakban nyitja meg.</summary>
     private void Detailed_Click(object sender, RoutedEventArgs e)
     {
         if (ViewModel?.SelectedArticle?.DetailedArticleId is { } id) KnowledgeWindowService.Open(Window.GetWindow(this), id);

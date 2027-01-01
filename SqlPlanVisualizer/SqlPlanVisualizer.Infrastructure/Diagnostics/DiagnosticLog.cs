@@ -13,6 +13,7 @@ public sealed class DiagnosticLog
     public static DiagnosticLog Default { get; } = new(DefaultDirectory);
     public DiagnosticLog(string directory) => _directory = directory;
 
+    /// <summary>Korlátozott méretű napi JSONL-naplóba ír technikai hibaláncot; SQL-t, jelszót és nyers hibaüzenetet nem ment.</summary>
     public void Write(string operation, Exception error, DiagnosticContext? context = null)
     {
         // A napló hibája nem írhatja felül az eredeti művelet eredményét.

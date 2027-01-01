@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>Az egyenlőségi operátorral végzett NULL összehasonlításokat rögzíti.</summary>
     public class NullComparisonCollector : CollectorBase<A_Expr>
     {
+        /// <summary>Mindkét operandust ellenőrzi, mert a NULL az egyenlőség bármelyik oldalán állhat.</summary>
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp)

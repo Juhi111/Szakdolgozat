@@ -1,6 +1,7 @@
 <UserControl xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:SqlPlanVisualizer.Desktop.Controls" x:Class="SqlPlanVisualizer.Desktop.Views.PlanComparisonView"
     x:Name="ComparisonRoot" Foreground="#171D2D">
+    <!-- A saját függőségi tulajdonságok két gráfot és egy változásmodellt adnak; a kijelölt csomópont részletei közös panelre kerülnek. -->
     <UserControl.Resources>
         <DataTemplate x:Key="PlanChangeTemplate">
             <Border BorderBrush="#D6E0EA" BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,0,0,10">

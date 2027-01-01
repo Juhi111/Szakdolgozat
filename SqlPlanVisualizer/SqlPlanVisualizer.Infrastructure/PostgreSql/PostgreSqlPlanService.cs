@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
     /// </summary>
     public class PostgreSqlPlanService
     {
+        /// <summary>A nem kötelező JIT összidőt csak véges, nem negatív JSON-számként fogadja el.</summary>
         private static double? ReadJitTime(System.Text.Json.JsonElement? jit)
         {
             if (jit is { ValueKind: System.Text.Json.JsonValueKind.Object } value &&

@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class LeadingWildcardSearchRule : ISqlAnalysisRule
     {
+        /// <summary>A kezdő helyettesítő karakteres kereséseket jelzi, megőrizve a részszövegkeresés jelentését.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

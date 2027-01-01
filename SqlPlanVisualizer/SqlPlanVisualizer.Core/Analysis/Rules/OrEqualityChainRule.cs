@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules;
 
 public sealed class OrEqualityChainRule : ISqlAnalysisRule
 {
+    /// <summary>Az azonos oszlopra kapcsolt OR-egyenlőségeket jelzi lehetséges IN-listaként.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

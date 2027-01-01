@@ -18,6 +18,7 @@ public sealed class KnowledgeTextBlock : TextBlock
     public string Markup { get => (string)GetValue(MarkupProperty); set => SetValue(MarkupProperty, value); }
     public event EventHandler<KnowledgeArticleEventArgs> ArticleRequested { add => AddHandler(ArticleRequestedEvent, value); remove => RemoveHandler(ArticleRequestedEvent, value); }
     public KnowledgeTextBlock() => TextWrapping = TextWrapping.Wrap;
+    /// <summary>A helyi szövegjelölésből szövegrészeket és ellenőrzött cikkhivatkozásokat készít.</summary>
     private static void Changed(DependencyObject sender, DependencyPropertyChangedEventArgs e)
     {
         var block = (KnowledgeTextBlock)sender;

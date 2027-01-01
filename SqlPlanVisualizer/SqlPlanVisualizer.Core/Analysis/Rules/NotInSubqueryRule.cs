@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class NotInSubqueryRule : ISqlAnalysisRule
     {
+        /// <summary>Az alkérdéses NOT IN NULL-érzékenységét jelzi; biztonságos cseréhez további bizonyíték kell.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

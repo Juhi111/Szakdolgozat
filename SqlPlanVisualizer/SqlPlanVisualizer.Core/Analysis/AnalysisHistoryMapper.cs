@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis
     /// <summary>A párosított elemzésből előzményként menthető bejegyzést készít.</summary>
     public class AnalysisHistoryMapper
     {
+        /// <summary>Menthető adatokká alakítja az élő elemzést; a csomópontkapcsolatokat útvonallal, a forrásokat csak engedélyezéskor őrzi meg.</summary>
         public AnalysisHistoryEntry Map(
             CombinedAnalysisResult analysis,
             bool includeSourceFiles,

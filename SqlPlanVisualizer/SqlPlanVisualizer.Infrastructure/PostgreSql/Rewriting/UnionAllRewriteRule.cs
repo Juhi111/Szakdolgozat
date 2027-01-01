@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Csak bizonyított egyediség és egymást kizáró ágak mellett ajánl UNION ALL-t.</summary>
 public sealed class UnionAllRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public const string Id = "DISJOINT_UNION_ALL_REWRITE";
@@ -12,6 +13,7 @@ public sealed class UnionAllRewriteRule(IEnumerable<DatabaseTableMetadata>? tabl
     protected override List<SelectStmt> CandidateScopes(ParseResult parsed) => RewriteAst.QueryScopes(parsed).Count == 0
         ? [] : parsed.Descendants<SelectStmt>().Where(s => s.Op == SetOperation.SetopUnion).ToList();
     protected override bool Supports(SelectStmt s) => s.Op == SetOperation.SetopUnion && !s.All && s.WithClause is null;
+    /// <summary>A teljes kulcsot és az eltérő szűrőkonstansokat ellenőrzi, mielőtt elhagyná az ágak közös duplikációszűrését.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         if (s.Larg is not { } a || s.Rarg is not { } b || !Simple(a) || !Simple(b) || a.WithClause is not null || b.WithClause is not null ||

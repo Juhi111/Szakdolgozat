@@ -26,6 +26,7 @@ internal sealed class RewriteMeasurementLimits
     internal int PlanCommandTimeoutSeconds => CommandTimeoutSeconds(PlanTimeoutMilliseconds);
     internal static int MetadataCommandTimeoutSeconds => CommandTimeoutSeconds(MetadataTimeoutMilliseconds);
 
+    /// <summary>A kapcsolódás, eredményellenőrzés, két bemelegítés és minden mérési pár felső korlátjából képez teljes időkeretet.</summary>
     internal TimeSpan ExecutionTimeout(int measurementPairs)
     {
         RewriteMeasurementPolicy.ValidatePairs(measurementPairs);

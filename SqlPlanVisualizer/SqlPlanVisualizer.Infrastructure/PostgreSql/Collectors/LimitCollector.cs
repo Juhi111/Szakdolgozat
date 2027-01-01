@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A legkülső SELECT pozitív konstans sorkorlátját és rendezésének jelenlétét gyűjti.</summary>
     public class LimitCollector : CollectorBase<SelectStmt>
     {
+        /// <summary>A belső SELECT-ek helyett a teljes eredményre vonatkozó sorkorlátot vizsgálja.</summary>
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (context.FindAncestor<SelectStmt>() is not null || context.Parent is not null)

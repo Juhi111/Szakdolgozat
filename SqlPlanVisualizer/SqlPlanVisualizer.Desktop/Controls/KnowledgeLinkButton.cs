@@ -4,6 +4,7 @@ using SqlPlanVisualizer.Core.Knowledge;
 using SqlPlanVisualizer.Desktop.Services;
 namespace SqlPlanVisualizer.Desktop.Controls;
 
+/// <summary>Szabályazonosítóból helyi tudástári hivatkozást képez, és hiányzó cikk esetén elrejti a gombot.</summary>
 public sealed class KnowledgeLinkButton : Button
 {
     public static readonly DependencyProperty RuleIdProperty = DependencyProperty.Register(nameof(RuleId), typeof(string), typeof(KnowledgeLinkButton),
@@ -20,12 +21,14 @@ public sealed class KnowledgeLinkButton : Button
         Margin = new Thickness(0, 8, 0, 5);
         UpdateLink();
     }
+    /// <summary>A szabályhoz tartozó helyi cikk elérhetősége alapján állítja a gomb láthatóságát.</summary>
     private void UpdateLink()
     {
         var article = KnowledgeCatalog.ForRule(RuleId);
         Visibility = article is null ? Visibility.Collapsed : Visibility.Visible;
         ToolTip = article?.Title;
     }
+    /// <summary>A szabály részletes magyarázatát a közösen kezelt tudástárablakban nyitja meg.</summary>
     protected override void OnClick()
     {
         base.OnClick();

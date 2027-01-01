@@ -2,12 +2,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A támogatott EXISTS belsejéből elhagyja a létezést nem befolyásoló elemeket.</summary>
 public sealed class ExistsSimplificationRewriteRule : StructuralRewriteRule
 {
     public const string Id = "EXISTS_SIMPLIFICATION_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "Fölösleges elemek elhagyása a létezésvizsgálatból";
     protected override string Explanation => "Az EXISTS csak azt vizsgálja, van-e sor. A támogatott egyszerű SELECT-ben elhagyjuk a DISTINCT-et, a rendezést és a pozitív konstans LIMIT-et; a kimenetet SELECT 1-re egyszerűsítjük.";
+    /// <summary>A védelem által elfogadott EXISTS-t SELECT 1-re egyszerűsíti, és elhagyja a fölösleges kiegészítéseket.</summary>
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;
@@ -24,6 +26,7 @@ public sealed class ExistsSimplificationRewriteRule : StructuralRewriteRule
         return changed;
     }
 
+    /// <summary>Kizárja azokat az elemeket, amelyek egyetlen sor létét vagy a kiértékelés mellékhatását megváltoztathatnák.</summary>
     private static bool CanSimplify(SelectStmt query)
     {
         if (query.Op != SetOperation.SetopNone || query.WithClause is not null || query.FromClause.Count == 0 ||

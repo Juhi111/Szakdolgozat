@@ -2,12 +2,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A darabszám helyett csak létezést vizsgáló feltételhez épít EXISTS allekérdezést.</summary>
 public sealed class CountExistenceRewriteRule : PredicateRewriteRule
 {
     protected override string RuleId => "COUNT_EXISTENCE_REWRITE";
     protected override string Title => "Darabszám helyett létezésvizsgálat";
     protected override string Explanation => "A COUNT összehasonlítása csak a megfelelő sor létezését vizsgálta. EXISTS vagy NOT EXISTS alakot készítettünk, a korrelált szűrés megtartásával.";
     protected override string Preconditions => "Közvetlen táblákból és JOIN-okból álló COUNT(*) vagy minősített belső oszlopot számoló COUNT allekérdezés; nincs GROUP BY, HAVING, LIMIT, OFFSET vagy függvényes szűrés. A szűrés kiértékelése ne okozzon hibát vagy mellékhatást: az EXISTS korábban leállhat.";
+    /// <summary>A COUNT(oszlop) NULL-kizárását külön szűrőben őrzi meg, majd SELECT 1-es EXISTS-t készít.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         if (predicate.AExpr is not { } expression || !CountExistencePattern.TryRead(expression, out var select, out bool negate))

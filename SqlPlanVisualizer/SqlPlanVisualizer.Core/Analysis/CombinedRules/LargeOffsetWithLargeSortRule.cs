@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
 public class LargeOffsetWithLargeSortRule : ICombinedAnalysisRule
 {
+    /// <summary>A felső szintű OFFSET és a hozzá tartozó nagy rendezési bemenet együttes megfigyelését állítja elő.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

@@ -19,6 +19,7 @@ public partial class QuickOptimizationViewModel
     public bool CanFetchPlan => CanRunSqlActions && _databaseSession.HasConfiguration && !string.IsNullOrWhiteSpace(SqlText);
     public ICommand FetchPlanCommand { get; private set; } = null!;
 
+    /// <summary>Beköti a tervlekérést és a megállapításokból indított tudástári/csomópont-navigációt.</summary>
     private void InitializePlanAnalysis(IDatabaseExplainService explainService)
     {
         _planAnalysis = new(_workflow, explainService);
@@ -28,11 +29,13 @@ public partial class QuickOptimizationViewModel
     }
 
     private Task RecordCurrentAsync() => History.RecordAnalysisAsync(CaptureCurrent);
+    /// <summary>Megszakítja az élő tervlekérést és a korábban mért rutintervek megnyitását is.</summary>
     public void CancelPlan()
     {
         _planCancellation?.Cancel();
         CancelRoutinePlans();
     }
+    /// <summary>Új megjelenítési forrás előtt leállítja a régi munkát, és verzióváltással kizárja annak késői eredményeit.</summary>
     private void SuspendLivePublication()
     {
         _analysisCancellation?.Cancel();
@@ -41,6 +44,7 @@ public partial class QuickOptimizationViewModel
         CancelMeasurement();
         RoutineBatch.Cancel();
     }
+    /// <summary>Csak az élő elemzést üríti; az archív és offline nézet önálló állapot marad.</summary>
     private void ClearLiveAnalysis()
     {
         CancelPlan();
@@ -50,6 +54,7 @@ public partial class QuickOptimizationViewModel
         _analysis.Clear();
     }
 
+    /// <summary>Terv nélküli SQL-elemzést rögzít; a helykitöltő terv nem tényleges EXPLAIN-eredmény.</summary>
     private void ShowSqlAnalysis(SqlDocumentAnalysis analysis, string sql, AnalysisSource source)
     {
         var result = new CombinedAnalysisResult(new(analysis.Summary.Statements[0], new ExecutionPlan(1, new PlanNode { NodeType = "SQL-elemzés" })), analysis.Findings, []);
@@ -58,6 +63,7 @@ public partial class QuickOptimizationViewModel
         Diagnostics.ShowSql(analysis);
     }
 
+    /// <summary>Az eredeti és javasolt eredményt együtt adja át a munkaterületnek, a tervnézetnek és a megállapításoknak.</summary>
     public void ViewComparison(SqlRewriteComparison comparison, AnalysisSource source = AnalysisSource.Live)
     {
         ClearOfflineSuggestions();
@@ -69,6 +75,7 @@ public partial class QuickOptimizationViewModel
 
     public Task FetchPlanAsync() => FetchPlanCoreAsync(false);
 
+    /// <summary>Lefuttatja az eredeti SELECT tervlekérését, majd az aktuális kérés eredményét megjeleníti és opcionálisan archiválja.</summary>
     private async Task FetchPlanCoreAsync(bool fromWorkflow)
     {
         RefreshConnectionStatus();

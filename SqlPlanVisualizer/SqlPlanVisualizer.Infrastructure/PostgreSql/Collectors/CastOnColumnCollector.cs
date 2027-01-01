@@ -7,10 +7,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A szűrésben közvetlen oszlopra alkalmazott típuskonverziókat gyűjti.</summary>
     public class CastOnColumnCollector : CollectorBase<TypeCast>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>Az oszlop és céltípus mellett külön jelöli az egyszerű DATE/TEXT konverziókat.</summary>
         protected override void CollectNode(TypeCast typeCast, NodeVisit context, SqlStatementSummary summary)
         {
             AstClause clause = contextResolver.GetClause(context);
@@ -45,6 +47,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             );
         }
 
+        /// <summary>A céltípus névrészeit ponttal egyesíti; hiányos vagy nem névként tárolt mezőnél nem találgat.</summary>
         private static bool TryReadTargetTypeName(TypeCast typeCast, out string targetTypeName)
         {
             targetTypeName = string.Empty;

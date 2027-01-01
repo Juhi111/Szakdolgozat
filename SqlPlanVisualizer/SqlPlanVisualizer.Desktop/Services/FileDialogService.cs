@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Desktop.Services;
 /// </summary>
 public class FileDialogService
 {
+    /// <summary>Mentési célfájlt kér; a megszakított párbeszédablak null értéket ad vissza.</summary>
     public string? SelectSqlSavePath(string defaultFileName)
     {
         var dialog = new Microsoft.Win32.SaveFileDialog
@@ -24,6 +25,7 @@ public class FileDialogService
 
     public string? SelectJsonFile() => SelectFile("EXPLAIN JSON-fájl kiválasztása", "JSON-fájlok (*.json)|*.json");
 
+    /// <summary>Egy létező SQL- vagy JSON-fájl útvonalát kéri be, a tartalmat még nem olvassa.</summary>
     private static string? SelectFile(string title, string filter)
     {
         var fileBrowser = new Microsoft.Win32.OpenFileDialog

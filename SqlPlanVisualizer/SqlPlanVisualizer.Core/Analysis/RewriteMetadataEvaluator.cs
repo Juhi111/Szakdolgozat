@@ -4,6 +4,7 @@ namespace SqlPlanVisualizer.Core.Analysis;
 
 public static class RewriteMetadataEvaluator
 {
+    /// <summary>Az oszlop igazolt beépített típusát veti össze a szabály igényével; az ismeretlen típus nem jelent teljesült feltételt.</summary>
     public static RewriteMetadataCheck Evaluate(RewriteTypeRequirement requirement, DatabaseColumnMetadata? column)
     {
         if (requirement == RewriteTypeRequirement.Timestamp && (column is null || column.IsDomain || column.TypeSchema != "pg_catalog"))

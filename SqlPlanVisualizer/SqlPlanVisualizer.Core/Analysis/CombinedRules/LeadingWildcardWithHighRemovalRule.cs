@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
+/// <summary>A közös feltétel-összekapcsoláshoz a(z) kezdő helyettesítő karakter SQL-szabályát és a hozzá tartozó magyarázatot adja meg.</summary>
 public sealed class LeadingWildcardWithHighRemovalRule : PredicateWithHighRemovalRule
 {
     public LeadingWildcardWithHighRemovalRule() : base(

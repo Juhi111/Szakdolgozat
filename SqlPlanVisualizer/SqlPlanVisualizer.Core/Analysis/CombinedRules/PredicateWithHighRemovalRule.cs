@@ -19,6 +19,7 @@ public abstract class PredicateWithHighRemovalRule : ICombinedAnalysisRule
         this.recommendation = recommendation;
     }
 
+    /// <summary>Csak azonos táblához, tervcsomóponthoz és feltétel-aláíráshoz tartozó SQL- és sorvesztési találatot kapcsol össze.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

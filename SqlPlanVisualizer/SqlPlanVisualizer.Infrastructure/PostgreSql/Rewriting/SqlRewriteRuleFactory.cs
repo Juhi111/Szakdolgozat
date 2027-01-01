@@ -11,8 +11,10 @@ public static class SqlRewriteRuleFactory
     public static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables = null) =>
         CreateDefault(tables, RewriteAst.Parse);
 
+    /// <summary>A szabálykészlet egy közös, csak olvasott parse-eredményt használ az egymás utáni próbákhoz.</summary>
     internal static IReadOnlyList<ISqlRewriteRule> CreateDefault(IEnumerable<DatabaseTableMetadata>? tables, Func<string, ParseResult> parse)
     {
+        // Csak az utolsó SQL fáját tartjuk meg; minden módosító szabály saját másolaton dolgozik.
         var gate = new object();
         string? lastSql = null;
         ParseResult? lastParsed = null;
@@ -37,6 +39,7 @@ public static class SqlRewriteRuleFactory
         }).ToArray();
     }
 
+    /// <summary>A katalógus szabályazonosítóját a tényleges átíró osztályra képezi; hiányzó bekötést hibával jelez.</summary>
     internal static PostgreSqlRewriteRule Create(string id, IEnumerable<DatabaseTableMetadata>? tables = null) => id switch
     {
         "ARITHMETIC_EQUALITY_REWRITE" => new ArithmeticEqualityRewriteRule(),

@@ -106,10 +106,12 @@ public static class SqlRewriteExplanations
             "A kihagyott oszlopok eltűnnek az eredményből. DISTINCT mellett a sorok száma is változhat.")
     };
 
+    /// <summary>Az átírási láncot szabályonként összevonja a megjelenítéshez, az előfordulások számát megtartva.</summary>
     public static IReadOnlyList<SqlRewriteExplanation> Describe(SqlRewriteSuggestion suggestion) => Collect(suggestion)
         .GroupBy(step => step.RuleId, StringComparer.Ordinal)
         .Select(group => group.First() with { OccurrenceCount = group.Sum(step => step.OccurrenceCount) }).ToArray();
 
+    /// <summary>Kibontja az összevont és kísérleti javaslatok lépéseit; a kísérlet automatikus előzménye sem vész el.</summary>
     private static IReadOnlyList<SqlRewriteExplanation> Collect(SqlRewriteSuggestion suggestion)
     {
         if (suggestion.IsExperimental)
@@ -123,15 +125,18 @@ public static class SqlRewriteExplanations
         return [DescribeRule(suggestion.RuleId, suggestion)];
     }
 
+    /// <summary>A kártyához rövid összegzést választ; az automatikus és kísérleti változatot külön nevezi meg.</summary>
     public static string Brief(SqlRewriteSuggestion suggestion) => suggestion.IsExperimental
         ? "Külön kipróbálható változat a kiválasztott módosításokkal. Az eredmény is megváltozhat."
         : suggestion.AppliedSteps.Count > 0 ? $"{Describe(suggestion).Sum(step => step.OccurrenceCount)} módosítást végeztünk. A lépések okát és példáit a Részletek fülön találod."
         : Explanations.TryGetValue(suggestion.RuleId, out var text) ? text.Change : suggestion.Explanation;
 
+    /// <summary>Az egyes lépések felhasználói ellenőrzéseit ismétlődés nélkül összefűzi.</summary>
     public static string Checks(SqlRewriteSuggestion suggestion) => string.Join("\n", Describe(suggestion)
         .Select(step => step.UserCheck).Where(text => !string.IsNullOrWhiteSpace(text)).Distinct());
 
     private static string OptionalRuleId(string choice) => "EXPERIMENTAL_" + choice.ToUpperInvariant() + "_REWRITE";
+    /// <summary>A szabályhoz tudástári címet és példát rendel; ismeretlen szabálynál a javaslat saját magyarázatát használja.</summary>
     private static SqlRewriteExplanation DescribeRule(string ruleId, SqlRewriteSuggestion fallback)
     {
         var article = SqlKnowledgeCatalog.ForRule(ruleId);

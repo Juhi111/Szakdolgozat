@@ -18,19 +18,23 @@ public sealed record QueryResultCheck(ResultCheckStatus Status, string Message, 
 
 public sealed record BenchmarkSample(int Round, bool OriginalFirst, double OriginalMilliseconds, double SuggestedMilliseconds);
 
+/// <summary>Az ismételt mérési párokból mediánt és óvatos teljesítményértékelést készít; nem futtat lekérdezést.</summary>
 public sealed class QueryBenchmark
 {
     private const double MinimumMeaningfulDifferencePercent = 5;
     private const double SubMillisecondThreshold = 1;
     private readonly bool _overlappingRanges;
     private double ChangePercent => (SuggestedMedian / OriginalMedian - 1) * 100;
+    /// <summary>Kis vagy átfedő mérési tartomány esetén nem tekinti egyértelműnek a mediánok eltérését.</summary>
     public bool IsSmallDifference(double percent) => Math.Abs(percent) < MinimumMeaningfulDifferencePercent || _overlappingRanges;
+    /// <summary>A javasolt medián változását számítja az eredetihez képest; nulla vagy nem véges arányt nem értékel.</summary>
     public bool TryGetChangePercent(out double percent)
     {
         percent = ChangePercent;
         return OriginalMedian > 0 && SuggestedMedian > 0 && double.IsFinite(percent);
     }
     private bool IsSubMillisecond => Math.Max(OriginalMedian, SuggestedMedian) < SubMillisecondThreshold;
+    /// <summary>Ellenőrzi a mérési párokat, majd a két változat idősorából külön mediánt és tartományátfedést számít.</summary>
     public QueryBenchmark(IEnumerable<BenchmarkSample> samples)
     {
         var values = samples.ToArray();
@@ -69,6 +73,7 @@ public sealed class QueryBenchmark
             change += " Mindkét futás 1 ms alatti; a különbség időben nagyon kicsi.";
         return correctness + change;
     }
+    /// <summary>A futásidőt az eredményellenőrzéssel együtt értékeli; üres vagy eltérő eredményből nem igazol helyes gyorsulást.</summary>
     public string Assess(QueryResultCheck check, string baselineName = "eredeti változat")
     {
         if (check.BothEmpty)
@@ -91,6 +96,7 @@ public sealed class QueryBenchmark
             : "Az ellenőrzött adatokon a javasolt változat kedvezőbbnek bizonyult. Más adatokkal és terheléssel is ellenőrizd.");
     }
     public string Method => "Egy bemelegítő pár után, váltogatott sorrendben futtatott EXPLAIN ANALYZE mérések, egy kapcsolaton és közös REPEATABLE READ adatpillanatban. A bemelegítés nincs a statisztikában. A terhelés és a gyorsítótár továbbra is befolyásolhatja az időket; ez nem tartós gyorsulási garancia.";
+    /// <summary>Rendezett sorozat középső értékét adja; páros darabszámnál a két középső elem átlagát veszi.</summary>
     private static double Median(double[] sorted)
     {
         int middle = sorted.Length / 2;

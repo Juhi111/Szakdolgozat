@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>A javaslatot az eredeti tervhez tartozó kapcsolaton kéri le; az eredeti elemzést nem módosítja.</summary>
 public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainService, SqlAnalysisService sqlAnalysis, PlanAnalysisService planAnalysis, IDatabaseMetadataService? metadataService = null, IDatabaseIndexMetadataService? relationalMetadataService = null, IRewriteExecutionService? executionService = null)
 {
+    /// <summary>Kizárja a másik SQL-hez, utasításhoz vagy adatbázis-kapcsolathoz tartozó terv újrafelhasználását.</summary>
     public static void ValidateSource(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options)
     {
         ArgumentNullException.ThrowIfNull(original);
@@ -49,6 +50,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         return await CheckSingleAsync(suggestion, options, password, cancellationToken);
     }
 
+    /// <summary>Végigellenőrzi az átírási láncot: minden lépés az előző kimenetéből induljon, és ismert szabálytól származzon.</summary>
     private async Task<RewriteMetadataCheck> CheckCombinedAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options,
         string password, CancellationToken token)
     {
@@ -96,6 +98,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
             CheckedAt: DateTimeOffset.UtcNow, Source: $"{options.Host}:{options.Port}/{options.Database}");
     }
 
+    /// <summary>Az egyedi szabály típus-, NULL- vagy kulcsfeltételeit ellenőrzi; hiányzó adatot nem tekint bizonyítéknak.</summary>
     private async Task<RewriteMetadataCheck> CheckSingleAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options,
         string password, CancellationToken cancellationToken)
     {
@@ -150,6 +153,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         }
     }
 
+    /// <summary>Ellenőrzött javaslatból becsült vagy mért összehasonlítást készít, és feldolgozza a visszakapott tervet.</summary>
     public async Task<SqlRewriteComparison> CompareAsync(CombinedAnalysisResult original, SqlRewriteSuggestion suggestion,
         DatabaseConnectionOptions options, string password, bool analyze, CancellationToken cancellationToken = default, int measurementPairs = RewriteMeasurementPolicy.DefaultPairs, IProgress<string>? progress = null)
     {

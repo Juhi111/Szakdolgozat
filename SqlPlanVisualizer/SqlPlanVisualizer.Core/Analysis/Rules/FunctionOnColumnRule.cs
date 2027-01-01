@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class FunctionOnColumnRule : ISqlAnalysisRule
     {
+        /// <summary>A szűrésben átalakított oszlopokat jelzi, mert a függvényes kifejezéshez más index lehet szükséges.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

@@ -7,6 +7,7 @@ internal sealed record SqlStatementRange(RawStmt Statement, int Start, int Lengt
 
 internal static class SqlStatementRanges
 {
+    /// <summary>Az AST UTF-8 pozícióit .NET-karaktertartományokká alakítja, a külső kommentek és lezáró pontosvessző nélkül.</summary>
     internal static IReadOnlyList<SqlStatementRange> Read(string sql, ParseResult? parsed = null)
     {
         var statements = (parsed ?? new PostgreSqlQueryParser().Parse(sql)).Stmts;

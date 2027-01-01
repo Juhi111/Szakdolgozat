@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>A COUNT(*) és COUNT(oszlop) létezést vagy nemlétezést vizsgáló összehasonlításainak közös felismerése.</summary>
 internal static class CountExistencePattern
 {
+    /// <summary>A 0/1 küszöböt létezésre vagy nemlétezésre fordítja; átíráskor az ismeretlen kiértékelésű szűrőkifejezéseket is kizárja.</summary>
     public static bool TryRead(A_Expr expression, out SelectStmt select, out bool negate, bool forRewrite = true)
     {
         select = null!;
@@ -37,6 +38,7 @@ internal static class CountExistencePattern
         return !forRewrite || !select.FromClause.Append(select.WhereClause).Where(n => n is not null)
             .Any(n => RewriteAst.Contains(n, x => x is FuncCall or SubLink || x is TypeCast cast && !RewriteAst.ParameterTypeCast(cast)));
     }
+    /// <summary>COUNT(oszlop) esetén minősített helyi hivatkozást követel, hogy ne változzon az aggregálás szintje.</summary>
     private static bool CountArgumentIsLocal(FuncCall function, SelectStmt select)
     {
         if (function.AggStar) return function.Args.Count == 0;

@@ -29,6 +29,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             _differenceThreshold = differenceThreshold;
         }
 
+        /// <summary>A végrehajtásonkénti becsült és mért sorszámot hasonlítja; a fölérendelt Limit miatti korai leállást külön jelzi.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             if (node is null)

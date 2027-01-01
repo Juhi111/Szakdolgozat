@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class ConcatenationInPredicateRule : ISqlAnalysisRule
     {
+        /// <summary>A szűrésben összefűzött értékekhez készít megfigyelést; a komponensekre bontást nem feltételezi ekvivalensnek.</summary>
         public List<SqlAnalysisFinding> Analyze(
             SqlStatementSummary statement)
         {

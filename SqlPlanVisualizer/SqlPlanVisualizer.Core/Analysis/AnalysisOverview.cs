@@ -13,6 +13,7 @@ public sealed record OverviewItem(string Title, string Brief, string NextStep)
 /// <summary>Közös, veszteségmentes megjelenítési modell a felület és a PDF számára.</summary>
 public static class AnalysisOverview
 {
+    /// <summary>Szabályonként egy megjelenítési témába rendezi a találatokat, de a külön forráspozíciók bizonyítékai megmaradnak.</summary>
     public static IReadOnlyList<OverviewItem> Create(AnalysisHistoryEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -75,6 +76,7 @@ public static class AnalysisOverview
                 yield return finding;
     }
 
+    /// <summary>A kapcsolódó műveletet és táblát illeszti a bizonyíték címkéjéhez; hiányzó adatból nem talál ki nevet.</summary>
     private static string NodeLabel(HistoryFinding finding, string prefix)
     {
         string node = string.Join(" · ", new[] { finding.NodeType, finding.RelationName,
@@ -82,6 +84,7 @@ public static class AnalysisOverview
         return string.IsNullOrEmpty(node) ? prefix : $"{prefix}: {node}";
     }
 
+    /// <summary>A csoportosított témák számából ad rövid összegzést, az optimális működés állítása nélkül.</summary>
     public static string Describe(AnalysisHistoryEntry entry)
     {
         int count = Create(entry).Count;

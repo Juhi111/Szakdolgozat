@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class NullComparisonRule : ISqlAnalysisRule
     {
+        /// <summary>Az egyenlőségi NULL-összehasonlítást jelzi, és az IS NULL vagy IS NOT NULL vizsgálat szerepét magyarázza.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

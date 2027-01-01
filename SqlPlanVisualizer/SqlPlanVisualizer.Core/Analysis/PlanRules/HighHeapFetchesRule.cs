@@ -15,6 +15,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             _minimumHeapFetches = minimumHeapFetches;
         }
 
+        /// <summary>Index Only Scan esetén a jelentett Heap Fetches számot hasonlítja a küszöbhöz, újabb loops-szorzás nélkül.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

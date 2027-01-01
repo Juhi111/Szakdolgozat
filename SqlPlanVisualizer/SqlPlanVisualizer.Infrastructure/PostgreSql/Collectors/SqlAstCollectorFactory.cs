@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
     /// </summary>
     public static class SqlAstCollectorFactory
     {
+        /// <summary>A szerkezeti összefoglalót elsőként, a rá épülő predikátum-párosítást utolsóként regisztrálja.</summary>
         public static List<ISqlAstCollector> CreateDefault()
         {
             return new List<ISqlAstCollector>

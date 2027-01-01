@@ -3,11 +3,13 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Metaadatokkal igazolt NULL-mentes NOT IN allekérdezéshez készít NOT EXISTS változatot.</summary>
 public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     protected override string RuleId => "NOT_IN_EXISTS_REWRITE";
     protected override string Title => "Hiányzó kapcsolat keresése NOT EXISTS segítségével";
     protected override string Explanation => "A változat azt vizsgálja, hiányzik-e a kapcsolódó sor. Mindkét összehasonlított oszlop tiltja a NULL értéket, így az egyszerű NOT IN feltétel átalakítható.";
+    /// <summary>A külső rendezés és lapozás megmaradhat, mert csak a szűrés alatti allekérdezést cseréljük.</summary>
     protected override bool Supports(SelectStmt s)
     {
         var shape = s.Clone();
@@ -16,6 +18,7 @@ public sealed class NotInExistsRewriteRule(IEnumerable<DatabaseTableMetadata>? t
         shape.LimitOffset = null;
         return Simple(shape);
     }
+    /// <summary>Minden összevetett oszloppár típusát és NULL-mentességét igazolja a korrelált NOT EXISTS elkészítése előtt.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         if (s.FromClause[0].RangeVar is not { } outer || Table(outer) is not { } ot || !Projection(s, outer, ot))

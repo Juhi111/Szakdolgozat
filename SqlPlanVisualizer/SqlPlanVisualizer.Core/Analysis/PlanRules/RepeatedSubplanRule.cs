@@ -7,6 +7,7 @@ public sealed class RepeatedSubplanRule(double minimumLoops = 100, double minimu
 {
     private readonly double _loops = double.IsFinite(minimumLoops) && minimumLoops > 1 ? minimumLoops : throw new ArgumentOutOfRangeException(nameof(minimumLoops));
     private readonly double _time = double.IsFinite(minimumCumulativeMs) && minimumCumulativeMs > 0 ? minimumCumulativeMs : throw new ArgumentOutOfRangeException(nameof(minimumCumulativeMs));
+    /// <summary>A SubPlan ismétlésszáma és gyermekeket is tartalmazó összesített munkaideje alapján jelez.</summary>
     public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(node);

@@ -10,6 +10,7 @@ namespace SqlPlanVisualizer.Desktop.Services;
 /// <summary>Az optimalizálási munkamenet szolgáltatásait egy helyen állítja össze.</summary>
 internal static class OptimizationServiceFactory
 {
+    /// <summary>Összeköti az elemzést, átírást, metaadat-előkészítést és mérést a fő nézetmodell számára.</summary>
     public static QuickOptimizationViewModel Create(AppSettings settings, DatabaseSession session)
     {
         var analysis = AnalysisServiceFactory.Create(settings);

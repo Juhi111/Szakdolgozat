@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A NOT IN listában szereplő NULL literált jelöli, mert az megváltoztatja a szűrés jelentését.</summary>
     public class NotInWithNullLiteralCollector : CollectorBase<A_Expr>
     {
+        /// <summary>Listánként az első NULL helyét rögzíti, hogy ugyanaz a hibaminta csak egyszer jelenjen meg.</summary>
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprIn)

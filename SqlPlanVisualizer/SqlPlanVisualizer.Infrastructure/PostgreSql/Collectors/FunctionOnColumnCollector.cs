@@ -7,10 +7,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>A szűrésben közvetlen oszlopra alkalmazott LOWER/UPPER hívásokat gyűjti.</summary>
 public class FunctionOnColumnCollector : CollectorBase<FuncCall>
 {
     private readonly AstContextResolver contextResolver = new();
 
+    /// <summary>Csak közvetlen oszlopon álló, beépített névalakú LOWER/UPPER kerül az előfordulások közé.</summary>
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
     {
         if (contextResolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn)) return;

@@ -6,10 +6,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A közvetlen oszlopot NOT IN allekérdezéssel szűrő előfordulásokat gyűjti.</summary>
     public class NotInSubqueryCollector : CollectorBase<BoolExpr>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>A parser NOT + ANY alakját olvassa vissza NOT IN-ként; csak WHERE/ON oszlopszűrést gyűjt.</summary>
         protected override void CollectNode(
             BoolExpr expression,
             NodeVisit context,

@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
+/// <summary>A közös feltétel-összekapcsoláshoz a(z) számtani művelet SQL-szabályát és a hozzá tartozó magyarázatot adja meg.</summary>
 public sealed class ArithmeticFilterWithHighRemovalRule : PredicateWithHighRemovalRule
 {
     public ArithmeticFilterWithHighRemovalRule() : base(

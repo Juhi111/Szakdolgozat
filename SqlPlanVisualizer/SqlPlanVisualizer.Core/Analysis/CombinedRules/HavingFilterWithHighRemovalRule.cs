@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
 public class HavingFilterWithHighRemovalRule : ICombinedAnalysisRule
 {
+    /// <summary>A felső szintű HAVING felismert feltételét csak a hozzá tartozó Aggregate-szűréssel kapcsolja össze.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

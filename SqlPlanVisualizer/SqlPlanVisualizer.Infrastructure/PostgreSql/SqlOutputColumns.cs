@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>A parser oszlopnevei a szerververziótól függő implicit nevek kizárásával.</summary>
 internal static class SqlOutputColumns
 {
+    /// <summary>A kimeneti oszlopneveket a parserből olvassa; a verziófüggő implicit EXTRACT-nevet ismeretlenül hagyja.</summary>
     internal static IReadOnlyList<OutputColumn> Read(SelectStmt select)
     {
         // Halmazműveletnél az első ág adja az oszlopneveket és az explicit aliasokat is.

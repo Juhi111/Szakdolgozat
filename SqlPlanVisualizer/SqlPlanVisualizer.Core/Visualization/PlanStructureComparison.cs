@@ -4,12 +4,14 @@ namespace SqlPlanVisualizer.Core.Visualization;
 /// <summary>Műveletfajtákat, táblákat és névvel hivatkozott indexeket számol. Nem állít egy-egy értelmű csomópontegyezést.</summary>
 public static class PlanStructureComparison
 {
+    /// <summary>Művelettípus, séma, tábla és index szerint csoportosít; az alias önmagában nem hoz létre új műveletcsoportot.</summary>
     public static string Key(PlanNode node)
     {
         string index = node.AdditionalProperties.TryGetValue("Index Name", out var value) ? value.ToString() : "";
         string schema = node.AdditionalProperties.TryGetValue("Schema", out value) ? value.ToString() : "";
         return string.Join(" • ", new[] { node.NodeType, schema, node.RelationName, index }.Where(s => !string.IsNullOrEmpty(s)));
     }
+    /// <summary>A teljes fában megszámolja a műveletcsoportok előfordulásait, hogy az ismétlődő műveletek is számítsanak.</summary>
     public static Dictionary<string, int> Counts(PlanNode root)
     {
         var result = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -24,6 +26,7 @@ public static class PlanStructureComparison
         }
         return result;
     }
+    /// <summary>Azokat a csoportokat adja vissza, amelyek darabszáma eltér a két tervben.</summary>
     public static HashSet<string> ChangedKeys(PlanNode before, PlanNode after)
     {
         var a = Counts(before);

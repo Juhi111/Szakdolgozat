@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Csak a kiválasztott SELECT bemeneti paramétereit köti SQL-konstansokhoz; rutint nem hív.</summary>
 internal static class RoutineSelectPreparation
 {
+    /// <summary>Kiszűri azokat az alias- és kimenetnév-ütközéseket, amelyeknél a paraméter szöveges neve félreérthető.</summary>
     internal static string ProjectionConflictReason(string sql, IReadOnlyList<string> names, string? parameterQualifier = null)
     {
         if (names.Count == 0 && parameterQualifier is null) return "";
@@ -29,6 +30,7 @@ internal static class RoutineSelectPreparation
         return conflict ? "Egy paraméterhivatkozás oszlopnévvel vagy táblanévvel is összekeverhető. Használj egyértelmű paraméterhivatkozást és eltérő táblanevet vagy aliast." : "";
     }
 
+    /// <summary>Csak a támogatott beépített skalártípusokat fogadja el tesztparaméterként; tömböt és egyedi típust nem.</summary>
     internal static bool TryReadType(string sqlType, out PgSqlParser.TypeName type)
     {
         type = null!;
@@ -46,6 +48,7 @@ internal static class RoutineSelectPreparation
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return false; }
     }
 
+    /// <summary>A megadott értékeket SQL-literálként feldolgozza, majd a paraméter deklarált típusára alakítja az AST-ben.</summary>
     internal static IReadOnlyList<Node> ReadValues(IReadOnlyList<RoutineInputParameter> parameters, IReadOnlyList<string> values)
     {
         if (values.Count != parameters.Count) throw new ArgumentException("Minden bemeneti paraméterhez adj meg tesztértéket.");
@@ -64,6 +67,7 @@ internal static class RoutineSelectPreparation
         return result;
     }
 
+    /// <summary>A mérési SQL-ben AST-cserével helyettesíti a paramétereket; ismeretlen változót nem hagy a lekérdezésben.</summary>
     internal static string Bind(string sql, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<Node> values)
     {
         var parsed = new PostgreSqlQueryParser().Parse(sql);
@@ -79,6 +83,7 @@ internal static class RoutineSelectPreparation
         return result;
     }
 
+    /// <summary>Megkeresi a bemenethez nem rendelt paraméterhivatkozást, amely önálló mérésben nem értelmezhető.</summary>
     internal static string BindingBlockReason(string sql, IReadOnlyDictionary<int, int> bindings)
     {
         foreach (var entry in (new PostgreSqlQueryParser().Parse(sql)).Walk())

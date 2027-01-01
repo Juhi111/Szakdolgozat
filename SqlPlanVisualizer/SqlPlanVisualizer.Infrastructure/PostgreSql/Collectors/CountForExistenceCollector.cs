@@ -7,9 +7,11 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>Az allekérdezés COUNT eredményét puszta létezésre használó feltételeket jelöli.</summary>
 public class CountForExistenceCollector : CollectorBase<A_Expr>
 {
     private readonly AstContextResolver _contextResolver = new();
+    /// <summary>A közös COUNT-felismerőt elemzési módban használja: megfigyeléshez nem kell minden átírási feltétel.</summary>
     protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
     {
         if (_contextResolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn) ||

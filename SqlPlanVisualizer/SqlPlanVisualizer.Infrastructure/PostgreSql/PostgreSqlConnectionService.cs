@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 {
     public sealed class PostgreSqlConnectionService : IDatabaseConnectionService
     {
+        /// <summary>Kapcsolódás után a tényleges adatbázis nevét kéri le; üzleti adatot nem olvas.</summary>
         public async Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

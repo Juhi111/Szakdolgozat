@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class TextCastInPredicateRule : ISqlAnalysisRule
     {
+        /// <summary>A szöveggé alakított oszlop szűrését jelzi; az eredeti típussal való összehasonlítást külön kell igazolni.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

@@ -10,9 +10,11 @@ internal static class RewriteAst
     public static ParseResult Parse(string sql) => new PostgreSqlQueryParser().Parse(sql);
     public static string Op(A_Expr? expr) => expr?.Kind == A_Expr_Kind.AexprOp && expr.Name.Count == 1 ? expr.Name[0].String?.Sval ?? "" : "";
     public static string ReverseComparison(string op) => op switch { "<" => ">", "<=" => ">=", ">" => "<", ">=" => "<=", _ => op };
+    /// <summary>Csak minősítetlen vagy pg_catalog-beli nevet ismer fel beépítettként; egyéni sémában nem találgat.</summary>
     public static string GetFunctionName(FuncCall function) => function.Funcname.Count == 1 ? function.Funcname[0].String?.Sval ?? "" :
         function.Funcname.Count == 2 && function.Funcname[0].String?.Sval == "pg_catalog" ? function.Funcname[1].String?.Sval ?? "" : "";
     public static bool IsColumnReference(Node? node) => node?.ColumnRef is { } column && column.Fields.Count > 0 && column.Fields.All(f => f.String is not null);
+    /// <summary>A névrészeket pontosan egyezteti; alias- vagy sémaátnevezést nem tekint automatikusan azonosnak.</summary>
     public static bool SameColumn(Node? a, Node? b) => IsColumnReference(a) && IsColumnReference(b) &&
         a!.ColumnRef.Fields.Select(f => f.String.Sval).SequenceEqual(b!.ColumnRef.Fields.Select(f => f.String.Sval));
     public static bool Integer(Node? node, out int value)
@@ -26,12 +28,15 @@ internal static class RewriteAst
         return node?.AConst is { Isnull: false, Sval: not null };
     }
     public static bool Literal(Node node) => node.AConst is { Isnull: false } c && (c.Ival is not null || c.Sval is not null);
+    /// <summary>Az egész és szövegliterál eltérő kulcsot kap; kolláció alapján nem vonunk össze különböző szövegeket.</summary>
     public static string LiteralKey(Node node) => node.AConst.Ival is not null ? "i:" + node.AConst.Ival.Ival : "s:" + node.AConst.Sval.Sval;
+    /// <summary>Csak nem üres, egységes egész- vagy szövegliterál-listát fogad el, NULL és vegyes típus nélkül.</summary>
     public static bool Homogeneous(IEnumerable<Node> values)
     {
         var list = values.ToList();
         return list.Count > 0 && list.All(Literal) && list.All(n => (n.AConst.Ival is not null) == (list[0].AConst.Ival is not null));
     }
+    /// <summary>Egyszerű beépített típusnevet vizsgál; tömböt és hossz/pontosság-módosítót nem tekint ugyanannak.</summary>
     public static bool Type(TypeName type, string name) => type.ArrayBounds.Count == 0 && type.Typmods.Count == 0 &&
         (type.Names.Count == 1 && type.Names[0].String?.Sval == name || type.Names.Count == 2 &&
          type.Names[0].String?.Sval == "pg_catalog" && type.Names[1].String?.Sval == name);
@@ -54,6 +59,7 @@ internal static class RewriteAst
         return scopes;
     }
 
+    /// <summary>A FROM közvetlen tábláit gyűjti; USING/NATURAL, származtatott tábla vagy átnevezett JOIN esetén nem következtet.</summary>
     public static List<RangeVar>? DirectRelations(SelectStmt select)
     {
         var relations = new List<RangeVar>();
@@ -69,6 +75,7 @@ internal static class RewriteAst
         return select.FromClause.Count > 0 && select.FromClause.All(Visit) ? relations : null;
     }
 
+    /// <summary>A gyökérrel együtt járja be a részfát, ezért egy magában álló csomópont is találat lehet.</summary>
     public static bool Contains(IMessage node, Func<IMessage, bool> predicate)
     {
         var root = node is Node wrapper ? wrapper.Unwrap() : node;
@@ -102,6 +109,7 @@ internal static class RewriteAst
         return result;
     }
 
+    /// <summary>Csak az AND-láncot lapítja ki; az OR, NOT és allekérdés egyetlen önálló tag marad.</summary>
     public static List<Node> Conjuncts(Node? condition)
     {
         var result = new List<Node>();

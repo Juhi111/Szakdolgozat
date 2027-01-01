@@ -10,6 +10,7 @@ public static class DatabaseServiceBoundary
     public static IDatabaseExplainService ForExplain(IDatabaseExplainService service) => service is ExplainBoundary ? service : new ExplainBoundary(service);
     public static IDatabaseConnectionService ForConnection(IDatabaseConnectionService service) => service is ConnectionBoundary ? service : new ConnectionBoundary(service);
 
+    /// <summary>Az Npgsql-hibát felhasználónak adható hibává alakítja, a kért megszakítást változatlanul továbbengedi.</summary>
     private static async Task<T> Run<T>(Func<Task<T>> operation, CancellationToken token)
     {
         try
@@ -24,6 +25,7 @@ public static class DatabaseServiceBoundary
         }
     }
 
+    /// <summary>SQLSTATE és belső timeout alapján választ üzenetet; a nyers adatbázishiba szövegét nem adja tovább.</summary>
     internal static DatabaseOperationException CreateError(Exception error, string operation = "Az adatbázis-művelet")
     {
         ArgumentNullException.ThrowIfNull(error);

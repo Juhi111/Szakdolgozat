@@ -3,12 +3,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Igazolt timestamp oszlop date_trunc feltételéből képez közvetlen időhatárokat.</summary>
 public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
 {
     protected override string RuleId => "DATE_TRUNC_RANGE_REWRITE";
     protected override string Title => "Dátumcsonkolás helyett közvetlen időintervallum";
     protected override string Explanation => "Az időszak kezdetére csonkolt időbélyeg összehasonlítását zárt alsó és nyílt felső határral fejeztük ki.";
     protected override string Preconditions => "Csak beépített, időzóna nélküli timestamp oszlopra futtatható, ellenőrzött metaadatokkal. A határ DATE/TIMESTAMP literál, ISO alakú dátum vagy időzóna nélküli időbélyeg, illetve ismert date/timestamp paraméter. Paraméternél az időszak kezdetét ellenőrizzük; más értéknél megmarad az eredeti feltétel. Timestamptz és egyéni függvény nem támogatott.";
+    /// <summary>Az összehasonlítást az időegységhez illeszkedő alsó és kizáró felső határra fordítja.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         var op = RewriteAst.Op(predicate.AExpr);
@@ -44,6 +46,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         {
             bool dateParameter = RewriteAst.Type(right!.TypeCast.TypeName, "date");
             string type = dateParameter ? "DATE" : "TIMESTAMP";
+            // Az intervallumhatár csak a biztonságos tartományból épül; a CASE más bemenetnél az eredetit használja.
             string safeValue = $"greatest({type} '0001-01-01', least({parameter}, {type} '9998-12-31'))";
             string lower = dateParameter ? $"({safeValue})::pg_catalog.timestamp" : safeValue;
             string alignedBoundary = $"pg_catalog.date_trunc('{part}', {lower})" + (dateParameter ? "::pg_catalog.date" : "");
@@ -84,6 +87,7 @@ public sealed class DateTruncRangeRewriteRule : PredicateRewriteRule
         return PgAst.Expression(DatePredicate.Range(column, op, lo, hi));
     }
 
+    /// <summary>Csak egyértelmű ISO dátumot/időbélyeget olvas; időzónás és DateStyle-függő szöveget nem fogad el.</summary>
     private static bool TryBoundary(Node? node, out DateTime start)
     {
         start = default;

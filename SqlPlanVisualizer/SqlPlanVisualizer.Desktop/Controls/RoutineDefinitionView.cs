@@ -12,6 +12,7 @@ public sealed class RoutineDefinitionView : RichTextBox
     public static readonly DependencyProperty DisplayProperty = DependencyProperty.Register(nameof(Display), typeof(RoutineDefinitionDisplay), typeof(RoutineDefinitionView), new PropertyMetadata(null, Changed));
     public RoutineDefinitionDisplay? Display { get => (RoutineDefinitionDisplay?)GetValue(DisplayProperty); set => SetValue(DisplayProperty, value); }
     public string DisplayText { get; private set; } = "";
+    /// <summary>Másolható, csak olvasható SQL-nézetet állít be vízszintes és függőleges görgetéssel.</summary>
     public RoutineDefinitionView()
     {
         IsReadOnly = true;
@@ -21,6 +22,7 @@ public sealed class RoutineDefinitionView : RichTextBox
         HorizontalScrollBarVisibility = ScrollBarVisibility.Auto;
     }
     private static void Changed(DependencyObject sender, DependencyPropertyChangedEventArgs e) => ((RoutineDefinitionView)sender).Refresh();
+    /// <summary>A teljes definíciót másolható dokumentummá alakítja, a megadott változási szakaszokat zölddel jelölve.</summary>
     private void Refresh()
     {
         var display = Display ?? new RoutineDefinitionDisplay("", []);

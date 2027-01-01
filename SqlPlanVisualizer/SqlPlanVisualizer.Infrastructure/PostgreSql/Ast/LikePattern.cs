@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 internal sealed record LikePattern(string Pattern, string Literal, bool HasWildcard, bool HasLeadingWildcard)
 {
+    /// <summary>A LIKE-literál és opcionális ESCAPE alapján különíti el a valódi helyettesítő karaktert az escape-elt szövegtől.</summary>
     internal static LikePattern? Read(Node? operand)
     {
         string escape = "\\";

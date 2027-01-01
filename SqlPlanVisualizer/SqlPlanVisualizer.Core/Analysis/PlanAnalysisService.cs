@@ -3,16 +3,19 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Core.Analysis
 {
+    /// <summary>A terv fáját bejárva csomóponti megfigyeléseket és teljes tervre vonatkozó időértékelést készít.</summary>
     public class PlanAnalysisService
     {
         private readonly List<IPlanAnalysisRule> _rules;
 
+        /// <summary>Rögzíti az induláskor összeállított tervszabályokat; a sorrendjük az elemzésben megmarad.</summary>
         public PlanAnalysisService(IEnumerable<IPlanAnalysisRule> rules)
         {
             ArgumentNullException.ThrowIfNull(rules);
             _rules = rules.ToList();
         }
 
+        /// <summary>Megőrzi az eredeti tervsorszámokat, és a csomóponti találatokhoz hozzáadja a tervezési/JIT-idő megfigyeléseit.</summary>
         public List<PlanAnalysisFinding> AnalyzePlans(IEnumerable<ExecutionPlan> plans)
         {
             ArgumentNullException.ThrowIfNull(plans);
@@ -28,6 +31,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             return findings;
         }
 
+        /// <summary>Mélységi bejárással minden csomópontra lefuttatja a szabályokat; a szülő és a stabil útvonal is elérhető marad.</summary>
         public List<PlanAnalysisFinding> Analyze(IEnumerable<PlanNode> roots)
         {
             ArgumentNullException.ThrowIfNull(roots);

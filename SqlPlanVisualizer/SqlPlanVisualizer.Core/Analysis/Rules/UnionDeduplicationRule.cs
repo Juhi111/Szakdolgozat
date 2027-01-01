@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class UnionDeduplicationRule : ISqlAnalysisRule
     {
+        /// <summary>A UNION ismétlődéseltávolítására hívja fel a figyelmet; nem feltételezi, hogy UNION ALL-ra cserélhető.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

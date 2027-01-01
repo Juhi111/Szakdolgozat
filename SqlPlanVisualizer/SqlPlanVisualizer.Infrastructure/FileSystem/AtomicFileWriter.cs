@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem;
 /// <summary>Az új tartalmat a cél mellett készíti el, és csak sikeres írás után cseréli le a célfájlt. Mappát nem hoz létre.</summary>
 public static class AtomicFileWriter
 {
+    /// <summary>UTF-8 szöveget ír BOM nélkül az általános atomi fájlíróval.</summary>
     public static Task WriteTextAsync(string path, string content, bool overwrite, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -16,6 +17,7 @@ public static class AtomicFileWriter
         }, overwrite, cancellationToken);
     }
 
+    /// <summary>A cél mellé ideiglenes fájlba ír, majd siker és megszakítás-ellenőrzés után átnevezéssel cseréli a célt.</summary>
     public static async Task WriteAsync(string path, Func<Stream, CancellationToken, Task> write, bool overwrite,
         CancellationToken cancellationToken = default)
     {
@@ -33,6 +35,7 @@ public static class AtomicFileWriter
         finally { CleanUp(temporary); }
     }
 
+    /// <summary>Szinkron dokumentumgeneráláshoz biztosít ugyanilyen ideiglenes fájlba írást és végső cserét.</summary>
     public static void Write(string path, Action<Stream> write, bool overwrite)
     {
         ArgumentNullException.ThrowIfNull(write);
@@ -46,6 +49,7 @@ public static class AtomicFileWriter
         finally { CleanUp(temporary); }
     }
 
+    /// <summary>Teljes célutat és ugyanabban a mappában egyedi ideiglenes fájlnevet készít az atomi átnevezéshez.</summary>
     private static (string Target, string Temporary) Paths(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -53,6 +57,7 @@ public static class AtomicFileWriter
         return (target, Path.Combine(Path.GetDirectoryName(target)!, $".sqlplan-{Guid.NewGuid():N}.tmp"));
     }
 
+    /// <summary>Megpróbálja eltakarítani a félkész fájlt; a takarítás hibája nem fedheti el az eredeti írási hibát.</summary>
     private static void CleanUp(string temporary)
     {
         // A takarítás nem fedheti el az írás vagy a véglegesítés eredeti hibáját.

@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Interfaces;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A MATERIALIZED CTE helyett külön mérhető NOT MATERIALIZED változatot ajánl.</summary>
 public sealed class CteInliningRewriteRule : StructuralRewriteRule
 {
     public const string Id = "CTE_INLINING_REWRITE";
@@ -10,6 +11,7 @@ public sealed class CteInliningRewriteRule : StructuralRewriteRule
     protected override string Title => "CTE materializálás nélkül – mérhető alternatíva";
     protected override string Explanation => "A NOT MATERIALIZED engedi, hogy a PostgreSQL a CTE-t a felhasználó lekérdezéssel együtt optimalizálja. Többszöri hivatkozásnál ismételt munkát is okozhat; PostgreSQL 12 vagy újabb szükséges.";
     public override RewriteOutput Output => RewriteOutput.Alternative;
+    /// <summary>Csak egyszerű, nem rekurzív és ismert módon kiértékelhető CTE materializálási jelölését módosítja.</summary>
     protected override bool Rewrite(ParseResult parsed)
     {
         // LIMIT, ablakfüggvény vagy változó érték kiértékelése nem kerülhet új környezetbe.

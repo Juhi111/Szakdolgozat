@@ -52,6 +52,7 @@ public sealed class DatabaseTableMetadata
     [System.Text.Json.Serialization.JsonIgnore]
     public IReadOnlyList<DatabaseTableReference> ResolvedReferences { get; private set; } = [];
 
+    /// <summary>A táblához csak a ténylegesen hozzá feloldott hivatkozásokat társítja; az eredeti objektumot nem írja át.</summary>
     public DatabaseTableMetadata WithResolvedReferences(IEnumerable<DatabaseTableReference> references)
     {
         var copy = (DatabaseTableMetadata)MemberwiseClone();

@@ -5,12 +5,14 @@ using SqlPlanVisualizer.Infrastructure.Diagnostics;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A háromlépéses rutinmunkamenetet jeleníti meg és külön ablakban nyitja a teljes definíció előnézetét.</summary>
 public partial class RoutineBatchView : UserControl
 {
     private RoutineDefinitionPreviewWindow? _preview;
     private bool _openingPreview;
     public RoutineBatchView() => InitializeComponent();
 
+    /// <summary>Előkészíti a kiemelt definíciót, majd csak változatlan munkamenethez nyitja vagy aktiválja az előnézetablakot.</summary>
     private async void Preview_Click(object sender, RoutedEventArgs e)
     {
         if (_openingPreview || sender is not FrameworkElement { DataContext: RoutineOptimizationItemViewModel item }

@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class RowFilterInHavingRule : ISqlAnalysisRule
     {
+        /// <summary>A HAVING-ban felismert sorszűrést jelzi, amelynek korábbi alkalmazása külön átírási ellenőrzést igényel.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

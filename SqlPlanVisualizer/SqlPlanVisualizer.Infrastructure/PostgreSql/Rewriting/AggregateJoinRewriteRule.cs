@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 public abstract class AggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public override RewriteOutput Output => RewriteOutput.Alternative;
+    /// <summary>Csak változatlanul áthelyezhető COUNT és pontos numerikus összesítő hívásokat enged.</summary>
     protected static bool Aggregate(Node? node, RangeVar relation, DatabaseTableMetadata table)
     {
         if (node?.FuncCall is not { Over: null, AggFilter: null, AggDistinct: false, AggOrder.Count: 0, AggWithinGroup: false, FuncVariadic: false } f)
@@ -17,11 +18,13 @@ public abstract class AggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata
             Column(f.Args[0], relation, table, false) is { TypeSchema: "pg_catalog", IsDomain: false, TypeName: "int2" or "int4" or "int8" or "numeric" };
     }
     protected static Node Target(Node value, string name) => new() { ResTarget = new ResTarget { Val = value, Name = name } };
+    /// <summary>A csoportosított SELECT-et aliasszal ellátott FROM-alkérdéssé csomagolja.</summary>
     protected static Node Derived(SelectStmt query, string alias) => new()
     {
         RangeSubselect = new RangeSubselect
         { Subquery = new Node { SelectStmt = query }, Alias = new Alias { Aliasname = alias } }
     };
+    /// <summary>A technikai táblanévhez a meglévő aliasokkal és táblanevekkel nem ütköző változatot választ.</summary>
     protected static string FreshAlias(SelectStmt select)
     {
         var names = select.Descendants<Alias>().Select(a => a.Aliasname)
@@ -30,12 +33,14 @@ public abstract class AggregateJoinRewriteRule(IEnumerable<DatabaseTableMetadata
         for (int i = 1; names.Contains(name); i++) name = "__spv_aggregate_" + i;
         return name;
     }
+    /// <summary>A külső tábla kulcsait a csoportosított alkérdés technikai kulcsoszlopaihoz kapcsolja.</summary>
     protected static Node GroupJoin(RangeVar parent, IReadOnlyList<(string Left, string Right)> pairs, string alias)
     {
         var conditions = pairs.Select((pair, i) => PgAst.Op("=", QualifiedColumn(parent, pair.Left),
             PgAst.Column(alias, "__key_" + i).AsNode()).AsNode()).ToArray();
         return conditions.Length == 1 ? conditions[0] : PgAst.And(conditions).AsNode();
     }
+    /// <summary>A gyermek tábla kapcsolási kulcsaiból építi fel az új csoportosított alkérdés alapját.</summary>
     protected static SelectStmt Grouped(RangeVar child, IReadOnlyList<(string Left, string Right)> pairs)
     {
         var q = new SelectStmt();

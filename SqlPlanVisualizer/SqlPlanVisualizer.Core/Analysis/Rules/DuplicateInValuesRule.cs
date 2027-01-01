@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules;
 
 public sealed class DuplicateInValuesRule : ISqlAnalysisRule
 {
+    /// <summary>Az IN-listák felismert ismétlődéseiből készít találatot; a listát itt még nem írja át.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

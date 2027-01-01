@@ -8,6 +8,7 @@ public static class ExperimentalRewriteService
 {
     private static bool IsWildcardTarget(Node target) => target.ResTarget?.Val?.ColumnRef is { } column && column.Fields.Any(field => field.AStar is not null);
 
+    /// <summary>A kiinduló változat belső csillagkimeneteiről ad tanácsot, de nem szerkeszti a belső oszloplistát.</summary>
     public static string NestedWildcardAdvice(string originalSql, SqlRewriteSuggestion? automatic)
     {
         try
@@ -22,6 +23,7 @@ public static class ExperimentalRewriteService
     }
 
     public sealed record Candidate(string Key, string Title, string AffectedSql, string Risk);
+    /// <summary>Külön másolatokon kipróbálja a választható műveleteket, és a ténylegesen érintett részleteket gyűjti.</summary>
     public static IReadOnlyList<Candidate> Discover(string originalSql, SqlRewriteSuggestion? automatic)
     {
         ParseResult parsed;
@@ -39,6 +41,7 @@ public static class ExperimentalRewriteService
         return candidates;
     }
 
+    /// <summary>A felhasználó választásait egy AST-n egymás után alkalmazza; hiányzó előfordulásnál nincs részleges javaslat.</summary>
     public static SqlRewriteSuggestion Create(string originalSql, SqlRewriteSuggestion? automatic, IReadOnlyList<string> choices, string columns = "")
     {
         if (choices.Count == 0 || choices.Any(c => !ExperimentalRewriteChoices.Keys.Contains(c)))
@@ -71,6 +74,7 @@ public static class ExperimentalRewriteService
         };
     }
 
+    /// <summary>Ellenőrzi, hogy az automatikus alap ehhez az eredeti SQL-hez tartozik, majd olvasó SELECT-ként feldolgozza.</summary>
     private static ParseResult ReadSource(string originalSql, SqlRewriteSuggestion? automatic)
     {
         if (automatic is not null && (automatic.IsExperimental || automatic.OriginalSql != originalSql))
@@ -79,6 +83,7 @@ public static class ExperimentalRewriteService
         return new ExplainQueryValidator().ParseValidated(source);
     }
 
+    /// <summary>A választás kulcsát a megfelelő célzott módosításhoz irányítja; affected esetén az érintett SQL-t is gyűjti.</summary>
     private static string? ApplyChoice(ParseResult parsed, string choice, string? columns, List<string>? affected) => choice switch
     {
         "distinct" => RemoveDistinct(parsed.Stmts[0].Stmt.SelectStmt, affected),
@@ -87,6 +92,7 @@ public static class ExperimentalRewriteService
         _ => null
     };
 
+    /// <summary>Csak a legkülső egyszerű DISTINCT-et törli; a visszaadott szöveg jelzi az eredményváltozás kockázatát.</summary>
     private static string? RemoveDistinct(SelectStmt select, List<string>? affected)
     {
         if (select.DistinctClause.Count != 1 || select.DistinctClause[0].NodeCase != Node.NodeOneofCase.None) return null;
@@ -95,6 +101,7 @@ public static class ExperimentalRewriteService
         return "DISTINCT elhagyása: ismétlődő sorok jelenhetnek meg.";
     }
 
+    /// <summary>LOWER/UPPER vagy kezdő % eltávolítását végzi a támogatott feltételeken, és számolja a módosításokat.</summary>
     private static string? RewritePredicates(ParseResult parsed, string choice, List<string>? affected)
     {
         int count = 0;
@@ -123,6 +130,7 @@ public static class ExperimentalRewriteService
             : $"Kezdő % elhagyása {count} mintában: csak a megadott kezdettel egyező szövegek maradnak.";
     }
 
+    /// <summary>A külső csillagok helyére egyszer illeszti be a kért oszloplistát; a külön felsorolt kifejezések megmaradnak.</summary>
     private static string? ReplaceWildcards(SelectStmt select, string? columns, List<string>? affected)
     {
         var wildcards = select.TargetList.Where(IsWildcardTarget).ToArray();
@@ -147,6 +155,7 @@ public static class ExperimentalRewriteService
         return "A külső SELECT csillagai helyére a választott oszlopok kerülnek; a külön kiírt oszlopok és kifejezések megmaradnak. A kihagyott oszlopok eltűnnek, és DISTINCT mellett a sorok száma is változhat.";
     }
 
+    /// <summary>A felhasználói oszloplistát SELECT-ként parzolja, majd minden további SQL-szerkezetet kizár.</summary>
     private static SelectStmt ReadColumns(string columns)
     {
         if (string.IsNullOrWhiteSpace(columns))
@@ -157,6 +166,7 @@ public static class ExperimentalRewriteService
         return projection;
     }
 
+    /// <summary>Csak egyszerű, alias nélküli oszlophivatkozásokat enged; a beírt szöveg nem tartalmazhat lekérdezési záradékot.</summary>
     private static bool IsColumnList(SelectStmt select) =>
         select.GroupClause.Count == 0 && select.HavingClause is null && select.WindowClause.Count == 0 && select.DistinctClause.Count == 0 &&
         select.LimitOffset is null && select.IntoClause is null && select.LockingClause.Count == 0 && select.ValuesLists.Count == 0 &&

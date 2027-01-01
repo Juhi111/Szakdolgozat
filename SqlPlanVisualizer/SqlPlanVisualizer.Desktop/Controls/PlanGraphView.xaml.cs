@@ -15,6 +15,7 @@ public partial class PlanGraphView : UserControl
     public event EventHandler? NodeChosen;
     public event EventHandler? PlanChanged;
     private readonly HashSet<PlanNode> _comparisonNodes = new();
+    /// <summary>Kibontja a kiemelendő csomópontok őseit, majd a rajzolás után látható helyre görgeti a kijelölést.</summary>
     public void FocusComparisonNodes(IEnumerable<PlanNode> nodes)
     {
         var targets = nodes.ToHashSet();
@@ -24,6 +25,7 @@ public partial class PlanGraphView : UserControl
         if (Result is null)
             return;
         bool layoutChanged = false;
+        // Csak a célhoz vezető ősi ágakat nyitjuk ki, a többi összecsukott ág állapota megmarad.
         bool Reveal(PlanNode node)
         {
             bool hasTarget = _comparisonNodes.Contains(node);
@@ -46,6 +48,7 @@ public partial class PlanGraphView : UserControl
     private sealed record ViewState(PlanNode Selected, PlanNode[] Collapsed, double Zoom, double Horizontal, double Vertical);
     // A nézet állapota csak addig él, amíg a tervet a munkamenet vagy az előzmény ténylegesen használja.
     private readonly ConditionalWeakTable<ExecutionPlan, ViewState> _viewStates = new();
+    /// <summary>Tervenként eltárolja a kijelölést, az összecsukott ágakat, a nagyítást és a görgetést.</summary>
     private void SaveViewState()
     {
         if (_result is not null && _graph is not null)
@@ -106,12 +109,14 @@ public partial class PlanGraphView : UserControl
     }
     // Gyakorló módban a tervadatokat mutatjuk meg, a válasz magyarázatát nem.
     public bool IsExercise { get; set; }
+    /// <summary>A WPF életciklusához köti a nézetállapot mentését és az első rajzolást.</summary>
     public PlanGraphView()
     {
         InitializeComponent();
         Unloaded += (_, _) => SaveViewState();
         Loaded += (_, _) => { if (_graph is null && Result is not null) Refresh(); UpdateDetails(); };
     }
+    /// <summary>A részletpanel láthatóságához igazítja az oszlopszélességet és a kijelölt csomópont magyarázatát.</summary>
     private void UpdateDetails()
     {
         if (DetailsBorder is null)
@@ -121,6 +126,7 @@ public partial class PlanGraphView : UserControl
         DetailsSplitter.Visibility = ShowDetails ? Visibility.Visible : Visibility.Collapsed;
         FillDetails();
     }
+    /// <summary>Új eredményhez újrarajzolja a gráfot; ismert tervnél visszaállítja a korábbi nézetállapotot.</summary>
     private void Refresh()
     {
         if (GraphCanvas is null)
@@ -161,6 +167,7 @@ public partial class PlanGraphView : UserControl
         }
     }
 
+    /// <summary>A Core által kiszámított elrendezésből WPF-éleket és kattintható csomópontkártyákat készít.</summary>
     private void Draw()
     {
         _graph = PlanGraph.Build(_result.Pair.Plan.Root, _collapsed);
@@ -212,6 +219,7 @@ public partial class PlanGraphView : UserControl
         Select(_selected);
     }
 
+    /// <summary>A kötés megtartásával frissíti a kijelölést, a kiemeléseket és a részletpanelt.</summary>
     private void Select(PlanNode node)
     {
         _selected = node;
@@ -230,6 +238,7 @@ public partial class PlanGraphView : UserControl
     private void UpdateChangedKeys() => _changedKeys = Result is null || CounterpartRoot is null
         ? new() : PlanStructureComparison.ChangedKeys(Result.Pair.Plan.Root, CounterpartRoot);
 
+    /// <summary>A kijelölt művelet saját megfigyeléseit mutatja; gyakorláskor nem fedi fel a megoldás magyarázatát.</summary>
     private void FillDetails()
     {
         Details.Children.Clear();
@@ -238,11 +247,13 @@ public partial class PlanGraphView : UserControl
         PlanNodeDetailsBuilder.Fill(Details, _result, node);
         Details.Children.Insert(0, new TextBlock { Text = node.NodeType + (node.RelationName is null ? "" : " • " + node.RelationName), Foreground = Color("#171D2D"), FontSize = 17, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap });
     }
+    /// <summary>A megengedett tartományra szorítja a nagyítást és frissíti a százalékos feliratot.</summary>
     private void SetZoom(double value)
     {
         GraphScale.ScaleX = GraphScale.ScaleY = Math.Clamp(value, .1, 2);
         ZoomLabel.Text = $"{GraphScale.ScaleX:P0}";
     }
+    /// <summary>Az elérhető nézetmérethez igazítja a teljes, jelenleg kibontott gráfot.</summary>
     private void Fit()
     {
         if (_graph is not null && GraphScroll.ViewportWidth > 0 && GraphScroll.ViewportHeight > 0)
@@ -251,6 +262,7 @@ public partial class PlanGraphView : UserControl
     private void ZoomOut_Click(object sender, RoutedEventArgs e) => SetZoom(GraphScale.ScaleX / 1.2);
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => SetZoom(GraphScale.ScaleX * 1.2);
     private void Fit_Click(object sender, RoutedEventArgs e) => Fit();
+    /// <summary>Újranyitja az összes ágat és az így kapott teljes tervhez igazítja a nagyítást.</summary>
     private void ExpandAll_Click(object sender, RoutedEventArgs e)
     {
         if (Result is null)

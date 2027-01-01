@@ -2,12 +2,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Az ORDER BY-ban ismételt közvetlen oszlophivatkozásokból az elsőt tartja meg.</summary>
 public sealed class DuplicateOrderByRewriteRule : StructuralRewriteRule
 {
     public const string Id = "DUPLICATE_ORDER_BY_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "Ismétlődő rendezési oszlop elhagyása";
     protected override string Explanation => "Ugyanaz a közvetlen oszlop már korábban meghatározta a sorrendet, ezért a későbbi ismétlése elhagyható. Az első rendezési előfordulást tartjuk meg.";
+    /// <summary>Az első oszlopelőfordulás rendezi el a sorokat, ezért a későbbi ismétlések már nem számítanak.</summary>
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;

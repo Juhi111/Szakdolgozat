@@ -7,9 +7,11 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>Az OR-egyenlőségek, egyelemű és ismétlődő IN-listák egyszerűsíthető alakjait jelöli.</summary>
 public sealed class PredicateSimplificationCollector : CollectorBase<Google.Protobuf.IMessage>
 {
     private readonly AstContextResolver _resolver = new();
+    /// <summary>A közös mintafelismerők eredményét egyszerűsítéstípussal és forráspozícióval rögzíti.</summary>
     protected override void CollectNode(Google.Protobuf.IMessage message, NodeVisit context, SqlStatementSummary summary)
     {
         if (_resolver.GetClause(context) is not (AstClause.Where or AstClause.JoinOn))

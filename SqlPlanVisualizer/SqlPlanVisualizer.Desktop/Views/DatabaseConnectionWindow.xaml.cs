@@ -8,6 +8,7 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Desktop.Views
 {
+    /// <summary>A profilnézetmodell és a PasswordBox közti híd; a jelszó nem kerül normál szövegkötésbe.</summary>
     public partial class DatabaseConnectionWindow : Window
     {
         private readonly DatabaseConnectionViewModel _viewModel;
@@ -27,6 +28,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             DataContext = viewModel;
         }
 
+        /// <summary>Az első megnyitáskor betölti a profilokat; ismételt Loaded esemény nem indít új kérést.</summary>
         private async void Window_Loaded(object sender, RoutedEventArgs e)
         {
             if (_profilesInitialized)
@@ -41,6 +43,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             ConnectionPasswordBox?.Clear();
         }
 
+        /// <summary>Üres profilt kezd, és elengedi az előzőhöz megadott jelszót.</summary>
         private void NewProfile_Click(object sender, RoutedEventArgs e)
         {
             if (_viewModel.IsBusy)
@@ -49,6 +52,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             ConnectionPasswordBox.Clear();
         }
 
+        /// <summary>Újratölti a profilokat; a régi jelszót nem viszi át az esetleg megváltozott kijelölésre.</summary>
         private async void ReloadProfiles_Click(object sender, RoutedEventArgs e)
         {
             if (_viewModel.IsBusy)
@@ -57,6 +61,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             await _viewModel.LoadProfilesAsync();
         }
 
+        /// <summary>Csak érvényes portmezővel továbbítja a profilmentést a nézetmodellnek.</summary>
         private async void SaveProfile_Click(object sender, RoutedEventArgs e)
         {
             if (Validation.GetHasError(PortTextBox))
@@ -64,6 +69,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             await _viewModel.SaveProfileAsync();
         }
 
+        /// <summary>Megerősítés után törli a mentett profilt, majd eltávolítja a hozzá beírt jelszót.</summary>
         private async void DeleteProfile_Click(object sender, RoutedEventArgs e)
         {
             if (!_viewModel.CanDeleteProfile)
@@ -87,6 +93,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             await RunConnectionActionAsync(useConnection: true);
         }
 
+        /// <summary>Ellenőrzi a mezőket, bekéri az esetleges TLS-megerősítést, majd teszteli vagy aktiválja a kapcsolatot.</summary>
         private async Task RunConnectionActionAsync(bool useConnection)
         {
             if (_isClosed ||
@@ -142,6 +149,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             }
         }
 
+        /// <summary>Megszakítja a kapcsolattesztet és törli a jelszómezőt; késői siker már nem zárhat újra ablakot.</summary>
         protected override void OnClosed(EventArgs e)
         {
             _isClosed = true;

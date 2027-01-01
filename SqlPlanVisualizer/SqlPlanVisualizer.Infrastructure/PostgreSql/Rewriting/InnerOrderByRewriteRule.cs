@@ -2,12 +2,14 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A külső COUNT/MIN/MAX által nem használt belső rendezést távolítja el.</summary>
 public sealed class InnerOrderByRewriteRule : StructuralRewriteRule
 {
     public const string Id = "INNER_ORDER_BY_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "Nem használt belső rendezés elhagyása";
     protected override string Explanation => "A kizárólag COUNT, MIN vagy MAX értéket kérő külső összesítés nem használja a belső sorok sorrendjét. LIMIT, OFFSET, DISTINCT ON és ablakfüggvény mellett a rendezést megtartjuk.";
+    /// <summary>A sorrendre érzéketlen külső aggregálás közvetlen bemenetéből törli a biztonságosan elhagyható rendezést.</summary>
     protected override bool Rewrite(ParseResult parsed)
     {
         bool changed = false;

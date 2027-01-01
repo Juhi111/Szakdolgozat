@@ -3,11 +3,13 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A jobb oldali találat hiányát LEFT JOIN helyett NOT EXISTS-szel fejezi ki.</summary>
 public sealed class LeftJoinAntiRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     protected override string RuleId => "LEFT_JOIN_ANTI_REWRITE";
     protected override string Title => "Hiányzó kapcsolatok közvetlen vizsgálata";
     protected override string Explanation => "A LEFT JOIN és az üres jobb oldal keresése helyett NOT EXISTS ellenőrzi, hogy nincs kapcsolódó sor. A kimenetben csak a bal tábla oszlopai szerepelnek.";
+    /// <summary>A jobb tábla nem NULL oszlopán kért IS NULL jelöli a hiányzó találatot; a bal szűrések megmaradnak.</summary>
     protected override bool Rewrite(SelectStmt s)
     {
         if (s.DistinctClause.Count != 0 || !Join(s, JoinType.JoinLeft, out var join, out var left, out var right, out var lt, out var rt))

@@ -4,12 +4,14 @@ using SqlPlanVisualizer.Core.Models;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A csoportkulcs önálló HAVING feltételét a sorok korábbi WHERE szűrésébe helyezi.</summary>
 public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
 {
     public override RewriteOutput Output => RewriteOutput.Automatic;
 
     public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql) => Candidates(sql, ReadInput(sql));
 
+    /// <summary>SELECT-szintenként egy csoportkulcs-feltételt mozgat át, a többi HAVING és az eredeti WHERE megőrzésével.</summary>
     private IEnumerable<SqlRewriteSuggestion> Candidates(string sql, ParseResult parsed)
     {
         if (parsed.Stmts.Count != 1 || parsed.Stmts[0].Stmt.SelectStmt is null)

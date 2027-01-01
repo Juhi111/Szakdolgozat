@@ -12,6 +12,7 @@ internal sealed record RoutineSampleQuery(string Sql, IReadOnlyList<int> Paramet
 internal static class RoutineSampleQueryBuilder
 {
     private const int SampleRows = 3;
+    /// <summary>A mérhető SELECT közvetlen tábláiból és paraméterfeltételeiből kis mintavételi lekérdezéseket készít.</summary>
     internal static IEnumerable<RoutineSampleQuery> FindSources(RoutineSqlChange change, IReadOnlyList<RoutineInputParameter> parameters)
     {
         var parsed = new PostgreSqlQueryParser().Parse(change.Suggestion.OriginalSql);
@@ -30,6 +31,7 @@ internal static class RoutineSampleQueryBuilder
         }
     }
 
+    /// <summary>A feltételben összehasonlított oszlopot keresi meg a paraméterhez, a nyílt határok és dátumok igazításával.</summary>
     private static Dictionary<int, Node> FindParameterExpressions(SelectStmt scope, IReadOnlyList<RangeVar> relations,
         RangeVar relation, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<RoutineInputParameter> parameters)
     {
@@ -91,6 +93,7 @@ internal static class RoutineSampleQueryBuilder
         }
     }
 
+    /// <summary>Egy táblára szűkített, legfeljebb három sort kérő lekérdezést épít; csak helyben értelmezhető szűréseket tart meg.</summary>
     private static RoutineSampleQuery BuildSource(SelectStmt scope, IReadOnlyList<RangeVar> relations, RangeVar relation,
         Dictionary<int, Node> map, IReadOnlyList<RoutineInputParameter> parameters)
     {
@@ -116,6 +119,7 @@ internal static class RoutineSampleQueryBuilder
         return new(sql, indexes, "Minta: " + (relation.Schemaname.Length > 0 ? relation.Schemaname + "." : "") + relation.Relname);
     }
 
+    /// <summary>Típuskonverziókon át is felismeri a tesztbemenethez kötött paramétert.</summary>
     internal static bool TryParameter(Node? node, IReadOnlyDictionary<int, int> bindings, out int index)
     {
         while (node?.TypeCast is { } cast) node = cast.Arg;
@@ -123,6 +127,7 @@ internal static class RoutineSampleQueryBuilder
         return node?.ParamRef is { } parameter && bindings.TryGetValue(parameter.Number, out index);
     }
 
+    /// <summary>A támogatott LIKE/ILIKE mintából az egyetlen szöveges paramétert azonosítja; összetett mintát nem találgat.</summary>
     private static bool TryPatternParameter(Node? node, IReadOnlyDictionary<int, int> bindings, string? caseFunction, out int index)
     {
         int found = -1, count = 0;
@@ -152,6 +157,7 @@ internal static class RoutineSampleQueryBuilder
         }
     }
 
+    /// <summary>A LIKE-minta paraméterénél csak a megengedett beépített szövegtípust fogadja el.</summary>
     private static bool IsPatternTextType(PgSqlParser.TypeName type)
     {
         var names = type.Names.Select(n => n.String?.Sval).ToArray();
@@ -159,6 +165,7 @@ internal static class RoutineSampleQueryBuilder
             (names.Length == 1 || names.Length == 2 && names[0] == "pg_catalog") && names[^1] is "text" or "varchar";
     }
 
+    /// <summary>A mintaoszlopban lévő százalékot, aláhúzást és backslasht LIKE-literálként escape-eli.</summary>
     private static Node EscapeLikeSample(Node column)
     {
         Node value = new() { TypeCast = new() { Arg = column.Clone(), TypeName = TextType() } };
@@ -169,11 +176,13 @@ internal static class RoutineSampleQueryBuilder
         }
         return value;
     }
+    /// <summary>Csak helyi oszlopokra és ismert egyszerű függvényekre épülő kifejezést enged mintaforrásként használni.</summary>
     private static bool SampleExpression(Node? node, IReadOnlyList<RangeVar> relations) => node is not null &&
         !RewriteAst.Contains(node, x => x is ParamRef or SubLink or SelectStmt || x is FuncCall call &&
             RewriteAst.GetFunctionName(call) is not ("date" or "timestamp" or "timestamptz" or "extract" or "date_part" or "date_trunc" or "lower" or "upper")) &&
         RewriteAst.Contains(node, x => x is ColumnRef) && LocalColumns(node, relations);
 
+    /// <summary>Ellenőrzi, hogy minden oszlophivatkozás egyértelműen a vizsgált közvetlen táblákhoz tartozik-e.</summary>
     private static bool LocalColumns(IMessage node, IReadOnlyList<RangeVar> relations)
     {
         foreach (var entry in (new SelectStmt { WhereClause = node.AsNode() }).Walk())

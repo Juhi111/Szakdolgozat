@@ -20,6 +20,7 @@ public sealed partial class QueryPlansViewModel
         ? "A már elkészült terv mentése. A lekérdezés nem fut le újra."
         : "Ehhez az összehasonlításhoz nincs elmentett JSON-forrás.";
 
+    /// <summary>A fájlválasztás előtt rögzíti a pontos JSON-forrást és nézetverziót.</summary>
     public PlanJsonExport? PrepareJsonExport(bool suggested)
     {
         if (suggested ? !CanExportSuggestedJson : !CanExportOriginalJson) return null;
@@ -27,6 +28,7 @@ public sealed partial class QueryPlansViewModel
         return new(json, suggested ? "javasolt-terv.json" : "eredeti-terv.json", _exportRevision);
     }
 
+    /// <summary>Ellenőrzi a rögzített EXPLAIN JSON-t és atomikusan elmenti; elavult nézethez nem ír sikerüzenetet.</summary>
     public async Task<bool> SaveJsonAsync(PlanJsonExport export, string? path, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(path) || _isExporting) return false;
@@ -63,6 +65,7 @@ public sealed partial class QueryPlansViewModel
     }
 
     private void ResetJsonExport() { _exportRevision++; ExportStatus = ""; }
+    /// <summary>A JSON elérhetősége és a mentés foglaltsága alapján frissíti az exportgombokat.</summary>
     private void NotifyJsonExport()
     {
         OnPropertyChanged(nameof(CanExportSuggestedJson));

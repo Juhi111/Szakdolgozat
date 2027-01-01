@@ -8,6 +8,7 @@ internal static class PlpgsqlNativeParser
 {
     internal sealed record Token(int Start, int End, string Text, int Line);
 
+    /// <summary>A natív parserből pontosan egy PL/pgSQL-függvényt vár, érvényes Unicode-bemenettel.</summary>
     internal static PlpgsqlFunction Parse(string definition)
     {
         PostgreSqlQueryParser.ValidateInput(definition);
@@ -17,6 +18,7 @@ internal static class PlpgsqlNativeParser
         return functions[0];
     }
 
+    /// <summary>A scanner tokenjeihez .NET-karakterpozíciót és sorszámot rendel; a kommenteket kihagyja az illesztésből.</summary>
     internal static IReadOnlyList<Token> Scan(string sql)
     {
         PostgreSqlQueryParser.ValidateInput(sql);

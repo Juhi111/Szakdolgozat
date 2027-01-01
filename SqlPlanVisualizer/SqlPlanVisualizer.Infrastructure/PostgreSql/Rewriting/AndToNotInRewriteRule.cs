@@ -2,6 +2,7 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Egy oszlop több kizárt konstansértékét gyűjti közös NOT IN feltételbe.</summary>
 public sealed class AndToNotInRewriteRule : PredicateRewriteRule
 {
     public const string Id = "AND_TO_NOT_IN_REWRITE";
@@ -9,6 +10,7 @@ public sealed class AndToNotInRewriteRule : PredicateRewriteRule
     protected override string Title => "Kizárt értékek összevonása NOT IN-listába";
     protected override string Explanation => "Az AND több ága ugyanannak az oszlopnak egy-egy értékét zárja ki; a többi feltételt megtartjuk. A NOT IN ezt egyetlen felsorolással fejezi ki.";
     protected override string Preconditions => "Azonos közvetlen oszlop és azonos fajtájú, nem NULL egész vagy szövegkonstansok; beépített összehasonlítás. Függvényt, castot, paraméterlistát és eltérő oszlopokat nem vonunk össze.";
+    /// <summary>Egy homogén értékcsoportot cserél; az AND többi, más célú feltételét megőrzi.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         if (predicate.BoolExpr is not { Boolop: BoolExprType.AndExpr } conjunction) return null;

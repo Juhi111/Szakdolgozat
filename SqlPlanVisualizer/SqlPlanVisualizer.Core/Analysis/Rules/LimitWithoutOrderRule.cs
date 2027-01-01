@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class LimitWithoutOrderRule : ISqlAnalysisRule
     {
+        /// <summary>A rendezés nélküli sorlimitre figyelmeztet, mert a kiválasztott sorok köre nem feltétlenül stabil.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

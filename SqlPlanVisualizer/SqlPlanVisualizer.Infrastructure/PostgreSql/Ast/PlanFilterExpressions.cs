@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 internal static class PlanFilterExpressions
 {
+    /// <summary>A terv Filter szövegéből szerkezeti kulcsokat gyűjt az SQL-találatokhoz; nem feldolgozható belső tervjelölést kihagy.</summary>
     public static void Populate(PlanNode node)
     {
         if (!node.AdditionalProperties.TryGetValue("Filter", out var filter) ||

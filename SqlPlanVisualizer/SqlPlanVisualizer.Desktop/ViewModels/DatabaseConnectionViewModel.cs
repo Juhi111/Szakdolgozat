@@ -9,6 +9,7 @@ using System.Text.Json;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels
 {
+    /// <summary>Elkülöníti a mentett profilt, a szerkesztett beállításokat és a ténylegesen használatra kijelölt kapcsolatot.</summary>
     public partial class DatabaseConnectionViewModel : ObservableObject
     {
         private readonly IDatabaseConnectionService _databaseConnectionService;
@@ -48,6 +49,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
         public bool CanManageProfiles => _profilesLoaded && !IsBusy;
         public bool CanDeleteProfile => CanManageProfiles && SelectedProfile is not null;
 
+        /// <summary>A profil másolatát teszi a szerkesztőbe; a munkamenet aktív kapcsolata ettől még nem változik.</summary>
         partial void OnSelectedProfileChanged(DatabaseConnectionProfile? value)
         {
             if (value is null) return;
@@ -58,6 +60,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             StatusMessage = string.Empty;
         }
 
+        /// <summary>Beolvassa a mentett profilokat, és az aktív munkamenethez igazítja a kijelölést.</summary>
         public async Task LoadProfilesAsync()
         {
             if (IsBusy)
@@ -85,6 +88,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             finally { IsBusy = false; }
         }
 
+        /// <summary>Új profil szerkesztését kezdi, az aktív kapcsolat lecserélése nélkül.</summary>
         public void NewProfile()
         {
             if (!CanManageProfiles)
@@ -97,6 +101,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             StatusMessage = string.Empty;
         }
 
+        /// <summary>A beállításokat profilként menti és frissíti a listát; jelszó nem része a profilnak.</summary>
         public async Task SaveProfileAsync()
         {
             if (!CanManageProfiles)
@@ -132,6 +137,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             finally { IsBusy = false; }
         }
 
+        /// <summary>A mentett profilt törli, az esetleg használatban lévő kapcsolatot megőrzi.</summary>
         public async Task DeleteProfileAsync()
         {
             if (!CanDeleteProfile)
@@ -154,6 +160,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             finally { IsBusy = false; }
         }
 
+        /// <summary>A profilkezelést és a kapcsolattesztet a közös, jelszót csak memóriában tartó munkamenethez köti.</summary>
         public DatabaseConnectionViewModel(IDatabaseConnectionService databaseConnectionService, DatabaseSession databaseSession, IDatabaseConnectionProfileService profileService)
         {
             ArgumentNullException.ThrowIfNull(databaseConnectionService);
@@ -171,6 +178,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             }
         }
 
+        /// <summary>Az aktív munkamenet adatait állítja vissza akkor is, ha profilja időközben változott.</summary>
         private void RestoreActiveSelection()
         {
             if (HasActiveConnection)
@@ -193,6 +201,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             NotifyActiveConnection();
         }
 
+        /// <summary>A kijelölt kapcsolat összegzését és használhatóságát frissíti a kötéseken.</summary>
         private void NotifyActiveConnection()
         {
             OnPropertyChanged(nameof(HasActiveConnection));
@@ -220,6 +229,7 @@ namespace SqlPlanVisualizer.Desktop.ViewModels
             return CheckConnectionAsync(password, true, cancellationToken);
         }
 
+        /// <summary>A beállítások pillanatképét teszteli; csak siker és kifejezett használatkérés esetén jelöli ki aktívnak.</summary>
         private async Task<bool> CheckConnectionAsync(string password, bool useConnection,
             CancellationToken cancellationToken)
         {

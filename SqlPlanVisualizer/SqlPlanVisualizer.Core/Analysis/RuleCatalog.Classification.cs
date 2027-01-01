@@ -87,6 +87,7 @@ public static partial class RuleCatalog
     private static readonly IReadOnlyDictionary<string, RuleClassification> ById = Classifications.ToDictionary(rule => rule.RuleId, StringComparer.Ordinal);
     public static RuleClassification? Classify(string? id) => id is not null && ById.TryGetValue(id, out var item) ? item : null;
 
+    /// <summary>A motor átírásait, a kézi kísérleteket és a puszta megfigyeléseket közös besorolásba rendezi.</summary>
     private static IReadOnlyList<RuleClassification> BuildClassifications()
     {
         var items = EngineRewrites.ToList();

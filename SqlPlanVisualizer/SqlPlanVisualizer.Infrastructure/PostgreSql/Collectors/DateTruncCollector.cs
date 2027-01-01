@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors;
 
+/// <summary>Az oszlopot időegységre csonkoló szűréseket gyűjti az elemzési szabályhoz.</summary>
 public sealed class DateTruncCollector : CollectorBase<FuncCall>
 {
+    /// <summary>Az időegységet és az eredeti oszlophivatkozást tárolja; önmagában még nem igazol oszloptípust.</summary>
     protected override void CollectNode(FuncCall function, NodeVisit context, SqlStatementSummary summary)
     {
         if (new AstContextResolver().GetClause(context) is not (AstClause.Where or AstClause.JoinOn) ||

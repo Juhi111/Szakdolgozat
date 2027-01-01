@@ -20,6 +20,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             _minimumExaminedRows = minimumExaminedRows;
         }
 
+        /// <summary>Csak igazolt ismételt végrehajtási környezetben, kellően nagy összes sorvizsgálatnál jelez Seq Scan problémát.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);
@@ -76,6 +77,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
             return findings;
         }
 
+        /// <summary>A szülőláncon SubPlan vagy Nested Loop belső ágat keres; InitPlan határán megáll.</summary>
         private static bool TryReadExecutionContext(PlanAnalysisContext context, out string description)
         {
             description = string.Empty;

@@ -3,12 +3,14 @@ using SqlPlanVisualizer.Core.Models.Database;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A pár nélküli sort már kizáró WHERE mellett alakít LEFT JOIN-t INNER JOIN-ná.</summary>
 public sealed class LeftJoinInnerRewriteRule(IEnumerable<DatabaseTableMetadata>? tables) : RelationalRewriteRule(tables)
 {
     public const string Id = "LEFT_JOIN_INNER_REWRITE";
     protected override string RuleId => Id;
     protected override string Title => "A szűrés miatt belső kapcsolás is elegendő";
     protected override string Explanation => "A jobb oldali oszlop WHERE-feltétele kizárja a pár nélküli sorokat. A LEFT JOIN ezért INNER JOIN-ra cserélhető; a WHERE változatlan helyen marad.";
+    /// <summary>A jobb oldali konstans összehasonlítás NULL-elutasítását igazolva csak a JOIN fajtáját cseréli.</summary>
     protected override bool Rewrite(SelectStmt query)
     {
         if (RewriteAst.Contains(query, n => n is FuncCall or SubLink || n is TypeCast cast && !RewriteAst.ParameterTypeCast(cast))) return false;

@@ -9,12 +9,14 @@ using SqlPlanVisualizer.Desktop.ViewModels;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>A gyakorló nézetmodellhez kapcsolja a tervkattintást, a látható EXPLAIN-adatokat és a megerősítő párbeszédeket.</summary>
 public partial class PracticeView : UserControl
 {
     public PracticeViewModel ViewModel { get; } = new();
     public PracticeSession Session => ViewModel.Session;
     public bool HasProgress => ViewModel.HasProgress;
     public event EventHandler<KnowledgeArticleEventArgs>? ArticleRequested;
+    /// <summary>Beköti a feladatváltást és a tervkattintást, miközben a gyakorlóállapotot saját nézetmodellben tartja.</summary>
     public PracticeView()
     {
         InitializeComponent();
@@ -33,6 +35,7 @@ public partial class PracticeView : UserControl
         UpdateRaw(null, false);
     }
     public bool ConfirmClose() => !HasProgress || Confirm("A folyamatban lévő gyakorlás eredménye nem kerül mentésre. Bezárod?", "Gyakorlótér");
+    /// <summary>A nézet szülőablakához rendelt megerősítést mutatja, ha a folyamatban lévő eredmény elveszne.</summary>
     private bool Confirm(string message, string title)
     {
         var owner = Window.GetWindow(this);
@@ -40,6 +43,7 @@ public partial class PracticeView : UserControl
             : MessageBox.Show(owner, message, title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
         return result == MessageBoxResult.Yes;
     }
+    /// <summary>Megerősítés után új gyakorló- vagy vizsgamódú feladatsort indít.</summary>
     private void Start(PracticeMode mode)
     {
         if (HasProgress && !Confirm("Az új feladatsor törli a jelenlegi gyakorlás válaszait. Folytatod?", "Új feladatsor")) return;
@@ -48,6 +52,7 @@ public partial class PracticeView : UserControl
     }
     private void Guided_Click(object sender, RoutedEventArgs e) => Start(PracticeMode.Guided);
     private void Test_Click(object sender, RoutedEventArgs e) => Start(PracticeMode.Test);
+    /// <summary>A tervkattintásból válaszpiszkozatot készít és megmutatja a csomópont nyers mezőit.</summary>
     private void ChooseNode(PlanNode? node, bool other)
     {
         if (node is null) return;
@@ -55,6 +60,7 @@ public partial class PracticeView : UserControl
         RawData.BringIntoView();
         if (!other) ViewModel.ChooseNode(node);
     }
+    /// <summary>A kijelölt csomópont olvasható EXPLAIN-mezőit tölti a feladat melletti adatsávba.</summary>
     private void UpdateRaw(PlanNode? node, bool other)
     {
         if (node is null)
@@ -67,6 +73,7 @@ public partial class PracticeView : UserControl
             $"\nBecsült sorok (Plan Rows): {F(node.PlanRows)}\nTényleges sorok / végrehajtás (Actual Rows): {F(node.ActualRows)} | Ismétlések (Loops): {F(node.ActualLoops)}\nIdő / végrehajtás, a gyermekekkel együtt: {F(node.ActualTotalTime)} ms | Becsült költség: {F(node.TotalCost)}\n" +
             string.Join("\n", node.AdditionalProperties.Select(p => p.Key + ": " + p.Value));
     }
+    /// <summary>Ellenőrzi a válaszpiszkozatot és az értékelési részhez görget.</summary>
     private void Submit_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.Submit();
@@ -85,12 +92,14 @@ public partial class PracticeView : UserControl
     {
         if (sender is FrameworkElement { DataContext: PracticeResultItem result }) RequestArticle(result.ArticleId);
     }
+    /// <summary>A feladat magyarázatának megnyitását a befogadó főablaktól kéri.</summary>
     private void RequestArticle(string id)
     {
         var args = new KnowledgeArticleEventArgs(KnowledgeTextBlock.ArticleRequestedEvent, id);
         ArticleRequested?.Invoke(this, args);
         if (!args.Handled) KnowledgeWindowService.Open(Window.GetWindow(this), id);
     }
+    /// <summary>Lezárja a feladatsort, majd sikeres lezárás esetén az értékelési fülre lép.</summary>
     private void Finish_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.Finish();

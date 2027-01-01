@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Csak megjelenítési formázás; a végrehajtott SQL és a forrásazonosítók változatlanok.</summary>
 public static class SqlDisplayFormatter
 {
+    /// <summary>Olvasható SQL-t készít kommentekkel együtt; AST-eltérés vagy formázási hiba esetén megtartja a bemenetet.</summary>
     public static string Format(string sql)
     {
         if (string.IsNullOrWhiteSpace(sql)) return sql;
@@ -32,6 +33,7 @@ public static class SqlDisplayFormatter
     /// <summary>A teljes definíció olvasható előnézete; a mentéshez továbbra is az eredeti szöveget használjuk.</summary>
     public static string FormatRoutineDefinition(string definition) => FormatRoutineDisplay(definition).Text;
 
+    /// <summary>A fejlécet és a törzset külön formázza, és az új szöveghez igazítja a kiemelhető SELECT-tartományokat.</summary>
     internal static RoutineDefinitionDisplay FormatRoutineDisplay(string definition)
     {
         if (string.IsNullOrWhiteSpace(definition)) return new(definition, []);
@@ -58,6 +60,7 @@ public static class SqlDisplayFormatter
         catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException) { return new(definition, []); }
     }
 
+    /// <summary>A rutin fejlécét és paraméterlistáját tördeli, majd egyedi dollar-határolóval illeszti vissza a törzset.</summary>
     private static (string Text, int BodyOffset) FormatRoutineHeader(string canonical, string displayBody, string language)
     {
         string delimiter = "$$";
@@ -108,6 +111,7 @@ public static class SqlDisplayFormatter
         return (output.ToString(), bodyOffset);
     }
 
+    /// <summary>A paraméterlistában keres vesszőt a beágyazott típus- vagy kifejezés-zárójelek figyelmen kívül hagyásával.</summary>
     private static bool HasTopLevelComma(IReadOnlyList<PlpgsqlNativeParser.Token> tokens, int openingIndex)
     {
         int depth = 1;
@@ -121,6 +125,7 @@ public static class SqlDisplayFormatter
         return false;
     }
 
+    /// <summary>A formázott fejléc AST-jét, illetve a törzs SQL-szerkezetét vagy PL/pgSQL-tokenjeit veti össze az eredetivel.</summary>
     private static bool IsEquivalentRoutine(string canonical, string formatted, string originalBody, string language)
     {
         var verification = new PostgreSqlQueryParser().Parse(formatted);
@@ -133,6 +138,7 @@ public static class SqlDisplayFormatter
         return RoutineSqlPreparation.Deparse(verification) == canonical;
     }
 
+    /// <summary>Az SQL-törzset formázza, és összegyűjti a benne található SELECT-ek új karaktertartományait.</summary>
     private static RoutineDefinitionDisplay FormatSqlBody(string body)
     {
         string text = Format(body).Trim();
@@ -141,6 +147,7 @@ public static class SqlDisplayFormatter
         return new(text, spans.Length <= 128 ? spans : []);
     }
 
+    /// <summary>Csak a kiemelt SQL-részek tördelését módosítja, majd tokenegyezéssel védi a PL/pgSQL-törzs tartalmát.</summary>
     private static RoutineDefinitionDisplay FormatPlpgsqlBody(string definition, string body)
     {
         var document = PlpgsqlRoutineDocument.Parse(definition);
@@ -163,6 +170,7 @@ public static class SqlDisplayFormatter
         return SameTokens(body, formatted) ? new(formatted, spans) : new(body, []);
     }
 
+    /// <summary>A lekérdezés tokenjeit behúzásokkal és tagmondatonkénti sortörésekkel rendezi; a BETWEEN belső AND-jét együtt tartja.</summary>
     private static string FormatFragment(string sql, int indent)
     {
         var tokens = PlpgsqlNativeParser.Scan(sql);
@@ -215,9 +223,11 @@ public static class SqlDisplayFormatter
         return output.ToString();
     }
 
+    /// <summary>A szóközöktől független tokenegyezés védi a rutin formázás közbeni jelentését.</summary>
     private static bool SameTokens(string original, string formatted) =>
         PlpgsqlNativeParser.Scan(original).Select(token => token.Text).SequenceEqual(PlpgsqlNativeParser.Scan(formatted).Select(token => token.Text));
 
+    /// <summary>Parse–deparse ciklussal ad összehasonlítható SQL-alakot, rutinfejlécnél a névidézési javítással.</summary>
     private static string Canonical(string sql)
         => RoutineSqlPreparation.Deparse(new PostgreSqlQueryParser().Parse(sql));
 }

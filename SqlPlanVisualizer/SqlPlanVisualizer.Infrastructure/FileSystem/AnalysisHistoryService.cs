@@ -16,6 +16,7 @@ public class AnalysisHistoryService
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
+    /// <summary>Verziózott előzményt ír új, időbélyeges fájlba; az atomi írás miatt félkész JSON nem marad a célhelyen.</summary>
     public async Task<string> SaveAsync(AnalysisHistoryEntry entry, string directory)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -33,6 +34,7 @@ public class AnalysisHistoryService
         return destination;
     }
 
+    /// <summary>Visszaolvassa és szerkezetileg ellenőrzi az előzményt, mielőtt a felület modellként használná.</summary>
     public async Task<AnalysisHistoryEntry> LoadAsync(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -44,6 +46,7 @@ public class AnalysisHistoryService
         return entry;
     }
 
+    /// <summary>A külső JSON kötelező adatait, tervét és összehasonlítását ellenőrzi; rekurzív összehasonlítást nem enged.</summary>
     private static void ValidateEntry(AnalysisHistoryEntry entry, bool allowComparison = true)
     {
         if (entry.FormatVersion != SupportedFormatVersion)
@@ -82,6 +85,7 @@ public class AnalysisHistoryService
         }
     }
 
+    /// <summary>A mentett átírási láncot mélységkorláttal ellenőrzi, így hibás vagy önmagába ágyazott adat nem járható be korlátlanul.</summary>
     private static void ValidateSuggestion(SqlRewriteSuggestion? suggestion, int depth = 0)
     {
         if (suggestion is null || depth > MaximumSuggestionDepth || suggestion.RuleId is null || suggestion.Title is null || suggestion.OriginalSql is null ||
@@ -92,6 +96,7 @@ public class AnalysisHistoryService
         if (suggestion.ExperimentalBase is { } baseline) ValidateSuggestion(baseline, depth + 1);
     }
 
+    /// <summary>A mérési körök sorszámát és véges, nem negatív időadatait ellenőrzi a benchmark visszaállítása előtt.</summary>
     private static void ValidateSamples(IReadOnlyList<BenchmarkSample>? samples)
     {
         if (samples is null || samples.Count < RewriteMeasurementPolicy.ShortPairs || samples.Any(s => s is null || s.Round < 1 ||
@@ -99,6 +104,7 @@ public class AnalysisHistoryService
             throw new JsonException("Érvénytelen mérési minták az előzményben.");
     }
 
+    /// <summary>A mentett tervfa minden csomópontjának minimális szerkezetét ellenőrzi.</summary>
     private static void ValidatePlan(HistoryPlanNode? node)
     {
         if (node is null || string.IsNullOrWhiteSpace(node.NodeType) || node.Children is null ||
@@ -107,6 +113,7 @@ public class AnalysisHistoryService
         foreach (var child in node.Children) ValidatePlan(child);
     }
 
+    /// <summary>Az előzményfájlokat külön tölti be; sérült fájl mellett a többi találat használható marad.</summary>
     public async Task<(
         List<LoadedHistoryEntry> Entries,
         List<string> Errors)> LoadAllAsync(string directory)
@@ -131,6 +138,7 @@ public class AnalysisHistoryService
             errors);
     }
 
+    /// <summary>Törlés előtt újraolvassa az azonosítót, hogy ne töröljön egy időközben lecserélt fájlt.</summary>
     public async Task<bool> DeleteAsync(LoadedHistoryEntry item)
     {
         ArgumentNullException.ThrowIfNull(item);
@@ -156,6 +164,7 @@ public class AnalysisHistoryService
         return true;
     }
 
+    /// <summary>A kijelölt mappa közvetlen JSON-fájljait listázza; nem létező mappa üres előzménylista.</summary>
     private static string[] GetHistoryPaths(string directory)
     {
         ValidateDirectory(directory);
@@ -170,6 +179,7 @@ public class AnalysisHistoryService
         }
     }
 
+    /// <summary>A fájlművelet előtt teljes elérési utat követel meg az előzménymappához.</summary>
     private static void ValidateDirectory(string directory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);

@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 /// <summary>A felső szintű duplikációeltávolítás vagy csoportosítás lemezhasználatát kapcsolja össze.</summary>
 public class SetReductionWithSpillRule : ICombinedAnalysisRule
 {
+    /// <summary>A UNION/DISTINCT/GROUP BY saját rendezését vagy hash-összesítését keresi; a végső ORDER BY-t nem keveri ide.</summary>
     public IEnumerable<CombinedAnalysisFinding> Analyze(CombinedAnalysisResult analysis)
     {
         ArgumentNullException.ThrowIfNull(analysis);

@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 /// <summary>A csillagokat csak a teljes, sorrendezett katalógusbeli oszloplistából bontja ki, részleges jogosultsági listából nem.</summary>
 internal static class DistinctStarExpansion
 {
+    /// <summary>A közvetlen táblák teljes oszlopsorrendjéből bontja a csillagot; hiányos vagy kétértelmű metaadatnál leáll.</summary>
     public static bool Expand(SelectStmt query, IReadOnlyList<DatabaseTableMetadata> tables, IReadOnlySet<RangeVar> ctes)
     {
         var relations = RewriteAst.DirectRelations(query);

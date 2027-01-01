@@ -8,6 +8,7 @@ namespace SqlPlanVisualizer.Core.Analysis.CombinedRules
     /// </summary>
     internal static class PlanFilterMatcher
     {
+        /// <summary>Táblanév és alias alapján azonosítja a beolvasást; explicit SQL-séma esetén a terv sémáját is egyezteti.</summary>
         public static bool MatchesRelation(PlanNode node, SqlRelationSummary relation)
         {
             if (node.RelationName != relation.RelationName)

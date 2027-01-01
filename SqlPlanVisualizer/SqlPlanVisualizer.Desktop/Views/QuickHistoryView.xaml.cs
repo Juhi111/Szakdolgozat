@@ -4,6 +4,7 @@ using System.Windows.Controls;
 
 namespace SqlPlanVisualizer.Desktop.Views;
 
+/// <summary>Megnyitáskor betölti az előzménylistát, a beállításablak megnyitását a főablakra bízza.</summary>
 public partial class QuickHistoryView : UserControl
 {
     public event EventHandler? SettingsRequested;

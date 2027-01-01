@@ -7,10 +7,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>WHERE és JOIN ON feltételek oszlopon végzett, konstansos aritmetikáját rögzíti.</summary>
     public class ArithmeticOnColumnCollector : CollectorBase<A_Expr>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>A felismerés megőrzi az operandusok sorrendjét és az operátor helyét a későbbi magyarázathoz.</summary>
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp)

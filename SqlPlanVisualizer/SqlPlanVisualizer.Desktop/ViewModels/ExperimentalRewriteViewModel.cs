@@ -15,6 +15,7 @@ public sealed class ExperimentalOptionViewModel(ExperimentalRewriteService.Candi
     public bool NeedsColumns => Key == "columns";
     public string Columns { get; set; } = "";
 }
+/// <summary>Felhasználói választásból állít össze opcionális SQL-változatot; nem tekinti automatikusan ekvivalensnek.</summary>
 public sealed class ExperimentalRewriteViewModel : ObservableObject
 {
     private readonly string _original;
@@ -35,6 +36,7 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
     }
     public string Baseline => _automatic is null ? "Kiindulás: az eredeti SQL." : "Kiindulás: az automatikus javaslat. A már elvégzett módosításokat megtartjuk.";
     public ICommand CreateCommand { get; }
+    /// <summary>Felderíti a kézzel választható szabályokat, és megőrzi az új javaslatot fogadó visszahívást.</summary>
     public ExperimentalRewriteViewModel(string original, SqlRewriteSuggestion? automatic, Action<SqlRewriteSuggestion> publish)
     {
         _original = original;
@@ -44,6 +46,7 @@ public sealed class ExperimentalRewriteViewModel : ObservableObject
         WildcardAdvice = ExperimentalRewriteService.NestedWildcardAdvice(original, automatic);
         CreateCommand = new RelayCommand(Create);
     }
+    /// <summary>A kijelölt opcionális módosításokból új javaslatot állít össze; futtatást nem indít.</summary>
     public void Create()
     {
         try

@@ -7,8 +7,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>A közvetlen csoportkulcs HAVING-beli konstans összehasonlításait gyűjti.</summary>
     public class RowFilterInHavingCollector : CollectorBase<A_Expr>
     {
+        /// <summary>Csak közvetlen GROUP BY oszlop és egész konstans önálló vagy AND alatti összehasonlítását jelöli.</summary>
         protected override void CollectNode(A_Expr expression, NodeVisit context, SqlStatementSummary summary)
         {
             if (expression.Kind != A_Expr_Kind.AexprOp || expression.Name.Count != 1)
@@ -65,6 +67,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
             });
         }
 
+        /// <summary>Csak megszakítás nélküli AND-láncon keres HAVING tulajdonost; OR vagy más kifejezés alatt nem mozgatható a feltétel.</summary>
         private static SelectStmt? FindHavingSelect(NodeVisit context)
         {
             if (new AstContextResolver().GetClause(context) != SqlPlanVisualizer.Core.Enums.AstClause.Having) return null;

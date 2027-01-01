@@ -6,10 +6,12 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>Paraméterrel kiválasztott oszlop CASE-es összehasonlításait gyűjti a figyelmeztetéshez.</summary>
     public class CaseInPredicateCollector : CollectorBase<CaseExpr>
     {
         private readonly AstContextResolver contextResolver = new();
 
+        /// <summary>Csak az egyágú CASE választóparaméterét és a külső egyenlőség másik paraméterét rögzíti.</summary>
         protected override void CollectNode(
             CaseExpr expression,
             NodeVisit context,
@@ -114,6 +116,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
                    constant.Sval != null;
         }
 
+        /// <summary>A parser oszlopcsomópontjából a magyarázatban megjeleníthető, minősített nevet készít.</summary>
         private static bool TryReadColumn(Node? node, out string reference)
         {
             reference = string.Empty;

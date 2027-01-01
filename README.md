@@ -12,6 +12,16 @@ dotnet run --project SqlPlanVisualizer/SqlPlanVisualizer.Desktop
 
 A megoldás: `SqlPlanVisualizer/SqlPlanVisualizer.sln`. Az induló projekt a `SqlPlanVisualizer.Desktop`; az aktuális főfelület az `OptimizationPreviewWindow`.
 
+## Fejlesztői útmutatók
+
+A kód első olvasásához és a funkciók végigkövetéséhez:
+
+- [A program működése a belépéstől az eredményig](docs/fejlesztoi/program-mukodese.md): rétegek, adatmodellek, osztályok közötti hívások és felületi eredmények.
+- [Hibakeresési útmutató](docs/fejlesztoi/debug-utmutato.md): Visual Studio-lépések, kis tesztadat, funkciónkénti töréspontok, figyelt változók és elvárt állapotok.
+- Részletes alrendszerek: [Desktop](docs/fejlesztoi/desktop-folyamatok.md), [SQL-szabályok](docs/fejlesztoi/sql-szabalyok.md), [adatbázis és rutinok](docs/fejlesztoi/adatbazis-es-rutinok.md), [tárolás és export](docs/fejlesztoi/tarolas-es-export.md).
+
+A saját működési kód rövid magyar kommentjei a metódusok célját és a nem nyilvánvaló döntéseket magyarázzák. A generált és külső csomagból származó kódot nem módosítjuk.
+
 ## A felület használata
 
 | Fül | Tartalom |

@@ -13,6 +13,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
     private const int LockTimeoutSeconds = 5;
     private static readonly TimeSpan RollbackTimeout = TimeSpan.FromSeconds(5);
 
+    /// <summary>Friss ellenőrzés után tranzakcióban cseréli a rutint, visszaolvassa az eredményt, és csak egyező definíciót véglegesít.</summary>
     public async Task ApplyAsync(DatabaseConnectionOptions options, string password, RoutineUpdateRequest request, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();

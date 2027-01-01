@@ -5,12 +5,14 @@ namespace SqlPlanVisualizer.Core.Visualization;
 public sealed record RewriteImpact(RewriteStepMeasurement Step, double SavedMilliseconds, bool Checked)
 {
     public string Title => $"{Step.Index}. {Step.Title}";
+    /// <summary>A régi előzmény lépésméréseit időnyereség szerint rendezi; csak a nem üres, egyező eredmény ellenőrzött.</summary>
     public static IReadOnlyList<RewriteImpact> Create(IEnumerable<RewriteStepMeasurement> steps)
     {
         var impacts = steps.Select(step => new RewriteImpact(step, step.BeforeMedian - step.AfterMedian,
             step.Execution.ResultCheck.Status == ResultCheckStatus.MatchingRows && !step.Execution.ResultCheck.BothEmpty)).OrderByDescending(i => i.SavedMilliseconds).ToArray();
         return impacts;
     }
+    /// <summary>A korábban mentett lépésmérésekből emeli ki a legnagyobb igazolt időcsökkenést, összeadási következtetés nélkül.</summary>
     public static string Summary(IEnumerable<RewriteStepMeasurement> steps)
     {
         var impacts = Create(steps);

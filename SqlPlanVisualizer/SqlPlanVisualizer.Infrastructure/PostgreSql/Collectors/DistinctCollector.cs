@@ -5,8 +5,10 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql.Ast;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Collectors
 {
+    /// <summary>Külön rögzíti a DISTINCT/DISTINCT ON használatát és a kapcsolás jelenlétét.</summary>
     public class DistinctCollector : CollectorBase<SelectStmt>
     {
+        /// <summary>A DISTINCT első kimeneti elemének pozícióját kapcsolja a megfigyeléshez.</summary>
         protected override void CollectNode(SelectStmt selectStatement, NodeVisit context, SqlStatementSummary summary)
         {
             if (selectStatement.DistinctClause.Count == 0)

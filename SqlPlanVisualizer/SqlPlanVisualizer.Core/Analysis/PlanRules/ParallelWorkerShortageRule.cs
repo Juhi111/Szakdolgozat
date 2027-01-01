@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.PlanRules
 {
     public class ParallelWorkerShortageRule : IPlanAnalysisRule
     {
+        /// <summary>Lefutott Gather/Gather Merge műveletnél hasonlítja össze a tervezett és elindult dolgozók számát.</summary>
         public List<PlanAnalysisFinding> Analyze(PlanNode node, PlanAnalysisContext? context = null)
         {
             ArgumentNullException.ThrowIfNull(node);

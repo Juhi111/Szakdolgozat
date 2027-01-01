@@ -21,6 +21,7 @@ public sealed class PracticeSession
     public int Score => _first.Values.Count(a => a.Correct);
     public int UnassistedScore => _first.Values.Count(a => a.Correct && !a.UsedHint);
     public bool CanFinish => Answered == Exercises.Count;
+    /// <summary>Új, önálló feladatsort indít; az első és legutóbbi válaszok ebben a munkamenetben gyűlnek.</summary>
     public PracticeSession(PracticeMode mode, IReadOnlyList<PracticeExercise>? exercises = null)
     {
         Mode = mode;
@@ -32,6 +33,7 @@ public sealed class PracticeSession
     public PracticeAttempt? Latest(string id) => _latest.GetValueOrDefault(id);
     public PracticeAttempt? First(string id) => _first.GetValueOrDefault(id);
     public bool HasHint(string id) => _hints.Contains(id);
+    /// <summary>Gyakorló módban kiadja és feljegyzi a segítséget; ez később befolyásolja az önálló pontszámot.</summary>
     public string RequestHint(string id)
     {
         var e = Get(id);
@@ -40,6 +42,7 @@ public sealed class PracticeSession
         _hints.Add(id);
         return e.Hint;
     }
+    /// <summary>Érvényes választ rögzít; gyakorláskor javítható a legutóbbi válasz, a pontszámhoz az első próbálkozás marad meg.</summary>
     public PracticeAttempt Submit(string id, string answer)
     {
         var e = Get(id);
@@ -55,6 +58,7 @@ public sealed class PracticeSession
         _latest[id] = attempt;
         return attempt;
     }
+    /// <summary>A választ magyarázza meg; tudáspróba közben a lezárásig nem ad visszajelzést a megoldásról.</summary>
     public string Explanation(string id)
     {
         var e = Get(id);
@@ -65,6 +69,7 @@ public sealed class PracticeSession
             return "";
         return !answer.Correct && e.Kind == "choice" ? e.Options.Single(o => o.Id == answer.Answer).Feedback : e.Explanation;
     }
+    /// <summary>Csak a minden kérdésre válaszolt munkamenetet zárja le; ezután a tudáspróba magyarázatai is elérhetők.</summary>
     public void Finish()
     {
         if (!CanFinish)

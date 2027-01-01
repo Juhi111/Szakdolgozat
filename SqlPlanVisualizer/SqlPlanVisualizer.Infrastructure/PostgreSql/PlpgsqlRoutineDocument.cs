@@ -32,6 +32,7 @@ public sealed class PlpgsqlRoutineDocument
     public IReadOnlyList<PlpgsqlSelectFragment> Selects { get; }
     public IReadOnlyList<string> UnsupportedReasons { get; }
 
+    /// <summary>A teljes definícióból összerendeli a PL/pgSQL AST lekérdezéseit az eredeti törzs szövegtartományaival.</summary>
     public static PlpgsqlRoutineDocument Parse(string definition)
     {
         var outer = new PostgreSqlQueryParser().Parse(definition);
@@ -89,6 +90,7 @@ public sealed class PlpgsqlRoutineDocument
         return new(definition, body, bodyStart, delimiter, native, variableNames, queries, fragments, unsupported);
     }
 
+    /// <summary>A PL/pgSQL utasításokból kiolvassa a SELECT-jelölteket és blokknév-minősítőiket; dinamikus SQL-t nem fejt ki.</summary>
     private static (List<PlpgsqlQueryCandidate> Queries, List<PlpgsqlQueryCandidate> Expressions, HashSet<string> Qualifiers) ReadCandidates(
         PlpgsqlNode root, string routineName, List<string> unsupported)
     {
@@ -132,6 +134,7 @@ public sealed class PlpgsqlRoutineDocument
         }
     }
 
+    /// <summary>A jelöltből ellenőrizhető SELECT-részletet készít; INSERT esetén csak a megengedett SELECT-forrást emeli ki.</summary>
     private static PlpgsqlSelectFragment? ExtractSelect(string body, PlpgsqlQueryCandidate candidate, PlpgsqlSourceSpan span,
         IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers)
     {
@@ -170,6 +173,7 @@ public sealed class PlpgsqlRoutineDocument
         return new(0, start, end - start, body[start..end], sql, context, span.Into, variableNames, qualifiers);
     }
 
+    /// <summary>Az értékadások és feltételek szövegében kijelöli a zárójelezett SELECT-ek kereshető tartományait.</summary>
     private static void AddExpressionHosts(PlpgsqlSourceText sourceText, IReadOnlyList<PlpgsqlQueryCandidate> expressionCandidates,
         List<PlpgsqlSourceSpan> hosts, List<string> unsupported)
     {
@@ -190,6 +194,7 @@ public sealed class PlpgsqlRoutineDocument
         }
     }
 
+    /// <summary>A beágyazott SELECT-eket átfedés nélkül gyűjti össze, hogy ugyanazt a forrásrészt ne cserélje kétszer.</summary>
     private static void AddNestedSelects(string body, IReadOnlyList<PlpgsqlSourceSpan> hosts, List<PlpgsqlSelectFragment> fragments,
         IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers, List<string> unsupported)
     {
@@ -214,6 +219,7 @@ public sealed class PlpgsqlRoutineDocument
         }
     }
 
+    /// <summary>Felismeri a névfeloldást módosító direktívát, amely mellett a szokásos paraméterillesztés nem biztonságos.</summary>
     private static bool HasVariableConflictDirective(IReadOnlyList<PlpgsqlNativeParser.Token> tokens)
     {
         for (int i = 0; i + 1 < tokens.Count; i++)
@@ -222,6 +228,7 @@ public sealed class PlpgsqlRoutineDocument
         return false;
     }
 
+    /// <summary>Visszaállítja a szimbolikus paraméterek eredeti neveit, majd elkészíti a teljes új definíciót.</summary>
     public string BuildReplacement(IReadOnlyDictionary<int, string> rewrittenSelects)
         => BuildRestoredReplacement(rewrittenSelects.ToDictionary(change => change.Key, change =>
             (Selects.FirstOrDefault(fragment => fragment.Number == change.Key)
@@ -245,6 +252,7 @@ public sealed class PlpgsqlRoutineDocument
         return definition;
     }
 
+    /// <summary>A dollar-quoted törzs határolóját és belső szövegét választja szét a pontos visszaillesztéshez.</summary>
     private static bool TryDollarBody(string text, out string delimiter, out string body)
     {
         delimiter = body = "";

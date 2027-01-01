@@ -11,6 +11,7 @@ namespace SqlPlanVisualizer.Core.Models.Database
         public string Schema { get; set; } = "public";
         public DatabaseTlsMode TlsMode { get; set; } = DatabaseTlsMode.VerifyFull;
 
+        /// <summary>Pillanatképet készít a kapcsolat adatairól, hogy egy folyamatban lévő kérés beállításai ne változzanak meg.</summary>
         public DatabaseConnectionOptions Copy()
         {
             return new DatabaseConnectionOptions

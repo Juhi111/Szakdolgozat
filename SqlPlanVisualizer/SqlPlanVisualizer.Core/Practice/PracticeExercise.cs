@@ -14,6 +14,7 @@ public sealed class PracticeNode
     public double? TotalCost { get; init; }
     public Dictionary<string, JsonElement> Extra { get; init; } = new();
     public PracticeNode[] Children { get; init; } = [];
+    /// <summary>A tananyag mintafáját a közös tervmodellre másolja, így ugyanaz a rajzoló kezeli, mint az EXPLAIN-terveket.</summary>
     public PlanNode ToPlanNode()
     {
         var node = new PlanNode

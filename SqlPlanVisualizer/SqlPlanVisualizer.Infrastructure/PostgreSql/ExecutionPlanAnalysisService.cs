@@ -7,6 +7,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Az SQL és a terv közös elemzését állítja össze; felületi állapotot és navigációt nem kezel.</summary>
 public sealed class ExecutionPlanAnalysisService(IAnalysisWorkflowService workflow, IDatabaseExplainService explain)
 {
+    /// <summary>Egy SELECT mért tervét kéri le, majd összekapcsolja az SQL-, terv- és katalógusmegfigyeléseket.</summary>
     public async Task<CombinedAnalysisResult> FetchActualAsync(string sql, DatabaseConnectionOptions options, string password, CancellationToken token)
     {
         var source = options.Copy();
@@ -34,6 +35,7 @@ public sealed class ExecutionPlanAnalysisService(IAnalysisWorkflowService workfl
         return new(original, suggestion, suggested.Pair.Plan, suggested.SqlFindings, suggested.PlanFindings, suggested.Pair.Statement) { Execution = execution };
     }
 
+    /// <summary>A ténylegesen összehasonlított tervekből állítja össze a két oldal megjeleníthető elemzését.</summary>
     public (SqlRewriteComparison Comparison, CombinedAnalysisResult Suggested) CompleteComparison(SqlRewriteComparison comparison)
     {
         var original = workflow.Combine(new(comparison.Original.Pair.Statement, comparison.ComparisonOriginalPlan), comparison.Original.SqlFindings, comparison.ComparisonOriginalFindings);
@@ -42,6 +44,7 @@ public sealed class ExecutionPlanAnalysisService(IAnalysisWorkflowService workfl
         return (comparison with { Original = original, MeasuredOriginalPlan = null, MeasuredOriginalFindings = null }, suggested);
     }
 
+    /// <summary>A későbbi SQL–terv párosításhoz pontosan egy érvényes SELECT összegzését adja vissza.</summary>
     private async Task<SqlDocumentAnalysis> AnalyzeSingleAsync(string sql, CancellationToken token)
     {
         var analysis = await workflow.AnalyzeSqlAsync(sql, token);
@@ -51,6 +54,7 @@ public sealed class ExecutionPlanAnalysisService(IAnalysisWorkflowService workfl
         return analysis;
     }
 
+    /// <summary>Az egyetlen JSON-tervet az SQL összegzésével és a tervszabályok találataival párosítja.</summary>
     private async Task<CombinedAnalysisResult> AnalyzePlanAsync(SqlDocumentAnalysis analysis, string json, PlanOrigin origin, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

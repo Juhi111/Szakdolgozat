@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Friss katalógusadatokból újragenerálja a javaslatot; ismeretlen feltétellel nem engedi futni.</summary>
 internal static class RelationalRewritePreflight
 {
+    /// <summary>Friss táblapillanatképből újragenerálja a relációs átírást, és pontosan egyező javaslatot enged tovább.</summary>
     public static async Task<RewriteMetadataCheck> CheckAsync(SqlRewriteSuggestion suggestion, DatabaseConnectionOptions options,
         string password, IDatabaseIndexMetadataService? service, CancellationToken token)
     {

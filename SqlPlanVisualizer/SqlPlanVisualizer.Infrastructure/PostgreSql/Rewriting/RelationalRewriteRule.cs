@@ -13,12 +13,14 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected abstract string RuleId { get; }
     protected abstract string Title { get; }
     protected abstract string Explanation { get; }
+    /// <summary>A jelölt SELECT-et a rendelkezésre álló kulcs-, típus- és NULL-adatokkal igazolva módosítja.</summary>
     protected abstract bool Rewrite(SelectStmt select);
     protected virtual bool Supports(SelectStmt select) => Simple(select);
     public static bool IsRelationalRule(string id) => RuleCatalog.Classify(id)?.RequiresRelationalMetadata == true;
 
     public override RewriteOutput Output => RewriteOutput.Automatic;
 
+    /// <summary>Minden támogatott SELECT-szinthez külön javaslatot készít a feloldott táblanevek és friss metaadatigény megtartásával.</summary>
     public override IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
     {
         if (_tables.Count == 0)
@@ -67,6 +69,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected virtual List<SelectStmt> CandidateScopes(ParseResult parsed) => RewriteAst.QueryScopes(parsed);
 
+    /// <summary>A névfeloldás igazolt eredményével sémaminősíti a fizikai táblákat; a CTE-neveket nem kezeli táblaként.</summary>
     private void ResolveTableNames(ParseResult parsed)
     {
         foreach (var table in SqlTableReferences.Read(parsed))
@@ -86,11 +89,13 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     public static IReadOnlyList<DatabaseTableReference> TableReferences(string sql) =>
         SqlTableReferences.PhysicalTables(RewriteAst.Parse(sql));
 
+    /// <summary>A közös bizonyítási keretben nem kezelt csoportosítást, rendezést, lapozást és zárolást kizárja.</summary>
     protected static bool Simple(SelectStmt query) => query.Op == SetOperation.SetopNone && query.IntoClause is null &&
         query.LockingClause.Count == 0 && query.GroupClause.Count == 0 && query.HavingClause is null && query.WindowClause.Count == 0 &&
         query.SortClause.Count == 0 && query.LimitCount is null && query.LimitOffset is null && query.ValuesLists.Count == 0 && query.FromClause.Count == 1;
     protected static bool PlainDistinct(SelectStmt query) => query.DistinctClause.Count == 1 && query.DistinctClause[0].NodeCase == Node.NodeOneofCase.None;
 
+    /// <summary>Csak egyértelmű fizikai táblát fogad el; nézet, partíciós szülő, leszármazottak vagy RLS esetén nincs bizonyítás.</summary>
     protected DatabaseTableMetadata? Table(RangeVar? relation)
     {
         if (relation is null || string.IsNullOrEmpty(relation.Schemaname) || !string.IsNullOrEmpty(relation.Catalogname) ||
@@ -103,6 +108,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
     protected static string Qualifier(RangeVar relation) => relation.Alias?.Aliasname ?? relation.Relname;
     protected static Node QualifiedColumn(RangeVar relation, string column) => PgAst.Column(Qualifier(relation), column).AsNode();
 
+    /// <summary>Egy közvetlen oszlophivatkozást az adott tábla aliasához és katalógusoszlopához köt.</summary>
     protected static ColumnAnalysisMetadata? Column(Node? node, RangeVar relation, DatabaseTableMetadata table, bool unqualified = true)
     {
         if (!RewriteAst.IsColumnReference(node))
@@ -113,6 +119,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
             parts.Length == 3 && relation.Alias is null && parts[0] == relation.Schemaname && parts[1] == relation.Relname;
         return matches ? table.Columns.SingleOrDefault(column => column.Name == parts[^1] && column.Generated is "" or "s") : null;
     }
+    /// <summary>Kizárja a jobb oldalra vagy ismeretlen kiértékelésű kifejezésre támaszkodó szűrést/kimenetet.</summary>
     protected static bool OnlyLeft(Node? node, RangeVar relation, DatabaseTableMetadata table)
     {
         if (node is null)
@@ -124,10 +131,12 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
 
     protected static bool KeyType(ColumnAnalysisMetadata? column) => column is { TypeSchema: "pg_catalog", IsDomain: false } && column.TypeName is "int2" or "int4" or "int8" or "uuid";
     protected static bool SameEqualityType(ColumnAnalysisMetadata? leftColumn, ColumnAnalysisMetadata? rightColumn) => KeyType(leftColumn) && KeyType(rightColumn) && leftColumn!.TypeName == rightColumn!.TypeName;
+    /// <summary>Ellenőrzi, hogy a kimenet csak az adott tábla támogatott beépített típusú oszlopait tartalmazza.</summary>
     protected static bool Projection(SelectStmt query, RangeVar relation, DatabaseTableMetadata table) => query.TargetList.Count > 0 && query.TargetList.All(target =>
         target.ResTarget is { } t && t.Indirection.Count == 0 && Column(t.Val, relation, table) is { TypeSchema: "pg_catalog", IsDomain: false } column &&
         column.TypeName is "int2" or "int4" or "int8" or "uuid" or "text" or "varchar" or "bpchar" or "bool" or "numeric" or "date" or "timestamp" or "timestamptz");
 
+    /// <summary>A kimeneti oszlopok között teljes, igazolt elsődleges kulcsot keres.</summary>
     protected static bool UniqueProjection(SelectStmt query, RangeVar relation, DatabaseTableMetadata table)
     {
         if (!Projection(query, relation, table))
@@ -136,6 +145,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         return table.Keys.Any(key => IsProjectedPrimaryKey(key, projected, table));
     }
 
+    /// <summary>A kulcs csak azonnal érvényesített, validált és nem NULL elemekkel bizonyít egyediséget.</summary>
     private static bool IsProjectedPrimaryKey(DatabaseKeyMetadata key, HashSet<string> projected, DatabaseTableMetadata table)
     {
         if (key.Kind != "p" || !key.Validated || key.Deferrable || key.Columns.Count == 0) return false;
@@ -144,12 +154,14 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         return table.Indexes.Any(index => IsPrimaryKeyIndex(index, key));
     }
 
+    /// <summary>A kulcshoz használható, nem részleges és alapértelmezett operátorosztályú B-tree indexet követel.</summary>
     private static bool IsPrimaryKeyIndex(DatabaseIndexMetadata index, DatabaseKeyMetadata key) =>
         index.Name == key.IndexName && index.IsPrimary && index.IsUnique && index.IsUsable && index.Method == "btree" &&
         index.HasDefaultOperatorClasses && index.Predicate is null &&
         index.Elements.Where(element => !element.Included).OrderBy(element => element.Position)
             .Select(element => element.Column).SequenceEqual(key.Columns);
 
+    /// <summary>A támogatott, közvetlen két táblás JOIN-t és kizárólag bal oldali kimenetét oldja fel.</summary>
     protected bool Join(SelectStmt query, JoinType kind, out JoinExpr join, out RangeVar left, out RangeVar right,
         out DatabaseTableMetadata leftTable, out DatabaseTableMetadata rightTable)
     {
@@ -169,6 +181,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         return Projection(query, left, leftTable) && query.TargetList.All(t => OnlyLeft(t.ResTarget.Val, l, lt));
     }
 
+    /// <summary>Az ON/WHERE AND-tagjaiból azonos támogatott típusú bal–jobb oszloppárokat gyűjt.</summary>
     protected static bool EqualityColumns(Node? predicate, RangeVar left, RangeVar right,
         DatabaseTableMetadata lt, DatabaseTableMetadata rt, out List<(string Left, string Right)> pairs)
     {
@@ -189,6 +202,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
         return pairs.Count > 0;
     }
 
+    /// <summary>A megadott táblán és korrelált szűrésen SELECT 1-es EXISTS/NOT EXISTS kifejezést épít.</summary>
     protected static Node Exists(RangeVar relation, Node predicate, bool negated)
     {
         var query = PgAst.Select([PgAst.Const(1)], relation.Clone(), predicate.Clone());
@@ -197,6 +211,7 @@ public abstract class RelationalRewriteRule(IEnumerable<DatabaseTableMetadata>? 
             return exists;
         return PgAst.Not(exists).AsNode();
     }
+    /// <summary>A külső FROM-ban a bal táblát tartja meg, a jobb oldalt létezésvizsgálatba helyezi.</summary>
     protected static Node ReplaceJoin(SelectStmt query, RangeVar left, RangeVar right, Node predicate, bool negated)
     {
         query.FromClause.Clear();

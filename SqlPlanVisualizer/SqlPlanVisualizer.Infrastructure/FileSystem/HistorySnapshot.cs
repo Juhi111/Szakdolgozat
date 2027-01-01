@@ -13,6 +13,7 @@ public sealed record RestoredHistorySnapshot(CombinedAnalysisResult Analysis, Sq
 /// <summary>Az előzmény visszaállítása kizárólag a mentett adatokat használja; nem elemez és nem futtat újra SQL-t.</summary>
 public static class HistorySnapshot
 {
+    /// <summary>A megjelenített elemzésről leválasztott előzménymásolatot készít, opcionálisan az SQL- és tervforrások nélkül.</summary>
     public static AnalysisHistoryEntry Capture(CombinedAnalysisResult result, string? sql, bool includeSources,
         SqlRewriteComparison? comparison = null, string? label = null, CombinedAnalysisResult? suggestedResult = null, bool isSqlOnly = false)
     {
@@ -56,6 +57,7 @@ public static class HistorySnapshot
         return entry;
     }
 
+    /// <summary>Az elemzés megfigyeléseit és a teljes tervfa menthető másolatát állítja elő.</summary>
     private static AnalysisHistoryEntry CaptureAnalysis(CombinedAnalysisResult result, string? sql, bool isSqlOnly)
     {
         var entry = new AnalysisHistoryMapper().Map(result, true, sql, isSqlOnly ? null : ToExplainJson(result.Pair.Plan));
@@ -65,6 +67,7 @@ public static class HistorySnapshot
         return entry;
     }
 
+    /// <summary>Mentett adatokból építi vissza az offline elemzést és összehasonlítást; sem új mérés, sem adatbázis-kérés nem történik.</summary>
     public static RestoredHistorySnapshot Restore(AnalysisHistoryEntry entry)
     {
         ArgumentNullException.ThrowIfNull(entry);
@@ -89,6 +92,7 @@ public static class HistorySnapshot
         return new(original, comparison, entry.SqlText, entry.IsSqlOnly, entry.IsPlanOnly, suggested);
     }
 
+    /// <summary>A tervfa visszaépítése után útvonal szerint az új csomópontokhoz kapcsolja a mentett megfigyeléseket.</summary>
     private static CombinedAnalysisResult RestoreAnalysis(AnalysisHistoryEntry entry)
     {
         PlanNode root;
@@ -178,6 +182,7 @@ public static class HistorySnapshot
         comparison.Steps = comparison.Steps.Select(s => s with { BeforeSql = null, AfterSql = null, OriginalPlanJson = null, SuggestedPlanJson = null }).ToList();
     }
 
+    /// <summary>Önálló másolatot készít az átírásról; mentett történetből nem állít vissza élő metaadat-engedélyt.</summary>
     private static SqlRewriteSuggestion CopySuggestion(SqlRewriteSuggestion value, bool includeSources) => value with
     {
         OriginalSql = includeSources ? value.OriginalSql : "",
@@ -190,6 +195,7 @@ public static class HistorySnapshot
         RemainingFindings = value.RemainingFindings?.Select(finding => finding.Snapshot()).ToArray()
     };
 
+    /// <summary>A tervcsomópontot és gyermekeit leválasztott, JSON-ba menthető másolattá alakítja.</summary>
     private static HistoryPlanNode CaptureNode(PlanNode node) => new()
     {
         NodeType = node.NodeType,
@@ -205,6 +211,7 @@ public static class HistorySnapshot
         Children = node.Children.Select(CaptureNode).ToList()
     };
 
+    /// <summary>A mentett tervcsomópontból és gyermekeiből új futásidejű tervfát épít.</summary>
     private static PlanNode RestoreNode(HistoryPlanNode node)
     {
         var result = new PlanNode
@@ -229,6 +236,7 @@ public static class HistorySnapshot
         "Join Type", "Index Name", "Schema", "Alias", "Strategy", "Partial Mode", "Scan Direction", "Sort Method",
         "Sort Space Type", "Parent Relationship", "Operation", "CTE Name", "Subplan Name"
     };
+    /// <summary>Csak az engedélyezett leíró mezőket és mérőszámokat hagyja meg; a terv kifejezésszövegeit törli.</summary>
     private static void RemoveNodeSources(HistoryPlanNode node)
     {
         node.FilterExpressionSignatures.Clear();
@@ -238,6 +246,7 @@ public static class HistorySnapshot
         foreach (var child in node.Children) RemoveNodeSources(child);
     }
 
+    /// <summary>A belső tervmodellből olvasható EXPLAIN JSON-t állít elő akkor is, ha az eredeti nyers forrás nincs meg.</summary>
     private static string ToExplainJson(ExecutionPlan plan)
     {
         Dictionary<string, object?> Node(PlanNode node)

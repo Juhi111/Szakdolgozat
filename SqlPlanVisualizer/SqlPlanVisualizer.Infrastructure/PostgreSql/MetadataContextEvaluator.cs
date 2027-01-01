@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Átírás nélkül is értelmezi az érintett táblák katalógusadatait. Nem következtet hiányzó adatokból.</summary>
 public static class MetadataContextEvaluator
 {
+    /// <summary>A már meglévő SQL- és tervmegfigyelésekhez ad katalógusalapú magyarázatot; hiányzó adatból nem állapít meg hibát.</summary>
     public static IEnumerable<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result)
     {
         ParseResult? document = null;
@@ -21,6 +22,7 @@ public static class MetadataContextEvaluator
         return Evaluate(table, result, document);
     }
 
+    /// <summary>A már meglévő SQL- és tervmegfigyelésekhez ad katalógusalapú magyarázatot; hiányzó adatból nem állapít meg hibát.</summary>
     internal static IEnumerable<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result, ParseResult? document)
     {
         var sqlIds = result.SqlFindings.Select(f => f.RuleId).ToHashSet();
@@ -77,6 +79,7 @@ public static class MetadataContextEvaluator
             yield return observation;
     }
 
+    /// <summary>Egyértelmű, egytáblás szűréshez kapcsolja az érintett oszlopok típus- és statisztikai összefoglalóját.</summary>
     private static IEnumerable<IndexObservation> PredicateColumns(DatabaseTableMetadata table, SelectStmt? select, HashSet<string> ids)
     {
         if (!RewriteAst.IsSimpleSingleTableSelect(select) || select!.WithClause is not null || select.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))

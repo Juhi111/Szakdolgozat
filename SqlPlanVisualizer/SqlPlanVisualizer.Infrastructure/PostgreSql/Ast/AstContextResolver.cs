@@ -9,6 +9,7 @@ public class AstContextResolver
 {
     public SelectStmt? FindSelectContext(NodeVisit context) => context.Node as SelectStmt ?? context.FindAncestor<SelectStmt>();
 
+    /// <summary>Az AST-ősök alapján megadja, hogy a csomópont a legközelebbi SELECT melyik tagmondatához tartozik.</summary>
     public AstClause GetClause(NodeVisit context)
     {
         if (context.Node is SelectStmt) return AstClause.Unknown;

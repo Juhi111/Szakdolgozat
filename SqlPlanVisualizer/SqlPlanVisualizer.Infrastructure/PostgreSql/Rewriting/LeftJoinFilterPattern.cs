@@ -2,8 +2,10 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>A LEFT JOIN jobb oldalát kizáró WHERE feltételek közös felismerése.</summary>
 internal static class LeftJoinFilterPattern
 {
+    /// <summary>A jobb tábla minősített oszlopán lévő, AND-tagként értelmezhető konstans összehasonlításokat adja vissza.</summary>
     internal static IEnumerable<(Node Column, A_Expr Comparison)> Read(SelectStmt select)
     {
         if (!TryReadJoin(select, out var join)) yield break;
@@ -16,6 +18,7 @@ internal static class LeftJoinFilterPattern
             if (column?.ColumnRef is { Fields.Count: 2 } c && c.Fields[0].String.Sval == alias) yield return (column, e);
         }
     }
+    /// <summary>Csak két egyértelmű közvetlen táblát összekapcsoló LEFT JOIN-t fogad el, USING és NATURAL nélkül.</summary>
     internal static bool TryReadJoin(SelectStmt select, out JoinExpr join)
     {
         join = null!;

@@ -9,6 +9,7 @@ using SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
+/// <summary>Név/séma szerinti keresés és egy kijelölt rutin definíciójának betöltése; a mérés a közös rutinos munkamenetben történik.</summary>
 public sealed partial class RoutineBrowserViewModel : ObservableObject
 {
     private readonly IRoutineCatalogService _service;
@@ -23,6 +24,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
     public string AnalysisHint { get; private set; } = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
     public bool CanPrepareAnalysis => _plan is { HasChanges: true, CanTest: true };
 
+    /// <summary>A feldolgozott rutin alapján állítja be a megnyithatóságot és az esetleges tiltás okát.</summary>
     private void SetPreparedPlan(RoutineOptimizationPlan? plan)
     {
         _plan = plan;
@@ -34,6 +36,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         OnPropertyChanged(nameof(CanPrepareAnalysis));
     }
 
+    /// <summary>A katalóguskeresést és az egyedi definíció előkészítését a közös kapcsolatból indítja.</summary>
     public RoutineBrowserViewModel(IRoutineCatalogService service, DatabaseSession session, IRoutineOptimizationService? optimization = null)
     {
         _service = service;
@@ -52,6 +55,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
     [ObservableProperty] private string _schemaFilter = "";
     partial void OnNameFilterChanged(string value) => FiltersChanged();
     partial void OnSchemaFilterChanged(string value) => FiltersChanged();
+    /// <summary>Szűrőváltáskor eldobja a korábbi listát és definíciót.</summary>
     private void FiltersChanged()
     {
         ClearResults();
@@ -77,6 +81,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         }
     }
 
+    /// <summary>Kapcsolatváltáskor érvényteleníti a másik adatbázishoz tartozó találatokat.</summary>
     public void RefreshConnection()
     {
         if (_connectionVersion != _session.Version)
@@ -88,6 +93,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         NotifyAvailability();
     }
 
+    /// <summary>A korábbi kérés többé nem publikálhat, akkor sem, ha a szolgáltatás későn reagál a megszakításra.</summary>
     public void Cancel()
     {
         var previous = _operation;
@@ -97,6 +103,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         NotifyAvailability();
     }
 
+    /// <summary>Törli a kijelölést, a definíciót és az előkészítést az aktív lekérés megszakítása után.</summary>
     private void ClearResults()
     {
         Cancel();
@@ -106,18 +113,21 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         Routines = [];
     }
 
+    /// <summary>A böngészőt üres, új keresésre kész állapotba teszi.</summary>
     public void Reset()
     {
         ClearResults();
         Status = "Keress függvényt vagy eljárást, majd nyisd meg a javaslatát a Rutinok fülön.";
     }
 
+    /// <summary>A keresőgombok és a folyamatjelzés kötéseit frissíti.</summary>
     private void NotifyAvailability()
     {
         OnPropertyChanged(nameof(IsBusy));
         OnPropertyChanged(nameof(CanSearch));
     }
 
+    /// <summary>Név/séma alapján olcsó katalóguslistát kér; definíciót csak a később kijelölt elemhez tölt.</summary>
     public async Task SearchAsync()
     {
         RefreshConnection();
@@ -142,6 +152,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         });
     }
 
+    /// <summary>Betölti a kijelölt rutin forrását és előzetesen ellenőrzi az átírhatóságát, futtatás nélkül.</summary>
     private Task LoadDefinitionAsync(DatabaseRoutine routine) => RunAsync("A definíció betöltése…", async (options, password, token) =>
     {
         string? sql = await _service.GetDefinitionAsync(options, password, routine, token);
@@ -163,6 +174,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         };
     });
 
+    /// <summary>Közös időkorlátot és kérésazonosságot ad a keresésnek/betöltésnek; a visszaadott publikáló műveletet csak aktuális kérésnél hívja.</summary>
     private async Task RunAsync(string status, Func<DatabaseConnectionOptions, string, CancellationToken, Task<Action>> work)
     {
         if (!_session.HasConfiguration || _connectionVersion != _session.Version) { RefreshConnection(); return; }

@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>Csak az egyértelműen feloldott oszlop adatait kapcsolja az adott SQL-előforduláshoz.</summary>
 internal static class SqlFindingMetadataEvaluator
 {
+    /// <summary>A konkrét SQL-előforduláshoz rendel feloldott típus-, kulcs- és NULL-adatot, megőrizve a forráspozícióját.</summary>
     public static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result)
     {
         if (result.Pair.Plan.Origin?.SqlText is not { Length: > 0 } sql) return [];
@@ -18,6 +19,7 @@ internal static class SqlFindingMetadataEvaluator
         return Evaluate(table, result, document);
     }
 
+    /// <summary>A konkrét SQL-előforduláshoz rendel feloldott típus-, kulcs- és NULL-adatot, megőrizve a forráspozícióját.</summary>
     internal static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result, ParseResult? document)
     {
         var observations = new List<IndexObservation>();
@@ -91,6 +93,7 @@ internal static class SqlFindingMetadataEvaluator
         }
     }
 
+    /// <summary>A táblanevet a tényleges sémafeloldással veti össze; azonos nevű másik táblához nem használ metaadatot.</summary>
     internal static bool MatchesSource(RangeVar relation, DatabaseTableMetadata table) =>
         string.IsNullOrEmpty(relation.Catalogname) && relation.Alias?.Colnames.Count is not > 0 && relation.Relname == table.Table &&
         (string.IsNullOrEmpty(relation.Schemaname)
@@ -100,6 +103,7 @@ internal static class SqlFindingMetadataEvaluator
     private static bool DirectScope(SelectStmt? select) => RewriteAst.IsSimpleSingleTableSelect(select) && select!.WithClause is null &&
         select.FromClause[0].RangeVar.Alias?.Colnames.Count is not > 0;
 
+    /// <summary>Csak az adott táblához vagy aliasához egyértelműen tartozó közvetlen oszlop nevét adja vissza.</summary>
     private static string? ColumnName(Node? expression, RangeVar relation, DatabaseTableMetadata table)
     {
         if (expression?.ColumnRef is not { } column || column.Fields.Any(f => f.String is null)) return null;

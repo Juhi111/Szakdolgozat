@@ -11,6 +11,7 @@ public sealed class ArithmeticEqualityRewriteRule : PredicateRewriteRule
     protected override string Preconditions => "Az oszlop beépített egész vagy pontos numeric típusú legyen. Az eredeti művelet nem okozhat túlcsordulást vagy más hibát; " +
         "az átírás különben a hibaviselkedést is megváltoztathatja. Egyéni típusokhoz és lebegőpontos adatokhoz nem igazolt. " +
         "A konstansok és az új határ int32 tartományban maradnak. Szorzást/osztást nem írunk át.";
+    /// <summary>Megfordított operandusoknál az irányt is cseréli, majd int32 tartományban számolja az új határt.</summary>
     protected override Node? Rewrite(Node predicate)
     {
         var e = predicate.AExpr;

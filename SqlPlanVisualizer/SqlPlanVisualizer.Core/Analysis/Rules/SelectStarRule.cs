@@ -5,6 +5,7 @@ namespace SqlPlanVisualizer.Core.Analysis.Rules
 {
     public class SelectStarRule : ISqlAnalysisRule
     {
+        /// <summary>A csillagos kivetítésekhez ad megfigyelést; a szükséges üzleti oszloplistát nem következteti ki.</summary>
         public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
         {
             if (statement is null)

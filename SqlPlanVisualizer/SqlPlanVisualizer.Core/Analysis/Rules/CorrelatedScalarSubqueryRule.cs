@@ -3,6 +3,7 @@ using SqlPlanVisualizer.Core.Models;
 namespace SqlPlanVisualizer.Core.Analysis.Rules;
 public sealed class CorrelatedScalarSubqueryRule : ISqlAnalysisRule
 {
+    /// <summary>A külső sorra hivatkozó kimeneti alkérdésekre hívja fel a figyelmet, a kimeneti pozíció megőrzésével.</summary>
     public List<SqlAnalysisFinding> Analyze(SqlStatementSummary statement)
     {
         ArgumentNullException.ThrowIfNull(statement);

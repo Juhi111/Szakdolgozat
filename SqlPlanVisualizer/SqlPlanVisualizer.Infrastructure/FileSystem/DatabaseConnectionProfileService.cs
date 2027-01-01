@@ -30,6 +30,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             _path = path;
         }
 
+        /// <summary>A profillistát ugyanazzal a zárral olvassa, amely a mentési és törlési ciklusokat védi.</summary>
         public async Task<List<DatabaseConnectionProfile>> LoadAsync()
         {
             await _gate.WaitAsync();
@@ -40,6 +41,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             finally { _gate.Release(); }
         }
 
+        /// <summary>Jelszó nélküli másolatot ment azonosító szerint, egyedi profilnévvel és atomi fájlcserével.</summary>
         public async Task SaveAsync(DatabaseConnectionProfile profile)
         {
             Validate(profile);
@@ -69,6 +71,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             finally { _gate.Release(); }
         }
 
+        /// <summary>Azonosító alapján töröl a zároltan visszaolvasott listából; változatlan listát nem ír újra.</summary>
         public async Task DeleteAsync(Guid id)
         {
             await _gate.WaitAsync();
@@ -81,6 +84,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             finally { _gate.Release(); }
         }
 
+        /// <summary>A verziót, az ismert JSON-mezőket és az egyedi profilazonosítókat ellenőrzi, majd név szerint rendez.</summary>
         private async Task<List<DatabaseConnectionProfile>> ReadAsync()
         {
             string json;
@@ -114,6 +118,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             return file.Profiles.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
 
+        /// <summary>A teljes verziózott profillistát írja ki; a hívó tartja a módosítási zárat.</summary>
         private async Task WriteAsync(List<DatabaseConnectionProfile> profiles)
         {
             string directory = Path.GetDirectoryName(_path)!;
@@ -122,6 +127,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
             await AtomicFileWriter.WriteTextAsync(_path, JsonSerializer.Serialize(file, JsonOptions), overwrite: true);
         }
 
+        /// <summary>A mentett kapcsolat kötelező mezőit és tartományait ellenőrzi, adatbázis-kapcsolódás nélkül.</summary>
         private static void Validate(DatabaseConnectionProfile profile)
         {
             ArgumentNullException.ThrowIfNull(profile);

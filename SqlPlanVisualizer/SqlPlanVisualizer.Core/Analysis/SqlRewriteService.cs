@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Core.Analysis
         public const int MaximumCombinedSteps = 256;
         private readonly IReadOnlyList<ISqlRewriteRule> _rules;
 
+        /// <summary>A megadott sorrendben tárolja az átírási szabályokat; ez az egymásra épülő módosítások sorrendje is.</summary>
         public SqlRewriteService(IEnumerable<ISqlRewriteRule> rules)
         {
             ArgumentNullException.ThrowIfNull(rules);
@@ -54,6 +55,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             };
         }
 
+        /// <summary>A dokumentumból kivágja a kijelölt utasítást; az összevont automatikus javaslat mellé külön alternatívákat ad.</summary>
         public IReadOnlyList<SqlRewriteSuggestion> SuggestCombinedStatement(string document, SqlStatementSummary statement, CancellationToken token = default)
         {
             var sql = GetStatementSql(document, statement);
@@ -66,6 +68,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             return suggestions;
         }
 
+        /// <summary>Csak a kért kimenetfajtát támogató szabályokat hívja; a lusta bejárás közben is figyeli a megszakítást.</summary>
         private IEnumerable<SqlRewriteSuggestion> Suggestions(string sql, RewriteOutput output, CancellationToken token)
         {
             foreach (var rule in _rules.Where(rule => (rule.Output & output) != 0))
@@ -80,6 +83,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             }
         }
 
+        /// <summary>A parser karakterpozícióival veszi ki az utasítást; érvénytelen tartományra nincs átírható szöveg.</summary>
         private static string? GetStatementSql(string document, SqlStatementSummary statement)
         {
             ArgumentNullException.ThrowIfNull(document);
@@ -90,6 +94,7 @@ namespace SqlPlanVisualizer.Core.Analysis
             return document.Substring(start, statement.TextLength);
         }
 
+        /// <summary>Minden szabály külön jelöltjét visszaadja ugyanarra az SQL-re; itt még nem építi őket egymásra.</summary>
         public IReadOnlyList<SqlRewriteSuggestion> Suggest(string sql)
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sql);

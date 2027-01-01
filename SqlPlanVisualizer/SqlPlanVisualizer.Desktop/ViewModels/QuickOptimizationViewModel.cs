@@ -12,6 +12,7 @@ using System.Windows.Input;
 
 namespace SqlPlanVisualizer.Desktop.ViewModels;
 
+/// <summary>A fő munkaterület koordinátora: a parancsokból szolgáltatáshívás, majd kötésekkel megjelenített eredmény lesz.</summary>
 public partial class QuickOptimizationViewModel : ObservableObject
 {
     public SqlKnowledgeViewModel Knowledge { get; } = new();
@@ -31,6 +32,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     private QuickOptimizationSuggestionViewModel? _measuringCard;
     private long _observedConnectionVersion;
     private bool _isAnalyzing;
+    // Az await után csak azonos SQL-verzióhoz tartozó eredmény kerülhet a felületre.
     private int _sqlVersion;
     private Screen _selectedScreen;
     private int _inputSourceTabIndex;
@@ -47,6 +49,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     }
     public IReadOnlyList<SqlRewriteSuggestion> RewriteSuggestions { get; private set; } = [];
 
+    /// <summary>Új javaslatkártyákat készít a mérési visszahívásokkal, majd értesíti a kötéseket.</summary>
     private void PublishRewriteSuggestions(IReadOnlyList<SqlRewriteSuggestion> suggestions, bool offline = false)
     {
         ResetExperimental();
@@ -81,6 +84,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         }
     }
 
+    /// <summary>A közös szolgáltatásokat a résznézetekhez és parancsokhoz köti; itt még nem indít adatbázis-műveletet.</summary>
     public QuickOptimizationViewModel(FileDialogService fileDialogService, ITextFileReader textFileReader, DatabaseSession databaseSession,
         IAnalysisWorkflowService workflow, SqlRewriteService rewriteService, IQuickOptimizationMeasurementService? measurementService = null,
         IRoutineCatalogService? routineCatalog = null,
@@ -157,6 +161,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         }
     }
 
+    /// <summary>Kapcsolatváltáskor leállítja a régi kéréseket és érvényteleníti az előző adatbázison készült méréseket.</summary>
     public void RefreshConnectionStatus()
     {
         RoutineBrowser.RefreshConnection();
@@ -180,6 +185,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         RefreshAvailability();
     }
 
+    /// <summary>Az SQL- és rutinműveletek foglaltsága alapján frissíti a gombok engedélyezését.</summary>
     private void RefreshAvailability()
     {
         RoutineBatch.IsBlockedBySql = IsSqlBusy;
@@ -197,6 +203,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         }
     }
 
+    /// <summary>Jelzi a mérés megszakítását; a tényleges befejezést az aszinkron mérési metódus kezeli.</summary>
     public void CancelMeasurement()
     {
         if (_measurementCancellation is null || _measurementCancellation.IsCancellationRequested)
@@ -211,6 +218,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
 
     private Task MeasureAsync(QuickOptimizationSuggestionViewModel card) => MeasureCoreAsync(card, false);
 
+    /// <summary>Egy javaslatot ellenőriz és mér; csak a változatlan SQL-hez, kapcsolathoz és kártyához tartozó eredményt jeleníti meg.</summary>
     private async Task MeasureCoreAsync(QuickOptimizationSuggestionViewModel card, bool fromWorkflow)
     {
         if (!card.SupportsMeasurement) return;
@@ -287,12 +295,14 @@ public partial class QuickOptimizationViewModel : ObservableObject
         }
     }
 
+    /// <summary>A fájlválasztó eredményét a közös, verzióellenőrzött betöltési útvonalnak adja át.</summary>
     private Task OpenSqlAsync()
     {
         var path = _fileDialogService.SelectSqlFile();
         return path is null ? Task.CompletedTask : LoadSqlAsync(path);
     }
 
+    /// <summary>Beolvassa a fájlt; közben történt szerkesztés vagy újabb betöltés esetén elveti a késői választ.</summary>
     public async Task LoadSqlAsync(string path)
     {
         int request = ++_sqlFileLoad, version = _sqlVersion;
@@ -316,6 +326,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
 
     private Task OptimizeAsync() => InputSourceTabIndex == InputSource.Routine ? OptimizeSelectedRoutineAsync() : AnalyzeSqlCoreAsync(false);
 
+    /// <summary>Feldolgozza az egyetlen SELECT-et, elkészíti az átírásokat, majd publikálja a megfigyeléseket és kártyákat.</summary>
     private async Task AnalyzeSqlCoreAsync(bool fromWorkflow)
     {
         if (!CanStartAnalysis && !(fromWorkflow && WorkflowCanRun))

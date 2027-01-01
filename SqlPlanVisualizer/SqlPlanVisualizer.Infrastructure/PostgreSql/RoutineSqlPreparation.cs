@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 /// <summary>A feldolgozott PostgreSQL-szintaxisfa közös SQL-előállítója.</summary>
 internal static class RoutineSqlPreparation
 {
+    /// <summary>A rutinfejléc paraméterneveit idézi a parser kiírási sajátossága miatt, majd visszaparszolással ellenőrzi a szöveget.</summary>
     internal static string Deparse(ParseResult parsed)
     {
         bool routine = parsed.Stmts.Any(statement => statement.Stmt.CreateFunctionStmt is not null);

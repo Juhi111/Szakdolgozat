@@ -1,5 +1,6 @@
 namespace SqlPlanVisualizer.Core.Analysis.CombinedRules;
 
+/// <summary>A közös feltétel-összekapcsoláshoz a(z) évkivonás SQL-szabályát és a hozzá tartozó magyarázatot adja meg.</summary>
 public sealed class YearExtractionWithHighRemovalRule : PredicateWithHighRemovalRule
 {
     public YearExtractionWithHighRemovalRule() : base(

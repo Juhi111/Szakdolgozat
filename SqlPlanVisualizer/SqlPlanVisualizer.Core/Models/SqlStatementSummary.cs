@@ -35,8 +35,10 @@ namespace SqlPlanVisualizer.Core.Models
         public List<UnionDeduplicationOccurrence> UnionDeduplications { get; } = new();
         public List<NaturalJoinOccurrence> NaturalJoins { get; } = new();
         public List<RandomOrderingOccurrence> RandomOrderings { get; } = new();
+        // A teljes utasítás szakasza már .NET-karakterindexben van, nem a parser UTF-8 bájtpozíciójában.
         public int? TextStart { get; set; }
         public int TextLength { get; set; }
+        // Csak a külső lekérdezési blokk; a kombinált szabályok így nem keverik bele az allekérdezéseket.
         public SqlQueryBlockSummary? TopLevelQuery { get; set; }
         public int StatementIndex { get; set; }
     }

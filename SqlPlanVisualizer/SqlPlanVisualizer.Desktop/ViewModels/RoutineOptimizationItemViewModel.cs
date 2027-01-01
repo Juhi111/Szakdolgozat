@@ -20,6 +20,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     private RoutineTestReport? _report;
     private bool _reportMatchesInputs;
     private string _status;
+    /// <summary>A tervből elkészíti a változásösszegzést, az első tesztesetet és a rutin saját műveleteit.</summary>
     public RoutineOptimizationItemViewModel(RoutineOptimizationPlan plan, Func<RoutineOptimizationItemViewModel, Task> test,
         Action changed,
         Func<RoutineOptimizationItemViewModel, RoutineCaseTestReport, Task>? openPlans = null,
@@ -40,6 +41,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         Cases.Add(CreateCase("1. eset"));
     }
     public RoutineDefinitionDisplay? DefinitionDisplay { get; private set; }
+    /// <summary>Egyszer készíti el a formázott teljes definíciót és a módosított SELECT-ek kiemelési tartományait.</summary>
     public async Task<RoutineDefinitionDisplay> PrepareDefinitionDisplayAsync()
     {
         if (DefinitionDisplay is null)
@@ -164,6 +166,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
             OnPropertyChanged(nameof(HasStatus));
         }
     }
+    // A sikeres teszt csak ugyanahhoz a definícióhoz és tesztparaméterekhez engedélyezhet mentést.
     public RoutineTestReport? Report
     {
         get => _report;
@@ -195,6 +198,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
     };
     public IReadOnlyList<RoutineCaseResultViewModel> TestResults { get; private set; } = [];
     public IReadOnlyList<RoutineTestCase> SnapshotCases() => Cases.Select(test => new RoutineTestCase(test.Name, test.Parameters.Select(parameter => parameter.SqlValue).ToArray())).ToArray();
+    /// <summary>Új üres tesztesetet vesz fel a korláton belül, és érvényteleníti a korábbi mérést.</summary>
     public void AddCase()
     {
         if (Cases.Count >= RoutineTestRequest.MaximumCases)
@@ -207,6 +211,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         InputsChanged();
     }
 
+    /// <summary>A paraméterek szerkesztését és az eset törlését a rutin közös érvénytelenítéséhez köti.</summary>
     private RoutineTestCaseViewModel CreateCase(string name) => new(name, Plan.Parameters, InputsChanged, remove =>
     {
         if (!CanEdit || Cases.Count <= 1) return;
@@ -215,6 +220,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         InputsChanged();
     });
 
+    /// <summary>Csak olyan mintát fogad el, amely megtartja a felhasználó már kitöltött argumentumait.</summary>
     internal bool TryFillMissingValues(RoutineTestCaseViewModel testCase, RoutineSuggestedTestCase suggestion)
     {
         if (!Cases.Contains(testCase) || testCase.Parameters.Count != suggestion.Arguments.Count) return false;
@@ -225,6 +231,7 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>Az első még nem szereplő mintát adja hozzá, szükség esetén az üres kezdőeset helyére.</summary>
     internal bool TryAddSuggestedCase(IReadOnlyList<RoutineSuggestedTestCase> suggestions)
     {
         var emptyPlaceholder = Cases.Count == 1 && Cases[0].Name == "1. eset" && Cases[0].Parameters.Count > 0 &&
@@ -245,22 +252,26 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         }
         return false;
     }
+    /// <summary>A tesztesetszám változását továbbítja a hozzáadási és törlési gombokhoz.</summary>
     private void NotifyCaseAvailability()
     {
         OnPropertyChanged(nameof(CanRemoveCases));
         OnPropertyChanged(nameof(CanAddCase));
         OnPropertyChanged(nameof(CanSuggestTestCases));
     }
+    /// <summary>Kézi szerkesztéskor érvényteleníti a riportot, és a munkamenetnek is jelzi a változást.</summary>
     private void InputsChanged()
     {
         InvalidateInputs();
         _changed();
     }
+    /// <summary>Új bemenetverziót nyit; a korábbi mérés többé nem igazolja a mentést.</summary>
     private void InvalidateInputs()
     {
         Revision++;
         InvalidateReport("A tesztesetek megváltoztak. Indíts új tesztet.");
     }
+    /// <summary>Eltávolítja a régi riportot és az abból származó menthetőséget.</summary>
     internal void InvalidateReport(string status)
     {
         Report = null;
@@ -272,12 +283,14 @@ public sealed class RoutineOptimizationItemViewModel : ObservableObject
         OnPropertyChanged(nameof(CanSaveVerified));
         OnPropertyChanged(nameof(TestReadiness));
     }
+    /// <summary>Bizonytalan mentés után letiltja az ismétlést, amíg a rutint újra nem töltik.</summary>
     internal void MarkFinished()
     {
         _finished = true;
         OnPropertyChanged(nameof(CanSaveVerified));
         OnPropertyChanged(nameof(CanEdit));
     }
+    /// <summary>A teljes rutinos munkamenet foglaltságát egyedi szerkesztési és tesztelési feltételekre fordítja.</summary>
     internal void RefreshAvailability(bool available)
     {
         _available = available;
@@ -311,11 +324,13 @@ public sealed class RoutineCaseResultViewModel(RoutineCaseTestReport result, Fun
     }
 }
 
+/// <summary>Egy teszteset szerkeszthető neve és argumentumai; a változásokat a rutinelem érvénytelenítéséhez továbbítja.</summary>
 public sealed partial class RoutineTestCaseViewModel : ObservableObject
 {
     [ObservableProperty] private string _name;
     private readonly Action _changed;
     private bool _settingValues;
+    /// <summary>Paraméterenként szerkesztőmodellt készít és beköti a kézi változások jelzését.</summary>
     public RoutineTestCaseViewModel(string name, IReadOnlyList<RoutineInputParameter> parameters, Action changed, Action<RoutineTestCaseViewModel> remove)
     {
         _name = name;

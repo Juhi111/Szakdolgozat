@@ -5,6 +5,7 @@
         Title="Adatbázis-kapcsolat" Width="520" MinWidth="460" SizeToContent="Height" MaxHeight="760"
         WindowStartupLocation="CenterOwner" ResizeMode="CanResize" Background="#BACBD8" Foreground="#171D2D"
         FontFamily="Segoe UI" FontSize="14" Loaded="Window_Loaded">
+    <!-- A DatabaseConnectionViewModel adja a profilokat és kapcsolati mezőket; a PasswordBox jelszavát csak a code-behind olvassa. -->
     <Window.Resources>
         <Style TargetType="TextBlock">
             <Setter Property="TextWrapping" Value="Wrap"/>

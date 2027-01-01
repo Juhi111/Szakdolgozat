@@ -9,6 +9,7 @@ namespace SqlPlanVisualizer.Core.Interfaces
 {
     public interface IDatabaseConnectionService
     {
+        /// <summary>Valódi kapcsolatot nyit, és visszaadja a szerver azonosító adatait.</summary>
         Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default);
     }
 }

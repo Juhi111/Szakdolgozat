@@ -9,6 +9,7 @@ public class PostgreSqlQueryParser
 {
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
+    /// <summary>Érvényes Unicode-bemenetből PostgreSQL AST-t készít, a parserhibákat közös formátumhibává alakítva.</summary>
     public ParseResult Parse(string sql)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sql);
@@ -16,6 +17,7 @@ public class PostgreSqlQueryParser
         return Read(() => Parser.Parse(sql));
     }
 
+    /// <summary>Elutasítja a NUL-t és a hibás Unicode-karakterpárt, mielőtt a szöveg a natív parserhez kerülne.</summary>
     internal static void ValidateInput(string sql)
     {
         if (sql.Contains('\0')) throw new FormatException("Az SQL-szöveg NUL karaktert tartalmaz.");
@@ -23,6 +25,7 @@ public class PostgreSqlQueryParser
         catch (EncoderFallbackException ex) { throw new FormatException("Az SQL-szöveg érvénytelen Unicode-karaktert tartalmaz.", ex); }
     }
 
+    /// <summary>A parser eredményobjektumát .NET-értékké vagy érthető FormatExceptionné alakítja.</summary>
     internal static T Read<T>(Func<Result<T>> operation)
     {
         try

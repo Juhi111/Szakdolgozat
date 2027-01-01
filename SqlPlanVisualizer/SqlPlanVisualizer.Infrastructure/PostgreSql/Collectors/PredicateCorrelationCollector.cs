@@ -16,6 +16,7 @@ public class PredicateCorrelationCollector : ISqlAstCollector
         new OptionalParameterFilterCollector(), new CaseInPredicateCollector(), new RowFilterInHavingCollector()
     };
 
+    /// <summary>Az egytáblás felső SELECT felismeréseit szerkezeti ujjlenyomathoz köti az EXPLAIN-feltétellel való párosításhoz.</summary>
     public void Collect(NodeVisit entry, SqlStatementSummary summary)
     {
         var query = summary.TopLevelQuery;

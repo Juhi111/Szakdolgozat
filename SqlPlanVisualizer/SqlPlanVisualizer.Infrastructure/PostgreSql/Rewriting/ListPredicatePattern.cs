@@ -2,8 +2,10 @@ using PgSqlParser;
 
 namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 
+/// <summary>Az IN-listák és az azonos oszlophoz tartozó konstans összehasonlítások közös felismerője.</summary>
 internal static class ListPredicatePattern
 {
+    /// <summary>Egyszerű oszlop IN/NOT IN listáját olvassa ki, homogén, nem NULL egész/szöveg értékekkel.</summary>
     public static bool InList(Node node, out A_Expr expression, out List<Node> values)
     {
         expression = node.AExpr!;
@@ -14,6 +16,7 @@ internal static class ListPredicatePattern
     public static bool OrEquals(Node node, out Node column, out List<Node> values) =>
         Comparisons(node, BoolExprType.OrExpr, "=", out column, out values);
 
+    /// <summary>Az összes logikai ágnak ugyanazt az oszlopot kell azonos fajtájú konstanshoz hasonlítania.</summary>
     public static bool Comparisons(Node node, BoolExprType connector, string op, out Node column, out List<Node> values)
     {
         column = null!;
@@ -30,6 +33,7 @@ internal static class ListPredicatePattern
         }
         return RewriteAst.Homogeneous(values);
     }
+    /// <summary>A konstans–oszlop fordított sorrendet is oszlop–konstans alakra hozza.</summary>
     public static bool Comparison(Node node, string op, out Node column, out Node value)
     {
         column = value = null!;

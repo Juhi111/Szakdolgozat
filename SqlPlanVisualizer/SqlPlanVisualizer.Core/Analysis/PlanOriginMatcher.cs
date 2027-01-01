@@ -6,6 +6,7 @@ namespace SqlPlanVisualizer.Core.Analysis;
 
 public static class PlanOriginMatcher
 {
+    /// <summary>A teljes SQL-dokumentum változását felismerő lenyomatot készít a terv és a forrás párosításához.</summary>
     public static string HashDocument(string sql) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sql)));
 
     /// <summary>Csak az azonos dokumentum azonos sorszámú, változatlan utasítását fogadja el.</summary>

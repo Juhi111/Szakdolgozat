@@ -8,6 +8,7 @@ public partial class QuickOptimizationViewModel
 
     private void CancelRoutinePlans() => _routinePlanCancellation?.Cancel();
 
+    /// <summary>A már mért rutin-SELECT SQL/JSON adataiból nyit tervpárt; újabb kérés vagy forrásváltás kizárja a késői publikálást.</summary>
     private async Task OpenRoutinePlansAsync(RoutineSqlChange change, RoutineCaseTestReport result)
     {
         if (result.Execution is not { } execution || !_databaseSession.HasConfiguration) return;
