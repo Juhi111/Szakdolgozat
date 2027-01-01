@@ -296,12 +296,12 @@ public sealed partial class PreviewIntegrationTests
         public RoutineWorkflowCatalog Catalog { get; } = new();
         public QuickOptimizationViewModel Vm { get; private set; } = null!;
 
-        public static async Task<RoutineFixture> CreateAsync(bool produceChanges = true)
+        public static async Task<RoutineFixture> CreateAsync(bool produceChanges = true, bool autosave = false)
         {
             var f = new RoutineFixture();
             f.Service.ProduceChanges = produceChanges;
             var settings = new UserSettingsService(Path.Combine(f._directory, "settings.json"));
-            await settings.SaveAsync(new() { HistoryDirectory = Path.Combine(f._directory, "history"), SaveAnalysisHistory = false });
+            await settings.SaveAsync(new() { HistoryDirectory = Path.Combine(f._directory, "history"), SaveAnalysisHistory = autosave });
             f.Session.Set(new() { Database = "source", Username = "tester" }, "source-only-password");
             f.Vm = new(new FileDialogService(), new Reader(), f.Session, f.Workflow,
                 new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()), f.Measurement,
@@ -323,6 +323,7 @@ public sealed partial class PreviewIntegrationTests
             item.Cases[0].Parameters[0].SqlValue = "42";
             await Vm.RoutineBatch.TestItemAsync(item);
         }
+        public async Task<List<LoadedHistoryEntry>> SavedAsync() => (await new AnalysisHistoryService().LoadAllAsync(Path.Combine(_directory, "history"))).Entries;
         public void Dispose() { if (Directory.Exists(_directory)) Directory.Delete(_directory, true); }
     }
 }

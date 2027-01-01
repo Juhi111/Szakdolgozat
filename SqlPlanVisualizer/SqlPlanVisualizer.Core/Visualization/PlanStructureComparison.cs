@@ -7,7 +7,8 @@ public static class PlanStructureComparison
     public static string Key(PlanNode node)
     {
         string index = node.AdditionalProperties.TryGetValue("Index Name", out var value) ? value.ToString() : "";
-        return string.Join(" • ", new[] { node.NodeType, node.RelationName, index }.Where(s => !string.IsNullOrEmpty(s)));
+        string schema = node.AdditionalProperties.TryGetValue("Schema", out value) ? value.ToString() : "";
+        return string.Join(" • ", new[] { node.NodeType, schema, node.RelationName, index }.Where(s => !string.IsNullOrEmpty(s)));
     }
     public static Dictionary<string, int> Counts(PlanNode root)
     {

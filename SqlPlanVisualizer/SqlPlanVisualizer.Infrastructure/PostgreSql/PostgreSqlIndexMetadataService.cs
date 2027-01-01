@@ -79,8 +79,7 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
                     WHEN a.attnotnull AND EXISTS (SELECT 1 FROM pg_constraint nn WHERE nn.conrelid = c.oid
                         AND nn.contype = 'n' AND a.attnum = ANY(nn.conkey) AND NOT nn.convalidated) THEN NULL
                     ELSE NOT a.attnotnull END,
-                'Collation', cn.nspname || '.' || coll.collname, 'Generated', a.attgenerated::text,
-                'Identity', a.attidentity::text, 'StatisticsTarget', a.attstattarget
+                'Collation', cn.nspname || '.' || coll.collname, 'Generated', a.attgenerated::text
             ) ORDER BY a.attnum) FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid
               JOIN pg_namespace tn ON tn.oid = t.typnamespace
               LEFT JOIN pg_collation coll ON coll.oid = a.attcollation LEFT JOIN pg_namespace cn ON cn.oid = coll.collnamespace
@@ -91,7 +90,7 @@ public sealed class PostgreSqlIndexMetadataService : IDatabaseIndexMetadataServi
             )) FROM pg_stats st WHERE st.schemaname = n.nspname AND st.tablename = c.relname), '[]'::jsonb),
             'Statistics', jsonb_build_object('EstimatedRows', CASE WHEN c.reltuples >= 0 THEN c.reltuples ELSE NULL END,
                 'TotalBytes', pg_total_relation_size(c.oid), 'Pages', c.relpages, 'AllVisiblePages', c.relallvisible,
-                'LiveRows', stat.n_live_tup, 'DeadRows', stat.n_dead_tup, 'ModifiedSinceAnalyze', stat.n_mod_since_analyze,
+                'DeadRows', stat.n_dead_tup, 'ModifiedSinceAnalyze', stat.n_mod_since_analyze,
                 'LastAnalyze', stat.last_analyze, 'LastAutoAnalyze', stat.last_autoanalyze,
                 'LastVacuum', stat.last_vacuum, 'LastAutoVacuum', stat.last_autovacuum),
             'ExtendedStatistics', COALESCE((SELECT jsonb_agg(pg_get_statisticsobjdef(es.oid)) FROM pg_statistic_ext es WHERE es.stxrelid = c.oid), '[]'::jsonb),

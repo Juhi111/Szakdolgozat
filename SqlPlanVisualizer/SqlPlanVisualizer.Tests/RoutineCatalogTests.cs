@@ -66,7 +66,7 @@ public sealed class RoutineCatalogTests
                 var function = Parser.Parse(definition!).Value!.Stmts[0].Stmt.CreateFunctionStmt;
                 string body = function.Options.Single(n => n.DefElem.Defname == "as").DefElem.Arg.List.Items[0].String.Sval;
                 var fragment = new PlpgsqlSelectFragment(1, 0, body.Length, body, body, RoutineQueryContext.Sql, null,
-                    plan.Parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray(), new HashSet<string> { routine.Name });
+                    plan.Parameters.Select(p => p.Name).ToArray(), new HashSet<string> { routine.Name });
                 var (symbolicSql, bindings) = fragment.PrepareWithParameters(plan.Parameters, routine.Name);
                 string prepared = RoutineSelectPreparation.Bind(symbolicSql,
                     bindings, RoutineSelectPreparation.ReadValues(plan.Parameters, values)).TrimEnd().TrimEnd(';');

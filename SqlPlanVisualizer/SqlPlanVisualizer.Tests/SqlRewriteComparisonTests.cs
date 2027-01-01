@@ -54,7 +54,7 @@ public class SqlRewriteComparisonTests
         Assert.Equal(PlanCaptureMode.Estimated, original.Pair.Plan.Origin!.Mode);
         Assert.Equal(PlanCaptureMode.Actual, result.ComparisonOriginalPlan.Origin!.Mode);
         Assert.NotSame(original.Pair.Plan, result.ComparisonOriginalPlan);
-        Assert.Equal(3, result.Execution!.Benchmark.Samples.Count);
+        Assert.Equal(RewriteMeasurementPolicy.DefaultPairs, result.Execution!.Benchmark.Samples.Count);
         Assert.Contains("medián", result.TimingSummary);
         Assert.Equal(0, explain.Calls);
         Assert.Equal(1, execution.Calls);
@@ -67,12 +67,14 @@ public class SqlRewriteComparisonTests
     private sealed class FakeExecution : IRewriteExecutionService
     {
         public int Calls { get; private set; }
-        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
+        public Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
+            string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {
             Calls++;
             const string json = "[{\"Plan\":{\"Node Type\":\"Result\",\"Plan Rows\":1},\"Execution Time\":1}]";
             return Task.FromResult(new RewriteExecutionReport(new(ResultCheckStatus.MatchingRows, "Egyező sorok", 1, 1),
-                new QueryBenchmark([new(1, true, 10, 1), new(2, false, 11, 2), new(3, true, 12, 3)]), json, json, DateTimeOffset.UtcNow));
+                new QueryBenchmark(Enumerable.Range(1, measurementPairs).Select(i => new BenchmarkSample(i, i % 2 == 1, 9 + i, i))),
+                json, json, DateTimeOffset.UtcNow));
         }
     }
 

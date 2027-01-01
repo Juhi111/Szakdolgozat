@@ -5,36 +5,32 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql;
 
 public enum RoutineQueryContext { Unknown, Sql, ReturnQuery, SelectInto, ForQuery, Perform, InsertSelect, NestedQuery, Expression }
 
-public sealed record PlpgsqlVariable(string Name, string TypeName);
-
 /// <summary>A PL/pgSQL valódi szintaxisfáját használja; a cserék nem érintik a szövegliterálokat és megjegyzéseket.</summary>
 public sealed class PlpgsqlRoutineDocument
 {
     private readonly int _bodyStart;
     private readonly string _delimiter;
     private PlpgsqlRoutineDocument(string definition, string body, int bodyStart, string delimiter, PlpgsqlFunction function,
-        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlyList<PlpgsqlQuery> queries,
-        IReadOnlyList<PlpgsqlSelectFragment> selects, IReadOnlyList<string> unsupported, IReadOnlyList<string> contextWarnings)
+        IReadOnlyList<string> variableNames, IReadOnlyList<PlpgsqlQuery> queries,
+        IReadOnlyList<PlpgsqlSelectFragment> selects, IReadOnlyList<string> unsupported)
     {
         Definition = definition;
         Body = body;
         _bodyStart = bodyStart;
         _delimiter = delimiter;
         Function = function;
-        Variables = variables;
+        VariableNames = variableNames;
         Queries = queries;
         Selects = selects;
         UnsupportedReasons = unsupported;
-        ContextWarnings = contextWarnings;
     }
     public string Definition { get; }
     public string Body { get; }
     internal PlpgsqlFunction Function { get; }
-    public IReadOnlyList<PlpgsqlVariable> Variables { get; }
+    public IReadOnlyList<string> VariableNames { get; }
     internal IReadOnlyList<PlpgsqlQuery> Queries { get; }
     public IReadOnlyList<PlpgsqlSelectFragment> Selects { get; }
     public IReadOnlyList<string> UnsupportedReasons { get; }
-    public IReadOnlyList<string> ContextWarnings { get; }
 
     public static PlpgsqlRoutineDocument Parse(string definition)
     {
@@ -54,13 +50,11 @@ public sealed class PlpgsqlRoutineDocument
             throw new InvalidOperationException("A pontos visszaillesztéshez dolláridézetes rutintörzs szükséges. Töltsd be a rutin adatbázisból lekért definícióját.");
         int bodyStart = bodyTokens[0].Start + delimiter.Length;
         var native = PlpgsqlNativeParser.Parse(definition);
-        var variables = native.Datums.Where(datum => datum.GetString("refname") is { } name && !name.StartsWith('('))
-            .Select(datum => new PlpgsqlVariable(datum.GetString("refname")!,
-                (datum.Children.FirstOrDefault(child => child.Kind == "PLpgSQL_type")?.GetString("typname") ?? "record").Trim())).ToArray();
+        var variableNames = native.Datums.Select(datum => datum.GetString("refname"))
+            .OfType<string>().Where(name => !name.StartsWith('(')).ToArray();
         var queries = native.ParseQueries();
         var unsupported = new List<string>();
-        var contextWarnings = new List<string>();
-        var (candidates, expressionCandidates, qualifiers) = ReadCandidates(native.Root, function.Funcname.Last().String.Sval, unsupported, contextWarnings);
+        var (candidates, expressionCandidates, qualifiers) = ReadCandidates(native.Root, function.Funcname.Last().String.Sval, unsupported);
         var sourceText = new PlpgsqlSourceText(body);
         var tokens = sourceText.Tokens;
         if (HasVariableConflictDirective(tokens))
@@ -68,7 +62,6 @@ public sealed class PlpgsqlRoutineDocument
             unsupported.Add("A rutin egyéni változónév-feloldást használ; a SELECT-ek automatikus átírása kihagyva.");
             candidates.Clear();
             expressionCandidates.Clear();
-            contextWarnings.Add("Az egyéni változónév-feloldás miatt a SELECT-ek önálló előkészítése nem támogatott.");
         }
         var occupied = new List<(int Start, int End)>();
         var fragments = new List<PlpgsqlSelectFragment>();
@@ -80,7 +73,7 @@ public sealed class PlpgsqlRoutineDocument
                 var span = sourceText.Locate(candidate, occupied);
                 occupied.Add((span.Start, span.End));
                 hosts.Add(span);
-                var fragment = ExtractSelect(body, candidate, span, variables, qualifiers);
+                var fragment = ExtractSelect(body, candidate, span, variableNames, qualifiers);
                 if (fragment is not null) fragments.Add(fragment);
             }
             catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
@@ -89,15 +82,15 @@ public sealed class PlpgsqlRoutineDocument
             }
         }
         AddExpressionHosts(sourceText, expressionCandidates, hosts, unsupported);
-        AddNestedSelects(body, hosts, fragments, variables, qualifiers, unsupported);
+        AddNestedSelects(body, hosts, fragments, variableNames, qualifiers, unsupported);
         fragments = fragments.OrderBy(f => f.Start).ToList();
         for (int i = 0; i < fragments.Count; i++)
             fragments[i].Number = i + 1;
-        return new(definition, body, bodyStart, delimiter, native, variables, queries, fragments, unsupported, contextWarnings.Distinct().ToArray());
+        return new(definition, body, bodyStart, delimiter, native, variableNames, queries, fragments, unsupported);
     }
 
     private static (List<PlpgsqlQueryCandidate> Queries, List<PlpgsqlQueryCandidate> Expressions, HashSet<string> Qualifiers) ReadCandidates(
-        PlpgsqlNode root, string routineName, List<string> unsupported, List<string> contextWarnings)
+        PlpgsqlNode root, string routineName, List<string> unsupported)
     {
         var candidates = new List<PlpgsqlQueryCandidate>();
         var expressionCandidates = new List<PlpgsqlQueryCandidate>();
@@ -132,10 +125,7 @@ public sealed class PlpgsqlRoutineDocument
             {
                 hasDynamicSql = true;
                 unsupported.Add($"{line}. sor: a dinamikusan összeállított SQL kimarad az átírásból.");
-                contextWarnings.Add("A dinamikus SQL futás közben hozhat létre a SELECT-ekhez szükséges adatállapotot.");
             }
-            if (node.Kind is "PLpgSQL_stmt_commit" or "PLpgSQL_stmt_rollback")
-                contextWarnings.Add("A saját tranzakciókezelés hatása az önálló SELECT-mérésből hiányzik.");
             if (node.Kind == "PLpgSQL_expr" && node.Json.TryGetProperty("parseMode", out var mode) && mode.GetInt32() != 0 && line > 0)
                 expressionCandidates.Add(new(node.GetString("query")!, RoutineQueryContext.Expression, line, false));
             foreach (var child in node.Children) Visit(child, line);
@@ -143,7 +133,7 @@ public sealed class PlpgsqlRoutineDocument
     }
 
     private static PlpgsqlSelectFragment? ExtractSelect(string body, PlpgsqlQueryCandidate candidate, PlpgsqlSourceSpan span,
-        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers)
+        IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers)
     {
         string sql = candidate.Sql;
         RoutineQueryContext context = candidate.Context;
@@ -177,7 +167,7 @@ public sealed class PlpgsqlRoutineDocument
         }
         else if (stmt.SelectStmt is null) return null;
         new ExplainQueryValidator().Validate(sql);
-        return new(0, start, end - start, body[start..end], sql, context, span.Into, variables, qualifiers);
+        return new(0, start, end - start, body[start..end], sql, context, span.Into, variableNames, qualifiers);
     }
 
     private static void AddExpressionHosts(PlpgsqlSourceText sourceText, IReadOnlyList<PlpgsqlQueryCandidate> expressionCandidates,
@@ -201,7 +191,7 @@ public sealed class PlpgsqlRoutineDocument
     }
 
     private static void AddNestedSelects(string body, IReadOnlyList<PlpgsqlSourceSpan> hosts, List<PlpgsqlSelectFragment> fragments,
-        IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers, List<string> unsupported)
+        IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers, List<string> unsupported)
     {
         foreach (var host in hosts)
         {
@@ -214,7 +204,7 @@ public sealed class PlpgsqlRoutineDocument
                 try
                 {
                     new ExplainQueryValidator().Validate(sql);
-                    fragments.Add(new(0, start, end - start, sql, sql, RoutineQueryContext.NestedQuery, null, variables, qualifiers));
+                    fragments.Add(new(0, start, end - start, sql, sql, RoutineQueryContext.NestedQuery, null, variableNames, qualifiers));
                 }
                 catch (Exception ex) when (ex is FormatException or ArgumentException or InvalidOperationException)
                 {

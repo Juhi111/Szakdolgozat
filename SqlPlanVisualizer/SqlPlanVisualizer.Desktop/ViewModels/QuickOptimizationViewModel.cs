@@ -217,6 +217,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
         RefreshConnectionStatus();
         if ((!card.CanMeasure && !(fromWorkflow && WorkflowCanRun)) || !SuggestionCards.Contains(card) || _measurementService is null)
             return;
+        CancelRoutinePlans();
         Offline.Cancel();
         var (options, password) = _databaseSession.GetConnectionDetails();
         int sqlVersion = _sqlVersion, navigation = _navigationRevision;
@@ -319,6 +320,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     {
         if (!CanStartAnalysis && !(fromWorkflow && WorkflowCanRun))
             return;
+        CancelRoutinePlans();
         _lastAnalyzedVersion = -1;
         Offline.Cancel();
         PublishRewriteSuggestions([]);

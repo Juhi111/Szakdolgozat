@@ -309,10 +309,12 @@ public sealed partial class PreviewIntegrationTests
         public int SqlCalls, EnrichmentCalls;
         public TaskCompletionSource<bool> Entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource<SqlDocumentAnalysis>? SqlReply;
+        public CancellationToken SqlCancellation;
         public SqlParseSummary ParseSql(string sql) => new PostgreSqlQueryService().ParseSummary(sql);
         public Task<SqlDocumentAnalysis> AnalyzeSqlAsync(string sql, CancellationToken token = default)
         {
             SqlCalls++;
+            SqlCancellation = token;
             Entered.TrySetResult(true);
             return SqlReply?.Task ?? Task.FromResult(Document(sql));
         }
@@ -330,7 +332,6 @@ public sealed partial class PreviewIntegrationTests
         }
         public Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default)
         { EnrichmentCalls++; return Task.CompletedTask; }
-        public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw new InvalidOperationException("No metadata calls expected.");
     }
     private static QueryBenchmark DefaultBenchmark() => new([new(1, true, 10, 4), new(2, false, 11, 5), new(3, true, 12, 6)]);
 

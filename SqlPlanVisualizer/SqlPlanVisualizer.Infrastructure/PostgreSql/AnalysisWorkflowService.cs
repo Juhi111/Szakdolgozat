@@ -52,20 +52,4 @@ public sealed class AnalysisWorkflowService(SqlAnalysisService sqlAnalysis, Plan
                 ["Az adatbázis kiegészítő adatait nem sikerült lekérni. Az SQL és a terv elemzése elkészült; az adatbázisfüggő feltételek ellenőrizetlenek maradtak."]));
         }
     }
-
-    public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result)
-    {
-        if (result.DatabaseMetadata is null)
-            return new PostgreSqlMetadataService();
-        var origin = result.Pair.Plan.Origin!;
-        var source = new DatabaseConnectionOptions { Host = origin.Host!, Port = origin.Port!.Value, Database = origin.Database!, Schema = origin.Schema!, Username = origin.Username! };
-        var data = result.DatabaseMetadata.Tables.ToDictionary(t => new DatabaseTableReference(t.Metadata.Schema, t.Metadata.Table), t => (DatabaseTableMetadata?)t.Metadata);
-        foreach (var group in result.DatabaseMetadata.Tables.GroupBy(t => t.Metadata.Table))
-        {
-            var resolved = group.FirstOrDefault(t => t.Metadata.Schema == "pg_catalog") ?? group.FirstOrDefault(t => t.Metadata.Schema == source.Schema);
-            if (resolved is not null)
-                data[new(null, group.Key)] = resolved.Metadata;
-        }
-        return new AnalysisMetadataSnapshotReader(source, data, capturedAt: result.DatabaseMetadata.CapturedAt);
-    }
 }

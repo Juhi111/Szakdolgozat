@@ -10,24 +10,37 @@ namespace SqlPlanVisualizer.Desktop.Views
 {
     public partial class SettingsWindow : Window
     {
-        private readonly UserSettingsService settingsService = new();
+        private readonly UserSettingsService settingsService;
+        private bool _closed;
 
-        public SettingsWindow()
+        public SettingsWindow() : this(new UserSettingsService()) { }
+
+        public SettingsWindow(UserSettingsService settingsService)
         {
+            this.settingsService = settingsService;
             InitializeComponent();
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            _closed = true;
+            base.OnClosed(e);
         }
 
         private async void SettingsWindow_Loaded(object sender, RoutedEventArgs e)
         {
             try
             {
-                DataContext = await settingsService.LoadAsync();
+                var settings = await settingsService.LoadAsync();
+                if (_closed) return;
+                DataContext = settings;
                 SettingsPanel.IsEnabled = true;
                 SaveButton.IsEnabled = true;
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                if (_closed) return;
                 ResetButton.Visibility = Visibility.Visible;
                 MessageBox.Show(this,
                     $"Nem sikerült betölteni a beállításokat.\n\n{ex.Message}",
@@ -52,6 +65,7 @@ namespace SqlPlanVisualizer.Desktop.Views
             try
             {
                 var result = await settingsService.ResetAsync();
+                if (_closed) return;
                 DataContext = result.Settings;
                 SettingsPanel.IsEnabled = true;
                 SaveButton.IsEnabled = true;
@@ -66,13 +80,14 @@ namespace SqlPlanVisualizer.Desktop.Views
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                if (_closed) return;
                 MessageBox.Show(this,
                     $"Nem sikerült visszaállítani a beállításokat.\n\n{ex.Message}",
                     "Helyreállítási hiba", MessageBoxButton.OK, MessageBoxImage.Error);
             }
             finally
             {
-                ResetButton.IsEnabled = true;
+                if (!_closed) ResetButton.IsEnabled = true;
             }
         }
 
@@ -101,11 +116,12 @@ namespace SqlPlanVisualizer.Desktop.Views
             try
             {
                 await settingsService.SaveAsync(settings);
-                DialogResult = true;
+                if (!_closed) DialogResult = true;
             }
             catch (Exception ex) when (
                 ex is IOException or UnauthorizedAccessException or JsonException)
             {
+                if (_closed) return;
                 MessageBox.Show(this,
                     $"Nem sikerült elmenteni a beállításokat.\n\n{ex.Message}",
                     "Mentési hiba",
@@ -114,8 +130,11 @@ namespace SqlPlanVisualizer.Desktop.Views
             }
             finally
             {
-                SettingsPanel.IsEnabled = true;
-                SaveButton.IsEnabled = true;
+                if (!_closed)
+                {
+                    SettingsPanel.IsEnabled = true;
+                    SaveButton.IsEnabled = true;
+                }
             }
         }
 

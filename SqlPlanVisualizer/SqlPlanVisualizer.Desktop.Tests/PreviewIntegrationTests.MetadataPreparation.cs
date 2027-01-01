@@ -98,7 +98,6 @@ public sealed partial class PreviewIntegrationTests
         public int Calls;
         public TaskCompletionSource<RoutineOptimizationPlan>? Reply;
         public TaskCompletionSource Started = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public RoutineOptimizationPlan Prepare(RoutineSource source) => throw new Xunit.Sdk.XunitException("Az aktív felületnek az aszinkron előkészítést kell használnia.");
         public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password, CancellationToken token = default)
         {
             Calls++;

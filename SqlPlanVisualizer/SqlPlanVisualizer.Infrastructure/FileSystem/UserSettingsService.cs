@@ -53,7 +53,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         /// <summary>
         /// Betölti a beállításokat. Első indításkor alapértékeket ad vissza.
         /// </summary>
-        public async Task<UserSettings> LoadAsync()
+        public virtual async Task<UserSettings> LoadAsync()
         {
             if (!File.Exists(settingsPath))
                 return CreateDefaultSettings();
@@ -72,7 +72,7 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
         /// <summary>
         /// Elmenti a beállításokat; a célfájlt csak a sikeres írás után cseréli le.
         /// </summary>
-        public async Task SaveAsync(UserSettings settings)
+        public virtual async Task SaveAsync(UserSettings settings)
         {
             ArgumentNullException.ThrowIfNull(settings);
 

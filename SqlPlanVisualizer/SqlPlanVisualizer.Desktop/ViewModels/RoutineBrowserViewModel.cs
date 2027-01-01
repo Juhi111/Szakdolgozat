@@ -20,8 +20,6 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
     private DatabaseRoutine? _selected;
     private readonly IRoutineOptimizationService _optimization;
     private RoutineOptimizationPlan? _plan;
-    public long Revision { get; private set; }
-    private void AdvanceRevision() { Revision++; OnPropertyChanged(nameof(Revision)); }
     public string AnalysisHint { get; private set; } = "Válassz függvényt vagy eljárást az optimalizáláshoz.";
     public bool CanPrepareAnalysis => _plan is { HasChanges: true, CanTest: true };
 
@@ -59,7 +57,7 @@ public sealed partial class RoutineBrowserViewModel : ObservableObject
         ClearResults();
         Status = "A keresés feltételei megváltoztak. Indíts új keresést.";
     }
-    public string Definition { get => _definition; private set { _definition = value; SetPreparedPlan(null); AdvanceRevision(); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
+    public string Definition { get => _definition; private set { _definition = value; SetPreparedPlan(null); OnPropertyChanged(); OnPropertyChanged(nameof(HasDefinition)); } }
     public bool HasDefinition => !string.IsNullOrEmpty(Definition);
     public string Status { get => _status; private set { _status = value; HasStatusWarning = false; OnPropertyChanged(); OnPropertyChanged(nameof(HasStatusWarning)); } }
     public bool HasStatusWarning { get; private set; }

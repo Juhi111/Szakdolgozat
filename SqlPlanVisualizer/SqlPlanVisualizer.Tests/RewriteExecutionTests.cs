@@ -39,9 +39,9 @@ public sealed class RewriteExecutionTests
     {
         var service = new PostgreSqlRewriteExecutionService(strictRoutineReads);
         var options = new DatabaseConnectionOptions { Host = "invalid.invalid" };
-        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "DELETE FROM t", "SELECT 1"));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1; SELECT 2", "SELECT 1"));
-        await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1", "SELECT 1 INTO t"));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunMeasuredAsync(options, "", "DELETE FROM t", "SELECT 1", RewriteMeasurementPolicy.DefaultPairs));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunMeasuredAsync(options, "", "SELECT 1; SELECT 2", "SELECT 1", RewriteMeasurementPolicy.DefaultPairs));
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RunMeasuredAsync(options, "", "SELECT 1", "SELECT 1 INTO t", RewriteMeasurementPolicy.DefaultPairs));
     }
 
     [Theory]
@@ -83,7 +83,7 @@ public sealed class RewriteExecutionTests
         var service = new PostgreSqlRewriteExecutionService();
         async Task Check(string a, string b, ResultCheckStatus status, long? count = null)
         {
-            var report = await service.RunAsync(options, password, a, b);
+            var report = await service.RunMeasuredAsync(options, password, a, b, RewriteMeasurementPolicy.DefaultPairs);
             Assert.Equal(status, report.ResultCheck.Status);
             if (count is not null)
                 Assert.Equal(count, report.ResultCheck.OriginalRows);
@@ -109,9 +109,9 @@ public sealed class RewriteExecutionTests
     {
         var (options, password) = Connection();
         var service = new PostgreSqlRewriteExecutionService();
-        var result = await service.RunAsync(options, password,
+        var result = await service.RunMeasuredAsync(options, password,
             "SELECT current_setting('transaction_read_only') = 'on' AND current_setting('transaction_isolation') = 'repeatable read' AS safe",
-            "SELECT true AS safe");
+            "SELECT true AS safe", RewriteMeasurementPolicy.DefaultPairs);
         Assert.Equal(ResultCheckStatus.MatchingRows, result.ResultCheck.Status);
         using var cancellation = new CancellationTokenSource();
         var progress = new CapturedProgress(message =>
@@ -124,7 +124,7 @@ public sealed class RewriteExecutionTests
         Assert.Contains("Eredményazonosság ellenőrzése…", progress.Messages);
         Assert.DoesNotContain("Bemelegítés: eredeti SQL…", progress.Messages);
         // A megszakított kapcsolat nem akadályozza a következő kérést.
-        var next = await service.RunAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x");
+        var next = await service.RunMeasuredAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x", RewriteMeasurementPolicy.DefaultPairs);
         Assert.Equal(ResultCheckStatus.MatchingRows, next.ResultCheck.Status);
     }
 
@@ -134,9 +134,9 @@ public sealed class RewriteExecutionTests
         var (options, password) = Connection();
         // A két változat ellenőrzése együtt több mint 10 másodperc, a későbbi tervmérésekben nincs várakozás.
         const string source = "FROM pg_sleep(CASE WHEN current_setting('statement_timeout')='2min' THEN 5.2 ELSE 0 END)";
-        var report = await new PostgreSqlRewriteExecutionService().RunAsync(options, password,
+        var report = await new PostgreSqlRewriteExecutionService().RunMeasuredAsync(options, password,
             "SELECT current_setting('statement_timeout') AS budget " + source,
-            "SELECT '2min'::text AS budget " + source);
+            "SELECT '2min'::text AS budget " + source, RewriteMeasurementPolicy.DefaultPairs);
 
         Assert.Equal(ResultCheckStatus.MatchingRows, report.ResultCheck.Status);
         Assert.Equal(1L, report.ResultCheck.OriginalRows);
@@ -179,7 +179,7 @@ public sealed class RewriteExecutionTests
         var service = new PostgreSqlRewriteExecutionService(new RewriteMeasurementLimits(resultCheckTimeoutMilliseconds: 5_000, planTimeoutMilliseconds: 50));
         const string sql = "SELECT 1 AS x FROM pg_sleep(CASE WHEN current_query() LIKE 'EXPLAIN %' THEN 0.2 ELSE 0 END)";
 
-        var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => service.RunAsync(options, password, sql, sql));
+        var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => service.RunMeasuredAsync(options, password, sql, sql, RewriteMeasurementPolicy.DefaultPairs));
 
         Assert.True(error.TimedOut);
         Assert.Equal("57014", error.SqlState);
@@ -193,7 +193,7 @@ public sealed class RewriteExecutionTests
         Assert.False(routineReport.Completed);
         Assert.False(routineReport.CanApply);
         // A megszakadt bemelegítés után is használható a következő mérés.
-        var next = await new PostgreSqlRewriteExecutionService().RunAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x");
+        var next = await new PostgreSqlRewriteExecutionService().RunMeasuredAsync(options, password, "SELECT 1 AS x", "SELECT 1 AS x", RewriteMeasurementPolicy.DefaultPairs);
         Assert.Equal(ResultCheckStatus.MatchingRows, next.ResultCheck.Status);
     }
 
@@ -228,7 +228,7 @@ public sealed class RewriteExecutionTests
             FROM pg_sleep(0.18)
             """;
 
-        var report = await service.RunAsync(options, password, sql, sql);
+        var report = await service.RunMeasuredAsync(options, password, sql, sql, RewriteMeasurementPolicy.DefaultPairs);
 
         Assert.Equal(ResultCheckStatus.Inconclusive, report.ResultCheck.Status);
         Assert.Contains("időkorlát", report.ResultCheck.Message);
@@ -247,7 +247,7 @@ public sealed class RewriteExecutionTests
         var (options, password) = Connection();
 
         var error = await Assert.ThrowsAsync<RewriteExecutionException>(() => new PostgreSqlRewriteExecutionService()
-            .RunAsync(options, password, "SELECT 1/0 AS x", "SELECT 1 AS x"));
+            .RunMeasuredAsync(options, password, "SELECT 1/0 AS x", "SELECT 1 AS x", RewriteMeasurementPolicy.DefaultPairs));
 
         Assert.Equal("22012", error.SqlState);
         Assert.False(error.TimedOut);

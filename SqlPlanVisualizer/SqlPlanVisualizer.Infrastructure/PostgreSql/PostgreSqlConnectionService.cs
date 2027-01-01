@@ -14,7 +14,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
             await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(connectionString, cancellationToken);
 
-            const string sql = "SELECT current_database(), current_user, current_setting('server_version');";
+            const string sql = "SELECT current_database();";
 
             await using var command = new NpgsqlCommand(sql, connection);
             await using var reader = await command.ExecuteReaderAsync(cancellationToken);
@@ -24,9 +24,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
             return new DatabaseConnectionInfo
             {
-                DatabaseName = reader.GetString(0),
-                Username = reader.GetString(1),
-                ServerVersion = reader.GetString(2)
+                DatabaseName = reader.GetString(0)
             };
         }
     }

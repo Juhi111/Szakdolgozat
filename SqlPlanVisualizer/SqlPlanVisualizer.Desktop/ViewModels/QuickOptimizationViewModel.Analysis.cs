@@ -28,7 +28,11 @@ public partial class QuickOptimizationViewModel
     }
 
     private Task RecordCurrentAsync() => History.RecordAnalysisAsync(CaptureCurrent);
-    public void CancelPlan() => _planCancellation?.Cancel();
+    public void CancelPlan()
+    {
+        _planCancellation?.Cancel();
+        CancelRoutinePlans();
+    }
     private void SuspendLivePublication()
     {
         _analysisCancellation?.Cancel();
@@ -69,6 +73,7 @@ public partial class QuickOptimizationViewModel
     {
         RefreshConnectionStatus();
         if (!CanFetchPlan && !(fromWorkflow && WorkflowCanRun && !string.IsNullOrWhiteSpace(SqlText))) { StatusMessage = "Tervlekéréshez adj meg egy SELECT-et és válassz adatbázis-kapcsolatot."; return; }
+        CancelRoutinePlans();
         Offline.Cancel();
         string sql = SqlText;
         int version = _sqlVersion, navigation = _navigationRevision;

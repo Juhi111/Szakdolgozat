@@ -38,9 +38,8 @@ public sealed class PlpgsqlExtractionTests
             """);
         var document = PlpgsqlRoutineDocument.Parse(definition);
         Assert.Empty(document.UnsupportedReasons);
-        Assert.Empty(document.ContextWarnings);
         Assert.Equal([RoutineQueryContext.ReturnQuery, RoutineQueryContext.SelectInto, RoutineQueryContext.ForQuery], document.Selects.Select(s => s.Context));
-        Assert.Contains(document.Variables, v => v.Name == "v_limit");
+        Assert.Contains("v_limit", document.VariableNames);
         Assert.Contains(document.Queries, query => query.Sql == "p_id > 0" && query.Tree is not null);
         Assert.Equal("INTO STRICT n", document.Selects[1].IntoClause);
         Assert.DoesNotContain("v_limit", document.Selects[0].RewriteSql);
@@ -131,9 +130,9 @@ public sealed class PlpgsqlExtractionTests
     public void DynamicSqlIsReportedButIndependentStaticQueryCanStillBeOptimized()
     {
         var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'; RETURN QUERY SELECT id FROM orders WHERE id IN (2,2); END;"));
-        Assert.Single(document.Selects);
+        var fragment = Assert.Single(document.Selects);
         Assert.Contains(document.UnsupportedReasons, r => r.Contains("dinamikus"));
-        Assert.Contains(document.ContextWarnings, r => r.Contains("dinamikus"));
+        Assert.Contains("dinamikus", RoutineSelectContext.FromPlpgsql(document).BlockReason(fragment.RewriteSql, new Dictionary<int, int>(), []));
         string changed = document.BuildReplacement(new Dictionary<int, string> { [1] = Rewriter().SuggestCombined(document.Selects[0].RewriteSql)!.SuggestedSql });
         Assert.Contains("EXECUTE 'SELECT id FROM orders WHERE id IN (1,1)'", changed);
     }
@@ -267,7 +266,7 @@ public sealed class PlpgsqlExtractionTests
     {
         var document = PlpgsqlRoutineDocument.Parse(Function("BEGIN RETURN QUERY EXECUTE (SELECT 'SELECT id FROM orders' FROM orders WHERE id IN (1,1) LIMIT 1); END;"));
         Assert.Empty(document.Selects);
-        Assert.Contains(document.ContextWarnings, reason => reason.Contains("dinamikus"));
+        Assert.Contains(document.UnsupportedReasons, reason => reason.Contains("dinamikus"));
     }
 
     [Fact]

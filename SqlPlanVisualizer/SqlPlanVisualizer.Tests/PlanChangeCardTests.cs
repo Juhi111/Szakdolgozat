@@ -1,10 +1,41 @@
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Core.Visualization;
+using System.Text.Json;
 using Xunit;
 namespace SqlPlanVisualizer.Tests;
 
 public class PlanChangeCardTests
 {
+    [Theory]
+    [InlineData("Seq Scan", "orders", null)]
+    [InlineData("Bitmap Index Scan", null, "orders_idx")]
+    public void ComparisonSeparatesSchemasButStillGroupsAliases(string nodeType, string? relation, string? index)
+    {
+        PlanNode Node(string schema, string alias)
+        {
+            var node = new PlanNode { NodeType = nodeType, RelationName = relation };
+            node.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement(schema);
+            node.AdditionalProperties["Alias"] = JsonSerializer.SerializeToElement(alias);
+            if (index is not null) node.AdditionalProperties["Index Name"] = JsonSerializer.SerializeToElement(index);
+            return node;
+        }
+
+        var before = Node("public", "original");
+        var after = Node("archive", "suggested");
+        Assert.Equal(2, PlanStructureComparison.ChangedKeys(before, after).Count);
+        var cards = PlanChangeCard.Create(before, after);
+        Assert.Equal(2, cards.Count);
+        Assert.All(cards, card => Assert.True(card.IsStructuralChange));
+        Assert.True(Assert.Single(Assert.Single(cards, card => card.Title.Contains("public")).Bars).IsOriginal);
+        Assert.False(Assert.Single(Assert.Single(cards, card => card.Title.Contains("archive")).Bars).IsOriginal);
+
+        after = Node("public", "another_alias");
+        Assert.Empty(PlanStructureComparison.ChangedKeys(before, after));
+        var unchanged = Assert.Single(PlanChangeCard.Create(before, after));
+        Assert.False(unchanged.IsStructuralChange);
+        Assert.Equal(2, unchanged.Bars.Count);
+    }
+
     [Fact]
     public void RemovedSortAndNewJoinHaveSeparateBarsWithoutInventingCounterpart()
     {

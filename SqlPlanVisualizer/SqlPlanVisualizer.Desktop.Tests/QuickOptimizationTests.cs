@@ -550,7 +550,7 @@ public sealed class QuickOptimizationTests
     private sealed class ImmediateConnection : IDatabaseConnectionService
     {
         public Task<DatabaseConnectionInfo> TestConnectionAsync(DatabaseConnectionOptions options, string password, CancellationToken cancellationToken = default)
-            => Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database, Username = options.Username, ServerVersion = "test" });
+            => Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database });
     }
 
     [Fact]
@@ -769,6 +769,5 @@ public sealed class QuickOptimizationTests
         public List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null) => throw new NotSupportedException();
         public CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings) => throw new NotSupportedException();
         public Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default) => throw new NotSupportedException();
-        public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw new NotSupportedException();
     }
 }

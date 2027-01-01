@@ -10,7 +10,7 @@ public sealed class PlpgsqlSelectFragment
     private const int ReservedParameterStart = 1000000;
     private readonly Dictionary<int, Node> _bindings = [];
     internal PlpgsqlSelectFragment(int number, int start, int length, string originalText, string sql, RoutineQueryContext context,
-        string? intoClause, IReadOnlyList<PlpgsqlVariable> variables, IReadOnlySet<string> qualifiers)
+        string? intoClause, IReadOnlyList<string> variableNames, IReadOnlySet<string> qualifiers)
     {
         Number = number;
         Start = start;
@@ -20,7 +20,7 @@ public sealed class PlpgsqlSelectFragment
         Context = context;
         IntoClause = intoClause;
         var parsed = new PostgreSqlQueryParser().Parse(sql);
-        var names = variables.Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
+        var names = variableNames.ToHashSet(StringComparer.Ordinal);
         var bindingKeys = new Dictionary<string, int>(StringComparer.Ordinal);
         parsed.Rewrite(visit =>
         {

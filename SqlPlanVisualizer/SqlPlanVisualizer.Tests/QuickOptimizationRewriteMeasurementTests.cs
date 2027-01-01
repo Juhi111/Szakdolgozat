@@ -225,8 +225,6 @@ public sealed class QuickOptimizationRewriteMeasurementTests
         public DatabaseConnectionOptions? Options { get; private set; }
         public string? OriginalSql { get; private set; }
         public string? SuggestedSql { get; private set; }
-        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql, CancellationToken cancellationToken = default)
-            => throw new InvalidOperationException("The configured measurement count must be forwarded.");
         public Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql, string suggestedSql,
             int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
         {

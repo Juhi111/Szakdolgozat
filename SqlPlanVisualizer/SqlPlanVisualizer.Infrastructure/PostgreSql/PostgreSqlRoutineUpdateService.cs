@@ -40,6 +40,7 @@ public sealed class PostgreSqlRoutineUpdateService : IRoutineUpdateService
             string? current = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);
             if (current != request.OriginalDefinition)
                 throw new InvalidOperationException("A rutin az elemzés óta megváltozott vagy megszűnt. Töltsd be újra, majd ismételd meg az elemzést és az ellenőrzést.");
+            // A katalógusolvasás után a rutintörzs neveit ismét a kijelölt sémában oldjuk fel.
             await PostgreSqlSessionSetup.SetSearchPathAsync(snapshot.Schema, connection, transaction, token);
             await Execute(request.ReplacementDefinition, token);
             string? updated = await PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, transaction, request.Routine, token);

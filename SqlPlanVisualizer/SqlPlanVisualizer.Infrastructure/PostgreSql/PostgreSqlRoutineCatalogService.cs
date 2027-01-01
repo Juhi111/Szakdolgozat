@@ -13,6 +13,7 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
     {
         token.ThrowIfCancellationRequested();
         await using var connection = await PostgreSqlConnectionStringFactory.OpenAsync(PostgreSqlConnectionStringFactory.Create(options.Copy(), password), token);
+        await SetCatalogSearchPathAsync(connection, null, token);
         const string sql = """
             SELECT p.oid, n.nspname, p.proname, p.prokind::text, pg_catalog.pg_get_function_identity_arguments(p.oid)
             FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -40,11 +41,12 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
         return await ReadDefinitionAsync(connection, null, routine, token);
     }
 
-    /// <summary>A katalógus és a tranzakciós mentés ugyanazzal a teljes rutinazonossággal olvassa a definíciót.</summary>
+    /// <summary>A teljes rutinazonosságot pg_catalog keresési útvonalra állítva ellenőrzi és olvassa vissza.</summary>
     internal static async Task<string?> ReadDefinitionAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction,
         DatabaseRoutine routine, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        await SetCatalogSearchPathAsync(connection, transaction, token);
         const string sql = """
             SELECT pg_catalog.pg_get_functiondef(p.oid)
             FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
@@ -59,5 +61,14 @@ public sealed class PostgreSqlRoutineCatalogService : IRoutineCatalogService
         command.Parameters.AddWithValue("name", routine.Name);
         command.Parameters.AddWithValue("arguments", routine.Arguments);
         return await command.ExecuteScalarAsync(token) as string;
+    }
+
+    // A pg_get_function* a search_path alapján minősíti a típusneveket. Az azonosítók és
+    // definíciók így a kapcsolat alapbeállításától és a mentés sémájától függetlenül egyeznek.
+    private static async Task SetCatalogSearchPathAsync(NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken token)
+    {
+        string sql = transaction is null ? "SET search_path = pg_catalog" : "SET LOCAL search_path = pg_catalog";
+        await using var command = new NpgsqlCommand(sql, connection, transaction);
+        await command.ExecuteNonQueryAsync(token);
     }
 }

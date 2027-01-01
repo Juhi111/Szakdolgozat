@@ -10,8 +10,6 @@ public sealed class ColumnAnalysisMetadata
     public bool? IsNullable { get; init; }
     public string? Collation { get; init; }
     public string Generated { get; init; } = "";
-    public string Identity { get; init; } = "";
-    public int? StatisticsTarget { get; init; }
     public string Description => $"{Name}: {DisplayType}; NULL: {(IsNullable is null ? "ismeretlen" : IsNullable.Value ? "megengedett" : "tiltott")}; kolláció: {Collation ?? "nincs"}";
 }
 public sealed record ColumnStatisticsMetadata(string Column, bool Inherited, double? NullFraction, double? DistinctEstimate, int? AverageWidth, double? Correlation)
@@ -28,7 +26,6 @@ public sealed class TableStatisticsMetadata
     public long? TotalBytes { get; init; }
     public int? Pages { get; init; }
     public int? AllVisiblePages { get; init; }
-    public long? LiveRows { get; init; }
     public long? DeadRows { get; init; }
     public long? ModifiedSinceAnalyze { get; init; }
     public DateTimeOffset? LastAnalyze { get; init; }

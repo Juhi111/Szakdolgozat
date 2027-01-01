@@ -179,7 +179,7 @@ public class PredicateAndExistenceRewriteTests
         Assert.True(parsed.IsSuccess, parsed.ErrorMessage);
         var findings = parsed.Statements.SelectMany(s => new SemanticSafetyRule().Analyze(s)).Where(f => f.RuleId == id).ToList();
         Assert.Equal(expected, findings.Count);
-        Assert.All(findings, f => { Assert.NotNull(f.RuleDefinition); Assert.NotEmpty(f.Brief); Assert.True(f.SourceOffset >= 0); });
+        Assert.All(findings, f => { Assert.NotNull(RuleCatalog.Find(f.RuleId)); Assert.NotEmpty(f.Brief); Assert.True(f.SourceOffset >= 0); });
         Assert.DoesNotContain(new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault()).Suggest(sql), s => s.RuleId == id);
     }
     [Theory]

@@ -55,7 +55,7 @@ public sealed class RoutineSelectSafetyTests
     {
         var options = new DatabaseConnectionOptions { Host = "invalid.invalid" };
         await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgreSqlRewriteExecutionService(strictRoutineReads: true)
-            .RunAsync(options, "", original, suggested));
+            .RunMeasuredAsync(options, "", original, suggested, RewriteMeasurementPolicy.DefaultPairs));
     }
 
     [PostgreSqlMetadataFact]

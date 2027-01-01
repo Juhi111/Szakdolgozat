@@ -608,8 +608,9 @@ public sealed class RoutineOptimizationPipelineTests
 
     private sealed class FailedMeasurement(RewriteExecutionException failure) : IRewriteExecutionService
     {
-        public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
-            string suggestedSql, CancellationToken cancellationToken = default) => Task.FromException<RewriteExecutionReport>(failure);
+        public Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
+            string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+            => Task.FromException<RewriteExecutionReport>(failure);
     }
 
     [PostgreSqlMetadataFact]

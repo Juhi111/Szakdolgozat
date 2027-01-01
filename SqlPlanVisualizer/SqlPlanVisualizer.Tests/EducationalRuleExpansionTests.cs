@@ -66,7 +66,7 @@ public class EducationalRuleExpansionTests
         var f = Assert.Single(Findings("SELECT 1; SELECT DISTINCT ON (id) id, name FROM t"));
         Assert.Equal(2, f.StatementIndex);
         Assert.True(f.SourceOffset > 10);
-        Assert.NotNull(f.RuleDefinition);
+        Assert.NotNull(RuleCatalog.Find(f.RuleId));
         Assert.NotEmpty(f.Brief);
     }
 

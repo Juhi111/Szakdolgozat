@@ -94,7 +94,7 @@ public sealed class RoutineOptimizationPlanner
         var statements = new PostgreSqlQueryParser().Parse(body);
         var context = RoutineSelectContext.FromSql(statements);
         var queries = new List<PlpgsqlSelectFragment>();
-        var variables = parameters.Select(p => new PlpgsqlVariable(p.Name, p.SqlType)).ToArray();
+        var variableNames = parameters.Select(p => p.Name).ToArray();
         foreach (var range in SqlStatementRanges.Read(body, statements))
         {
             if (range.Statement.Stmt.SelectStmt is null)
@@ -107,7 +107,7 @@ public sealed class RoutineOptimizationPlanner
             try
             {
                 new ExplainQueryValidator().Validate(sql);
-                queries.Add(new(queries.Count + 1, start, end - start, sql, sql, RoutineQueryContext.Sql, null, variables,
+                queries.Add(new(queries.Count + 1, start, end - start, sql, sql, RoutineQueryContext.Sql, null, variableNames,
                     new HashSet<string>(StringComparer.Ordinal) { source.Routine.Name }));
             }
             catch (ArgumentException ex) { notices.Add(ex.Message); }

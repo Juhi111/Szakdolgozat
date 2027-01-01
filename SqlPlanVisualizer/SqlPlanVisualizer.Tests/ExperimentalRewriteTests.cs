@@ -120,13 +120,8 @@ public class ExperimentalRewriteTests
             SuggestedSql = "SELECT 123"
         };
         var options = new SqlPlanVisualizer.Core.Models.Database.DatabaseConnectionOptions { Database = "test", Username = "reader" };
-        var plan = new ExecutionPlan(1, new()) { Origin = new() { Source = PlanSourceKind.Database, SqlText = sql, StatementIndex = 1, Host = options.Host, Port = options.Port, Database = options.Database, Schema = options.Schema, Username = options.Username } };
-        var original = new CombinedAnalysisResult(new(new()
-        {
-            StatementIndex = 1
-        }, plan), [], []);
         var service = new SqlPlanVisualizer.Infrastructure.PostgreSql.SqlRewriteComparisonService(null!, null!, null!);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckMetadataAsync(original, suggestion, options, ""));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CheckSuggestionMetadataAsync(suggestion, options, ""));
     }
     [Fact]
     public void ExperimentalDifferenceIsNotPresentedAsAnAutomaticRewriteFailure()

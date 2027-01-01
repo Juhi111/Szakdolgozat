@@ -19,7 +19,6 @@ public class DistinctRowNumberRewriteTests
         var suggestion = Assert.Single(Rule().Suggest(Sql));
         Assert.True(suggestion.IsAlternative);
         Assert.False(suggestion.RequiresRelationalMetadata);
-        Assert.Contains("Mérhető alternatíva", suggestion.DisplayName);
         Assert.Contains("row_number() OVER (PARTITION BY __spv_col_0, __spv_col_1)", suggestion.SuggestedSql);
         Assert.Contains("c.customer_id > 0", suggestion.SuggestedSql);
         Assert.Contains("AS name", suggestion.SuggestedSql);
@@ -83,12 +82,12 @@ public class DistinctRowNumberRewriteTests
         var metadata = new RelationalRewriteTests.FakeTables();
         var service = new SqlRewriteComparisonService(null!, new SqlAnalysisService([]), new PlanAnalysisService([]), relationalMetadataService: metadata);
         var suggestion = Assert.Single(Rule().Suggest(Sql));
-        var check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion, RelationalRewriteTests.Options(), "");
+        var check = await service.CheckSuggestionMetadataAsync(suggestion, RelationalRewriteTests.Options(), "");
         Assert.False(check.BlocksExecution);
         metadata.Items.Add(RelationalRewriteTests.Table("customers"));
-        check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion, RelationalRewriteTests.Options(), "");
+        check = await service.CheckSuggestionMetadataAsync(suggestion, RelationalRewriteTests.Options(), "");
         Assert.False(check.BlocksExecution);
-        check = await service.CheckMetadataAsync(RelationalRewriteTests.Original(Sql), suggestion with
+        check = await service.CheckSuggestionMetadataAsync(suggestion with
         {
             SuggestedSql = "SELECT 1"
         }, RelationalRewriteTests.Options(), "");

@@ -13,5 +13,4 @@ public interface IAnalysisWorkflowService
     List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null);
     CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings);
     Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default);
-    IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result);
 }

@@ -111,12 +111,12 @@ public class RewriteMetadataTests
         var metadata = new FakeMetadata { Error = new TimeoutException("secret details") };
         var service = Service(new(), metadata);
         var suggestion = Suggestion();
-        var result = await service.CheckMetadataAsync(Original(suggestion), suggestion, Options(), "secret");
+        var result = await service.CheckSuggestionMetadataAsync(suggestion, Options(), "secret");
         Assert.Equal(MetadataCheckStatus.Unknown, result.Status);
         Assert.DoesNotContain("secret", result.Description);
         using var cts = new CancellationTokenSource();
         cts.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CheckMetadataAsync(Original(suggestion), suggestion, Options(), "secret", cts.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.CheckSuggestionMetadataAsync(suggestion, Options(), "secret", cts.Token));
         Assert.Equal(1, metadata.Calls);
     }
 

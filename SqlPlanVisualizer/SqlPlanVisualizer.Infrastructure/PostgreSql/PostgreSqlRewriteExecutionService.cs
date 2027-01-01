@@ -31,10 +31,6 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         _routineInputNames = routineInputNames?.ToArray() ?? [];
     }
 
-    public Task<RewriteExecutionReport> RunAsync(DatabaseConnectionOptions options, string password, string originalSql,
-        string suggestedSql, CancellationToken cancellationToken = default)
-        => RunMeasuredAsync(options, password, originalSql, suggestedSql, RewriteMeasurementPolicy.DefaultPairs, null, cancellationToken);
-
     public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {

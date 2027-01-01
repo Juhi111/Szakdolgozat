@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SqlPlanVisualizer.Core.Analysis;
 using SqlPlanVisualizer.Core.Models;
 using SqlPlanVisualizer.Desktop.Configuration;
 using SqlPlanVisualizer.Desktop.Services;
@@ -56,7 +57,7 @@ public class EducationalRuleRegistrationTests
         foreach (var id in new[] { "TIMESTAMP_BETWEEN_BOUNDARY", "LEFT_JOIN_NULL_REJECTING_FILTER", "DISTINCT_ON_NO_TIEBREAKER" })
         {
             var finding = Assert.Single(findings.Where(f => f.RuleId == id));
-            Assert.NotNull(finding.RuleDefinition);
+            Assert.NotNull(RuleCatalog.Find(finding.RuleId));
             Assert.NotEmpty(finding.Brief);
             Assert.NotEmpty(finding.NextStep);
         }

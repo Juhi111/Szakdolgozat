@@ -14,7 +14,7 @@ internal sealed class RoutineSelectContext
     internal static RoutineSelectContext FromPlpgsql(PlpgsqlRoutineDocument document)
     {
         var result = new RoutineSelectContext();
-        foreach (var group in document.Variables.GroupBy(v => v.Name).Where(g => g.Count() > 1))
+        foreach (var group in document.VariableNames.GroupBy(name => name).Where(g => g.Count() > 1))
             result._changedParameters.Add(group.Key);
         var function = document.Function;
         // A parser kihagyhat ismeretlen datumokat (például triggeradatokat); ilyenkor az indexeket nem szabad eltolni.

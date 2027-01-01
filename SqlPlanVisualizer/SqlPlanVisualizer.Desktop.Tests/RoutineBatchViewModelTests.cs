@@ -578,6 +578,12 @@ internal sealed class RoutineWorkflowFake : IRoutineOptimizationService
     public static RoutineSource Source(uint oid = 1, string name = "demo") => new(new(oid, "public", name, "f", "p_id integer"),
         $"CREATE FUNCTION public.{name}(p_id integer) RETURNS SETOF integer LANGUAGE plpgsql AS $$ DECLARE v_id integer := p_id; BEGIN IF v_id IS NOT NULL THEN RETURN QUERY SELECT id FROM public.items WHERE id=p_id AND status IN ('paid','paid'); END IF; END $$;");
 
+    public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password, CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+        return Task.FromResult(Prepare(source));
+    }
+
     public RoutineOptimizationPlan Prepare(RoutineSource source)
     {
         Prepared.Add(source);

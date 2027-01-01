@@ -10,6 +10,48 @@ namespace SqlPlanVisualizer.Tests;
 public sealed class RoutineCatalogUpdateTests
 {
     [PostgreSqlMetadataFact]
+    public async Task CompositeTypesKeepCanonicalDefinitionsAndSaveUsesTheSelectedSchema()
+    {
+        await using var fixture = await Fixture.Create();
+        await fixture.Execute($"""
+            SET search_path = {fixture.Schema};
+            CREATE FUNCTION {fixture.Schema}.composite_orders() RETURNS SETOF {fixture.Schema}.spv_demo_orders
+            LANGUAGE sql AS $$ SELECT o.* FROM spv_demo_orders o WHERE o.id IN (1, 1) $$;
+            CREATE FUNCTION {fixture.Schema}.composite_echo(p {fixture.Schema}.spv_demo_orders) RETURNS {fixture.Schema}.spv_demo_orders
+            LANGUAGE sql AS $$ SELECT p $$;
+            """);
+        var catalog = new PostgreSqlRoutineCatalogService();
+        var routines = await catalog.SearchAsync(fixture.Options, fixture.Password, "composite_", fixture.Schema);
+        Assert.Equal(2, routines.Count);
+        foreach (var routine in routines)
+        {
+            string definition = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, routine))!;
+            Assert.Contains(fixture.Schema + ".spv_demo_orders", definition);
+            await fixture.Execute($"SET search_path = {fixture.Schema}");
+            Assert.Equal(definition, await fixture.ReadDefinition(routine));
+        }
+        var echo = routines.Single(r => r.Name == "composite_echo");
+        Assert.Contains(fixture.Schema + ".spv_demo_orders", echo.Arguments);
+        Assert.Null(await fixture.ReadDefinition(echo with { Arguments = "p integer" }));
+
+        var selected = routines.Single(r => r.Name == "composite_orders");
+        string original = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, selected))!;
+        var plan = new RoutineOptimizationPlanner().Prepare(new(selected, original));
+        Assert.True(plan.HasChanges);
+        Assert.True(plan.CanTest, plan.TestBlockReason);
+        string call = $"{fixture.Schema}.{selected.Name}()";
+        await fixture.Execute($"SET search_path = {fixture.Schema}");
+        object? before = await fixture.Rows(call);
+        Assert.NotEqual(DBNull.Value, before);
+        var updater = new PostgreSqlRoutineUpdateService();
+        await updater.ApplyAsync(fixture.Options, fixture.Password, plan.Update);
+        string updated = (await catalog.GetDefinitionAsync(fixture.Options, fixture.Password, selected))!;
+        Assert.True(RoutineOptimizationPlanner.DefinitionsMatch(updated, plan.ReplacementDefinition));
+        Assert.Equal(before, await fixture.Rows(call));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => updater.ApplyAsync(fixture.Options, fixture.Password, plan.Update));
+    }
+
+    [PostgreSqlMetadataFact]
     public async Task MeasuredFunctionsAndSqlProcedureCanBeReplacedByTheirOwnerWithoutSpecializingParameters()
     {
         await using var fixture = await Fixture.Create();
@@ -118,6 +160,8 @@ public sealed class RoutineCatalogUpdateTests
         public string Password => password;
         public string Schema => schema;
         public Task Execute(string sql) => connection.ExecuteTestSqlAsync(sql);
+        public Task<string?> ReadDefinition(DatabaseRoutine routine) =>
+            PostgreSqlRoutineCatalogService.ReadDefinitionAsync(connection, null, routine, CancellationToken.None);
         public async Task<object?> Rows(string call)
         {
             await using var command = new NpgsqlCommand($"SELECT jsonb_agg(to_jsonb(t) ORDER BY to_jsonb(t)::text)::text FROM {call} AS t", connection);

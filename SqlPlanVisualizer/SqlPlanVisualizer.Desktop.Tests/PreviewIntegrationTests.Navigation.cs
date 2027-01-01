@@ -100,6 +100,5 @@ public sealed class PreviewNavigationTests
         public List<ExecutionPlan> ParsePlans(string json, PlanOrigin? origin = null) => throw Unexpected();
         public CombinedAnalysisResult Combine(StatementPlanPair pair, IEnumerable<SqlAnalysisFinding> sqlFindings, IEnumerable<PlanAnalysisFinding> planFindings) => throw Unexpected();
         public Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default) => throw Unexpected();
-        public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result) => throw Unexpected();
     }
 }

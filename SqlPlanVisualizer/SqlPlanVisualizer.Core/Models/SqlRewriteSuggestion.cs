@@ -5,9 +5,6 @@ namespace SqlPlanVisualizer.Core.Models
     {
         public bool IsAlternative { get; init; }
         public int VariantNumber { get; init; }
-        [System.Text.Json.Serialization.JsonIgnore]
-        public string DisplayName => IsExperimental ? $"Kísérleti változat {VariantNumber} — " + string.Join(", ", ExperimentalChoices.Select(ExperimentalRewriteChoices.Title))
-            : IsAlternative ? $"Mérhető alternatíva — {Title}" : $"Automatikus javaslat — {(AppliedSteps.Count == 0 ? 1 : AppliedSteps.Count)} módosítás: {Title}";
         public bool IsExperimental { get; init; }
         public SqlRewriteSuggestion? ExperimentalBase { get; init; }
         public IReadOnlyList<string> ExperimentalChoices { get; init; } = Array.Empty<string>();

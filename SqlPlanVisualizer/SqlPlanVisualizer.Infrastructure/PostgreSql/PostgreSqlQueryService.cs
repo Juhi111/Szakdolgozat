@@ -82,7 +82,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
                     summary.Statements.Add(statementSummary);
                     statementIndex++;
                 }
-                summary.StatementCount = summary.Statements.Count;
                 return summary;
 
             }

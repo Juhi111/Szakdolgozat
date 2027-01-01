@@ -85,7 +85,4 @@ public sealed record IndexObservation(string Title, string Description)
     public FindingAssessment? Assessment { get; init; }
 }
 public sealed record TableIndexReport(DatabaseTableMetadata Metadata, IReadOnlyList<IndexObservation> Observations);
-public sealed record IndexMetadataReport(DateTimeOffset CapturedAt, string Source, IReadOnlyList<TableIndexReport> Tables, IReadOnlyList<string> Notices)
-{
-    public string SourceText => $"{Source}; metaadatok lekérve: {CapturedAt:yyyy.MM.dd. HH:mm:ss zzz}. A terv korábbi pillanatkép; az indexek azóta változhattak.";
-}
+public sealed record IndexMetadataReport(DateTimeOffset CapturedAt, string Source, IReadOnlyList<TableIndexReport> Tables, IReadOnlyList<string> Notices);

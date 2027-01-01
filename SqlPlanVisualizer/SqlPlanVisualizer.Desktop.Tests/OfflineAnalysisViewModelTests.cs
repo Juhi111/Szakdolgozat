@@ -167,7 +167,5 @@ public sealed class OfflineAnalysisViewModelTests
         { Combines++; return new(pair, sqlFindings, planFindings); }
         public Task EnrichAsync(CombinedAnalysisResult result, DatabaseConnectionOptions options, string password, CancellationToken token = default)
         { DatabaseCalls++; throw new InvalidOperationException("Offline must not query a database."); }
-        public IDatabaseMetadataService CreateMetadataReader(CombinedAnalysisResult result)
-        { DatabaseCalls++; throw new InvalidOperationException("Offline must not query a database."); }
     }
 }

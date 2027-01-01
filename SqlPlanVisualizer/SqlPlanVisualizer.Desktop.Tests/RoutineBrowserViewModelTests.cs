@@ -154,7 +154,11 @@ public sealed class RoutineBrowserViewModelTests
     }
     private sealed class Optimization(Func<RoutineSource, RoutineOptimizationPlan> prepare) : IRoutineOptimizationService
     {
-        public RoutineOptimizationPlan Prepare(RoutineSource source) => prepare(source);
+        public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.FromResult(prepare(source));
+        }
         public Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
             DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
             => throw new InvalidOperationException("A keresés nem indíthat mérést.");

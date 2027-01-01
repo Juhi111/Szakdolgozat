@@ -211,7 +211,7 @@ namespace SqlPlanVisualizer.Desktop.Tests
                 Calls++;
                 LastPassword = password;
                 if (Failure is not null) throw Failure;
-                return Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database, Username = options.Username, ServerVersion = "test" });
+                return Task.FromResult(new DatabaseConnectionInfo { DatabaseName = options.Database });
             }
         }
 

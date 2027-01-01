@@ -33,7 +33,7 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
         if (column is null || !AstColumnReferenceReader.TryRead(column, out string columnName, out string? qualifier))
             return;
 
-        if (!TryReadComparison(function, context, out string comparisonOperator, out bool isExtractionOnLeft))
+        if (!TryReadComparison(function, context, out string comparisonOperator))
             return;
 
         summary.YearExtractionOccurrences.Add(new YearExtractionOccurrence
@@ -46,10 +46,9 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
         });
     }
 
-    private static bool TryReadComparison(FuncCall function, NodeVisit context, out string comparisonOperator, out bool isExtractionOnLeft)
+    private static bool TryReadComparison(FuncCall function, NodeVisit context, out string comparisonOperator)
     {
         comparisonOperator = string.Empty;
-        isExtractionOnLeft = false;
 
         if (context.Parent is not A_Expr comparison)
             return false;
@@ -65,7 +64,7 @@ public class YearExtractionCollector : CollectorBase<FuncCall>
         if (comparison.Lexpr is null || comparison.Rexpr is null)
             return false;
 
-        isExtractionOnLeft = ReferenceEquals(comparison.Lexpr.FuncCall, function);
+        bool isExtractionOnLeft = ReferenceEquals(comparison.Lexpr.FuncCall, function);
 
         if (!isExtractionOnLeft && !ReferenceEquals(comparison.Rexpr.FuncCall, function))
             return false;

@@ -12,9 +12,9 @@ public sealed class AnalysisMetadataSnapshotReader : IDatabaseIndexMetadataServi
     internal IReadOnlyList<DatabaseTableMetadata> Tables { get; }
     internal bool HasMissingTables => _tables.Values.Any(table => table is null);
     public DateTimeOffset CapturedAt { get; }
-    public AnalysisMetadataSnapshotReader(DatabaseConnectionOptions source, IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> tables, IReadOnlyList<string>? errors = null, DateTimeOffset? capturedAt = null)
+    public AnalysisMetadataSnapshotReader(DatabaseConnectionOptions source, IReadOnlyDictionary<DatabaseTableReference, DatabaseTableMetadata?> tables, IReadOnlyList<string>? errors = null)
     {
-        CapturedAt = capturedAt ?? DateTimeOffset.Now;
+        CapturedAt = DateTimeOffset.Now;
         _source = source.Copy();
         var resolved = tables.Where(t => t.Value is not null).GroupBy(t => (t.Value!.Schema, t.Value.Table))
             .ToDictionary(g => g.Key, g => g.First().Value!.WithResolvedReferences(g.Select(t => t.Key)));

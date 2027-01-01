@@ -44,7 +44,7 @@ public sealed class RoutineBatchAnalysisTests
     [Fact]
     public void PlannerSupportsManyIndividuallySelectedRoutines()
     {
-        IRoutineOptimizationService service = new RoutineOptimizationService();
+        var service = new RoutineOptimizationService();
         var plans = Enumerable.Range(1, 250).Select(i => service.Prepare(Source($"SELECT id FROM items WHERE id IN ({i})"))).ToArray();
         Assert.Equal(250, plans.Count(plan => plan.HasChanges));
     }

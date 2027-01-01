@@ -75,7 +75,12 @@ public sealed class RoutineDiscoveryViewModelTests
     private sealed class DiscoveryService(Func<RoutineSource, RoutineOptimizationPlan> prepare) : IRoutineOptimizationService
     {
         public int PrepareCalls { get; private set; }
-        public RoutineOptimizationPlan Prepare(RoutineSource source) { PrepareCalls++; return prepare(source); }
+        public Task<RoutineOptimizationPlan> PrepareAsync(RoutineSource source, DatabaseConnectionOptions options, string password, CancellationToken token = default)
+        {
+            token.ThrowIfCancellationRequested();
+            PrepareCalls++;
+            return Task.FromResult(prepare(source));
+        }
         public Task<RoutineTestReport> TestAsync(RoutineOptimizationPlan plan, IReadOnlyList<RoutineTestCase> cases, int measurementPairs,
             DatabaseConnectionOptions sourceOptions, string sourcePassword, IProgress<string>? progress = null, CancellationToken token = default)
             => throw new InvalidOperationException("A keresés nem indíthat mérést.");

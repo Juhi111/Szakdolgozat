@@ -153,7 +153,7 @@ public class ListAndCountingRewriteTests
     {
         var f = Assert.Single(Findings("SELECT 1; SELECT amount/total FROM t", "INTEGER_DIVISION"));
         Assert.Contains("Ha mindkét", f.Description); Assert.Equal(2, f.StatementIndex); Assert.True(f.SourceOffset > 10);
-        Assert.NotNull(f.RuleDefinition); Assert.NotEmpty(f.Brief);
+        Assert.NotNull(RuleCatalog.Find(f.RuleId)); Assert.NotEmpty(f.Brief);
         Assert.Contains("Mindkét operandus egész", Assert.Single(Findings("SELECT 3/10", "INTEGER_DIVISION")).Description);
     }
     [Theory]
