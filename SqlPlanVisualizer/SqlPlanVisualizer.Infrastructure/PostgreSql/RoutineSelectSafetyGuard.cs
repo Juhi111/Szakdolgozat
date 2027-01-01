@@ -33,10 +33,12 @@ public static class RoutineSelectSafetyGuard
     }
 
     public static void ValidateSyntax(string sql) => Inspect(sql);
+    internal static void ValidateOperations(ParseResult parsed) => Inspect(parsed);
 
-    private static Inspection Inspect(string sql)
+    private static Inspection Inspect(string sql) => Inspect(new ExplainQueryValidator().ParseValidated(sql));
+
+    private static Inspection Inspect(ParseResult parsed)
     {
-        var parsed = new ExplainQueryValidator().ParseValidated(sql);
         var result = new Inspection();
         var cteRelations = SqlTableReferences.CteRelations(parsed);
         foreach (var entry in parsed.Walk())

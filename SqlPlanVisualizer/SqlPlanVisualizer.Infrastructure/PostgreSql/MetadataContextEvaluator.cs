@@ -11,6 +11,18 @@ public static class MetadataContextEvaluator
 {
     public static IEnumerable<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result)
     {
+        ParseResult? document = null;
+        var sql = result.Pair.Plan.Origin?.SqlText;
+        if (!string.IsNullOrWhiteSpace(sql))
+        {
+            try { document = RewriteAst.Parse(sql); }
+            catch (FormatException) { }
+        }
+        return Evaluate(table, result, document);
+    }
+
+    internal static IEnumerable<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result, ParseResult? document)
+    {
         var sqlIds = result.SqlFindings.Select(f => f.RuleId).ToHashSet();
         var planIds = result.PlanFindings.Select(f => f.RuleId).ToHashSet();
         var localIds = result.PlanFindings.Where(f => Matches(f.Node, table)).Select(f => f.RuleId).ToHashSet();
@@ -60,22 +72,13 @@ public static class MetadataContextEvaluator
         }
         var predicateIds = new HashSet<string>(sqlIds);
         predicateIds.UnionWith(localIds);
-        foreach (var observation in PredicateColumns(table, result, predicateIds))
+        var select = document?.Stmts.Count == 1 ? document.Stmts[0].Stmt.SelectStmt : null;
+        foreach (var observation in PredicateColumns(table, select, predicateIds))
             yield return observation;
     }
 
-    private static IEnumerable<IndexObservation> PredicateColumns(DatabaseTableMetadata table, CombinedAnalysisResult result, HashSet<string> ids)
+    private static IEnumerable<IndexObservation> PredicateColumns(DatabaseTableMetadata table, SelectStmt? select, HashSet<string> ids)
     {
-        var sql = result.Pair.Plan.Origin?.SqlText;
-        if (string.IsNullOrWhiteSpace(sql))
-            yield break;
-        SelectStmt? select;
-        try
-        {
-            var parsed = RewriteAst.Parse(sql);
-            select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
-        }
-        catch (FormatException) { yield break; }
         if (!RewriteAst.IsSimpleSingleTableSelect(select) || select!.WithClause is not null || select.WhereClause is null || RewriteAst.Contains(select, n => n is SubLink))
             yield break;
         var relation = select.FromClause[0].RangeVar;

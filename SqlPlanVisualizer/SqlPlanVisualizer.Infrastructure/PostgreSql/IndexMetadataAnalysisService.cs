@@ -47,8 +47,8 @@ public sealed class IndexMetadataAnalysisService(IDatabaseIndexMetadataService s
             else if (!tables.Any(t => t.Metadata.Schema == table.Schema && t.Metadata.Table == table.Table))
             {
                 var observations = Evaluate(table, document, result.Pair.Plan.Root).ToList();
-                observations.AddRange(MetadataContextEvaluator.Evaluate(table, result));
-                observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result));
+                observations.AddRange(MetadataContextEvaluator.Evaluate(table, result, document));
+                observations.AddRange(SqlFindingMetadataEvaluator.Evaluate(table, result, document));
                 // Az általános idegenkulcs- és indexjavaslatok a külön indítható sémavizsgálathoz tartoznak.
                 tables.Add(new(table, observations));
             }

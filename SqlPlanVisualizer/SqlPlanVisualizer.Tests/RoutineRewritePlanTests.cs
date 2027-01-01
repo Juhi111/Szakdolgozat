@@ -2,7 +2,6 @@ using PgSqlParser;
 using SqlPlanVisualizer.Core.Models.Database;
 using SqlPlanVisualizer.Infrastructure.PostgreSql;
 using SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers;
-using SqlPlanVisualizer.Infrastructure.PostgreSql.Rewriting;
 using Xunit;
 
 namespace SqlPlanVisualizer.Tests;
@@ -18,34 +17,6 @@ public sealed class RoutineRewritePlanTests
     private static DatabaseRoutine Routine => new(1, "lab", "demo", "f", "p_id integer");
     private static RoutineOptimizationPlan Prepare(string definition = Definition, DatabaseRoutine? routine = null)
         => new RoutineOptimizationPlanner().Prepare(new(routine ?? Routine, definition));
-
-    [Theory]
-    [InlineData("spv_demo_yearly_summary", 5)]
-    [InlineData("spv_demo_daily_orders", 3)]
-    [InlineData("spv_demo_monthly_orders", 3)]
-    [InlineData("spv_demo_customer_orders", 2)]
-    public void DemoUpdateStepsStayReplayableAfterBooleanExpressionRoundTrips(string name, int count)
-    {
-        string script = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "szakdoga-lab-routines.sql"));
-        var parsed = Parser.Parse(script).Value!;
-        var raw = parsed.Stmts.Single(s => s.Stmt.CreateFunctionStmt?.Funcname.Last().String.Sval == name);
-        var tree = new ParseResult { Version = parsed.Version };
-        tree.Stmts.Add(raw.Clone());
-        var plan = Prepare(Parser.Deparse(tree).Value!, new(1, "szakdoga_lab", name, "f", ""));
-        Assert.True(plan.CanTest, plan.TestBlockReason);
-        var suggestion = Assert.Single(plan.Changes).Suggestion;
-        Assert.Equal(count, suggestion.AppliedSteps.Count);
-        string current = suggestion.OriginalSql;
-        foreach (var step in suggestion.AppliedSteps)
-        {
-            Assert.Equal(current, step.OriginalSql);
-            Assert.Contains(SqlRewriteRuleFactory.CreateDefault().SelectMany(r => r.Suggest(current)),
-                candidate => candidate.RuleId == step.RuleId && candidate.SuggestedSql == step.SuggestedSql);
-            current = step.SuggestedSql;
-        }
-        Assert.Equal(current, suggestion.SuggestedSql);
-        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
-    }
 
     [Fact]
     public void StructuralPreparationIsReusedOnlyForTheSameImmutableSource()

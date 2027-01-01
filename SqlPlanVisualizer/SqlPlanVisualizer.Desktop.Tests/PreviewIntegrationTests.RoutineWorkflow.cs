@@ -69,11 +69,15 @@ public sealed partial class PreviewIntegrationTests
         Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
         var item = Assert.Single(f.Vm.RoutineBatch.Items);
         Assert.Equal(f.Catalog.Source, item.Plan.Source);
+        Assert.True(item.Plan.HasChanges);
+        Assert.True(item.CanTest);
         Assert.Contains("DECLARE", item.Plan.ReplacementDefinition);
         Assert.Contains("p_id", item.Plan.ReplacementDefinition);
         Assert.Equal("42", Assert.Single(Assert.Single(item.Cases).Parameters).SqlValue);
-        Assert.True(item.Report!.CanApply);
-        Assert.Single(f.Service.Tests);
+        Assert.NotNull(item.Report);
+        Assert.True(item.Report.CanApply);
+        Assert.Equal("source", item.Report.TestTarget);
+        Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
         Assert.Equal(0, f.Service.ApplyCalls);
         Assert.Equal(0, f.Measurement.Calls);
         Assert.Equal(0, f.Workflow.SqlCalls);
@@ -209,22 +213,6 @@ public sealed partial class PreviewIntegrationTests
         f.Vm.InputSourceTabIndex = 0;
         Assert.True(f.Vm.CanRunSqlActions);
         Assert.True(f.Vm.CanFetchPlan);
-    }
-
-    [Fact]
-    public async Task SelectedRoutineMeasuresOnTheSelectedConnectionWithoutAnotherDatabase()
-    {
-        using var f = await RoutineFixture.CreateAsync();
-        await f.OpenAndMeasureAsync();
-        Assert.Equal(Screen.Routines, f.Vm.SelectedScreen);
-        var item = Assert.Single(f.Vm.RoutineBatch.Items);
-        Assert.True(item.Plan.HasChanges);
-        Assert.True(item.CanTest);
-        Assert.NotNull(item.Report);
-        Assert.Equal("source", item.Report.TestTarget);
-        Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
-        Assert.Equal(0, f.Measurement.Calls);
-        Assert.Equal(0, f.Workflow.SqlCalls);
     }
 
     [Fact]

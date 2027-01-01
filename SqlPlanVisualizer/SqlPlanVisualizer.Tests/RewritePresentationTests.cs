@@ -21,9 +21,6 @@ public class RewritePresentationTests
         Assert.Equal(formatted, SqlDisplayFormatter.Format(formatted));
     }
 
-    [Fact]
-    public void Format_InvalidInputIsReturnedUnchanged() => Assert.Equal("SELECT FROM", SqlDisplayFormatter.Format("SELECT FROM"));
-
     [Theory]
     [InlineData("-- Kezdő megjegyzés 😀\nSELECT o.id, 'WHERE -- szöveg' FROM orders o /* belső */ WHERE o.id BETWEEN 1 AND 3; -- záró", "Kezdő megjegyzés 😀", "belső", "záró")]
     [InlineData("SELECT 1; -- második lekérdezés\nSELECT $$pontos; érték\r\n😀$$ AS text; /* vége */", "második lekérdezés", "vége")]
@@ -39,6 +36,7 @@ public class RewritePresentationTests
     [Theory]
     [InlineData("")]
     [InlineData("  \r\n")]
+    [InlineData("SELECT FROM")]
     [InlineData("SELECT 'nyitott")]
     [InlineData("SELECT 1\0; DELETE FROM orders")]
     public void FormatUnusableInputRemainsUnchanged(string sql) => Assert.Equal(sql, SqlDisplayFormatter.Format(sql));

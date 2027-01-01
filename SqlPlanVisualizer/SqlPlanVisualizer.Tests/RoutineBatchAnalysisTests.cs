@@ -21,19 +21,6 @@ public sealed class RoutineBatchAnalysisTests
     }
 
     [Fact]
-    public void BatchEnumerationUsesExactlyTheSingleRoutinePlanner()
-    {
-        var source = Source("BEGIN IF true THEN RETURN QUERY SELECT id FROM items WHERE id IN (42); END IF; END;", "plpgsql");
-        IRoutineOptimizationService service = new RoutineOptimizationService();
-        var single = service.Prepare(source);
-        var batch = new[] { source, Source("SELECT id FROM items WHERE id IN (7)") }.Select(service.Prepare).ToArray();
-        Assert.True(single.HasChanges);
-        Assert.Equal(single.ReplacementDefinition, batch[0].ReplacementDefinition);
-        Assert.Equal(single.Changes.Select(c => c.SuggestedSql), batch[0].Changes.Select(c => c.SuggestedSql));
-        Assert.All(batch, plan => Assert.True(plan.CanTest));
-    }
-
-    [Fact]
     public void QuotedTextAndCommentsDoNotCreateFakeQueries()
     {
         var source = Source("BEGIN /* first ; /* nested */ */ RETURN QUERY SELECT $$árvíz; RETURN QUERY DELETE FROM items;$$ FROM items WHERE id IN (42); END;", "plpgsql");

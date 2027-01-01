@@ -94,25 +94,36 @@ public sealed class RoutineBatchViewModelTests
         var f = new RoutineWorkspaceFixture();
         await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
         var single = Assert.Single(f.Vm.Items);
+        Assert.True(single.CanTest);
+        Assert.True(f.Vm.CanReview);
         await f.Vm.TestItemAsync(single);
         var first = Assert.Single(f.Service.Tests);
         Assert.Equal(f.Catalog.Source.Definition, first.Plan.Source.Definition);
         Assert.Equal("42", Assert.Single(Assert.Single(first.Cases).Arguments));
         Assert.Equal("source", first.Source.Database);
         Assert.True(single.Report!.CanApply);
+        Assert.Equal("source", single.Report.TestTarget);
+        await single.PrepareDefinitionDisplayAsync();
+        Assert.True(single.CanSaveVerified);
+        Assert.Equal(0, f.Service.ApplyCalls);
+
+        await f.Vm.ReviewAsync();
+        Assert.Equal(2, f.Service.Tests.Count);
+        await single.PrepareDefinitionDisplayAsync();
+        Assert.True(single.CanSaveVerified);
 
         await f.PrepareAsync();
         var batch = Assert.Single(f.Vm.Items);
         batch.Cases[0].Parameters[0].SqlValue = "42";
         await f.Vm.ReviewAsync();
         Assert.Equal(2, f.Service.Prepared.Count);
-        Assert.Equal(2, f.Service.Tests.Count);
-        var second = f.Service.Tests[1];
-        Assert.Equal(first.Plan.Source, second.Plan.Source);
-        Assert.Equal(first.Plan.ReplacementDefinition, second.Plan.ReplacementDefinition);
-        Assert.Equal(first.Cases[0].Arguments, second.Cases[0].Arguments);
-        Assert.Equal(first.Pairs, second.Pairs);
-        Assert.Equal(first.Source.Database, second.Source.Database);
+        Assert.Equal(3, f.Service.Tests.Count);
+        var batchCall = f.Service.Tests[2];
+        Assert.Equal(first.Plan.Source, batchCall.Plan.Source);
+        Assert.Equal(first.Plan.ReplacementDefinition, batchCall.Plan.ReplacementDefinition);
+        Assert.Equal(first.Cases[0].Arguments, batchCall.Cases[0].Arguments);
+        Assert.All(f.Service.Tests, test => Assert.Equal(5, test.Pairs));
+        Assert.Equal(first.Source.Database, batchCall.Source.Database);
         Assert.Equal(0, f.Service.ApplyCalls);
     }
 
@@ -218,37 +229,6 @@ public sealed class RoutineBatchViewModelTests
         Assert.False(item.CanSaveVerified);
 
         Assert.Equal(0, f.Service.ApplyCalls);
-    }
-
-    [Fact]
-    public async Task SelectedDatabaseIsEnoughForMeasurementWithoutASeparateTestConnection()
-    {
-        var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
-        var item = Assert.Single(f.Vm.Items);
-        Assert.True(item.CanTest);
-        Assert.True(f.Vm.CanReview);
-        await f.Vm.TestItemAsync(item);
-        Assert.Equal("source", Assert.Single(f.Service.Tests).Source.Database);
-        Assert.Equal("source", item.Report!.TestTarget);
-        Assert.True(item.Report.CanApply);
-        await item.PrepareDefinitionDisplayAsync();
-        Assert.True(item.CanSaveVerified);
-        Assert.Equal(0, f.Service.ApplyCalls);
-    }
-
-    [Fact]
-    public async Task SingleAndBulkMeasurementAlwaysUseFivePairs()
-    {
-        var f = new RoutineWorkspaceFixture();
-        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42"]);
-        var item = Assert.Single(f.Vm.Items);
-        await f.Vm.TestItemAsync(item);
-        await f.Vm.ReviewAsync();
-        Assert.Equal(2, f.Service.Tests.Count);
-        Assert.All(f.Service.Tests, test => Assert.Equal(5, test.Pairs));
-        await item.PrepareDefinitionDisplayAsync();
-        Assert.True(item.CanSaveVerified);
     }
 
     [Fact]

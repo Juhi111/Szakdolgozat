@@ -48,12 +48,14 @@ public sealed class RoutineSelectSafetyTests
     [InlineData("SELECT random()")]
     public void UnknownSideEffectsAndRuntimeStateAreRejected(string sql) => Assert.Throws<InvalidOperationException>(() => RoutineSelectSafetyGuard.ValidateSyntax(sql));
 
-    [Fact]
-    public async Task StrictRunnerRejectsUnknownCallsBeforeOpeningConnection()
+    [Theory]
+    [InlineData("SELECT nextval('s')", "SELECT 1")]
+    [InlineData("SELECT 1", "SELECT nextval('s')")]
+    public async Task StrictRunnerRejectsUnknownCallsBeforeOpeningConnection(string original, string suggested)
     {
         var options = new DatabaseConnectionOptions { Host = "invalid.invalid" };
         await Assert.ThrowsAsync<InvalidOperationException>(() => new PostgreSqlRewriteExecutionService(strictRoutineReads: true)
-            .RunAsync(options, "", "SELECT nextval('s')", "SELECT 1"));
+            .RunAsync(options, "", original, suggested));
     }
 
     [PostgreSqlMetadataFact]

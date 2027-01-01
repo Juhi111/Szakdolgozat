@@ -43,11 +43,6 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
         cancellationToken.ThrowIfCancellationRequested();
-        if (_strictRoutineReads)
-        {
-            RoutineSelectSafetyGuard.ValidateSyntax(originalSql);
-            RoutineSelectSafetyGuard.ValidateSyntax(suggestedSql);
-        }
         string original = Normalize(originalSql), suggested = Normalize(suggestedSql);
         var snapshot = options.Copy();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -141,9 +136,11 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         }
     }
 
-    private static string Normalize(string sql)
+    private string Normalize(string sql)
     {
         var parsed = new ExplainQueryValidator().ParseValidated(sql);
+        if (_strictRoutineReads)
+            RoutineSelectSafetyGuard.ValidateOperations(parsed);
         var result = Parser.Deparse(parsed);
         if (result.Error is not null || string.IsNullOrWhiteSpace(result.Value))
             throw new InvalidOperationException("Az SQL nem készíthető elő az összehasonlításhoz.");

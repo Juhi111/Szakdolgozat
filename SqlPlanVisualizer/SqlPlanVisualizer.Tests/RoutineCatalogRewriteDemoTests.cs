@@ -26,7 +26,7 @@ public sealed class RoutineCatalogRewriteDemoTests
     [InlineData("spv_demo_daily_orders")]
     [InlineData("spv_demo_monthly_orders")]
     [InlineData("spv_demo_customer_orders")]
-    public void DemoFunctionProducesTheAdvertisedRewritesAfterParameterPreparation(string name)
+    public void DemoFunctionRewritesMatchTheCatalogAndCanBeReplayed(string name)
     {
         var parsed = Parser.Parse(Script());
         Assert.Null(parsed.Error);
@@ -46,10 +46,20 @@ public sealed class RoutineCatalogRewriteDemoTests
         var plan = new RoutineOptimizationPlanner().Prepare(new(routine, definition));
         Assert.True(plan.CanTest, plan.TestBlockReason);
         var suggestion = Assert.Single(plan.Changes).Suggestion;
-        var engine = new SqlRewriteService(SqlRewriteRuleFactory.CreateDefault());
+        var rules = SqlRewriteRuleFactory.CreateDefault();
         Assert.Equal(example.Rules.Order(), suggestion.AppliedSteps.Select(s => s.RuleId).Order());
+        string current = suggestion.OriginalSql;
+        foreach (var step in suggestion.AppliedSteps)
+        {
+            Assert.Equal(current, step.OriginalSql);
+            Assert.Contains(rules.SelectMany(rule => rule.Suggest(current)),
+                candidate => candidate.RuleId == step.RuleId && candidate.SuggestedSql == step.SuggestedSql);
+            current = step.SuggestedSql;
+        }
+        Assert.Equal(current, suggestion.SuggestedSql);
         Assert.Null(Parser.Parse(suggestion.SuggestedSql).Error);
-        Assert.Null(engine.SuggestCombined(suggestion.SuggestedSql));
+        Assert.Null(new SqlRewriteService(rules).SuggestCombined(suggestion.SuggestedSql));
+        RoutineOptimizationPlanner.ValidateUpdate(plan.Update);
         return plan;
     }
 

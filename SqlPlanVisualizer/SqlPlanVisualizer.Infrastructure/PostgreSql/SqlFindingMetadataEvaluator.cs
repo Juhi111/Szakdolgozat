@@ -11,15 +11,17 @@ internal static class SqlFindingMetadataEvaluator
 {
     public static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result)
     {
+        if (result.Pair.Plan.Origin?.SqlText is not { Length: > 0 } sql) return [];
+        ParseResult document;
+        try { document = RewriteAst.Parse(sql); }
+        catch (FormatException) { return []; }
+        return Evaluate(table, result, document);
+    }
+
+    internal static IReadOnlyList<IndexObservation> Evaluate(DatabaseTableMetadata table, CombinedAnalysisResult result, ParseResult? document)
+    {
         var observations = new List<IndexObservation>();
-        if (result.Pair.Plan.Origin?.SqlText is not { Length: > 0 } sql) return observations;
-        SelectStmt? select;
-        try
-        {
-            var parsed = RewriteAst.Parse(sql);
-            select = parsed.Stmts.Count == 1 ? parsed.Stmts[0].Stmt.SelectStmt : null;
-        }
-        catch (FormatException) { return observations; }
+        var select = document?.Stmts.Count == 1 ? document.Stmts[0].Stmt.SelectStmt : null;
         if (!DirectScope(select)) return observations;
         var relation = select!.FromClause[0].RangeVar;
 

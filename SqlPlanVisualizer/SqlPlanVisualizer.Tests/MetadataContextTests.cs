@@ -59,13 +59,30 @@ public class MetadataContextTests
     }
 
     [Fact]
-    public void PredicateEvidence_ReportsTypeAndNullableStatisticsWithoutRewrite()
+    public async Task PredicateEvidence_ReportsTypeAndNullableStatisticsWithoutRewrite()
     {
         const string sql = "SELECT c.name FROM lab.customers c WHERE lower(c.name) = 'a'";
         var original = RelationalRewriteTests.Original(sql);
         var result = new CombinedAnalysisResult(original.Pair, [new() { RuleId = "FUNCTION_ON_COLUMN" }], []);
-        var observations = MetadataContextEvaluator.Evaluate(RelationalRewriteTests.Table("customers"), result).ToList();
+        var table = RelationalRewriteTests.Table("customers");
+        var observations = MetadataContextEvaluator.Evaluate(table, result).ToList();
         Assert.Contains(observations, o => o.Title == "A szűrés oszlopa: name" && o.Description.Contains("megengedett"));
+        var report = await new IndexMetadataAnalysisService(new RelationalRewriteTests.FakeTables { Items = [table] })
+            .LoadAsync(result, RelationalRewriteTests.Options(), "");
+        Assert.All(observations, observation => Assert.Contains(observation, Assert.Single(report.Tables).Observations));
         Assert.Empty(RelationalRewriteTests.Suggest(sql));
+    }
+
+    [Fact]
+    public async Task InvalidSqlDoesNotDiscardAvailableTableObservations()
+    {
+        var result = RelationalRewriteTests.Original("SELECT FROM;");
+        result.Pair.Plan.Root.AdditionalProperties["Schema"] = JsonSerializer.SerializeToElement("lab");
+        var table = RelationalRewriteTests.Table("customers", valid: false);
+        var report = await new IndexMetadataAnalysisService(new RelationalRewriteTests.FakeTables { Items = [table] })
+            .LoadAsync(result, RelationalRewriteTests.Options(), "");
+
+        Assert.Contains(report.Notices, notice => notice.Contains("Az SQL egy részéhez"));
+        Assert.Contains(Assert.Single(report.Tables).Observations, observation => observation.Title == "Nem használható állapotú index");
     }
 }

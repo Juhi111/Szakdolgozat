@@ -32,10 +32,12 @@ public sealed class RewriteExecutionTests
         Assert.DoesNotContain("Infinity", benchmark.Summary);
     }
 
-    [Fact]
-    public async Task InvalidOrMultipleStatements_AreRejectedBeforeConnecting()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvalidOrMultipleStatements_AreRejectedBeforeConnecting(bool strictRoutineReads)
     {
-        var service = new PostgreSqlRewriteExecutionService();
+        var service = new PostgreSqlRewriteExecutionService(strictRoutineReads);
         var options = new DatabaseConnectionOptions { Host = "invalid.invalid" };
         await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "DELETE FROM t", "SELECT 1"));
         await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1; SELECT 2", "SELECT 1"));

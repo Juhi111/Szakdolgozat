@@ -41,11 +41,12 @@ public sealed class SqlFindingMetadataTests
     }
 
     [Fact]
-    public void SameFindingSharedByTwoResults_DoesNotInheritOtherResultsMetadata()
+    public async Task SameFindingSharedByTwoResults_DoesNotInheritOtherResultsMetadata()
     {
         var measured = Analyze(RelationalRewriteTests.NotIn);
         var other = new CombinedAnalysisResult(measured.Pair, measured.SqlFindings, []);
-        measured.SetDatabaseMetadata(Report(measured, RelationalRewriteTests.Table("customers"), RelationalRewriteTests.Table("orders", nullable: true)));
+        var source = new RelationalRewriteTests.FakeTables { Items = [RelationalRewriteTests.Table("customers"), RelationalRewriteTests.Table("orders", nullable: true)] };
+        measured.SetDatabaseMetadata(await new IndexMetadataAnalysisService(source).LoadAsync(measured, RelationalRewriteTests.Options(), ""));
         var finding = Assert.Single(measured.SqlFindings);
         var evidence = measured.GetSqlFindingAssessment(finding)!.Evidence.Where(e => e.Source == EvidenceSource.DatabaseMetadata).ToArray();
         Assert.Equal(2, evidence.Length);
