@@ -28,7 +28,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
         {
             ArgumentNullException.ThrowIfNull(options);
             ArgumentNullException.ThrowIfNull(password);
-            ArgumentException.ThrowIfNullOrWhiteSpace(sql);
             ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
 
             cancellationToken.ThrowIfCancellationRequested();

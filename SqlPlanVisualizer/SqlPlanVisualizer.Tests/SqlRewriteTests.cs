@@ -12,6 +12,22 @@ namespace SqlPlanVisualizer.Tests
         private readonly ArithmeticEqualityRewriteRule _rule = new();
 
         [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public void Suggest_MissingSqlIsRejectedByDirectAndSharedParserRules(string? sql)
+        {
+            ISqlRewriteRule[] rules = [new ArithmeticEqualityRewriteRule(), new HavingGroupKeyRewriteRule(),
+                .. SqlRewriteRuleFactory.CreateDefault().Where(rule => rule is ArithmeticEqualityRewriteRule or HavingGroupKeyRewriteRule)];
+            foreach (var rule in rules)
+            {
+                _ = rule.Suggest("SELECT 1").ToArray();
+                var error = Assert.ThrowsAny<ArgumentException>(() => rule.Suggest(sql!).ToArray());
+                Assert.Equal("sql", error.ParamName);
+            }
+        }
+
+        [Theory]
         [InlineData("customer_id + 1 = 101", "customer_id = 100")]
         [InlineData("customer_id - 2 = 98", "customer_id = 100")]
         [InlineData("customer_id + 2 = 1", "customer_id = -1")]

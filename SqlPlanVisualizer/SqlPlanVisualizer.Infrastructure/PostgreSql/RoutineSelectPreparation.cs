@@ -79,17 +79,13 @@ internal static class RoutineSelectPreparation
         return result;
     }
 
-    internal static string BindingBlockReason(string sql, IReadOnlyDictionary<int, int> bindings, IReadOnlyList<RoutineInputParameter> parameters)
+    internal static string BindingBlockReason(string sql, IReadOnlyDictionary<int, int> bindings)
     {
-        string reason = "";
         foreach (var entry in (new PostgreSqlQueryParser().Parse(sql)).Walk())
         {
-            if (entry.Node is not ParamRef p) continue;
-            if (!bindings.TryGetValue(p.Number, out int index))
-                reason = "A SELECT helyi változót, rekordmezőt vagy módosítható paramétert használ. Az értéke csak a rutin futása közben derül ki.";
-            else if (!TryReadType(parameters[index].SqlType, out _))
-                reason = $"A(z) {parameters[index].Name} paraméter típusa még nem támogatott az önálló méréshez.";
+            if (entry.Node is ParamRef parameter && !bindings.ContainsKey(parameter.Number))
+                return "A SELECT helyi változót, rekordmezőt vagy módosítható paramétert használ. Az értéke csak a rutin futása közben derül ki.";
         }
-        return reason;
+        return "";
     }
 }

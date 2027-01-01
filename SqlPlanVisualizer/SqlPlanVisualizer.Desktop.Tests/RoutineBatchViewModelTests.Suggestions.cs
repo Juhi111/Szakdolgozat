@@ -43,6 +43,30 @@ public sealed class RoutineParameterSuggestionViewModelTests
         Assert.Empty(f.Service.Tests);
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(false, 3)]
+    [InlineData(true, 1)]
+    [InlineData(true, 3)]
+    public async Task WrongArgumentCountDoesNotChangeTheExistingCase(bool automaticFill, int argumentCount)
+    {
+        var f = new RoutineWorkspaceFixture();
+        f.Service.InputParameters = [new("p_id", "integer"), new("p_day", "date")];
+        string[] values = ["42", "'2024-01-01'", "99"];
+        f.Service.SuggestedValues = new([new("Adatból", values.Take(argumentCount).ToArray())], "");
+        await f.Vm.LoadWithValuesAsync(f.Catalog.Source, ["42", ""]);
+        var item = Assert.Single(f.Vm.Items);
+        long revision = item.Revision;
+
+        if (automaticFill) await f.Vm.ReviewAsync();
+        else await f.Vm.SuggestTestCasesAsync(item);
+
+        Assert.Equal(new[] { "42", "" }, Assert.Single(item.Cases).Parameters.Select(parameter => parameter.SqlValue));
+        Assert.Equal(revision, item.Revision);
+        Assert.False(item.InputsReady);
+        Assert.Empty(f.Service.Tests);
+    }
+
     [Fact]
     public async Task SuggestedValuesAreAddedAsANewCaseWithoutOverwritingInputsOrStartingMeasurement()
     {

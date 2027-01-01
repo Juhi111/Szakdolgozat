@@ -38,7 +38,6 @@ public sealed class RoutineOptimizationPlanner
 
     private static PreparedRoutine ExtractCore(RoutineSource source)
     {
-        ArgumentNullException.ThrowIfNull(source);
         var notices = new List<string>();
         string language = "";
         IReadOnlyList<RoutineInputParameter> parameters = [];
@@ -151,7 +150,7 @@ public sealed class RoutineOptimizationPlanner
                 var unqualified = fragment.UnqualifiedInputs(query.Bindings);
                 string block = unsupportedInput is not null
                     ? $"A(z) {unsupportedInput.Name} paraméter típusa még nem támogatott az önálló SELECT-méréshez."
-                    : RoutineSelectPreparation.BindingBlockReason(query.Sql, query.Bindings, plan.Parameters);
+                    : RoutineSelectPreparation.BindingBlockReason(query.Sql, query.Bindings);
                 if (block.Length == 0) block = RoutineSelectPreparation.ProjectionConflictReason(fragment.Sql, unqualified,
                     fragment.HasQualifiedInput(query.Bindings) ? plan.Source.Routine.Name : null);
                 if (block.Length == 0) block = context.BlockReason(query.Sql, query.Bindings, plan.Parameters);

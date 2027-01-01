@@ -34,7 +34,7 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql.Parsers
 
             foreach (var item in jsonData)
             {
-                if (item is null || item.Plan is null)
+                if (item is null)
                     throw new JsonException("Sikertelen deserialize");
                 ValidateNode(item.Plan);
             }

@@ -141,13 +141,7 @@ public partial class QuickOptimizationViewModel : ObservableObject
     public string StatusMessage
     {
         get => _statusMessage;
-        private set
-        {
-            if (_statusMessage == value)
-                return;
-
-            SetProperty(ref _statusMessage, value);
-        }
+        private set => SetProperty(ref _statusMessage, value);
     }
 
     public string ConnectionSummary

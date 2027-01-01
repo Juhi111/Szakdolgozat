@@ -16,6 +16,37 @@ namespace SqlPlanVisualizer.Tests
         }
 
         [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData(" \t\r\n")]
+        public async Task MissingSql_IsRejectedByValidatorAndExplainService(string? sql)
+        {
+            var error = Assert.ThrowsAny<ArgumentException>(() => new ExplainQueryValidator().Validate(sql!));
+            Assert.Equal("sql", error.ParamName);
+
+            var service = new PostgreSqlExplainService();
+            var estimated = await Assert.ThrowsAnyAsync<ArgumentException>(() => service.GetEstimatedPlanAsync(new(), "", sql!));
+            var actual = await Assert.ThrowsAnyAsync<ArgumentException>(() => service.GetActualPlanAsync(new(), "", sql!));
+            Assert.Equal("sql", estimated.ParamName);
+            Assert.Equal("sql", actual.ParamName);
+        }
+
+        [Theory]
+        [InlineData("")]
+        [InlineData("SELECT FROM;")]
+        public async Task ExplainService_CancellationStopsBeforeSqlValidation(string sql)
+        {
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            var service = new PostgreSqlExplainService();
+
+            var error = await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                service.GetEstimatedPlanAsync(new(), "", sql, cancellation.Token));
+
+            Assert.Equal(cancellation.Token, error.CancellationToken);
+        }
+
+        [Theory]
         [InlineData("SELECT 1; SELECT 2;")]
         [InlineData("DELETE FROM customers;")]
         [InlineData("SELECT * INTO customers_copy FROM customers;")]

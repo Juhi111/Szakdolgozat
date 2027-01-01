@@ -240,8 +240,6 @@ public sealed class PlpgsqlRoutineDocument
     // A planner már visszaállította a változóhivatkozásokat; ugyanazt az SQL-t illesztjük be, amelyet megjelenít.
     internal string BuildRestoredReplacement(IReadOnlyDictionary<int, string> restoredSelects)
     {
-        if (restoredSelects.Keys.Any(number => Selects.All(s => s.Number != number)))
-            throw new ArgumentException("Ismeretlen SELECT szerepel a módosításban.");
         string changed = Body;
         foreach (var fragment in Selects.Where(f => restoredSelects.ContainsKey(f.Number)).OrderByDescending(f => f.Start))
         {

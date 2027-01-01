@@ -165,7 +165,7 @@ public sealed class SqlRewriteComparisonService(IDatabaseExplainService explainS
         var snapshot = options.Copy();
         ValidateSource(original, suggestion, snapshot);
         cancellationToken.ThrowIfCancellationRequested();
-        var metadataCheck = await CheckMetadataAsync(original, suggestion, snapshot, password, cancellationToken);
+        var metadataCheck = await CheckSuggestionMetadataAsync(suggestion, snapshot, password, cancellationToken);
         if (metadataCheck.BlocksExecution)
             throw new RewriteMetadataException(metadataCheck);
         var summary = new PostgreSqlQueryService().ParseSummary(suggestion.SuggestedSql);

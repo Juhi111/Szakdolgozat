@@ -38,7 +38,7 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
     public async Task<RewriteExecutionReport> RunMeasuredAsync(DatabaseConnectionOptions options, string password, string originalSql,
         string suggestedSql, int measurementPairs, IProgress<string>? progress = null, CancellationToken cancellationToken = default)
     {
-        RewriteMeasurementPolicy.ValidatePairs(measurementPairs);
+        var executionTimeout = _limits.ExecutionTimeout(measurementPairs);
         ArgumentNullException.ThrowIfNull(options);
         ArgumentNullException.ThrowIfNull(password);
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Schema);
@@ -51,7 +51,6 @@ public sealed class PostgreSqlRewriteExecutionService : IRewriteExecutionService
         string original = Normalize(originalSql), suggested = Normalize(suggestedSql);
         var snapshot = options.Copy();
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        var executionTimeout = _limits.ExecutionTimeout(measurementPairs);
         deadline.CancelAfter(executionTimeout);
         var token = deadline.Token;
         var operationId = Guid.NewGuid();

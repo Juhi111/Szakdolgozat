@@ -328,7 +328,6 @@ public sealed partial class RoutineTestCaseViewModel : ObservableObject
     // A javaslatot az elem egyetlen bemenetváltozásként érvényteleníti; a kézi szerkesztés azonnal jelez.
     internal void SetValues(IReadOnlyList<string> values)
     {
-        if (values.Count != Parameters.Count) throw new ArgumentException("A paraméterek száma eltér.", nameof(values));
         _settingValues = true;
         try
         {

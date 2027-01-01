@@ -16,7 +16,6 @@ public static class DatabaseServiceBoundary
         {
             return await operation();
         }
-        catch (OperationCanceledException) { throw; }
         catch (Exception ex) when (ex is NpgsqlException or TimeoutException)
         {
             token.ThrowIfCancellationRequested();

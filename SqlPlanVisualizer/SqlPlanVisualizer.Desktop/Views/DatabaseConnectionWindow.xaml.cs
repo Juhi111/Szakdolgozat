@@ -59,7 +59,7 @@ namespace SqlPlanVisualizer.Desktop.Views
 
         private async void SaveProfile_Click(object sender, RoutedEventArgs e)
         {
-            if (_viewModel.IsBusy || Validation.GetHasError(PortTextBox))
+            if (Validation.GetHasError(PortTextBox))
                 return;
             await _viewModel.SaveProfileAsync();
         }

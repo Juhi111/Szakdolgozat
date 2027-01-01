@@ -42,7 +42,6 @@ namespace SqlPlanVisualizer.Infrastructure.FileSystem
 
         public async Task SaveAsync(DatabaseConnectionProfile profile)
         {
-            ArgumentNullException.ThrowIfNull(profile);
             Validate(profile);
             // Saját, jelszó nélküli pillanatkép még az első várakozás előtt.
             var snapshot = new DatabaseConnectionProfile

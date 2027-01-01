@@ -42,6 +42,20 @@ public sealed class RewriteExecutionTests
         await Assert.ThrowsAsync<ArgumentException>(() => service.RunAsync(options, "", "SELECT 1", "SELECT 1 INTO t"));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(int.MaxValue)]
+    public async Task UnsupportedPairCount_IsRejectedBeforePreparingSql(int pairs)
+    {
+        var service = new PostgreSqlRewriteExecutionService();
+
+        var error = await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() =>
+            service.RunMeasuredAsync(new(), "", "DELETE FROM t", "SELECT 1", pairs));
+
+        Assert.Equal("measurementPairs", error.ParamName);
+    }
+
     private sealed class CapturedProgress(Action<string>? onReport = null) : IProgress<string>
     {
         public List<string> Messages { get; } = new();

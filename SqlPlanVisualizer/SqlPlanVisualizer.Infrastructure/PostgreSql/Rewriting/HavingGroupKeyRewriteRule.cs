@@ -8,11 +8,7 @@ public sealed class HavingGroupKeyRewriteRule : PostgreSqlRewriteRule
 {
     public override RewriteOutput Output => RewriteOutput.Automatic;
 
-    public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-        return Candidates(sql, ReadInput(sql));
-    }
+    public override IEnumerable<SqlRewriteSuggestion> Suggest(string sql) => Candidates(sql, ReadInput(sql));
 
     private IEnumerable<SqlRewriteSuggestion> Candidates(string sql, ParseResult parsed)
     {

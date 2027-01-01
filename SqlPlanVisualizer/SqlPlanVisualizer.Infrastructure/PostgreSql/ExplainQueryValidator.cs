@@ -11,8 +11,6 @@ namespace SqlPlanVisualizer.Infrastructure.PostgreSql
 
         internal ParseResult ParseValidated(string sql)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(sql);
-
             var result = _parser.Parse(sql);
 
             if (result.Stmts.Count != 1)
